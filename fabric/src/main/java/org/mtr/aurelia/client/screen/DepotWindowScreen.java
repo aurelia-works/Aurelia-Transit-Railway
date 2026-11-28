@@ -195,6 +195,16 @@ public final class DepotWindowScreen extends Screen {
 		add(Tab.TIMETABLE, new Tick(x, y, w, Text.translatable("gui.aurelia.depot_window.real_time"), depot.getUseRealTime(), value -> setRealTime(value)));
 		y += 20;
 		hourTop = y;
+		final String resetLabel = Text.translatable("gui.aurelia.depot_window.reset").getString();
+		final int resetWidth = textRenderer.getWidth(resetLabel) + 16;
+		add(Tab.TIMETABLE, ButtonWidget.builder(Text.translatable("gui.aurelia.depot_window.reset"), b -> {
+			// MTR's Reset: every hour to none and every timed departure gone
+			java.util.Arrays.fill(frequencies, 0);
+			depot.getRealTimeDepartures().clear();
+			save();
+			clearAndInit();
+		}).dimensions(left + windowWidth - PAD - resetWidth, top + PAD + 14, resetWidth, 18).build())
+				.setTooltip(net.minecraft.client.gui.tooltip.Tooltip.of(Text.translatable("gui.aurelia.depot_window.reset.tooltip")));
 		if (depot.getUseRealTime()) {
 			add(Tab.TIMETABLE, ButtonWidget.builder(Text.translatable("gui.aurelia.depot_window.edit_departures"), b -> {
 				save();
@@ -211,7 +221,8 @@ public final class DepotWindowScreen extends Screen {
 	}
 
 	private int visibleHours() {
-		return Math.max(1, Math.min(24, (top + windowHeight - TAB_HEIGHT / 2 - PAD - hourTop) / HOUR_ROW));
+		// one line kept free at the bottom for the scroll and shift-drag hint
+		return Math.max(1, Math.min(24, (top + windowHeight - TAB_HEIGHT / 2 - PAD - 12 - hourTop) / HOUR_ROW));
 	}
 
 	private <T extends ClickableWidget> T add(Tab owner, T widget) {
@@ -275,7 +286,8 @@ public final class DepotWindowScreen extends Screen {
 			depot.setFrequency(hour, frequencies[hour]);
 		}
 		if (repeatTick != null) {
-			depot.setRepeatInfinitely(repeatTick.visible && repeatTick.checked);
+			// MTR's rule, not the tick's visibility: the tick is hidden on the other tabs, and saving there must keep it
+			depot.setRepeatInfinitely(scheduleControls && canRepeat() && repeatTick.checked);
 		}
 		if (cruisingAltitude && altitudeField != null) {
 			try {
@@ -389,10 +401,10 @@ public final class DepotWindowScreen extends Screen {
 			final String label = String.format("%02d:00-%02d:59", hour, hour);
 			context.drawText(textRenderer, label, x, hourTop + (hour - hourFirst) * HOUR_ROW + 4, AureliaPalette.TEXT_DIM, false);
 		}
-		if (visibleHours() < 24) {
-			final String more = Text.translatable("gui.aurelia.depot_window.scroll_hours").getString();
-			context.drawText(textRenderer, more, left + windowWidth - PAD - textRenderer.getWidth(more), top + PAD + 4, AureliaPalette.TEXT_DISABLED, false);
-		}
+		final String hint = visibleHours() < 24
+				? Text.translatable("gui.aurelia.depot_window.scroll_hours").getString() + " · " + Text.translatable("gui.aurelia.depot_window.shift_hint").getString()
+				: Text.translatable("gui.aurelia.depot_window.shift_hint").getString();
+		context.drawText(textRenderer, textRenderer.trimToWidth(hint, w), x, top + windowHeight - TAB_HEIGHT / 2 - PAD - 8, AureliaPalette.TEXT_DISABLED, false);
 	}
 
 	/** One hour's trains per hour, in MTR's quarter steps, with MTR's own wording ("1.5/hr (33.3s)"). */
@@ -423,6 +435,13 @@ public final class DepotWindowScreen extends Screen {
 		@Override
 		public void onRelease(double mouseX, double mouseY) {
 			super.onRelease(mouseX, mouseY);
+			if (hasShiftDown()) {
+				// MTR's shift-drag: one hour's value for the whole day
+				java.util.Arrays.fill(frequencies, current());
+				save();
+				clearAndInit();
+				return;
+			}
 			save();
 		}
 	}
