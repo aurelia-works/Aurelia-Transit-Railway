@@ -42,13 +42,15 @@ public final class RideInfoBox {
 
 	private static boolean enabled = true;
 	private static boolean showStops;
-	private static int scalePercent = 100;
+	private static int scalePercent = 75;
 	private static int opacityPercent = 75;
 	private static int offset = 4;
 	private static boolean loaded;
 
 	private static KeyBinding key;
 	private static RideInfo info;
+	/** Dev only: the perf bench's screenshots show the box with made-up ride data while not riding. */
+	private static RideInfo preview;
 	private static boolean hiddenThisRide;
 	private static long lastTap;
 	private static int ticks;
@@ -71,7 +73,8 @@ public final class RideInfoBox {
 		if (!enabled) {
 			info = null;
 		} else if (++ticks % REFRESH_TICKS == 0) {
-			final RideInfo next = MtrBridge.rideInfo();
+			final RideInfo live = MtrBridge.rideInfo();
+			final RideInfo next = live == null ? preview : live;
 			if (next == null) {
 				hiddenThisRide = false;
 			}
@@ -115,7 +118,9 @@ public final class RideInfoBox {
 		}
 		width = Math.max(width, font.getWidth(lines.get(0).text) + font.getWidth(speed) + PAD * 3 + 2 + 12);
 		final int height = PAD * 2 + lines.size() * LINE - 1;
-		final float scale = scalePercent / 100F;
+		// whole screen pixels per font pixel, so the text stays crisp at any size
+		final double guiScale = client.getWindow().getScaleFactor();
+		final float scale = (float) (Math.max(1, Math.round(guiScale * scalePercent / 100)) / guiScale);
 
 		final MatrixStack matrices = context.getMatrices();
 		matrices.push();
@@ -194,6 +199,12 @@ public final class RideInfoBox {
 
 	private static int lift(int channel, double mix) {
 		return (int) Math.round(channel + (255 - channel) * Math.min(1, mix));
+	}
+
+	public static void previewForScreenshots(RideInfo ride, boolean stops) {
+		preview = ride;
+		showStops = stops;
+		hiddenThisRide = false;
 	}
 
 	private record Line(String text, int colour, int indent, boolean badge) {
