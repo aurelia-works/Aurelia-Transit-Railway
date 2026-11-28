@@ -68,7 +68,9 @@ public final class RideInfoBox {
 			info = null;
 			return;
 		}
-		if (++ticks % REFRESH_TICKS == 0) {
+		if (!enabled) {
+			info = null;
+		} else if (++ticks % REFRESH_TICKS == 0) {
 			final RideInfo next = MtrBridge.rideInfo();
 			if (next == null) {
 				hiddenThisRide = false;
@@ -145,7 +147,7 @@ public final class RideInfoBox {
 		}
 		lines.add(new Line(Text.translatable("gui.aurelia.ride_box.service_to", ride.destination()).getString(), AureliaPalette.TEXT, 0, false));
 		lines.add(new Line(ride.routeName(), AureliaPalette.TEXT_DIM, 11, true));
-		if (showStops) {
+		if (showStops && !ride.nextStop().isEmpty()) {
 			final int stopColour = readable(ride.routeColor());
 			lines.add(new Line("• " + ride.nextStop(), stopColour, 0, false));
 			final int shown = Math.min(ride.laterStops().size(), MAX_STOPS - 1);
@@ -157,14 +159,18 @@ public final class RideInfoBox {
 			}
 		}
 		final String status;
-		if (!ride.currentStop().isEmpty()) {
+		if (ride.nextStop().isEmpty() && ride.currentStop().isEmpty()) {
+			status = "";
+		} else if (!ride.currentStop().isEmpty()) {
 			status = Text.translatable("gui.aurelia.ride_box.at", ride.currentStop()).getString();
 		} else if (ride.arriving()) {
 			status = Text.translatable("gui.aurelia.ride_box.arriving", ride.nextStop()).getString();
 		} else {
 			status = Text.translatable("gui.aurelia.ride_box.next", ride.nextStop()).getString();
 		}
-		lines.add(new Line(status, AureliaPalette.TEXT, 0, false));
+		if (!status.isEmpty()) {
+			lines.add(new Line(status, AureliaPalette.TEXT, 0, false));
+		}
 		final String hint = showStops ? Text.translatable("gui.aurelia.ride_box.hint_hide", keyName).getString() : Text.translatable("gui.aurelia.ride_box.hint_stops", keyName).getString();
 		lines.add(new Line(hint, AureliaPalette.TEXT_DISABLED, 0, false));
 		return lines;

@@ -19,6 +19,6 @@ public record RideInfo(String destination, String routeName, int routeColor, lon
 					   List<String> laterStops, boolean arriving) {
 
 	public boolean onRoute() {
-		return !routeName.isEmpty() && !nextStop.isEmpty();
+		return !routeName.isEmpty();
 	}
 }
