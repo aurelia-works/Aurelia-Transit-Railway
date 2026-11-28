@@ -1,5 +1,8 @@
 package org.mtr.perfbench;
 
+import org.mtr.aurelia.client.RideInfoBox;
+import org.mtr.aurelia.ride.RideInfo;
+
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.MinecraftClient;
@@ -132,6 +135,16 @@ public final class PanelShots implements ClientModInitializer {
 			depot.setUseRealTime(false);
 			org.mtr.aurelia.client.screen.DepotWindowScreen.openOnTabForScreenshots("TIMETABLE");
 			return new EditDepotScreen(depot, TransportMode.TRAIN, null);
+		}));
+		final RideInfo sampleRide = new RideInfo("Knobslobbers Central", "Route 1", 0xE2231A, 75, "", "Peckerington",
+				List.of("Haverford Junction", "Marlow Docks", "Knobslobbers Central"), true);
+		shots.add(new Shot("27-ride-box-stops", parent -> {
+			RideInfoBox.previewForScreenshots(sampleRide, true);
+			return null;
+		}));
+		shots.add(new Shot("28-ride-box", parent -> {
+			RideInfoBox.previewForScreenshots(sampleRide, false);
+			return null;
 		}));
 		// -Datr.panelshots.only=<text> takes only the shots whose names contain it
 		final String only = System.getProperty("atr.panelshots.only", "");
