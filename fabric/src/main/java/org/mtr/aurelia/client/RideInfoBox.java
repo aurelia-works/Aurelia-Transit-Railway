@@ -83,7 +83,10 @@ public final class RideInfoBox {
 			}
 			final long now = System.currentTimeMillis();
 			if (hiddenThisRide) {
+				// bringing the box back changes nothing else, so a quick next tap is a plain tap, not the second of a double
 				hiddenThisRide = false;
+				lastTap = 0;
+				continue;
 			} else if (now - lastTap < DOUBLE_TAP_MILLIS) {
 				// the first tap of a double tap already flipped the stops; put them back as they were
 				setShowStops(!showStops);
