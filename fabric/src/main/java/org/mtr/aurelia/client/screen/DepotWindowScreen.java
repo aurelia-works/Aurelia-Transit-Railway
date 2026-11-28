@@ -453,7 +453,8 @@ public final class DepotWindowScreen extends Screen {
 		private boolean checked;
 
 		private Tick(int x, int y, int width, Text label, boolean checked, java.util.function.Consumer<Boolean> changed) {
-			super(x, y, width, 16, label);
+			// only as wide as the box and its label, so a button beside it on the same row still gets its clicks
+			super(x, y, Math.min(width, 24 + DepotWindowScreen.this.textRenderer.getWidth(label)), 16, label);
 			this.checked = checked;
 			this.changed = changed;
 		}
