@@ -29,6 +29,10 @@
 	"client": [
 		"TrainPickerOpenMixin",
 		"VehicleSelectorScreenAccessor",
+		"DepotWindowOpenMixin",
+		"EditDepotScreenAccessor",
+		"EditNameColorScreenBaseAccessor",
+		"MtrScreenBaseAccessor",
 		"BlockEntityCounterMixin",
 		"DebugHudMixin",
 		"DriverSpeedMessageMixin",
