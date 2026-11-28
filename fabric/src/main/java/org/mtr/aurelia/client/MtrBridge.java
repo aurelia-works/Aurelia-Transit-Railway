@@ -1,7 +1,9 @@
 package org.mtr.aurelia.client;
 
+import org.mtr.aurelia.announce.AnnouncerLogic;
 import org.mtr.aurelia.announce.PlatformCalls;
 import org.mtr.aurelia.announce.RideSnapshot;
+import org.mtr.aurelia.announce.StationName;
 import org.mtr.aurelia.depot.DepotHealth;
 import org.mtr.aurelia.overlap.Box;
 import org.mtr.aurelia.overlap.HeightRange;
@@ -9,6 +11,7 @@ import org.mtr.aurelia.overlap.OverlapResolver;
 import org.mtr.aurelia.overlap.Point;
 import org.mtr.aurelia.overlap.Zones;
 import org.mtr.aurelia.preset.PresetCar;
+import org.mtr.aurelia.ride.RideInfo;
 import org.mtr.aurelia.preset.SidingSettings;
 import org.mtr.aurelia.preset.TrainPreset;
 import org.mtr.aurelia.route.ReturnRoute;
@@ -24,6 +27,7 @@ import org.mtr.core.data.Route;
 import org.mtr.core.data.RoutePlatformData;
 import org.mtr.core.data.SavedRailBase;
 import org.mtr.core.data.SimplifiedRoute;
+import org.mtr.core.data.SimplifiedRoutePlatform;
 import org.mtr.core.data.Siding;
 import org.mtr.core.data.Station;
 import org.mtr.core.data.TransportMode;
@@ -461,6 +465,57 @@ public final class MtrBridge {
 				extra.getThisRouteName(), extra.getThisRouteColor(), extra.getNextRouteName(), extra.getNextRouteColor(), extra.getNextRouteDestination(),
 				interchanges, vehicle.getSpeed() * 1000, vehicle.persistentVehicleData.getDoorValue(), distance,
 				data.getRouteIdHasDisabledAnnouncements(extra.getThisRouteId()) || org.mtr.mod.data.DepotOptions.noAnnouncementsClient(extra.getDepotId()));
+	}
+
+	/** What the riding info box shows, or null when the player rides nothing. */
+	public static RideInfo rideInfo() {
+		final MinecraftClientData data = MinecraftClientData.getInstance();
+		for (final VehicleExtension vehicle : data.vehicles) {
+			if (VehicleRidingMovement.isRiding(vehicle.getId())) {
+				return rideInfo(data, vehicle);
+			}
+		}
+		return null;
+	}
+
+	private static RideInfo rideInfo(MinecraftClientData data, VehicleExtension vehicle) {
+		final RideSnapshot ride = snapshot(data, vehicle);
+		final VehicleExtraData extra = vehicle.vehicleExtraData;
+		final double speed = ride.speedMetresPerSecond();
+		final boolean arriving = !Double.isNaN(ride.distanceToNextStop())
+				&& ride.distanceToNextStop() <= Math.max(AnnouncerLogic.ARRIVE_MIN_BLOCKS, speed * AnnouncerLogic.ARRIVE_SECONDS);
+		final boolean standing = speed < AnnouncerLogic.STOPPED_SPEED && ride.doorValue() > 0;
+		return new RideInfo(StationName.of(extra.getThisRouteDestination()).english(), StationName.routeName(extra.getThisRouteName()), extra.getThisRouteColor() & 0xFFFFFF,
+				kilometresPerHour(vehicle.getSpeed()), standing ? StationName.of(extra.getThisStationName()).english() : "", StationName.of(extra.getNextStationName()).english(),
+				laterStops(data.simplifiedRouteIdMap.get(extra.getThisRouteId()), extra.getNextPlatformId()), arriving);
+	}
+
+	/**
+	 * The stops after the next platform on the route, wrapping round on a circular route. MTR does not send the train's stop
+	 * index, so a route that calls at the same platform twice is read from its first call there.
+	 */
+	private static List<String> laterStops(SimplifiedRoute route, long nextPlatformId) {
+		final List<String> stops = new ArrayList<>();
+		if (route == null) {
+			return stops;
+		}
+		final ObjectArrayList<SimplifiedRoutePlatform> platforms = route.getPlatforms();
+		int next = -1;
+		for (int i = 0; i < platforms.size(); i++) {
+			if (platforms.get(i).getPlatformId() == nextPlatformId) {
+				next = i;
+				break;
+			}
+		}
+		if (next < 0) {
+			return stops;
+		}
+		final boolean circular = route.getCircularState() != Route.CircularState.NONE;
+		final int count = circular ? platforms.size() - 1 : platforms.size() - 1 - next;
+		for (int i = 1; i <= count; i++) {
+			stops.add(StationName.of(platforms.get((next + i) % platforms.size()).getStationName()).english());
+		}
+		return stops;
 	}
 
 	/**
