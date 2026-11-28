@@ -500,8 +500,10 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 			RideInfoBox.setEnabled(!RideInfoBox.enabled());
 			b.setMessage(rideBoxLabel());
 		}).dimensions(left, top + ROW * 2, BUTTON_WIDTH, 20).build()).setTooltip(Tooltip.of(Text.translatable("gui.aurelia.riding.box.tooltip")));
-		addDrawableChild(new RangeSlider(left, top + ROW * 3, RideInfoBox.SCALE_MIN, RideInfoBox.SCALE_MAX, 5, RideInfoBox::scalePercent,
-				value -> RideInfoBox.setScalePercent((int) value), value -> Text.translatable("gui.aurelia.riding.box.size", value.intValue())));
+		addDrawableChild(new RangeSlider(left, top + ROW * 3, RideInfoBox.SCALE_AUTO, RideInfoBox.SCALE_MAX, 1, RideInfoBox::pixelScale,
+				value -> RideInfoBox.setPixelScale((int) value), value -> value.intValue() == RideInfoBox.SCALE_AUTO
+						? Text.translatable("gui.aurelia.riding.box.size.auto") : Text.translatable("gui.aurelia.riding.box.size", value.intValue())))
+				.setTooltip(Tooltip.of(Text.translatable("gui.aurelia.riding.box.size.tooltip")));
 		addDrawableChild(new RangeSlider(left, top + ROW * 4, RideInfoBox.OPACITY_MIN, RideInfoBox.OPACITY_MAX, 5, RideInfoBox::opacityPercent,
 				value -> RideInfoBox.setOpacityPercent((int) value), value -> Text.translatable("gui.aurelia.riding.box.opacity", value.intValue())));
 		addDrawableChild(new RangeSlider(left, top + ROW * 5, 0, RideInfoBox.OFFSET_MAX, 2, RideInfoBox::offset,

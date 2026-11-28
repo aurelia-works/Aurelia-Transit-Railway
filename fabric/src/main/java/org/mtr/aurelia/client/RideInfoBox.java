@@ -28,8 +28,9 @@ import java.util.List;
  */
 public final class RideInfoBox {
 
-	public static final int SCALE_MIN = 50;
-	public static final int SCALE_MAX = 200;
+	/** Screen pixels per font pixel, like Xaero's minimap scale; 0 is Auto, one step below Minecraft's GUI scale. */
+	public static final int SCALE_AUTO = 0;
+	public static final int SCALE_MAX = 6;
 	public static final int OPACITY_MIN = 0;
 	public static final int OPACITY_MAX = 100;
 	public static final int OFFSET_MAX = 120;
@@ -42,7 +43,7 @@ public final class RideInfoBox {
 
 	private static boolean enabled = true;
 	private static boolean showStops;
-	private static int scalePercent = 75;
+	private static int pixelScale = SCALE_AUTO;
 	private static int opacityPercent = 75;
 	private static int offset = 4;
 	private static boolean loaded;
@@ -118,9 +119,9 @@ public final class RideInfoBox {
 		}
 		width = Math.max(width, font.getWidth(lines.get(0).text) + font.getWidth(speed) + PAD * 3 + 2 + 12);
 		final int height = PAD * 2 + lines.size() * LINE - 1;
-		// whole screen pixels per font pixel, so the text stays crisp at any size
+		// whole screen pixels per font pixel, so the text stays crisp and the size doesn't follow the GUI scale
 		final double guiScale = client.getWindow().getScaleFactor();
-		final float scale = (float) (Math.max(1, Math.round(guiScale * scalePercent / 100)) / guiScale);
+		final float scale = (float) (screenPixels(guiScale) / guiScale);
 
 		final MatrixStack matrices = context.getMatrices();
 		matrices.push();
@@ -221,14 +222,19 @@ public final class RideInfoBox {
 		save();
 	}
 
-	public static int scalePercent() {
+	public static int pixelScale() {
 		load();
-		return scalePercent;
+		return pixelScale;
 	}
 
-	public static void setScalePercent(int value) {
+	/** Screen pixels per font pixel: the setting, or on Auto one less than the GUI scale. */
+	private static int screenPixels(double guiScale) {
+		return pixelScale == SCALE_AUTO ? Math.max(1, (int) Math.round(guiScale) - 1) : pixelScale;
+	}
+
+	public static void setPixelScale(int value) {
 		load();
-		scalePercent = Math.max(SCALE_MIN, Math.min(SCALE_MAX, value));
+		pixelScale = Math.max(SCALE_AUTO, Math.min(SCALE_MAX, value));
 		save();
 	}
 
@@ -273,8 +279,8 @@ public final class RideInfoBox {
 			if (json.has("show_stops")) {
 				showStops = json.get("show_stops").getAsBoolean();
 			}
-			if (json.has("scale")) {
-				scalePercent = Math.max(SCALE_MIN, Math.min(SCALE_MAX, json.get("scale").getAsInt()));
+			if (json.has("pixel_scale")) {
+				pixelScale = Math.max(SCALE_AUTO, Math.min(SCALE_MAX, json.get("pixel_scale").getAsInt()));
 			}
 			if (json.has("opacity")) {
 				opacityPercent = Math.max(OPACITY_MIN, Math.min(OPACITY_MAX, json.get("opacity").getAsInt()));
@@ -291,7 +297,7 @@ public final class RideInfoBox {
 		final JsonObject json = new JsonObject();
 		json.addProperty("enabled", enabled);
 		json.addProperty("show_stops", showStops);
-		json.addProperty("scale", scalePercent);
+		json.addProperty("pixel_scale", pixelScale);
 		json.addProperty("opacity", opacityPercent);
 		json.addProperty("offset", offset);
 		AureliaSettings.put(AureliaSettings.RIDE_BOX, json);
