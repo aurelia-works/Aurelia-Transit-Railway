@@ -1,0 +1,241 @@
+package org.mtr.aurelia.dashboard;
+
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
+import net.fabricmc.fabric.api.client.screen.v1.Screens;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.font.TextRenderer;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.client.gui.widget.ClickableWidget;
+import net.minecraft.text.Text;
+import net.minecraft.text.TranslatableTextContent;
+import org.mtr.aurelia.client.AureliaClient;
+import org.mtr.aurelia.client.map.MapPins;
+import org.mtr.aurelia.client.ui.AureliaUiSettings;
+import org.mtr.mod.screen.DashboardScreen;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * MTR 4.1's dashboard layout, behind the Look switch "Dashboard layout". {@code Dashboard41Mixin} moves MTR's own widgets;
+ * this class adds ATR's Homes and Landmarks tabs, draws the two bars and the pin lists, and puts ATR's buttons (the mode
+ * tabs and the panel and architecture icons) into the bottom bar. With MAGIC loaded the classic layout stays, because
+ * MAGIC places its own button in the old top row.
+ */
+public final class Dashboard41 {
+
+	/** Height of the top and bottom bars. */
+	public static final int BAR = 20;
+	public static final int PINS_NONE = 0;
+	public static final int PINS_HOMES = 1;
+	public static final int PINS_LANDMARKS = 2;
+
+	private static final int PANEL = DashboardLayout.PANEL_WIDTH;
+	private static final int ROW = 20;
+	private static final int PAD = 6;
+	private static final int BAR_BG = 0xF0101216;
+	private static final int BAR_LINE = 0xFF2A2F38;
+	private static final int ROW_HOVER = 0x40FFFFFF;
+	private static final int TEXT = 0xFFFFFFFF;
+	private static final int TEXT_DIM = 0xFF9AA3AE;
+	private static final String PANEL_BUTTON_KEY = "gui.aurelia.dashboard_button";
+	private static final String ARCHITECTURE_BUTTON_KEY = "gui.aurelia.panel.tab.architecture";
+
+	private Dashboard41() {
+	}
+
+	public static boolean active() {
+		return AureliaUiSettings.enabled(AureliaUiSettings.ScreenId.DASHBOARD_LAYOUT) && !AureliaClient.isMagicLoaded();
+	}
+
+	public static void register() {
+		ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
+			if (!(screen instanceof DashboardScreen) || !(screen instanceof Dashboard41Access access) || !active()) {
+				return;
+			}
+			final ButtonWidget homes = pinTab(access, PINS_HOMES, "gui.aurelia.dashboard41.homes", access.atr$tabsEnd());
+			final ButtonWidget landmarks = pinTab(access, PINS_LANDMARKS, "gui.aurelia.dashboard41.landmarks", homes.getX() + homes.getWidth());
+			Screens.getButtons(screen).add(homes);
+			Screens.getButtons(screen).add(landmarks);
+
+			ScreenEvents.beforeRender(screen).register((renderedScreen, context, mouseX, mouseY, delta) -> {
+				final boolean editing = renderedScreen instanceof DashboardCameraAccess camera && camera.atr$isEditing();
+				homes.active = !editing && access.atr$pinTab() != PINS_HOMES;
+				landmarks.active = !editing && access.atr$pinTab() != PINS_LANDMARKS;
+				placeBottomLeft(renderedScreen, access.atr$bottomRight());
+			});
+
+			ScreenMouseEvents.allowMouseClick(screen).register((clickedScreen, mouseX, mouseY, button) -> {
+				final MapPins.Pin pin = pinAt(access.atr$pinTab(), mouseX, mouseY, clickedScreen.height);
+				if (pin == null) {
+					return true;
+				}
+				access.atr$centerMap(pin.x() + 0.5, pin.z() + 0.5);
+				return false;
+			});
+		});
+	}
+
+	private static ButtonWidget pinTab(Dashboard41Access access, int tab, String key, int x) {
+		final Text label = Text.translatable(key);
+		return ButtonWidget.builder(label, button -> access.atr$setPinTab(tab))
+				.dimensions(x, 0, textWidth(label) + PAD * 2, BAR)
+				.build();
+	}
+
+	/** The mode tabs, then the panel and architecture icons, from the left of the bottom bar up to MTR's buttons. */
+	private static void placeBottomLeft(Screen screen, int limit) {
+		final List<ClickableWidget> modes = new ArrayList<>();
+		final List<ClickableWidget> icons = new ArrayList<>();
+		for (final ClickableWidget widget : Screens.getButtons(screen)) {
+			if (widget instanceof UnifiedDashboardClient.ModeTabButton) {
+				modes.add(widget);
+			} else if (hasKey(widget, PANEL_BUTTON_KEY) || hasKey(widget, ARCHITECTURE_BUTTON_KEY)) {
+				icons.add(widget);
+			}
+		}
+		final int y = screen.height - BAR;
+		final int[] ideal = new int[modes.size()];
+		for (int i = 0; i < ideal.length; i++) {
+			ideal[i] = textWidth(modes.get(i).getMessage()) + PAD * 2;
+		}
+		final int[] widths = fit(Math.max(0, limit - icons.size() * BAR), ideal);
+		int x = 0;
+		for (int i = 0; i < widths.length; i++) {
+			place(modes.get(i), x, y, widths[i]);
+			x += widths[i];
+		}
+		for (final ClickableWidget icon : icons) {
+			place(icon, x, y, BAR);
+			x += BAR;
+		}
+	}
+
+	private static void place(ClickableWidget widget, int x, int y, int width) {
+		widget.setX(x);
+		widget.setY(y);
+		widget.setWidth(width);
+	}
+
+	private static boolean hasKey(ClickableWidget widget, String key) {
+		return widget.getMessage().getContent() instanceof TranslatableTextContent content && key.equals(content.getKey());
+	}
+
+	/** {@code ideal} as it is when it fits in {@code budget}, otherwise shrunk in proportion (never under 20 each). */
+	public static int[] fit(int budget, int... ideal) {
+		int sum = 0;
+		for (final int width : ideal) {
+			sum += width;
+		}
+		final int[] widths = ideal.clone();
+		if (sum > budget && sum > 0) {
+			for (int i = 0; i < widths.length; i++) {
+				widths[i] = Math.max(BAR, ideal[i] * budget / sum);
+			}
+		}
+		return widths;
+	}
+
+	public static int labelWidth(ClickableWidget widget) {
+		return textWidth(widget.getMessage()) + PAD * 2;
+	}
+
+	private static int textWidth(Text text) {
+		return MinecraftClient.getInstance().textRenderer.getWidth(text);
+	}
+
+	/** Both bars, the mode name over the left panel, and the version where the top bar has room for it. */
+	public static void drawBars(DrawContext context, Screen screen, int tabsEnd) {
+		final TextRenderer font = MinecraftClient.getInstance().textRenderer;
+		final int width = screen.width;
+		final int height = screen.height;
+		context.fill(0, 0, width, BAR, BAR_BG);
+		context.fill(0, BAR - 1, width, BAR, BAR_LINE);
+		context.fill(0, height - BAR, width, height, BAR_BG);
+		context.fill(0, height - BAR, width, height - BAR + 1, BAR_LINE);
+		context.fill(PANEL - 1, BAR, PANEL, height - BAR, BAR_LINE);
+
+		final Text mode = Text.translatable(UnifiedDashboardClient.modeOfDashboardScreen(screen).labelKey());
+		context.drawTextWithShadow(font, font.trimToWidth(mode, PANEL - PAD * 2).getString(), PAD, (BAR - 8) / 2, TEXT);
+
+		final int pinTabsEnd = tabsEnd + textWidth(Text.translatable("gui.aurelia.dashboard41.homes")) + textWidth(Text.translatable("gui.aurelia.dashboard41.landmarks")) + PAD * 4;
+		final Text version = Text.translatable("gui.aurelia.dashboard41.version", version());
+		final int versionX = width - BAR * 4 - PAD - textWidth(version);
+		if (versionX > pinTabsEnd + PAD) {
+			context.drawTextWithShadow(font, version, versionX, (BAR - 8) / 2, TEXT_DIM);
+		}
+	}
+
+	private static String version() {
+		return FabricLoader.getInstance().getModContainer("mtr").map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse("");
+	}
+
+	/** The home or the landmarks, in the left panel where MTR's list goes. */
+	public static void drawPins(DrawContext context, int tab, int mouseX, int mouseY, int screenHeight) {
+		final TextRenderer font = MinecraftClient.getInstance().textRenderer;
+		final List<MapPins.Pin> pins = pins(tab);
+		final Text title = tab == PINS_HOMES ? Text.translatable("gui.aurelia.dashboard41.home")
+				: Text.translatable("gui.aurelia.dashboard41.landmarks_count", pins.size());
+		context.drawTextWithShadow(font, title, PAD, BAR + PAD, TEXT);
+
+		final int top = rowsTop();
+		if (pins.isEmpty()) {
+			final Text hint = Text.translatable(tab == PINS_HOMES ? "gui.aurelia.dashboard41.no_home" : "gui.aurelia.dashboard41.no_landmarks");
+			context.drawTextWrapped(font, hint, PAD, top + PAD, PANEL - PAD * 2, TEXT_DIM);
+			return;
+		}
+		final int rows = rowsThatFit(screenHeight);
+		final int shown = pins.size() > rows ? Math.max(0, rows - 1) : pins.size();
+		final MapPins.Pin hovered = pinAt(tab, mouseX, mouseY, screenHeight);
+		for (int i = 0; i < shown; i++) {
+			final MapPins.Pin pin = pins.get(i);
+			final int y = top + i * ROW;
+			if (pin == hovered) {
+				context.fill(0, y, PANEL - 1, y + ROW, ROW_HOVER);
+			}
+			final String coords = pin.x() + ", " + pin.z();
+			final int coordsWidth = font.getWidth(coords);
+			final String name = pin.name().isEmpty() ? coords : pin.name();
+			context.drawTextWithShadow(font, font.trimToWidth(name, PANEL - PAD * 3 - coordsWidth), PAD, y + (ROW - 8) / 2, TEXT);
+			if (!pin.name().isEmpty()) {
+				context.drawTextWithShadow(font, coords, PANEL - PAD - coordsWidth, y + (ROW - 8) / 2, TEXT_DIM);
+			}
+		}
+		if (shown < pins.size()) {
+			context.drawTextWithShadow(font, Text.translatable("gui.aurelia.dashboard41.more", pins.size() - shown), PAD, top + shown * ROW + (ROW - 8) / 2, TEXT_DIM);
+		}
+	}
+
+	private static int rowsTop() {
+		return BAR + ROW;
+	}
+
+	/** Rows between the title and the panel's bottom button. */
+	private static int rowsThatFit(int screenHeight) {
+		return Math.max(0, (screenHeight - BAR * 2 - rowsTop()) / ROW);
+	}
+
+	private static List<MapPins.Pin> pins(int tab) {
+		if (tab == PINS_HOMES) {
+			final MapPins.Pin home = MapPins.home();
+			return home == null ? Collections.emptyList() : Collections.singletonList(home);
+		}
+		return tab == PINS_LANDMARKS ? MapPins.landmarks() : Collections.emptyList();
+	}
+
+	private static MapPins.Pin pinAt(int tab, double mouseX, double mouseY, int screenHeight) {
+		if (tab == PINS_NONE || mouseX < 0 || mouseX >= PANEL - 1 || mouseY < rowsTop()) {
+			return null;
+		}
+		final List<MapPins.Pin> pins = pins(tab);
+		final int rows = rowsThatFit(screenHeight);
+		final int shown = pins.size() > rows ? Math.max(0, rows - 1) : pins.size();
+		final int index = (int) ((mouseY - rowsTop()) / ROW);
+		return index < shown ? pins.get(index) : null;
+	}
+}

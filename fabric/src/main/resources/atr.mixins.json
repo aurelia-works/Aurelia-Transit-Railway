@@ -45,6 +45,7 @@
 		"AureliaButtonMixin",
 		"AureliaCheckboxMixin",
 		"AureliaDashboardMixin",
+		"Dashboard41Mixin",
 		"DashboardItemMixin",
 		"DashboardMapMixin",
 		"DashboardOpenMixin",

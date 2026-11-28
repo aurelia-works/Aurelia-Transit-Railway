@@ -5,6 +5,7 @@ import net.minecraft.client.MinecraftClient;
 import org.mtr.aurelia.client.AureliaClient;
 import org.mtr.aurelia.client.map.MapPinLayer;
 import org.mtr.aurelia.client.map.PinMenu;
+import org.mtr.aurelia.dashboard.Dashboard41;
 import org.mtr.aurelia.dashboard.DashboardLayout;
 import org.mtr.aurelia.dashboard.DashboardMapLayers;
 import org.mtr.aurelia.dashboard.DashboardMapState;
@@ -88,7 +89,8 @@ public abstract class DashboardMapMixin extends ClickableWidgetExtension impleme
 			index = 2
 	)
 	private int atr$offsetEditHintBelowButtons(int y) {
-		return this.getY2() + DashboardLayout.editHintY(AureliaClient.isMagicLoaded());
+		// the 4.1 layout keeps ATR's buttons out of the map, so MTR's own spot is clear
+		return Dashboard41.active() ? y : this.getY2() + DashboardLayout.editHintY(AureliaClient.isMagicLoaded());
 	}
 
 	@ModifyArg(
@@ -97,7 +99,7 @@ public abstract class DashboardMapMixin extends ClickableWidgetExtension impleme
 			index = 2
 	)
 	private int atr$offsetMousePositionBelowBar(int y) {
-		return this.getY2() + DashboardLayout.MOUSE_COORDS_Y;
+		return Dashboard41.active() ? y : this.getY2() + DashboardLayout.MOUSE_COORDS_Y;
 	}
 
 	@Inject(method = "render", at = @At(value = "INVOKE", target = "Lorg/mtr/mod/screen/WorldMap;forEachTile(Ljava/util/function/Consumer;)V"))

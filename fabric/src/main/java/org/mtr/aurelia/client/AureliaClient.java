@@ -106,6 +106,7 @@ public final class AureliaClient implements ClientModInitializer {
 		TapToast.register();
 		org.mtr.aurelia.dashboard.DashboardSettings.load(FabricLoader.getInstance().getConfigDir());
 		org.mtr.aurelia.dashboard.UnifiedDashboardClient.register();
+		org.mtr.aurelia.dashboard.Dashboard41.register();
 		org.mtr.aurelia.route.RouteControlSettings.load();
 		org.mtr.aurelia.sound.SoundProfileStore.load(FabricLoader.getInstance().getConfigDir());
 		org.mtr.aurelia.client.voice.VoiceSettings.load(FabricLoader.getInstance().getConfigDir());
