@@ -28,6 +28,8 @@ public final class AureliaUiSettings {
 		PANEL("panel"),
 		TAP_POPUP("tap_popup"),
 		TRAIN_PICKER("train_picker"),
+		/** ATR's tabbed depot window in place of MTR's depot screen. */
+		DEPOT_WINDOW("depot_window"),
 		/** Every ATR screen without a switch of its own. */
 		OTHER("other");
 

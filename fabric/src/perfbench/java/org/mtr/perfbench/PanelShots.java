@@ -115,9 +115,26 @@ public final class PanelShots implements ClientModInitializer {
 			final Depot depot = MinecraftClientData.getInstance().depots.stream().findFirst().orElse(null);
 			return depot == null ? null : new EditDepotScreen(depot, TransportMode.TRAIN, null);
 		}));
+		for (final String tab : new String[]{"COLOUR", "TIMETABLE"}) {
+			shots.add(new Shot("25-depot-window-" + tab.toLowerCase(java.util.Locale.ROOT), parent -> {
+				final Depot depot = MinecraftClientData.getInstance().depots.stream().findFirst().orElse(null);
+				org.mtr.aurelia.client.screen.DepotWindowScreen.openOnTabForScreenshots(tab);
+				return depot == null ? null : new EditDepotScreen(depot, TransportMode.TRAIN, null);
+			}));
+		}
 		shots.add(new Shot("26-siding-editor", parent -> {
 			final Siding siding = MinecraftClientData.getInstance().sidings.stream().findFirst().orElse(null);
 			return siding == null ? null : new SidingScreen(siding, TransportMode.TRAIN, null);
+		}));
+		// The bench depot runs on real time; this shot shows the per-hour list on this client's copy only (nothing is sent)
+		shots.add(new Shot("25-depot-window-hours", parent -> {
+			final Depot depot = MinecraftClientData.getInstance().depots.stream().findFirst().orElse(null);
+			if (depot == null) {
+				return null;
+			}
+			depot.setUseRealTime(false);
+			org.mtr.aurelia.client.screen.DepotWindowScreen.openOnTabForScreenshots("TIMETABLE");
+			return new EditDepotScreen(depot, TransportMode.TRAIN, null);
 		}));
 		final RideInfo sampleRide = new RideInfo("Knobslobbers Central", "Route 1", 0xE2231A, 75, "", "Peckerington",
 				List.of("Haverford Junction", "Marlow Docks", "Knobslobbers Central"), true);
@@ -129,7 +146,7 @@ public final class PanelShots implements ClientModInitializer {
 			RideInfoBox.previewForScreenshots(sampleRide, false);
 			return null;
 		}));
-		// -Datr.panelshots.only=ride-box takes only the shots whose names contain it
+		// -Datr.panelshots.only=<text> takes only the shots whose names contain it
 		final String only = System.getProperty("atr.panelshots.only", "");
 		if (!only.isEmpty()) {
 			shots.removeIf(shot -> !shot.name().contains(only));
