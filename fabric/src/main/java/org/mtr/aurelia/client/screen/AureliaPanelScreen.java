@@ -36,6 +36,7 @@ import org.mtr.aurelia.client.PassengerDrawSettings;
 import org.mtr.aurelia.client.PassengerRenderer;
 import org.mtr.aurelia.client.RailToolSettings;
 import org.mtr.aurelia.client.RideClient;
+import org.mtr.aurelia.client.RideInfoBox;
 import org.mtr.aurelia.client.ScriptingHandshake;
 import org.mtr.aurelia.client.TrainView;
 import org.mtr.aurelia.pack.AureliaPacks;
@@ -495,6 +496,20 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 				RideClient.saveSitDrop();
 			}
 		});
+		addDrawableChild(ButtonWidget.builder(rideBoxLabel(), b -> {
+			RideInfoBox.setEnabled(!RideInfoBox.enabled());
+			b.setMessage(rideBoxLabel());
+		}).dimensions(left, top + ROW * 2, BUTTON_WIDTH, 20).build()).setTooltip(Tooltip.of(Text.translatable("gui.aurelia.riding.box.tooltip")));
+		addDrawableChild(new RangeSlider(left, top + ROW * 3, RideInfoBox.SCALE_MIN, RideInfoBox.SCALE_MAX, 5, RideInfoBox::scalePercent,
+				value -> RideInfoBox.setScalePercent((int) value), value -> Text.translatable("gui.aurelia.riding.box.size", value.intValue())));
+		addDrawableChild(new RangeSlider(left, top + ROW * 4, RideInfoBox.OPACITY_MIN, RideInfoBox.OPACITY_MAX, 5, RideInfoBox::opacityPercent,
+				value -> RideInfoBox.setOpacityPercent((int) value), value -> Text.translatable("gui.aurelia.riding.box.opacity", value.intValue())));
+		addDrawableChild(new RangeSlider(left, top + ROW * 5, 0, RideInfoBox.OFFSET_MAX, 2, RideInfoBox::offset,
+				value -> RideInfoBox.setOffset((int) value), value -> Text.translatable("gui.aurelia.riding.box.offset", value.intValue())));
+	}
+
+	private static Text rideBoxLabel() {
+		return Text.translatable("gui.aurelia.riding.box", ScreenTexts.onOrOff(RideInfoBox.enabled()));
 	}
 
 	/**
