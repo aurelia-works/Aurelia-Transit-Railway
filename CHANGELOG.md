@@ -56,6 +56,7 @@
 - Freight loading at cargo loaders and unloaders, ATR's driver key box (MTR's own is back), and the Station Codex, which stays as a retired item. Freight already held in trains is lost (#213).
 
 ### Fixed
+- Undoing or deleting a Stratos road removes its rail nodes even after you ran an MTR rail from one; the rail at that node goes with it. Before, those nodes were left behind.
 - MTR 4.0.6's fixes: vehicles no longer snap or jump while syncing, and the Class 345 and Class 377 have their new sounds (#143).
 - A reverse escalator runs down, and board text fits its window (#129).
 - Pressing Esc twice on the dashboard no longer crashes the game (#130).
