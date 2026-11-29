@@ -239,7 +239,19 @@ build {
 	}
 }
 
+// Packs a smaller jar: subset CJK font, 256-color textures, 96 kbps loops. See tools/slim_assets.py.
+tasks.register("slimAssets") {
+	dependsOn("processResources")
+	def resources = layout.buildDirectory.dir("resources/main")
+	doLast {
+		exec {
+			commandLine "python3", "tools/slim_assets.py", resources.get().asFile.absolutePath
+		}
+	}
+}
+
 shadowJar {
+	dependsOn("slimAssets")
 	exclude excludeAssets == "true" ? "assets" : "abc123"
 }
 

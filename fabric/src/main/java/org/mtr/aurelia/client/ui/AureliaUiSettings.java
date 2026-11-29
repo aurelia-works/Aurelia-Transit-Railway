@@ -30,6 +30,8 @@ public final class AureliaUiSettings {
 		TRAIN_PICKER("train_picker"),
 		/** ATR's tabbed depot window in place of MTR's depot screen. */
 		DEPOT_WINDOW("depot_window"),
+		/** MTR 4.1's dashboard layout: tabs in a top bar, modes and buttons in a bottom bar. */
+		DASHBOARD_LAYOUT("dashboard_layout"),
 		/** Every ATR screen without a switch of its own. */
 		OTHER("other");
 

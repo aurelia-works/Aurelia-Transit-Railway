@@ -29,6 +29,9 @@ public final class PinMenu {
 	private int menuX;
 	private int menuY;
 	private int menuWidth;
+	private int screenWidth;
+	private int screenHeight;
+	private int bottomInset;
 	private int worldX;
 	private int worldZ;
 	private int pin;
@@ -64,13 +67,28 @@ public final class PinMenu {
 		open = false;
 	}
 
+	/** Top of the menu so the rows stay inside the screen and above {@code bottomInset}. */
+	public static int clampedTop(int requestedY, int rowCount, int screenHeight, int bottomInset) {
+		final int menuHeight = Math.max(0, rowCount) * ROW + 2;
+		final int limit = Math.max(0, screenHeight - Math.max(0, bottomInset));
+		return Math.max(0, Math.min(requestedY, limit - menuHeight));
+	}
+
 	/** Draws the menu inside a screen of this size, moved in from the edges. */
 	public void render(DrawContext context, int mouseX, int mouseY, int screenWidth, int screenHeight) {
+		render(context, mouseX, mouseY, screenWidth, screenHeight, 0);
+	}
+
+	/** {@code bottomInset} is the strip at the bottom the menu must not cover. */
+	public void render(DrawContext context, int mouseX, int mouseY, int screenWidth, int screenHeight, int bottomInset) {
 		if (!open) {
 			return;
 		}
+		this.screenWidth = screenWidth;
+		this.screenHeight = screenHeight;
+		this.bottomInset = Math.max(0, bottomInset);
 		menuX = Math.max(0, Math.min(menuX, screenWidth - menuWidth));
-		menuY = Math.max(0, Math.min(menuY, screenHeight - count * ROW - 2));
+		menuY = clampedTop(menuY, count, screenHeight, this.bottomInset);
 		final TextRenderer text = MinecraftClient.getInstance().textRenderer;
 		context.getMatrices().push();
 		context.getMatrices().translate(0, 0, 400);
@@ -90,6 +108,10 @@ public final class PinMenu {
 	public boolean click(double mouseX, double mouseY) {
 		if (!open) {
 			return false;
+		}
+		if (screenHeight > 0) {
+			menuX = Math.max(0, Math.min(menuX, screenWidth - menuWidth));
+			menuY = clampedTop(menuY, count, screenHeight, bottomInset);
 		}
 		open = false;
 		if (mouseX < menuX || mouseX >= menuX + menuWidth || mouseY < menuY || mouseY >= menuY + count * ROW) {

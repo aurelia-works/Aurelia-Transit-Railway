@@ -44,6 +44,9 @@ public class DashboardList implements IGui {
 	private final TexturedButtonWidgetExtension buttonAdd;
 	private final TexturedButtonWidgetExtension buttonDelete;
 
+	/** Homes and Landmarks draw in this panel, so the search box, pager and row buttons stay out of the way. */
+	private boolean chromeHidden;
+
 	private final Supplier<String> getSearch;
 	private final Consumer<String> setSearch;
 
@@ -195,7 +198,24 @@ public class DashboardList implements IGui {
 		}
 	}
 
+	/** Hides the search box, pager and row buttons, or shows the search box and pager again. */
+	public void setChromeHidden(boolean hidden) {
+		chromeHidden = hidden;
+		hideRowButtons();
+		textFieldSearch.visible = !hidden;
+		if (hidden) {
+			buttonPrevPage.visible = false;
+			buttonNextPage.visible = false;
+		} else if (totalPages > 0) {
+			setPage(page);
+		}
+	}
+
 	public void mouseMoved(double mouseX, double mouseY) {
+		if (chromeHidden) {
+			hideRowButtons();
+			return;
+		}
 		buttonFind.visible = false;
 		buttonDrawArea.visible = false;
 		buttonEdit.visible = false;
@@ -234,6 +254,9 @@ public class DashboardList implements IGui {
 	}
 
 	public void mouseScrolled(double mouseX, double mouseY, double amount) {
+		if (chromeHidden) {
+			return;
+		}
 		if (mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height) {
 			setPage(page + (int) Math.signum(-amount));
 		}
@@ -249,8 +272,18 @@ public class DashboardList implements IGui {
 
 	private void setPage(int newPage) {
 		page = MathHelper.clamp(newPage, 0, totalPages - 1);
-		buttonPrevPage.visible = page > 0;
-		buttonNextPage.visible = page < totalPages - 1;
+		buttonPrevPage.visible = !chromeHidden && page > 0;
+		buttonNextPage.visible = !chromeHidden && page < totalPages - 1;
+	}
+
+	private void hideRowButtons() {
+		buttonFind.visible = false;
+		buttonDrawArea.visible = false;
+		buttonEdit.visible = false;
+		buttonUp.visible = false;
+		buttonDown.visible = false;
+		buttonAdd.visible = false;
+		buttonDelete.visible = false;
 	}
 
 	private void onClick(@Nullable Callback onClick) {

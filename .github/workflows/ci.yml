@@ -99,7 +99,10 @@ jobs:
       - name: Compile and unit tests
         if: github.event_name != 'push'
         run: ./gradlew setupFiles :fabric:test -x runGameTest
-      # master: the full jar build
+      # master: the full jar build. Pillow, fonttools, ffmpeg and oggenc shrink the packed assets.
+      - name: Tools that shrink the jar
+        if: github.event_name == 'push'
+        run: sudo apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y ffmpeg vorbis-tools python3-pil python3-fonttools
       - name: Build the jar
         if: github.event_name == 'push'
         run: ./gradlew setupFiles build -x runGameTest -x ataTest

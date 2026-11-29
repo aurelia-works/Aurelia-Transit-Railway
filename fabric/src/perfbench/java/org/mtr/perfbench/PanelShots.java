@@ -75,6 +75,11 @@ public final class PanelShots implements ClientModInitializer {
 			return;
 		}
 		shots.add(new Shot("00-dashboard", parent -> new DashboardScreen(TransportMode.TRAIN)));
+		shots.add(new Shot("00b-dashboard-landmarks", parent -> {
+			final DashboardScreen screen = new DashboardScreen(TransportMode.TRAIN);
+			((org.mtr.aurelia.dashboard.Dashboard41Access) (Object) screen).atr$setPinTab(org.mtr.aurelia.dashboard.Dashboard41.PINS_LANDMARKS);
+			return screen;
+		}));
 		shots.add(new Shot("01-mtr-options", parent -> new ConfigScreen(null)));
 		shots.add(new Shot("02-panel-rendering", parent -> new AureliaPanelScreen(null, AureliaPanelScreen.Tab.RENDERING)));
 		shots.add(new Shot("03-panel-sound", parent -> new AureliaPanelScreen(null, AureliaPanelScreen.Tab.SOUND)));
