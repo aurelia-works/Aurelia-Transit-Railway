@@ -66,6 +66,7 @@
 - The smallest GUI scale shows the hub's layout between the strip's arrows (#192).
 - The two clashes that crashed MTR Rail Works 0.2.3 and MAGIC 1.5.1 at launch are fixed. Neither has been launched with the fix yet (#206).
 - Taxiway curve lines draw as one joined line instead of a chain of squares (#208).
+- At each runway end the taxiway's paving curves with its bend, and the link's edge sweeps round into the runway's shoulder, instead of square corners. No taxiway line runs onto the grass any more.
 - Station Studio's Build it builds the station the page shows, not an older pending plan, and the airport page leaves the wrench on its airport page (#209).
 - The dashboard's Resource Pack Creator opens a working creator again: it was an empty page in every ATR jar (#184).
 
