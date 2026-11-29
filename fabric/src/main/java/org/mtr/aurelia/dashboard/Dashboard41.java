@@ -46,6 +46,13 @@ public final class Dashboard41 {
 	private static final String PANEL_BUTTON_KEY = "gui.aurelia.dashboard_button";
 	private static final String ARCHITECTURE_BUTTON_KEY = "gui.aurelia.panel.tab.architecture";
 
+	/** Last bottom-bar placement. The next frame skips font measurement when these still match. */
+	private static Screen placedScreen;
+	private static int placedLimit = Integer.MIN_VALUE;
+	private static int placedHeight = Integer.MIN_VALUE;
+	private static int placedButtons = Integer.MIN_VALUE;
+	private static String placedLanguage = "";
+
 	private Dashboard41() {
 	}
 
@@ -90,9 +97,15 @@ public final class Dashboard41 {
 
 	/** The mode tabs, then the panel and architecture icons, from the left of the bottom bar up to MTR's buttons. */
 	private static void placeBottomLeft(Screen screen, int limit) {
+		final List<ClickableWidget> buttons = Screens.getButtons(screen);
+		final String language = MinecraftClient.getInstance().getLanguageManager().getLanguage();
+		if (screen == placedScreen && limit == placedLimit && screen.height == placedHeight
+				&& buttons.size() == placedButtons && language != null && language.equals(placedLanguage)) {
+			return;
+		}
 		final List<ClickableWidget> modes = new ArrayList<>();
 		final List<ClickableWidget> icons = new ArrayList<>();
-		for (final ClickableWidget widget : Screens.getButtons(screen)) {
+		for (final ClickableWidget widget : buttons) {
 			if (widget instanceof UnifiedDashboardClient.ModeTabButton) {
 				modes.add(widget);
 			} else if (hasKey(widget, PANEL_BUTTON_KEY) || hasKey(widget, ARCHITECTURE_BUTTON_KEY)) {
@@ -114,6 +127,11 @@ public final class Dashboard41 {
 			place(icon, x, y, BAR);
 			x += BAR;
 		}
+		placedScreen = screen;
+		placedLimit = limit;
+		placedHeight = screen.height;
+		placedButtons = buttons.size();
+		placedLanguage = language == null ? "" : language;
 	}
 
 	private static void place(ClickableWidget widget, int x, int y, int width) {
@@ -126,19 +144,92 @@ public final class Dashboard41 {
 		return widget.getMessage().getContent() instanceof TranslatableTextContent content && key.equals(content.getKey());
 	}
 
-	/** {@code ideal} as it is when it fits in {@code budget}, otherwise shrunk in proportion (never under 20 each). */
+	/**
+	 * Widths that fit in {@code budget}. Unchanged when the ideals already fit. Otherwise shrunk in proportion.
+	 * Each width stays at least {@code floor} when that many floors still fit in the budget. The result never sums
+	 * to more than the budget, so a floor cannot push a later button into its neighbour.
+	 */
 	public static int[] fit(int budget, int... ideal) {
-		int sum = 0;
-		for (final int width : ideal) {
-			sum += width;
+		return fit(budget, BAR, ideal);
+	}
+
+	static int[] fit(int budget, int floor, int[] ideal) {
+		final int n = ideal.length;
+		final int[] widths = new int[n];
+		if (n == 0) {
+			return widths;
 		}
-		final int[] widths = ideal.clone();
-		if (sum > budget && sum > 0) {
-			for (int i = 0; i < widths.length; i++) {
-				widths[i] = Math.max(BAR, ideal[i] * budget / sum);
+		final int[] weights = new int[n];
+		long sum = 0;
+		for (int i = 0; i < n; i++) {
+			weights[i] = Math.max(0, ideal[i]);
+			sum += weights[i];
+		}
+		if (budget < 0) {
+			budget = 0;
+		}
+		if (sum <= budget) {
+			return weights;
+		}
+		final int usedFloor = (long) n * Math.max(0, floor) <= budget ? Math.max(0, floor) : 0;
+		if (usedFloor > 0) {
+			final int[] extra = new int[n];
+			long extraSum = 0;
+			for (int i = 0; i < n; i++) {
+				extra[i] = Math.max(0, weights[i] - usedFloor);
+				extraSum += extra[i];
+				widths[i] = usedFloor;
 			}
+			final int extraBudget = budget - n * usedFloor;
+			if (extraBudget > 0 && extraSum > 0) {
+				apportion(widths, extra, extraBudget, extraSum);
+			}
+			return widths;
 		}
+		apportion(widths, weights, budget, sum);
 		return widths;
+	}
+
+	/** Adds an exact split of {@code budget} onto {@code dest}, weighted by {@code weights}. */
+	private static void apportion(int[] dest, int[] weights, int budget, long weightSum) {
+		final long[] remainder = new long[weights.length];
+		final boolean[] given = new boolean[weights.length];
+		int used = 0;
+		for (int i = 0; i < weights.length; i++) {
+			final long product = (long) weights[i] * budget;
+			final int share = (int) (product / weightSum);
+			dest[i] += share;
+			used += share;
+			remainder[i] = product % weightSum;
+		}
+		int left = budget - used;
+		while (left > 0) {
+			int best = -1;
+			for (int i = 0; i < weights.length; i++) {
+				if (weights[i] == 0 || given[i]) {
+					continue;
+				}
+				if (best < 0 || remainder[i] > remainder[best]) {
+					best = i;
+				}
+			}
+			if (best < 0) {
+				boolean any = false;
+				for (int i = 0; i < weights.length; i++) {
+					if (weights[i] != 0) {
+						any = true;
+						given[i] = false;
+					}
+				}
+				if (!any) {
+					break;
+				}
+				continue;
+			}
+			dest[best]++;
+			given[best] = true;
+			left--;
+		}
 	}
 
 	public static int labelWidth(ClickableWidget widget) {
@@ -189,8 +280,7 @@ public final class Dashboard41 {
 			context.drawTextWrapped(font, hint, PAD, top + PAD, PANEL - PAD * 2, TEXT_DIM);
 			return;
 		}
-		final int rows = rowsThatFit(screenHeight);
-		final int shown = pins.size() > rows ? Math.max(0, rows - 1) : pins.size();
+		final int shown = shownPins(pins.size(), screenHeight);
 		final MapPins.Pin hovered = pinAt(tab, mouseX, mouseY, screenHeight);
 		for (int i = 0; i < shown; i++) {
 			final MapPins.Pin pin = pins.get(i);
@@ -216,8 +306,30 @@ public final class Dashboard41 {
 	}
 
 	/** Rows between the title and the panel's bottom button. */
-	private static int rowsThatFit(int screenHeight) {
+	static int rowsThatFit(int screenHeight) {
 		return Math.max(0, (screenHeight - BAR * 2 - rowsTop()) / ROW);
+	}
+
+	/** Pins drawn as rows. The last row is the "+ more" line when the list is longer than the panel. */
+	static int shownPins(int pinCount, int screenHeight) {
+		if (pinCount <= 0) {
+			return 0;
+		}
+		final int rows = rowsThatFit(screenHeight);
+		return pinCount > rows ? Math.max(0, rows - 1) : pinCount;
+	}
+
+	/** Index of the pin under the cursor, or -1 when the cursor is not on a pin row. */
+	static int pinIndex(int pinCount, double mouseX, double mouseY, int screenHeight) {
+		if (pinCount <= 0 || !Double.isFinite(mouseX) || !Double.isFinite(mouseY)) {
+			return -1;
+		}
+		if (mouseX < 0 || mouseX >= PANEL - 1 || mouseY < rowsTop()) {
+			return -1;
+		}
+		final int shown = shownPins(pinCount, screenHeight);
+		final int index = (int) ((mouseY - rowsTop()) / ROW);
+		return index >= 0 && index < shown ? index : -1;
 	}
 
 	private static List<MapPins.Pin> pins(int tab) {
@@ -229,13 +341,11 @@ public final class Dashboard41 {
 	}
 
 	private static MapPins.Pin pinAt(int tab, double mouseX, double mouseY, int screenHeight) {
-		if (tab == PINS_NONE || mouseX < 0 || mouseX >= PANEL - 1 || mouseY < rowsTop()) {
+		if (tab == PINS_NONE) {
 			return null;
 		}
 		final List<MapPins.Pin> pins = pins(tab);
-		final int rows = rowsThatFit(screenHeight);
-		final int shown = pins.size() > rows ? Math.max(0, rows - 1) : pins.size();
-		final int index = (int) ((mouseY - rowsTop()) / ROW);
-		return index < shown ? pins.get(index) : null;
+		final int index = pinIndex(pins.size(), mouseX, mouseY, screenHeight);
+		return index < 0 ? null : pins.get(index);
 	}
 }

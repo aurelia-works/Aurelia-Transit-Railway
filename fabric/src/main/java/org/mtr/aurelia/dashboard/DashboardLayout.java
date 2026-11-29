@@ -104,8 +104,8 @@ public final class DashboardLayout {
 		final DashboardMode[] modes = DashboardMode.values();
 		final int totalGaps = (modes.length - 1) * MODE_BUTTON_GAP;
 		final int rawAvailable = screenWidth - RIGHT_MARGIN - MODE_BAR_LEFT;
-		final int available = Math.max(modes.length * 10 + totalGaps, rawAvailable);
-		final int buttonBudget = available - totalGaps;
+		final int available = Math.max(0, rawAvailable);
+		final int buttonBudget = Math.max(0, available - totalGaps);
 
 		int baseSum = 0;
 		int idealSum = 0;
@@ -127,22 +127,24 @@ public final class DashboardLayout {
 				widths[i] = modes[i].baseTextWidth + perButton + (i < remainder ? 1 : 0);
 			}
 		} else {
-			int assigned = 0;
+			final int[] bases = new int[modes.length];
 			for (int i = 0; i < modes.length; i++) {
-				if (i == modes.length - 1) {
-					widths[i] = Math.max(10, buttonBudget - assigned);
-				} else {
-					widths[i] = Math.max(10, buttonBudget * modes[i].baseTextWidth / baseSum);
-					assigned += widths[i];
-				}
+				bases[i] = modes[i].baseTextWidth;
 			}
+			final int[] fitted = Dashboard41.fit(buttonBudget, 10, bases);
+			System.arraycopy(fitted, 0, widths, 0, widths.length);
 		}
 
 		final List<ModeSlot> slots = new ArrayList<>(modes.length);
 		int x = MODE_BAR_LEFT;
+		boolean placedOne = false;
 		for (int i = 0; i < modes.length; i++) {
+			if (widths[i] > 0 && placedOne) {
+				x += MODE_BUTTON_GAP;
+			}
 			slots.add(new ModeSlot(modes[i], new Rect(x, MODE_BAR_Y, widths[i], MODE_BAR_HEIGHT)));
-			x += widths[i] + (i < modes.length - 1 ? MODE_BUTTON_GAP : 0);
+			x += widths[i];
+			placedOne |= widths[i] > 0;
 		}
 		final Rect barBounds = new Rect(MODE_BAR_LEFT, MODE_BAR_Y, x - MODE_BAR_LEFT, MODE_BAR_HEIGHT);
 		final int bottomH = Math.min(BOTTOM_CONTROLS_HEIGHT, Math.max(0, screenHeight));
