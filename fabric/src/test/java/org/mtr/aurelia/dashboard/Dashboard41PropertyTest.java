@@ -1,6 +1,7 @@
 package org.mtr.aurelia.dashboard;
 
 import org.junit.jupiter.api.Test;
+import org.mtr.aurelia.client.map.PinMenu;
 import org.mtr.aurelia.dashboard.DashboardLayout.ModeSlot;
 import org.mtr.aurelia.dashboard.DashboardLayout.Rect;
 
@@ -17,6 +18,29 @@ public final class Dashboard41PropertyTest {
 
 	private static final int TRIALS = 20_000;
 	private static int sink;
+
+	@Test
+	public void topTabsStayLeftOfTheMapControls() {
+		final int[] ideal = {54, 48, 46, 52, 78};
+		for (int width = 0; width <= 900; width += 7) {
+			final int mapLeft = width - Dashboard41.BAR * 4;
+			final int[] got = Dashboard41.fit(Dashboard41.topBudget(width), ideal);
+			int right = DashboardLayout.PANEL_WIDTH;
+			for (final int tab : got) {
+				right += tab;
+			}
+			if (mapLeft >= DashboardLayout.PANEL_WIDTH) {
+				assertTrue(right <= mapLeft, "tabs reach " + right + " and map controls start at " + mapLeft);
+			}
+		}
+	}
+
+	@Test
+	public void pinMenuStaysAboveTheBottomBar() {
+		final int top = PinMenu.clampedTop(230, 3, 240, Dashboard41.BAR);
+		assertTrue(top + 3 * 12 + 2 <= 240 - Dashboard41.BAR);
+		assertEquals(10, PinMenu.clampedTop(10, 3, 240, Dashboard41.BAR));
+	}
 
 	@Test
 	public void fiveMinimumButtonsStayInsideABudgetThatCannotHoldThem() {

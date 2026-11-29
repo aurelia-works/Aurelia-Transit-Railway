@@ -6,7 +6,7 @@ Three cuts, each rejected when it would change what the game draws or plays past
 - The CJK font keeps every ideograph (station names) and drops Hangul, which this jar never ships a translation for.
   Minecraft's unifont provider still draws a missing glyph.
 - RGBA textures with a hard edge become 256-color PNGs when the file shrinks and the silhouette stays.
-- Vorbis files louder than 112 kbps are rewritten at 96 kbps mono. Quieter files are left alone.
+- Vorbis files louder than 112 kbps are rewritten at 96 kbps. Channel count stays as it was. Quieter files are left alone.
 """
 
 import io
@@ -34,7 +34,8 @@ OGG_BITRATE = 112.0
 WORKERS = 8
 
 
-def ogg_bitrate(data):
+def ogg_span(data):
+	"""Sample rate and the last granule, or None when the file is not a readable Vorbis stream."""
 	if len(data) < 64 or not data.startswith(b"OggS"):
 		return None
 	i = 0
@@ -57,6 +58,14 @@ def ogg_bitrate(data):
 		i = body + blen
 	if not rate or last <= 0:
 		return None
+	return rate, last
+
+
+def ogg_bitrate(data):
+	span = ogg_span(data)
+	if span is None:
+		return None
+	rate, last = span
 	return (len(data) * 8) / (last / rate) / 1000
 
 
@@ -184,10 +193,15 @@ def slim_ogg(path):
 		if decode is not None and decode.stdout is not None:
 			decode.stdout.close()
 			decode.wait()
-	if not tmp.exists():
+	if decode is None or decode.returncode != 0 or not tmp.exists():
+		tmp.unlink(missing_ok=True)
 		return 0
-	after = tmp.stat().st_size
-	if after >= len(data) * 0.9 or ogg_bitrate(tmp.read_bytes()) is None:
+	encoded = tmp.read_bytes()
+	after = len(encoded)
+	old = ogg_span(data)
+	new = ogg_span(encoded)
+	# A short decode still parses as Vorbis. Keep the original unless the new file is nearly as long.
+	if after >= len(data) * 0.9 or old is None or new is None or new[0] != old[0] or new[1] < old[1] * 0.9:
 		tmp.unlink(missing_ok=True)
 		return 0
 	tmp.replace(path)

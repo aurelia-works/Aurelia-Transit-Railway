@@ -138,7 +138,8 @@ public abstract class DashboardMapMixin extends ClickableWidgetExtension impleme
 		if (this.atr$pinMenu.isOpen()) {
 			final DrawContext context = ((GraphicsHolderDrawContext) (Object) graphicsHolder).atr$getDrawContext();
 			final MinecraftClient client = MinecraftClient.getInstance();
-			this.atr$pinMenu.render(context, mouseX, mouseY, client.getWindow().getScaledWidth(), client.getWindow().getScaledHeight());
+			final int inset = Dashboard41.active() ? Dashboard41.BAR : 0;
+			this.atr$pinMenu.render(context, mouseX, mouseY, client.getWindow().getScaledWidth(), client.getWindow().getScaledHeight(), inset);
 		}
 	}
 

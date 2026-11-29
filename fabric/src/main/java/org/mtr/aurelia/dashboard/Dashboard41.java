@@ -65,10 +65,11 @@ public final class Dashboard41 {
 			if (!(screen instanceof DashboardScreen) || !(screen instanceof Dashboard41Access access) || !active()) {
 				return;
 			}
-			final ButtonWidget homes = pinTab(access, PINS_HOMES, "gui.aurelia.dashboard41.homes", access.atr$tabsEnd());
-			final ButtonWidget landmarks = pinTab(access, PINS_LANDMARKS, "gui.aurelia.dashboard41.landmarks", homes.getX() + homes.getWidth());
+			final ButtonWidget homes = pinTab(access, PINS_HOMES, "gui.aurelia.dashboard41.homes", 0);
+			final ButtonWidget landmarks = pinTab(access, PINS_LANDMARKS, "gui.aurelia.dashboard41.landmarks", 0);
 			Screens.getButtons(screen).add(homes);
 			Screens.getButtons(screen).add(landmarks);
+			access.atr$placeTopTabs(homes, landmarks);
 
 			ScreenEvents.beforeRender(screen).register((renderedScreen, context, mouseX, mouseY, delta) -> {
 				final boolean editing = renderedScreen instanceof DashboardCameraAccess camera && camera.atr$isEditing();
@@ -132,6 +133,26 @@ public final class Dashboard41 {
 		placedHeight = screen.height;
 		placedButtons = buttons.size();
 		placedLanguage = language == null ? "" : language;
+	}
+
+	/** Width left for the top tabs once the panel and the four map controls have taken their columns. */
+	static int topBudget(int screenWidth) {
+		return Math.max(0, screenWidth - BAR * 4 - DashboardLayout.PANEL_WIDTH);
+	}
+
+	/** Places {@code tabs} from the panel edge and returns the right edge. Widths shrink to {@link #topBudget}. */
+	public static int placeTop(int screenWidth, ClickableWidget... tabs) {
+		final int[] ideal = new int[tabs.length];
+		for (int i = 0; i < tabs.length; i++) {
+			ideal[i] = labelWidth(tabs[i]);
+		}
+		final int[] widths = fit(topBudget(screenWidth), ideal);
+		int x = DashboardLayout.PANEL_WIDTH;
+		for (int i = 0; i < tabs.length; i++) {
+			place(tabs[i], x, 0, widths[i]);
+			x += widths[i];
+		}
+		return x;
 	}
 
 	private static void place(ClickableWidget widget, int x, int y, int width) {
@@ -254,10 +275,9 @@ public final class Dashboard41 {
 		final Text mode = Text.translatable(UnifiedDashboardClient.modeOfDashboardScreen(screen).labelKey());
 		context.drawTextWithShadow(font, font.trimToWidth(mode, PANEL - PAD * 2).getString(), PAD, (BAR - 8) / 2, TEXT);
 
-		final int pinTabsEnd = tabsEnd + textWidth(Text.translatable("gui.aurelia.dashboard41.homes")) + textWidth(Text.translatable("gui.aurelia.dashboard41.landmarks")) + PAD * 4;
 		final Text version = Text.translatable("gui.aurelia.dashboard41.version", version());
 		final int versionX = width - BAR * 4 - PAD - textWidth(version);
-		if (versionX > pinTabsEnd + PAD) {
+		if (versionX > tabsEnd + PAD) {
 			context.drawTextWithShadow(font, version, versionX, (BAR - 8) / 2, TEXT_DIM);
 		}
 	}

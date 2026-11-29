@@ -2,6 +2,7 @@ package org.mtr.atr.mixin;
 
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.widget.ClickableWidget;
 import org.mtr.aurelia.dashboard.Dashboard41;
 import org.mtr.aurelia.dashboard.Dashboard41Access;
 import org.mtr.aurelia.dashboard.WidgetMapCameraAccess;
@@ -116,6 +117,7 @@ public abstract class Dashboard41Mixin implements Dashboard41Access {
 	private void atr$layout41(CallbackInfo ci) {
 		if (!Dashboard41.active()) {
 			atr$pinTab = Dashboard41.PINS_NONE;
+			dashboardList.setChromeHidden(false);
 			return;
 		}
 		final MinecraftClient client = MinecraftClient.getInstance();
@@ -212,6 +214,7 @@ public abstract class Dashboard41Mixin implements Dashboard41Access {
 	@Inject(method = "onSelectTab", at = @At("HEAD"))
 	private void atr$closePins(CallbackInfo ci) {
 		atr$pinTab = Dashboard41.PINS_NONE;
+		dashboardList.setChromeHidden(false);
 	}
 
 	@Override
@@ -222,6 +225,7 @@ public abstract class Dashboard41Mixin implements Dashboard41Access {
 	@Override
 	public void atr$setPinTab(int pinTab) {
 		atr$pinTab = pinTab;
+		dashboardList.setChromeHidden(pinTab != Dashboard41.PINS_NONE);
 		if (pinTab != Dashboard41.PINS_NONE) {
 			// none of MTR's tabs is the open one now
 			buttonTabStations.active = true;
@@ -234,6 +238,12 @@ public abstract class Dashboard41Mixin implements Dashboard41Access {
 	@Override
 	public int atr$tabsEnd() {
 		return atr$tabsEnd;
+	}
+
+	@Override
+	public void atr$placeTopTabs(ClickableWidget homes, ClickableWidget landmarks) {
+		final int width = MinecraftClient.getInstance().getWindow().getScaledWidth();
+		atr$tabsEnd = Dashboard41.placeTop(width, buttonTabStations, buttonTabRoutes, buttonTabDepots, homes, landmarks);
 	}
 
 	@Override
