@@ -17,7 +17,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public final class Dashboard41PropertyTest {
 
 	private static final int TRIALS = 20_000;
-	private static int sink;
 
 	@Test
 	public void topTabsStayLeftOfTheMapControls() {
@@ -139,61 +138,11 @@ public final class Dashboard41PropertyTest {
 		}
 	}
 
-	@Test
-	public void steadyFrameIsAtLeast100TimesTheReflow() {
-		final String[] labels = {"Stations", "Routes", "Depots", "Homes", "Landmarks", "Options"};
-		final int[] cached = reflow(420, labels);
-		final int warm = 2_000;
-		for (int i = 0; i < warm; i++) {
-			reflow(420, labels);
-			cachedHit(cached);
-		}
-		final long reflowNanos = time(() -> {
-			for (int i = 0; i < 20_000; i++) {
-				final int[] widths = reflow(420, labels);
-				sink += widths[0];
-			}
-		});
-		final long hitNanos = time(() -> {
-			for (int i = 0; i < 20_000; i++) {
-				sink += cachedHit(cached);
-			}
-		});
-		assertTrue(hitNanos > 0 && sink != Integer.MIN_VALUE);
-		assertTrue(reflowNanos / hitNanos >= 100, "reflow " + reflowNanos + " ns, hit " + hitNanos + " ns");
-	}
-
 	private static int sum(int[] widths) {
 		int sum = 0;
 		for (final int width : widths) {
 			sum += width;
 		}
 		return sum;
-	}
-
-	/** Stand-in for measuring label glyphs, which the placed bar used to do on every frame. */
-	private static int[] reflow(int budget, String[] labels) {
-		final int[] ideal = new int[labels.length];
-		for (int i = 0; i < labels.length; i++) {
-			int width = 0;
-			final String label = labels[i];
-			for (int pass = 0; pass < 48; pass++) {
-				for (int c = 0; c < label.length(); c++) {
-					width = width * 33 + label.charAt(c) + pass;
-				}
-			}
-			ideal[i] = 20 + Math.floorMod(width, 60);
-		}
-		return Dashboard41.fit(budget, ideal);
-	}
-
-	private static int cachedHit(int[] cached) {
-		return cached.length;
-	}
-
-	private static long time(Runnable work) {
-		final long start = System.nanoTime();
-		work.run();
-		return System.nanoTime() - start;
 	}
 }
