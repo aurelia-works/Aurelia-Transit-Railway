@@ -19,6 +19,8 @@ public final class WrenchSettings {
 	private static boolean actionBar = true;
 	private static boolean menuLook = true;
 	private static boolean curvePaint = true;
+	/** The flat pavement that rounds off the block staircase outside a taxiway curve. */
+	private static boolean curveFill = true;
 	/** The curved taxiway lines' width, in percent of a painted cell. */
 	private static int paintWidth = 100;
 	private static final int[] PAINT_WIDTHS = {50, 75, 100, 125};
@@ -67,6 +69,10 @@ public final class WrenchSettings {
 		if (curve != null && curve.isJsonPrimitive() && curve.getAsJsonPrimitive().isBoolean()) {
 			curvePaint = curve.getAsBoolean();
 		}
+		final JsonElement fill = json.get("curveFill");
+		if (fill != null && fill.isJsonPrimitive() && fill.getAsJsonPrimitive().isBoolean()) {
+			curveFill = fill.getAsBoolean();
+		}
 		final JsonElement lights = json.get("towerLights");
 		if (lights != null && lights.isJsonPrimitive() && lights.getAsJsonPrimitive().isNumber()) {
 			towerLights = Math.max(0, Math.min(2, lights.getAsInt()));
@@ -81,6 +87,7 @@ public final class WrenchSettings {
 		actionBar = true;
 		menuLook = true;
 		curvePaint = true;
+		curveFill = true;
 		paintWidth = 100;
 		towerLights = 2;
 	}
@@ -90,6 +97,7 @@ public final class WrenchSettings {
 		json.addProperty("actionBar", actionBar);
 		json.addProperty("menuLook", menuLook);
 		json.addProperty("curvePaint", curvePaint);
+		json.addProperty("curveFill", curveFill);
 		json.addProperty("paintWidth", paintWidth);
 		json.addProperty("towerLights", towerLights);
 		return json;
@@ -106,6 +114,16 @@ public final class WrenchSettings {
 
 	public static void toggleCurvePaint() {
 		curvePaint = !curvePaint;
+		save();
+	}
+
+	/** Whether the smooth pavement edge outside a taxiway curve is drawn over the blocks' staircase. */
+	public static boolean curveFill() {
+		return curveFill;
+	}
+
+	public static void toggleCurveFill() {
+		curveFill = !curveFill;
 		save();
 	}
 

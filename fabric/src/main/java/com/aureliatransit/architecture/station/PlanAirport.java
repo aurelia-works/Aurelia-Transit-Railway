@@ -564,7 +564,6 @@ abstract class PlanAirport extends PlanFitOut {
 	void taxiMarks() {
 		final int centre = air.taxiCentre();
 		final int greenEvery = Math.max(1, air.dims().taxiLightEvery() / 2);
-		final Set<Long> cut = TaxiwayCurve.cutCells(air);
 		for (int v = air.taxiV0(); v <= air.taxiV1(); v++) {
 			// past an end link's curve the centreline has turned into the link; the curve itself is drawn as strips
 			final boolean straight = !TaxiwayCurve.pastEndTurn(air, v);
@@ -576,7 +575,8 @@ abstract class PlanAirport extends PlanFitOut {
 				paint(centre, v, PAINT_YELLOW);
 			}
 			if (spec.airport().taxiwayLights() && v % air.dims().taxiLightEvery() == 0) {
-				if (!cut.contains(TaxiwayCurve.key(air.taxiU0(), v))) {
+				// past the turn the outer edge is the curve's, drawn smooth over the cells there (PaveFill)
+				if (straight) {
 					light(air.taxiU0(), v, TAXI_LIGHT);
 				}
 				// the fillet's new edge carries the line; a light here would sit in the middle of that pavement
@@ -721,6 +721,7 @@ abstract class PlanAirport extends PlanFitOut {
 		final List<TaxiwayPaint.Strip> strips = new ArrayList<>(TaxiwayPaint.centreline(air, link));
 		strips.addAll(TaxiwayPaint.edges(air, link));
 		strips.addAll(TaxiwayPaint.outerEdge(air, link));
+		final List<PaveFill.Band> pave = List.of(new PaveFill.Band(false, PaveFill.endTurn(air, link)));
 		final int m = (link[0] + link[1]) / 2;
 		final int av = m + Math.max(1, (link[1] - m) / 2);
 		int au = Integer.MIN_VALUE;
@@ -736,16 +737,29 @@ abstract class PlanAirport extends PlanFitOut {
 		if (au == Integer.MIN_VALUE) {
 			return;
 		}
-		drawStrips(strips, au, av);
+		drawStrips(strips, pave, au, av);
 	}
 
-	/** Strips drawn flat on the pavement by one bridge member block at (au, av), which must be a free pavement cell. */
-	private void drawStrips(List<TaxiwayPaint.Strip> strips, int au, int av) {
-		if (strips.isEmpty()) {
+	/**
+	 * Strips drawn flat on the pavement by one bridge member block at (au, av), which must be a free pavement cell, and under them a
+	 * band of pavement ({@link PaveFill}) that rounds off the blocks' staircase.
+	 */
+	private void drawStrips(List<TaxiwayPaint.Strip> strips, List<PaveFill.Band> bands, int au, int av) {
+		if (strips.isEmpty() && bands.stream().allMatch(band -> band.rungs().isEmpty())) {
 			return;
 		}
 		final float y = 1 + PAINT_LIFT;
 		final List<BridgeMember> members = new ArrayList<>();
+		// under the paint, so the line stays on top where they overlap
+		final float bandY = 1 + PAINT_LIFT / 2;
+		for (final PaveFill.Band band : bands) {
+			final BridgeMember.Material material = band.grass() ? BridgeMember.Material.TURF : BridgeMember.Material.PAVE;
+			for (int i = 0; i < band.rungs().size() && members.size() < BridgeMember.MAX_PACKED; i++) {
+				final PaveFill.Rung rung = band.rungs().get(i);
+				members.add(new BridgeMember(material, (float) (rung.u0() - au), bandY, (float) (rung.v0() - av),
+						(float) (rung.u1() - au), bandY, (float) (rung.v1() - av), i == 0 ? 1 : 0));
+			}
+		}
 		for (final TaxiwayPaint.Strip strip : strips) {
 			if (overLight(strip) || members.size() >= BridgeMember.MAX_PACKED) {
 				continue;
@@ -841,7 +855,8 @@ abstract class PlanAirport extends PlanFitOut {
 			final List<TaxiwayPaint.Strip> fillet = TurnPad.filletLine(air, high);
 			final int[] at = fillet.isEmpty() ? null : freePadCell(pad, high);
 			if (at != null) {
-				drawStrips(fillet, at[0], at[1]);
+				drawStrips(fillet, List.of(new PaveFill.Band(true, PaveFill.turnPad(air, high)), new PaveFill.Band(true, PaveFill.turnPadEnd(air, high))),
+						at[0], at[1]);
 			}
 		}
 	}

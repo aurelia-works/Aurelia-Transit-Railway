@@ -496,7 +496,7 @@ public class StationWrenchScreen extends CompatScreen {
 	// ---- airport page ----------------------------------------------------------------------------------------------
 
 	private int airportHeight() {
-		return 12 + (more ? 46 + ROW : 0) + 30 + ROW + ROW + 26;
+		return 12 + (more ? 46 + 2 * ROW : 0) + 30 + ROW + ROW + 26;
 	}
 
 	private void initAirport() {
@@ -524,6 +524,13 @@ public class StationWrenchScreen extends CompatScreen {
 						clearAndInit();
 					}).dimensions(left + half + 4, y, half, 20)
 					.tooltip(Tooltip.of(Text.translatable("screen.aurelia_transit_architecture.airport_wrench.paint_width.tip"))).build());
+			y += ROW;
+			addDrawableChild(ButtonWidget.builder(Text.translatable("screen.aurelia_transit_architecture.airport_wrench.curve_fill."
+							+ (WrenchSettings.curveFill() ? "on" : "off")), b -> {
+						WrenchSettings.toggleCurveFill();
+						clearAndInit();
+					}).dimensions(left, y, half, 20)
+					.tooltip(Tooltip.of(Text.translatable("screen.aurelia_transit_architecture.airport_wrench.curve_fill.tip"))).build());
 			y += ROW;
 		}
 		final TextFieldWidget field = new TextFieldWidget(textRenderer, left, y, column, 18,

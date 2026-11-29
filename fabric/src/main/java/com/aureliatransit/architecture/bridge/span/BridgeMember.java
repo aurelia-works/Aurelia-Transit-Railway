@@ -23,7 +23,14 @@ public record BridgeMember(Material material, float x0, float y0, float z0, floa
 		LIGHT,
 		STONE,
 		/** Yellow ground paint: a flat strip lying on the block below, {@code thickness} wide. */
-		PAINT
+		PAINT,
+		/**
+		 * Pavement drawn flat over the ground, in the pavement's own texture: each member is a rung from one edge of a band to the
+		 * other, and the band fills between consecutive rungs. A {@code thickness} over half starts a new band.
+		 */
+		PAVE,
+		/** As {@link #PAVE}, in the grass's own texture and colour: grass drawn back over paved blocks that stick out into it. */
+		TURF
 	}
 
 	/** Most members a planned block's text may carry; the block entity keeps at most 1024. */
@@ -174,6 +181,31 @@ public record BridgeMember(Material material, float x0, float y0, float z0, floa
 		out[at + 1] = ez + naz * h;
 		out[at + 2] = ex - nax * h;
 		out[at + 3] = ez - naz * h;
+	}
+
+	/**
+	 * The ground corners of each piece of a {@link Material#PAVE} or {@link Material#TURF} band: the quad between two consecutive rungs of one band, as x
+	 * and z in the order rung start, rung end, next rung end, next rung start.
+	 *
+	 * @return eight values per quad
+	 */
+	public static float[] paveCorners(List<BridgeMember> rungs) {
+		final List<Float> out = new ArrayList<>();
+		for (int i = 1; i < rungs.size(); i++) {
+			final BridgeMember a = rungs.get(i - 1);
+			final BridgeMember b = rungs.get(i);
+			if (b.thickness > 0.5f) {
+				continue;
+			}
+			for (final float value : new float[]{a.x0, a.z0, a.x1, a.z1, b.x1, b.z1, b.x0, b.z0}) {
+				out.add(value);
+			}
+		}
+		final float[] array = new float[out.size()];
+		for (int i = 0; i < array.length; i++) {
+			array[i] = out.get(i);
+		}
+		return array;
 	}
 
 	public double length() {
