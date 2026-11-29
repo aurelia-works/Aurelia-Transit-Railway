@@ -232,7 +232,10 @@ public final class TaxiwayCurve {
 		return false;
 	}
 
-	/** The parallel taxiway for {@link AirportGeometry#areas()}: its rectangle, less the corners {@link #cutCells} gives to grass. */
+	/**
+	 * The parallel taxiway for {@link AirportGeometry#areas()}: its rectangle, less the corners {@link #cutCells} gives to grass,
+	 * and those corners as grass.
+	 */
 	public static List<Area> taxiway(AirportGeometry g) {
 		final Set<Long> cut = cutCells(g);
 		final List<Area> out = new ArrayList<>();
@@ -251,6 +254,8 @@ public final class TaxiwayCurve {
 			if (first <= g.taxiU1()) {
 				out.add(strip(first, g.taxiU1(), v));
 			}
+			// the cut corner is planted, so the ground under the curve's smooth edge (PaveFill) is level grass, not a step down
+			out.add(new Area(AirportGeometry.Kind.GRASS, g.taxiU0(), first - 1, v, v, AirportGeometry.OPEN_CLEARANCE));
 			runFrom = v + 1;
 		}
 		if (runFrom <= g.taxiV1()) {
