@@ -30,6 +30,7 @@ bin/
 
 # fabric
 
+fabric/tools/.venv/
 run/
 generated/
 loot_tables/

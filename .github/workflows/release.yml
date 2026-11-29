@@ -18,6 +18,8 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
       - uses: ./.github/actions/creator-page
+      - name: Tools that shrink the jar
+        run: sudo apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y ffmpeg vorbis-tools python3-pil python3-fonttools
       - name: Build the jar
         run: ./gradlew setupFiles build -x runGameTest -x ataTest
       - name: Check the Resource Pack Creator page is in the jar
