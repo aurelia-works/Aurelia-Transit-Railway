@@ -110,6 +110,8 @@ public final class HubSettings {
         rows.add(new Choice("shaderFaces", Text.translatable("stratos.hub.settings.shader_faces"), shaderFacesTip(), drawn, drawnTips,
                 () -> StratosPreview.shaderFaces().ordinal(), chosen -> StratosPreview.setShaderFaces(ShaderFaces.values()[chosen])));
         rows.add(new Note("shaderFacesNote", Text.translatable("stratos.hub.settings.shader_faces_note")));
+        rows.add(new Toggle("rings", Text.translatable("stratos.hub.settings.rings"), Text.translatable("stratos.hub.settings.rings_tip"),
+                StratosPreview::rings, StratosPreview::setRings));
         List<Text> wear = new ArrayList<>();
         for (PreviewChoices.PaintWearLevel level : PreviewChoices.PaintWearLevel.values()) {
             wear.add(Text.translatable("stratos.hub.settings.paint_wear." + level.name().toLowerCase(Locale.ROOT)));

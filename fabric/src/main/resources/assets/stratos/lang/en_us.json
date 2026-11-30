@@ -77,6 +77,8 @@
   "stratos.hub.settings.paint_wear.none": "As painted",
   "stratos.hub.settings.paint_wear.light": "Light",
   "stratos.hub.settings.paint_wear.worn": "Worn",
+  "stratos.hub.settings.rings": "Tightest turn",
+  "stratos.hub.settings.rings_tip": "While you draw a curve, rings on the ground show the tightest turn this road may take. Keep the road outside them. A ring turns red when the curve is too tight to build.",
   "stratos.hub.settings.faces.shown": "Shown",
   "stratos.hub.settings.faces.outlines_only": "Outlines only",
   "stratos.hub.settings.shader_faces": "Faces with a shader pack",

@@ -13,12 +13,13 @@ import java.util.Objects;
 
 /**
  * The preview's settings a player keeps across restarts (task UI-1c), from the hub's Settings: whether faces are shown or
- * only outlines, how faces are drawn with a shader pack, and how worn road paint is drawn. Kept in config/aurelia/roads/client.json beside the road choices,
+ * only outlines, how faces are drawn with a shader pack, whether the curve tool draws its tightest turn as a ring, and how
+ * worn road paint is drawn. Kept in config/aurelia/roads/client.json beside the road choices,
  * and read as leniently: anything missing, unknown or unreadable stands for the default.
  */
-public record PreviewChoices(boolean outlinesOnly, ShaderFaces shaderFaces, PaintWearLevel paintWear) {
+public record PreviewChoices(boolean outlinesOnly, ShaderFaces shaderFaces, boolean rings, PaintWearLevel paintWear) {
     /** Faces shown, drawn as Auto says: what a new player starts with. */
-    public static final PreviewChoices DEFAULT = new PreviewChoices(false, ShaderFaces.AUTO, PaintWearLevel.LIGHT);
+    public static final PreviewChoices DEFAULT = new PreviewChoices(false, ShaderFaces.AUTO, true, PaintWearLevel.LIGHT);
 
     /**
      * How the faces are drawn with a shader pack (owner, 2026-10-15). Stratos draws them two ways, as the pack's basic
@@ -72,8 +73,19 @@ public record PreviewChoices(boolean outlinesOnly, ShaderFaces shaderFaces, Pain
     }
 
     /** Choices from before paint wear: lightly worn, the default. */
+    /** Choices from before the rings and paint wear: rings shown, lightly worn. */
     public PreviewChoices(boolean outlinesOnly, ShaderFaces shaderFaces) {
-        this(outlinesOnly, shaderFaces, PaintWearLevel.LIGHT);
+        this(outlinesOnly, shaderFaces, true, PaintWearLevel.LIGHT);
+    }
+
+    /** Choices from before paint wear: lightly worn. */
+    public PreviewChoices(boolean outlinesOnly, ShaderFaces shaderFaces, boolean rings) {
+        this(outlinesOnly, shaderFaces, rings, PaintWearLevel.LIGHT);
+    }
+
+    /** Choices from before the rings: they are shown. */
+    public PreviewChoices(boolean outlinesOnly, ShaderFaces shaderFaces, PaintWearLevel paintWear) {
+        this(outlinesOnly, shaderFaces, true, paintWear);
     }
 
     public PreviewChoices {
@@ -82,11 +94,11 @@ public record PreviewChoices(boolean outlinesOnly, ShaderFaces shaderFaces, Pain
     }
 
     public PreviewChoices withOutlinesOnly(boolean outlinesOnly) {
-        return new PreviewChoices(outlinesOnly, this.shaderFaces, this.paintWear);
+        return new PreviewChoices(outlinesOnly, this.shaderFaces, this.rings, this.paintWear);
     }
 
     public PreviewChoices withShaderFaces(ShaderFaces shaderFaces) {
-        return new PreviewChoices(this.outlinesOnly, shaderFaces, this.paintWear);
+        return new PreviewChoices(this.outlinesOnly, shaderFaces, this.rings, this.paintWear);
     }
 
 
@@ -94,6 +106,9 @@ public record PreviewChoices(boolean outlinesOnly, ShaderFaces shaderFaces, Pain
     public void writeTo(JsonObject object) {
         object.addProperty("faces", this.outlinesOnly ? "outlines_only" : "shown");
         object.addProperty("shaderFaces", this.shaderFaces.name().toLowerCase(Locale.ROOT));
+        if (!this.rings) { // written only when hidden, so the file with the rings shown is as it was before them
+            object.addProperty("rings", "hidden");
+        }
         if (this.paintWear != DEFAULT.paintWear) { // written only when changed, so a file at the default is as it was before
             object.addProperty("paintWear", this.paintWear.name().toLowerCase(Locale.ROOT));
         }
@@ -130,7 +145,7 @@ public record PreviewChoices(boolean outlinesOnly, ShaderFaces shaderFaces, Pain
                 }
             }
         }
-        return new PreviewChoices("outlines_only".equals(faces), drawn, worn);
+        return new PreviewChoices("outlines_only".equals(faces), drawn, !"hidden".equals(string(object, "rings")), worn);
     }
 
     private static String string(JsonObject object, String name) {
