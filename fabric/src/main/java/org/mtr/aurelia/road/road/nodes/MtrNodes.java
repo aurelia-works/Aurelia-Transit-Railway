@@ -50,6 +50,18 @@ public final class MtrNodes {
                 + ",is_11_25=false,is_connected=" + connected + ",waterlogged=false]";
     }
 
+    /**
+     * Whether {@code a} and {@code b} are the same node but for {@code is_connected}: MTR sets that when a player runs a rail
+     * from the node and clears it when the last rail goes, so a road's node with it changed is still the road's node.
+     */
+    public static boolean sameNode(String a, String b) {
+        return isNode(a) && isNode(b) && withoutConnected(a).equals(withoutConnected(b));
+    }
+
+    private static String withoutConnected(String state) {
+        return state.replace("is_connected=true", "is_connected=false");
+    }
+
     /** Whether {@code state} is an MTR node, whatever its properties. */
     public static boolean isNode(String state) {
         return state.equals(BLOCK) || state.startsWith(BLOCK + "[");
