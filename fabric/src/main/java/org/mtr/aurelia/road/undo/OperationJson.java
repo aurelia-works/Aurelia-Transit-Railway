@@ -102,6 +102,9 @@ public final class OperationJson {
                 e.addProperty("speedFromB", rail.speedFromB());
                 e.addProperty("shape", rail.shape().name());
                 e.addProperty("radius", rail.radius());
+                if (rail.use() != SideEffect.TrackRail.Use.LANE) { // left out for a lane's rail, so operations from before read the same
+                    e.addProperty("use", rail.use().name());
+                }
             } else {
                 throw new IllegalArgumentException("No JSON form for " + effect);
             }
@@ -174,9 +177,10 @@ public final class OperationJson {
             int speedFromB = effect.integer("speedFromB");
             SideEffect.TrackRail.Shape shape = effect.constant("shape", SideEffect.TrackRail.Shape.class);
             double radius = effect.number("radius");
+            SideEffect.TrackRail.Use use = effect.has("use") ? effect.constant("use", SideEffect.TrackRail.Use.class) : SideEffect.TrackRail.Use.LANE;
             effect.done();
             try {
-                effects.add(new SideEffect.TrackRail(a[0], a[1], a[2], aFacing, b[0], b[1], b[2], bFacing, speedFromA, speedFromB, shape, radius));
+                effects.add(new SideEffect.TrackRail(a[0], a[1], a[2], aFacing, b[0], b[1], b[2], bFacing, speedFromA, speedFromB, shape, radius, use));
             } catch (IllegalArgumentException ex) {
                 throw new JsonFormatException(where + " isn't a rail: " + ex.getMessage());
             }

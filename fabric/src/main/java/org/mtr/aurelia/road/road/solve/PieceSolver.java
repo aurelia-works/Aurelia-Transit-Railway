@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.OptionalInt;
 import org.mtr.aurelia.road.geom.BlockStep;
 import org.mtr.aurelia.road.geom.Frame;
 import org.mtr.aurelia.road.geom.Heading;
@@ -64,6 +65,8 @@ public final class PieceSolver {
     public static final String REVERSE_HEADING = "REVERSE_HEADING";
     /** One lane has no rail although the centre line does; args {@code n} (1 is the leftmost lane). */
     public static final String LANE_SOLVE_FAILED = "LANE_SOLVE_FAILED";
+    /** A rail median's track (brief 4) has no rail, or MTR would join its nodes the other way round; args {@code n} (1 is the leftmost). */
+    public static final String TRACK_SOLVE_FAILED = "TRACK_SOLVE_FAILED";
     /** An S-bend turning more than 22.5°; args {@code phi} (degrees) and {@code minLength} (blocks). */
     public static final String S_CURVE_TOO_SHARP = "S_CURVE_TOO_SHARP";
     /** A lane's tightest arc is under the preset minimum; args {@code r}, {@code group}, {@code preset}, {@code min}. */
@@ -180,6 +183,14 @@ public final class PieceSolver {
             lanes.add(new LaneRail(number, lane, at(start, laneStart, start.y(), from), at(start, laneEnd, end.y(), to), laneRail));
         }
 
+        // 6b: a rail median's tracks (brief 4), each between its own nodes as a lane is.
+        if (profile.railMedian()) {
+            OptionalInt failed = trackFailure(profile, start, end, span, shape, radius);
+            if (failed.isPresent()) {
+                return refused(TRACK_SOLVE_FAILED, "n", Integer.toString(failed.getAsInt()));
+            }
+        }
+
         // 7-8: radii.
         if (tightestArc(reference) <= profile.width() / 2.0) {
             return refused(INNER_EDGE_DEGENERATE);
@@ -272,6 +283,42 @@ public final class PieceSolver {
             steepest = StrictMath.max(steepest, grade);
         }
         return OptionalDouble.of(steepest);
+    }
+
+    /**
+     * The rail median's tracks of a piece {@link #solve} accepted (brief 4), each between its own nodes as a lane is, so
+     * the track follows the road's curves and grades; numbered from 1 on the left. Empty for a profile without a rail
+     * median.
+     */
+    public static List<LaneRail> tracks(RoadProfile profile, RoadPlanParams.Vertical vertical, RoadPlanParams.End start, RoadPlanParams.End end) {
+        Rail.Shape shape = vertical.shape() == RoadPlanParams.Vertical.Shape.TWO_RADII ? Rail.Shape.TWO_RADII : Rail.Shape.QUADRATIC;
+        double radius = vertical.radius().orElse(0);
+        BlockStep span = new BlockStep(end.x() - start.x(), end.z() - start.z());
+        List<LaneRail> tracks = new ArrayList<>();
+        for (Lane track : profile.tracks()) {
+            BlockStep trackStart = LaneOffsets.of(start.heading(), track.offset());
+            BlockStep trackEnd = plus(span, LaneOffsets.of(end.heading(), track.offset()));
+            RailMath trackRail = rail(trackStart, start.y(), trackEnd, end.y(), start.heading(), end.heading(), shape, radius);
+            tracks.add(new LaneRail(track.index() + 1, track, at(start, trackStart, start.y(), start.heading()),
+                    at(start, trackEnd, end.y(), end.heading()), trackRail));
+        }
+        return List.copyOf(tracks);
+    }
+
+    /** The number of the first track of the piece that can't be laid, as {@link #TRACK_SOLVE_FAILED} reports it. */
+    private static OptionalInt trackFailure(RoadProfile profile, RoadPlanParams.End start, RoadPlanParams.End end, BlockStep span, Rail.Shape shape,
+            double radius) {
+        Heading from = start.heading();
+        Heading to = end.heading();
+        for (Lane track : profile.tracks()) {
+            BlockStep trackStart = LaneOffsets.of(from, track.offset());
+            BlockStep trackEnd = plus(span, LaneOffsets.of(to, track.offset()));
+            RailMath trackRail = rail(trackStart, start.y(), trackEnd, end.y(), from, to, shape, radius);
+            if (!usable(trackRail, trackStart, trackEnd, from, to) || !mtrJoinsAsLaid(trackStart, trackEnd, from, to)) {
+                return OptionalInt.of(track.index() + 1);
+            }
+        }
+        return OptionalInt.empty();
     }
 
     /**

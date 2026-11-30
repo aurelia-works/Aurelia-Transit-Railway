@@ -25,7 +25,9 @@ class StationPresetsTest {
 			assertTrue(preset.description().length() <= StationDescriptionParser.MAX_INPUT, preset.key() + " is too long for the wrench");
 			final ParseResult parse = StationDescriptionParser.parse(preset.description());
 			assertEquals(preset.building(), parse.spec().building(), preset.key());
-			assertTrue(parse.spec().footbridge() || parse.spec().terminus() || parse.spec().options().deepStation(), preset.key() + " has neither a footbridge nor a concourse");
+			// a deep station's hall is over its platforms, a median station's under its deck (brief 4)
+			assertTrue(parse.spec().footbridge() || parse.spec().terminus() || parse.spec().options().deepStation() || parse.spec().options().median(),
+					preset.key() + " has neither a footbridge nor a concourse");
 			assertTrue(parse.warnings().isEmpty(), preset.key() + " warnings: " + parse.warnings());
 			assertTrue(parse.ignored().isEmpty(), preset.key() + " ignored: " + parse.ignored());
 			final StationPlan plan = StationPlanner.plan(parse.spec());

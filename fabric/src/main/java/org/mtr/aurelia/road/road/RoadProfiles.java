@@ -99,11 +99,38 @@ public final class RoadProfiles {
             Section.of(Band.HARD_SHOULDER, 3),
             Section.of(Band.GUTTER, 1)));
 
+    /**
+     * Highway with a railway down the middle, 51 wide (ATR, brief 4: I-95 at Spring Garden, with the Market-Frankford Line in its
+     * median). {@link #HIGHWAY_33}'s carriageways either side of a 19-wide rail median: barrier 1 · trackway 3 · track 1 · trackway 9 ·
+     * track 1 · trackway 3 · barrier 1. The tracks are 10 apart, so an island platform 7 wide fits between them with each edge 2 from its
+     * track, as the station generator lays platforms; outside each track a train's clearance and a walkway's cess before the barrier.
+     */
+    public static final RoadProfile HIGHWAY_RAIL_51 = new RoadProfile("dual-51", RoadGroup.DUAL_CARRIAGEWAY, List.of(
+            Section.of(Band.GUTTER, 1),
+            Section.of(Band.HARD_SHOULDER, 3),
+            Section.of(Band.LANE, 5),
+            Section.marked(Band.EDGE, 1, LineMarking.dashed(LineMarking.Colour.WHITE, 3, 9)),
+            Section.of(Band.LANE, 5),
+            Section.marked(Band.EDGE, 1, LineMarking.solid(LineMarking.Colour.WHITE)),
+            Section.of(Band.BARRIER, 1),
+            Section.of(Band.TRACKWAY, 3),
+            Section.of(Band.TRACK, 1),
+            Section.of(Band.TRACKWAY, 9),
+            Section.of(Band.TRACK, 1),
+            Section.of(Band.TRACKWAY, 3),
+            Section.of(Band.BARRIER, 1),
+            Section.marked(Band.EDGE, 1, LineMarking.solid(LineMarking.Colour.WHITE)),
+            Section.of(Band.LANE, 5),
+            Section.marked(Band.EDGE, 1, LineMarking.dashed(LineMarking.Colour.WHITE, 3, 9)),
+            Section.of(Band.LANE, 5),
+            Section.of(Band.HARD_SHOULDER, 3),
+            Section.of(Band.GUTTER, 1)));
+
     private static final Map<String, RoadProfile> BY_ID = new LinkedHashMap<>();
 
     static {
         // Registration order is the order the hub lists them in.
-        for (RoadProfile profile : List.of(CITY_17, CITY_BUS_29, RESIDENTIAL_15, RESIDENTIAL_17, ALLEY_7, RURAL_21, HIGHWAY_33)) {
+        for (RoadProfile profile : List.of(CITY_17, CITY_BUS_29, RESIDENTIAL_15, RESIDENTIAL_17, ALLEY_7, RURAL_21, HIGHWAY_33, HIGHWAY_RAIL_51)) {
             List<ProfileValidator.Problem> problems = ProfileValidator.validate(profile);
             if (!problems.isEmpty()) {
                 throw new IllegalStateException("Built-in road profile " + profile.id() + " is invalid: " + problems);

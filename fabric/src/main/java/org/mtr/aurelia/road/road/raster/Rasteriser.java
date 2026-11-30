@@ -449,8 +449,8 @@ public final class Rasteriser {
                             continue;
                         }
                         Cell cell = lined.get(index).getValue();
-                        if (raised(cell.column().band())) {
-                            continue;
+                        if (raised(cell.column().band()) || cell.column().band() == Band.BARRIER) {
+                            continue; // a line beside the barrier stops at its foot, so the barrier has no hole
                         }
                         Column column = cell.column().painted(Optional.of(marking.colour()), OptionalInt.of(traced.chord()));
                         lined.set(index, Map.entry(block, new Cell(column, cell.top())));
@@ -628,12 +628,42 @@ public final class Rasteriser {
         double u = snap(m + width / 2); // position within the gap, from its left side
         if (u >= 0 && u < width) {
             Section section = Layout.at(gap, u);
+            if (section.band() == Band.BARRIER && !onBarrierLine(piece, left, gap, u)) {
+                return new Column(Band.GUTTER, false, false); // the median's paving beside the barrier
+            }
             boolean painted = section.marking().isPresent()
                     && isPainted(section.marking().get(), snap((left.s() + right.s()) / 2) + piece.dashPhase());
             return new Column(section.band(), painted ? section.marking().map(LineMarking::colour) : Optional.empty(), false);
         }
         boolean centre = left.d() < 0.5 || right.d() >= -0.5; // a lane curve passes through this column
         return new Column(Band.LANE, false, centre);
+    }
+
+    /**
+     * Whether a column {@code u} blocks into {@code gap}, in its barrier section, stands on the barrier's line: the one
+     * column in each row or file (whichever the road crosses more of) nearest the section's centre. The barrier is then one
+     * block thick and 8-connected along any heading, with no doubled columns at 45° to step across, and the columns beside
+     * it are paved. Its heading is the left lane's, near the column.
+     */
+    private static boolean onBarrierLine(RoadPiece piece, Hit left, List<Section> gap, double u) {
+        double start = 0;
+        for (Section section : gap) {
+            if (u < start + section.width()) {
+                break;
+            }
+            start += section.width();
+        }
+        double offset = snap(u - start - Layout.at(gap, u).width() / 2.0);
+        LaneCurve lane = piece.lanes().get(left.lane());
+        double length = lane.length();
+        Vec2 ahead = lane.point(StrictMath.min(length, StrictMath.max(0, left.s()) + 0.5));
+        Vec2 behind = lane.point(StrictMath.max(0, StrictMath.min(length, left.s()) - 0.5));
+        double dx = ahead.x() - behind.x();
+        double dz = ahead.z() - behind.z();
+        double along = StrictMath.hypot(dx, dz);
+        // Column centres step 1 block along the grid, so across the line they step |cos| or |sin| of the heading apart.
+        double half = along == 0 ? 0.5 : snap(0.5 * StrictMath.max(StrictMath.abs(dx), StrictMath.abs(dz)) / along);
+        return offset >= -half && offset < half;
     }
 
     /** A column beyond the outermost lane on one side: the outer sections are laid out from the lane's edge. */

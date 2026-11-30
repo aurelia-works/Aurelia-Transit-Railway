@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
@@ -43,6 +44,10 @@ import org.mtr.aurelia.road.tool.HudModel.Text;
  *       through the server's palettes. A palette chosen on another server and missing here stands for Stratos UK.</li>
  *   <li><b>The Crossing option</b> (#193; owner, 2026-11-24): off to start; {@code ;} switches it. While it is on, new
  *       roads get a pedestrian crossing across their middle ({@link #crossed}).</li>
+ *   <li><b>The Barrier option</b> (2026-11-29): on to start; the hub's Roads settings switch it. While it is on, a new
+ *       highway's central strip is a concrete barrier, where the palette has one ({@link #options}).</li>
+ *   <li><b>The Station stop option</b> (brief 4): off to start; the hub's Roads settings switch it. While it is on, a new
+ *       highway with a rail median gets a station stop across its middle ({@link #stopped}).</li>
  *   <li><b>The driving side</b> (P9) isn't the player's to choose: it is the world's, as the server says, left-hand until it
  *       does.</li>
  * </ul>
@@ -52,6 +57,11 @@ public final class RoadSettings {
     public static final double STEP = 10;
     public static final double MIN_RADIUS = 0.1;
     public static final double MAX_RADIUS = 100_000;
+    /**
+     * The platform length a station stop gets to start, in blocks (brief 4): the station planner's SEPTA Frankford
+     * terminus is 130 long, which takes a Market-Frankford Line train of six cars.
+     */
+    public static final int DEFAULT_STOP_LENGTH = 130;
 
     private final BooleanSupplier mtrNodes;
     private final BooleanSupplier track;
@@ -69,6 +79,14 @@ public final class RoadSettings {
     private boolean signs;
     /** Each road group's speed for new roads in km/h, where it isn't the group's own: their hidden MTR track's and signs'. */
     private final Map<RoadGroup, Integer> speeds = new EnumMap<>(RoadGroup.class);
+    /** Whether a new highway's central strip is a barrier; on to start. */
+    private boolean barrier = true;
+    /** Whether lamp columns stand on a new highway's barrier; on to start. */
+    private boolean stripLights = true;
+    /** Whether a new highway with a rail median gets a station stop across its middle (brief 4); off to start. */
+    private boolean stationStop;
+    /** The platform length a station stop gets, in blocks. */
+    private int stopLength = DEFAULT_STOP_LENGTH;
 
     /** Settings for a game without MTR (tests). */
     public RoadSettings() {
@@ -304,6 +322,67 @@ public final class RoadSettings {
         this.speeds.clear();
     }
 
+    public boolean stripLights() {
+        return this.stripLights;
+    }
+
+    /** The Strip lights option on or off. */
+    public void setStripLights(boolean stripLights) {
+        this.stripLights = stripLights;
+    }
+
+    public boolean stationStop() {
+        return this.stationStop;
+    }
+
+    /** The Station stop option on or off. */
+    public void setStationStop(boolean stationStop) {
+        this.stationStop = stationStop;
+    }
+
+    public int stopLength() {
+        return this.stopLength;
+    }
+
+    public boolean barrier() {
+        return this.barrier;
+    }
+
+    /** The Barrier option on or off. */
+    public void setBarrier(boolean barrier) {
+        this.barrier = barrier;
+    }
+
+    /**
+     * {@code road} with the options a new road takes: the Crossing option's crossing ({@link #crossed}) and, where its layout
+     * has a central strip, the Barrier option. A layout without one is left without the flag, so it reads as it did.
+     */
+    public RoadPlanParams options(RoadPlanParams road) {
+        RoadPlanParams crossed = crossed(road);
+        return stopped(crossed.withBarrier(this.barrier && strip(road)).withStripLights(this.stripLights));
+    }
+
+    /**
+     * {@code road} with the Station stop option's stop (brief 4): while it is on, a platform {@link #stopLength} long
+     * across the middle of a highway with a rail median, from its first end to its last, measured as {@link #crossed}
+     * measures. Unchanged while it is off, for another layout, or for a road whose centre line can't be found. The planner
+     * says when the stop doesn't fit ({@code STOP_NOT_HERE}).
+     */
+    public RoadPlanParams stopped(RoadPlanParams road) {
+        boolean median = RoadProfiles.byId(road.profileId()).map(RoadProfile::railMedian).orElse(false);
+        if (!this.stationStop || !median || road.ends().size() < 2) {
+            return road;
+        }
+        return PieceSolver.centreLine(road.ends().get(0), road.ends().get(road.ends().size() - 1))
+                .map(centre -> road.withStop(Optional.of(new RoadPlanParams.Stop(StrictMath.max(1, StrictMath.rint(centre.getLength()) / 2), this.stopLength))))
+                .orElse(road);
+    }
+
+    /** Whether {@code road}'s layout has a central strip the Barrier option makes a barrier. */
+    private static boolean strip(RoadPlanParams road) {
+        return RoadProfiles.byId(road.profileId()).map(p -> !p.withCentralBarrier().equals(p)).orElse(false);
+    }
+
     /** The width of the crossing the Crossing option puts in: three blocks, a wide UK flush kerb (2.4–3.2 m). */
     public static final int CROSSING_WIDTH = 3;
 
@@ -365,7 +444,7 @@ public final class RoadSettings {
     }
 
     /**
-     * Takes {@code road}'s layout, palette, node aid, crossing (#193), shape and radius (R-10; owner, 2026-10-13: the hub follows the road
+     * Takes {@code road}'s layout, palette, node aid, crossing (#193), a highway's barrier, shape and radius (R-10; owner, 2026-10-13: the hub follows the road
      * being edited, and keeps them for the next road). A palette or layout this game hasn't got stays as it was.
      */
     public void follow(RoadPlanParams road) {
@@ -373,6 +452,14 @@ public final class RoadSettings {
         setPalette(road.paletteId());
         this.nodeAids = road.nodeAids();
         this.crossings = !road.crossings().isEmpty(); // #193: an edited road keeps its crossing, put back mid-road
+        if (strip(road)) {
+            this.barrier = road.barrier(); // an edited highway keeps its strip as it was
+            this.stripLights = road.stripLights();
+        }
+        if (RoadProfiles.byId(road.profileId()).map(RoadProfile::railMedian).orElse(false)) { // brief 4: an edited median keeps its stop
+            this.stationStop = road.stop().isPresent();
+            road.stop().ifPresent(stop -> this.stopLength = stop.length());
+        }
         this.shape = road.vertical().shape();
         road.vertical().radius().ifPresent(r -> this.radius = r);
     }

@@ -58,6 +58,8 @@ public final class RasterAscii {
             case CENTRAL_RESERVATION -> 'R';
             case BARRIER -> 'B';
             case GUTTER -> 'G';
+            case TRACKWAY -> 'W';
+            case TRACK -> 'T';
         };
     }
 }

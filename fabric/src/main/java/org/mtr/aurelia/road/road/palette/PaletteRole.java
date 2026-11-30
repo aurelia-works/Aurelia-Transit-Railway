@@ -33,6 +33,8 @@ public enum PaletteRole {
     HARD_STRIP("hard_strip", true, false),
     CENTRAL_RESERVATION("central_reservation", true, false),
     BARRIER("barrier", true, false),
+    /** A rail median's ballast (brief 4). Optional: a palette without it and a barrier has no rail median. */
+    TRACKWAY("trackway", true, false),
     FOUNDATION("foundation", false, true),
     NODE_MARKER("node_marker", false, true);
 
@@ -62,6 +64,16 @@ public enum PaletteRole {
     /** Whether every palette must give it: the urban layouts (City street, residential, alley) use it. */
     public boolean required() {
         return this.required;
+    }
+
+    /**
+     * Whether it stands on the road rather than forming it (the central barrier), or lies beside it in coarser steps (a rail
+     * median's ballast): its family may have a slab or layers and a
+     * raise like a surface role's, but they don't set the palette's {@link Palette#steps()}. A barrier of slabs leaves a
+     * palette of layers its layers ({@link Palette#steps(org.mtr.aurelia.road.road.raster.Column)}).
+     */
+    public boolean standing() {
+        return this == BARRIER || this == TRACKWAY; // the trackway's ballast comes in half blocks, which mustn't coarsen the asphalt
     }
 
     /** The role named {@code id} in a palette file. */

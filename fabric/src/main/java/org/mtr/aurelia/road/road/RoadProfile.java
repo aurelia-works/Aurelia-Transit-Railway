@@ -22,6 +22,55 @@ public record RoadProfile(String id, RoadGroup group, List<Section> sections) {
         sections = List.copyOf(sections);
     }
 
+    /**
+     * This layout with each gutter between two lanes (the highway's central strip) made a {@link Band#BARRIER}, which stands a
+     * block up. The same layout where it has none.
+     */
+    public RoadProfile withCentralBarrier() {
+        List<Section> sections = new ArrayList<>(this.sections);
+        boolean laneBefore = false;
+        for (int i = 0; i < sections.size(); i++) {
+            Section section = sections.get(i);
+            if (section.band() == Band.GUTTER && laneBefore && laneAfter(i)) {
+                sections.set(i, Section.of(Band.BARRIER, section.width()));
+            }
+            laneBefore |= section.band() == Band.LANE;
+        }
+        return new RoadProfile(this.id, this.group, sections);
+    }
+
+    private boolean laneAfter(int index) {
+        for (int i = index + 1; i < this.sections.size(); i++) {
+            if (this.sections.get(i).band() == Band.LANE) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The tracks of a rail median (brief 4), left to right, as lanes are: each {@link Band#TRACK} column's offset from the
+     * reference line. Trains run both ways on each, so their direction is the side they are on. Empty for a road without one.
+     */
+    public List<Lane> tracks() {
+        List<Lane> tracks = new ArrayList<>();
+        int total = this.width();
+        int start = 0;
+        for (Section section : this.sections) {
+            if (section.band() == Band.TRACK) {
+                int offset = 2 * start + section.width() - total;
+                tracks.add(new Lane(tracks.size(), offset, Lane.Direction.of(offset)));
+            }
+            start += section.width();
+        }
+        return List.copyOf(tracks);
+    }
+
+    /** Whether it has a rail median (brief 4). */
+    public boolean railMedian() {
+        return !this.tracks().isEmpty();
+    }
+
     /** The total width in blocks. */
     public int width() {
         int width = 0;
