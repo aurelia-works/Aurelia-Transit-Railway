@@ -607,7 +607,7 @@ public final class RoadPlanner {
         try {
             RoadProfile drawn = params.barrier() && palette.barriers() ? profile.withCentralBarrier() : profile;
             plan = Rasteriser.plan(rasterPieces(drawn, pieces, params.dashes()), palette, limits.minY(), limits.maxY(), params.crossings());
-            plan = WallJoins.join(plan);
+            plan = BarrierJoins.join(plan);
         } catch (Rasteriser.StaggeredLaneEnds staggered) {
             return refused(LANE_ENDS_STAGGERED, Map.of()); // upstream BUG-2
         }

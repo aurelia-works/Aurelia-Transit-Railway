@@ -32,7 +32,8 @@
       { "full": "minecraft:smooth_sandstone", "half": "minecraft:smooth_sandstone_slab[type=bottom,waterlogged=false]" }
     ],
     "barrier": [
-      { "full": "minecraft:andesite_wall", "half": "minecraft:andesite_wall", "raise": 8 }
+      { "full": "stratos:concrete_barrier", "half": "stratos:concrete_barrier", "raise": 8 },
+      { "full": "minecraft:smooth_stone", "half": "minecraft:smooth_stone", "raise": 8 }
     ],
     "foundation": [
       { "full": "minecraft:stone" }

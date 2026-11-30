@@ -29,7 +29,7 @@ import org.mtr.aurelia.road.fabric.StratosMod;
  * sound like it. Ids stay in Stratos's {@code stratos:} namespace, so its roads and palettes name them unchanged.
  *
  * <p>Map colours (which the preview draws with too) match the textures' average colours: asphalt and gullies dark grey,
- * flags and kerbs light grey, tactile paving buff (white terracotta's) or red.
+ * flags, kerbs and the concrete barrier light grey, tactile paving buff (white terracotta's) or red.
  */
 public final class StratosBlocks {
     public static final LayeredBlock ASPHALT = new LayeredBlock(stone(MapColor.GRAY));
@@ -38,6 +38,8 @@ public final class StratosBlocks {
     public static final KerbBlock KERB = new KerbBlock(stone(MapColor.LIGHT_GRAY));
     public static final DroppedKerbBlock DROPPED_KERB = new DroppedKerbBlock(stone(StratosBlocks::droppedKerbColour));
     public static final EdgeBlock GULLY = new EdgeBlock(stone(MapColor.GRAY));
+    /** Precast concrete, lighter than the road; not a full block, so it neither hides nor shades the blocks around it. */
+    public static final ConcreteBarrierBlock CONCRETE_BARRIER = new ConcreteBarrierBlock(stone(MapColor.LIGHT_GRAY).nonOpaque());
 
     /** The blocks by name, in the creative tab's order. */
     private static final List<Named> BLOCKS = List.of(
@@ -46,7 +48,8 @@ public final class StratosBlocks {
             new Named("footway_asphalt", FOOTWAY_ASPHALT),
             new Named("kerb", KERB),
             new Named("dropped_kerb", DROPPED_KERB),
-            new Named("gully", GULLY));
+            new Named("gully", GULLY),
+            new Named("concrete_barrier", CONCRETE_BARRIER));
 
     private record Named(String name, Block block) {
     }

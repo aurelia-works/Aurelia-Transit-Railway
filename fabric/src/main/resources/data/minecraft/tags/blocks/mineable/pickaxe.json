@@ -488,6 +488,7 @@
 		"stratos:footway_asphalt",
 		"stratos:kerb",
 		"stratos:dropped_kerb",
-		"stratos:gully"
+		"stratos:gully",
+		"stratos:concrete_barrier"
 	]
 }
