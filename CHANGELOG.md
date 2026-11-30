@@ -3,6 +3,7 @@
 ## Unreleased (planned as 1.2.0, 4.0.5+atr.1.2.0, on 2 December)
 
 ### Added
+- While you draw a road curve, two rings on the ground show the tightest turn it may take; the ring on the turning side goes red when the curve is too tight to build. Switch: "Tightest turn" on the hub's Preview settings, on by default.
 - Express trains go first where lines meet. A train on a line set to MTR's "High Speed" route type holds the junction ahead of it, and a slower train from another line waits at its signal until it is through, for at most a minute. The Engine section's signaller lets other lines go first too. Switch: "Express trains go first at junctions", on by default (#141).
 - Passengers travel to any station the network reaches and change trains on the way, with up to two changes. They board only a train or bus that stops where they need to go. Switch: "Passengers change trains", on by default (#136).
 - Announcements can speak with ATR's own downloadable voices, Isabella, Lewis and Michael, from the panel's Sound section. They are English only; in another language the computer's voice reads. Nothing is added to the jar (#142).

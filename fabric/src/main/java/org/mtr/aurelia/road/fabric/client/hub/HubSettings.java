@@ -109,6 +109,8 @@ public final class HubSettings {
         rows.add(new Choice("shaderFaces", Text.translatable("stratos.hub.settings.shader_faces"), shaderFacesTip(), drawn, drawnTips,
                 () -> StratosPreview.shaderFaces().ordinal(), chosen -> StratosPreview.setShaderFaces(ShaderFaces.values()[chosen])));
         rows.add(new Note("shaderFacesNote", Text.translatable("stratos.hub.settings.shader_faces_note")));
+        rows.add(new Toggle("rings", Text.translatable("stratos.hub.settings.rings"), Text.translatable("stratos.hub.settings.rings_tip"),
+                StratosPreview::rings, StratosPreview::setRings));
         rows.add(new Measure("drawTime", Text.translatable("stratos.hub.settings.draw_time"), Text.translatable("stratos.hub.settings.draw_time_tip"),
                 HubSettings::drawTime, Text.translatable("stratos.hub.settings.measure"), StratosPreview::measure));
         // 2026-11-26: the tool panel moves, so it can keep clear of other mods' HUDs.

@@ -13,12 +13,12 @@ import java.util.Objects;
 
 /**
  * The preview's settings a player keeps across restarts (task UI-1c), from the hub's Settings: whether faces are shown or
- * only outlines, and how faces are drawn with a shader pack. Kept in config/aurelia/roads/client.json beside the road choices,
+ * only outlines, how faces are drawn with a shader pack, and whether the curve tool draws its tightest turn as a ring. Kept in config/aurelia/roads/client.json beside the road choices,
  * and read as leniently: anything missing, unknown or unreadable stands for the default.
  */
-public record PreviewChoices(boolean outlinesOnly, ShaderFaces shaderFaces) {
+public record PreviewChoices(boolean outlinesOnly, ShaderFaces shaderFaces, boolean rings) {
     /** Faces shown, drawn as Auto says: what a new player starts with. */
-    public static final PreviewChoices DEFAULT = new PreviewChoices(false, ShaderFaces.AUTO);
+    public static final PreviewChoices DEFAULT = new PreviewChoices(false, ShaderFaces.AUTO, true);
 
     /**
      * How the faces are drawn with a shader pack (owner, 2026-10-15). Stratos draws them two ways, as the pack's basic
@@ -58,18 +58,30 @@ public record PreviewChoices(boolean outlinesOnly, ShaderFaces shaderFaces) {
         Objects.requireNonNull(shaderFaces, "shaderFaces");
     }
 
+    /** Choices from before the rings: they are shown. */
+    public PreviewChoices(boolean outlinesOnly, ShaderFaces shaderFaces) {
+        this(outlinesOnly, shaderFaces, true);
+    }
+
     public PreviewChoices withOutlinesOnly(boolean outlinesOnly) {
-        return new PreviewChoices(outlinesOnly, this.shaderFaces);
+        return new PreviewChoices(outlinesOnly, this.shaderFaces, this.rings);
     }
 
     public PreviewChoices withShaderFaces(ShaderFaces shaderFaces) {
-        return new PreviewChoices(this.outlinesOnly, shaderFaces);
+        return new PreviewChoices(this.outlinesOnly, shaderFaces, this.rings);
     }
 
-    /** Adds the choices to the file's JSON {@code object}: {@code "faces": "shown"} or {@code "outlines_only"}, and {@code "shaderFaces"}. */
+    public PreviewChoices withRings(boolean rings) {
+        return new PreviewChoices(this.outlinesOnly, this.shaderFaces, rings);
+    }
+
+    /** Adds the choices to the file's JSON {@code object}: {@code "faces": "shown"} or {@code "outlines_only"}, {@code "shaderFaces"}, and {@code "rings": "hidden"} when they are. */
     public void writeTo(JsonObject object) {
         object.addProperty("faces", this.outlinesOnly ? "outlines_only" : "shown");
         object.addProperty("shaderFaces", this.shaderFaces.name().toLowerCase(Locale.ROOT));
+        if (!this.rings) { // written only when hidden, so the file with the rings shown is as it was before them
+            object.addProperty("rings", "hidden");
+        }
     }
 
     /** The choices in {@code text}, each one missing or unreadable taken from {@link #DEFAULT}; all of it if {@code text} isn't a JSON object. */
@@ -94,7 +106,7 @@ public record PreviewChoices(boolean outlinesOnly, ShaderFaces shaderFaces) {
                 }
             }
         }
-        return new PreviewChoices("outlines_only".equals(faces), drawn);
+        return new PreviewChoices("outlines_only".equals(faces), drawn, !"hidden".equals(string(object, "rings")));
     }
 
     private static String string(JsonObject object, String name) {
