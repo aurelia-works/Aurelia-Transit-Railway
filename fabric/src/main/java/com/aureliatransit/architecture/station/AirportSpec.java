@@ -31,11 +31,20 @@ package com.aureliatransit.architecture.station;
  * @param approachLights approach light bars, PAPI units and the red runway end lights
  * @param landTransit    the taxi rank and bus bays on the forecourt
  * @param raisedLights   runway and taxiway edge lights as raised lamps beside the pavement; off, flush lights in it
+ * @param pairSpacing    metres between the centrelines of two runways ("close pair", "wide pair", "400 m apart"), or {@code 0}
+ *                       for the airport's own spacing; only the words change it, so old saves keep their layout
+ * @param centrelineLights white runway centreline lights every 15 m, red and white then red toward each end (full-size runways)
+ * @param touchdownLights  touchdown zone barrettes either side of the centreline from each threshold (full-size runways)
+ * @param blueEdgeLights   blue taxiway edge lights on the straights too, the US look; off, only on curves and link mouths, as
+ *                         most airports outside the US light them (full-size airports)
+ * @param approachCategory the approach lighting: {@code 0} the airport's own ({@link #CAT_III} on a full-size runway),
+ *                         {@link #CAT_I} or {@link #CAT_III}
  */
 public record AirportSpec(int runways, int runwayLength, int runwayWidth, int gates, boolean terminal, boolean rail, int heading,
 		boolean runwayMarkings, boolean taxiwayLights, boolean apronMarkings, boolean controlTower, boolean forecourt,
 		boolean taxiwaySigns, boolean turnPads, boolean apronLanes, boolean supportBuildings, boolean perimeter,
-		boolean approachLights, boolean landTransit, boolean raisedLights) {
+		boolean approachLights, boolean landTransit, boolean raisedLights, int pairSpacing, boolean centrelineLights,
+		boolean touchdownLights, boolean blueEdgeLights, int approachCategory) {
 
 	/** The runway numbers when the words give none: 09 at the low end, 27 at the high. */
 	public static final int DEFAULT_HEADING = 9;
@@ -57,6 +66,16 @@ public record AirportSpec(int runways, int runwayLength, int runwayWidth, int ga
 			boolean approachLights, boolean landTransit) {
 		this(runways, runwayLength, runwayWidth, gates, terminal, rail, heading, runwayMarkings, taxiwayLights, apronMarkings, controlTower,
 				forecourt, taxiwaySigns, turnPads, apronLanes, supportBuildings, perimeter, approachLights, landTransit, FEATURE_ON);
+	}
+
+	/** An airport from before the real runway layouts and lights: its own spacing, every new light on, as for old saves and words. */
+	public AirportSpec(int runways, int runwayLength, int runwayWidth, int gates, boolean terminal, boolean rail, int heading,
+			boolean runwayMarkings, boolean taxiwayLights, boolean apronMarkings, boolean controlTower, boolean forecourt,
+			boolean taxiwaySigns, boolean turnPads, boolean apronLanes, boolean supportBuildings, boolean perimeter,
+			boolean approachLights, boolean landTransit, boolean raisedLights) {
+		this(runways, runwayLength, runwayWidth, gates, terminal, rail, heading, runwayMarkings, taxiwayLights, apronMarkings, controlTower,
+				forecourt, taxiwaySigns, turnPads, apronLanes, supportBuildings, perimeter, approachLights, landTransit, raisedLights, 0,
+				FEATURE_ON, FEATURE_ON, FEATURE_ON, 0);
 	}
 
 	public AirportSpec(int runways, int runwayLength, int runwayWidth, int gates, boolean terminal, boolean rail, int heading) {
@@ -84,6 +103,19 @@ public record AirportSpec(int runways, int runwayLength, int runwayWidth, int ga
 	public static final int MIN_GATES = 1;
 	public static final int MAX_GATES = 12;
 	public static final int DEFAULT_GATES = 5;
+	/** A close pair's spacing when the words give none: 320 m, the middle of the ~290-390 m cluster (Atlanta, Dubai, Paris CDG). */
+	public static final int CLOSE_PAIR_SPACING = 320;
+	/**
+	 * A wide pair's spacing: real ones are 1.3-2.1 km apart (Heathrow, Singapore, Hong Kong), which the plan cannot hold in
+	 * memory beside the rest of the airport, so 800 m, the longest planned runway's length.
+	 */
+	public static final int WIDE_PAIR_SPACING = 800;
+	/** The closest spacing the words allow: ICAO's 210 m for two runways used at once in good weather. */
+	public static final int MIN_PAIR_SPACING = 210;
+	public static final int MAX_PAIR_SPACING = WIDE_PAIR_SPACING;
+	/** Approach lighting categories: CAT I (centre row and crossbar) and CAT II/III (red side barrettes as well). */
+	public static final int CAT_I = 1;
+	public static final int CAT_III = 3;
 
 	public static final AirportSpec NONE = new AirportSpec(0, 0, 0, 0, false);
 
@@ -98,6 +130,12 @@ public record AirportSpec(int runways, int runwayLength, int runwayWidth, int ga
 			check(runwayLength, minLength(runwayWidth), MAX_RUNWAY_LENGTH, "runwayLength");
 			check(heading, 1, 18, "heading");
 			check(gates, MIN_GATES, Math.min(MAX_GATES, maxGates(runwayLength, runwayWidth)), "gates");
+			if (pairSpacing != 0) {
+				check(pairSpacing, MIN_PAIR_SPACING, MAX_PAIR_SPACING, "pairSpacing");
+			}
+			if (approachCategory != 0 && approachCategory != CAT_I && approachCategory != CAT_III) {
+				throw new IllegalArgumentException("approachCategory " + approachCategory + " is not 0, 1 or 3");
+			}
 		}
 	}
 
@@ -109,19 +147,27 @@ public record AirportSpec(int runways, int runwayLength, int runwayWidth, int ga
 	/** The same airport with or without a railway station under its terminal. */
 	public AirportSpec withRail(boolean value) {
 		return new AirportSpec(runways, runwayLength, runwayWidth, gates, terminal, value, heading, runwayMarkings, taxiwayLights,
-				apronMarkings, controlTower, forecourt, taxiwaySigns, turnPads, apronLanes, supportBuildings, perimeter, approachLights, landTransit, raisedLights);
+				apronMarkings, controlTower, forecourt, taxiwaySigns, turnPads, apronLanes, supportBuildings, perimeter, approachLights, landTransit, raisedLights, pairSpacing,
+				centrelineLights, touchdownLights, blueEdgeLights, approachCategory);
 	}
 
 	/** The same airport with its runways numbered {@code value} (1..18) at the low end and {@code value + 18} at the high end. */
 	public AirportSpec withHeading(int value) {
 		return new AirportSpec(runways, runwayLength, runwayWidth, gates, terminal, rail, value, runwayMarkings, taxiwayLights,
-				apronMarkings, controlTower, forecourt, taxiwaySigns, turnPads, apronLanes, supportBuildings, perimeter, approachLights, landTransit, raisedLights);
+				apronMarkings, controlTower, forecourt, taxiwaySigns, turnPads, apronLanes, supportBuildings, perimeter, approachLights, landTransit, raisedLights, pairSpacing,
+				centrelineLights, touchdownLights, blueEdgeLights, approachCategory);
 	}
 
 	/** The same airport with the runway's painted markings on or off ({@link AirportFeatures}). */
 	public AirportSpec withRunwayMarkings(boolean value) {
 		return new AirportSpec(runways, runwayLength, runwayWidth, gates, terminal, rail, heading, value, taxiwayLights, apronMarkings,
-				controlTower, forecourt, taxiwaySigns, turnPads, apronLanes, supportBuildings, perimeter, approachLights, landTransit, raisedLights);
+				controlTower, forecourt, taxiwaySigns, turnPads, apronLanes, supportBuildings, perimeter, approachLights, landTransit, raisedLights, pairSpacing,
+				centrelineLights, touchdownLights, blueEdgeLights, approachCategory);
+	}
+
+	/** The approach lighting this airport gets: the words' category, or CAT II/III when they gave none. */
+	public int category() {
+		return approachCategory == 0 ? CAT_III : approachCategory;
 	}
 
 	/** The two-digit number painted at the runways' low end ("05"), or with {@code high} at the high end ("23"). */

@@ -24,7 +24,10 @@ public final class AirportFeatures {
 		PERIMETER("perimeter_fence", "perimeter fence"),
 		APPROACH_LIGHTS("approach_lights", "approach lights"),
 		LAND_TRANSIT("landside_transit", "landside transit"),
-		RAISED_LIGHTS("raised_lights", "raised lights");
+		RAISED_LIGHTS("raised_lights", "raised lights"),
+		CENTRELINE_LIGHTS("centreline_lights", "centreline lights"),
+		TOUCHDOWN_LIGHTS("touchdown_lights", "touchdown lights"),
+		BLUE_EDGE_LIGHTS("blue_edge_lights", "blue edge lights");
 
 		private final String key;
 		private final String noun;

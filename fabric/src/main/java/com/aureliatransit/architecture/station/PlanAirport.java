@@ -64,6 +64,26 @@ abstract class PlanAirport extends PlanFitOut {
 	static final String END_LIGHT = "aurelia_transit_architecture:runway_end_light";
 	/** Taxiway edge lights: blue. */
 	static final String TAXI_LIGHT = "aurelia_transit_architecture:taxiway_edge_light";
+	/**
+	 * A full-size runway's in-pavement lights: white centreline lights (also the touchdown zone's barrettes and the approach
+	 * lights where they cross pavement), and their red twin for the centreline's end zones.
+	 */
+	static final String CENTRELINE_LIGHT = "aurelia_transit_architecture:runway_centreline_light";
+	static final String CENTRELINE_LIGHT_RED = "aurelia_transit_architecture:runway_centreline_light_red";
+	/** A full-size runway's centreline lights: every 15 m (ICAO; 7.5 m for CAT III is left out). */
+	static final int CENTRELINE_EVERY = 23;
+	/** A full-size airport's green taxiway centreline lights: every 15 m on the straights. */
+	static final int GREEN_EVERY_REAL = 23;
+	/** Touchdown zone barrettes, and the approach system's bars and red side barrettes: every 30 m. */
+	static final int BARRETTE_EVERY = 45;
+	/** A touchdown zone barrette's lights across: inner light 9 m from the centreline (18 m between the pair), 1.5 m apart. */
+	static final int[] BARRETTE = {14, 16, 18};
+	/** The centreline's end zones (ICAO): red and white alternately from 900 m before the end, red for the last 300 m. */
+	static final double RED_WHITE_METRES = 900;
+	static final double RED_METRES = 300;
+	/** The crossbar sits 300 m out (ICAO), and a CAT II/III system's red side barrettes run over the inner 270 m. */
+	static final double CROSSBAR_METRES = 300;
+	static final double SIDE_ROW_METRES = 270;
 	/** Runway edge lights as real ones stand: a white lamp on a short post, above the pavement. */
 	static final String EDGE_LAMP = "aurelia_transit_architecture:runway_edge_lamp";
 	/** Taxiway edge lights as real ones stand: a blue lamp on a short post. */
@@ -334,7 +354,10 @@ abstract class PlanAirport extends PlanFitOut {
 			light(u, v0, THRESHOLD_LIGHT);
 			light(u, v1, THRESHOLD_LIGHT);
 		}
+		final int scale = numberScale();
+		final int clear = d.numberOffset() + 3 * AirportGlyphs.height(scale) + 6;
 		if (!spec.airport().runwayMarkings()) {
+			inPavementLights(u0, u1, c, v0, v1, clear);
 			return;
 		}
 		for (int v = v0 + 2; v <= v1 - 2; v++) {
@@ -354,14 +377,14 @@ abstract class PlanAirport extends PlanFitOut {
 				}
 			}
 		}
-		final int scale = numberScale();
 		final boolean pair = spec.airport().runways() > 1;
 		final String low = pair ? (i == 0 ? "L" : "R") : "";
 		final String high = pair ? (i == 0 ? "R" : "L") : "";
 		paintText(number(spec.airport().runwayNumber(false), low), scale, c, v0 + d.numberOffset(), 0, 1, PAINT_WHITE);
 		paintText(number(spec.airport().runwayNumber(true), high), scale, c, v1 - d.numberOffset(), 0, -1, PAINT_WHITE);
 		touchdownMarks(i);
-		final int clear = d.numberOffset() + 3 * AirportGlyphs.height(scale) + 6;
+		// after the stripes, numbers and touchdown bars, so those keep their cells; before the dashes, which give way to the lights
+		inPavementLights(u0, u1, c, v0, v1, clear);
 		final int start = v0 + clear;
 		final int end = v1 - clear;
 		for (int v = start; v <= end; v++) {
@@ -371,6 +394,116 @@ abstract class PlanAirport extends PlanFitOut {
 		}
 	}
 
+	/** A full-size runway's centreline and touchdown zone lights, each with its switch. */
+	private void inPavementLights(int u0, int u1, int c, int v0, int v1, int clear) {
+		if (air.dims() != AirportGeometry.REAL) {
+			return;
+		}
+		if (spec.airport().centrelineLights()) {
+			centrelineLights(c, v0, v1);
+		}
+		if (spec.airport().touchdownLights()) {
+			touchdownLights(u0, u1, c, v0, v1, clear);
+		}
+	}
+
+	/**
+	 * A full-size runway's centreline lights: white every {@link #CENTRELINE_EVERY} rows, then red and white alternately over
+	 * the last 900 m (scaled) toward each end and red over the last 300 m. A block shows one colour both ways, so the coding is
+	 * laid out from both ends, as a pilot rolling out toward either end would meet it.
+	 */
+	private void centrelineLights(int c, int v0, int v1) {
+		final int length = v1 - v0 + 1;
+		final int redWhite = AirportGeometry.along(length, RED_WHITE_METRES);
+		final int red = AirportGeometry.along(length, RED_METRES);
+		int k = 0;
+		for (int v = v0 + CENTRELINE_EVERY / 2; v <= v1 - CENTRELINE_EVERY / 2; v += CENTRELINE_EVERY, k++) {
+			final int toEnd = Math.min(v - v0, v1 - v);
+			final boolean isRed = toEnd < red || (toEnd < redWhite && k % 2 == 1);
+			light(c, v, isRed ? CENTRELINE_LIGHT_RED : CENTRELINE_LIGHT);
+		}
+	}
+
+	/**
+	 * Touchdown zone lights from each threshold: a barrette of three white lights either side of the centreline every 30 m, over
+	 * the first 900 m (scaled), starting past the runway's number.
+	 */
+	private void touchdownLights(int u0, int u1, int c, int v0, int v1, int clear) {
+		final int zone = Math.min(AirportGeometry.along(v1 - v0 + 1, AirportGeometry.APPROACH_METRES), (v1 - v0) / 2 - clear);
+		for (int k = 0; k <= zone; k += BARRETTE_EVERY) {
+			for (final int v : new int[]{v0 + clear + k, v1 - clear - k}) {
+				for (final int off : BARRETTE) {
+					// the left barrette off the centre column, the right one mirrored across the runway, so an even width stays even
+					light(c - off, v, CENTRELINE_LIGHT);
+					light(u0 + u1 - (c - off), v, CENTRELINE_LIGHT);
+				}
+			}
+		}
+	}
+
+	/**
+	 * A full-size approach lighting system at every end of every runway (ICAO, scaled along by {@link AirportGeometry#along}):
+	 * a bar of five white lights every 30 m out along the extended centreline, the crossbar 300 m out, and with CAT II/III red
+	 * side barrettes over the inner 270 m; each light on a short frangible post over the grass, set flush where it crosses the
+	 * end-around taxiway or another paved way. The red end lights cross every runway end; the PAPI stays beside the first runway.
+	 */
+	void realApproachLights() {
+		final int length = spec.airport().runwayLength();
+		final int reach = AirportGeometry.approachLength(length);
+		final int crossbar = Math.round(AirportGeometry.along(length, CROSSBAR_METRES) / (float) BARRETTE_EVERY) * BARRETTE_EVERY;
+		final int sides = spec.airport().category() == AirportSpec.CAT_III ? AirportGeometry.along(length, SIDE_ROW_METRES) : -1;
+		final List<AirportGeometry.Area> paved = new ArrayList<>();
+		for (final AirportGeometry.Area area : air.areas()) {
+			if (area.kind() != AirportGeometry.Kind.GRASS) {
+				paved.add(area);
+			}
+		}
+		for (int i = 0; i < spec.airport().runways(); i++) {
+			final int u0 = air.runwayU0().get(i);
+			final int u1 = air.runwayU1(i);
+			final int c = air.runwayCentre(i);
+			for (final boolean high : new boolean[]{false, true}) {
+				final int from = high ? air.runwayV1() + air.dims().blast() + 2 : air.runwayV0() - air.dims().blast() - 2;
+				final int step = high ? 1 : -1;
+				for (int k = 0; k <= reach; k += BARRETTE_EVERY) {
+					final int v = from + step * k;
+					for (int du = -2; du <= 2; du++) {
+						approachLamp(paved, c + du, v, false);
+					}
+					if (k == crossbar) {
+						for (int du = 4; du <= AirportGeometry.CROSSBAR_HALF; du += 3) {
+							approachLamp(paved, c - du, v, false);
+							approachLamp(paved, u0 + u1 - (c - du), v, false);
+						}
+					}
+					if (k <= sides) {
+						for (final int off : BARRETTE) {
+							approachLamp(paved, c - off, v, true);
+							approachLamp(paved, u0 + u1 - (c - off), v, true);
+						}
+					}
+				}
+				final int end = high ? air.runwayV1() + 1 : air.runwayV0() - 1;
+				for (int u = u0 + 1; u < u1; u += 2) {
+					light(u, end, END_LIGHT);
+				}
+			}
+		}
+		papi();
+	}
+
+	/** One full-size approach light: a white (or red) lamp on a short post over the grass, or an inset light in pavement. */
+	private void approachLamp(List<AirportGeometry.Area> paved, int u, int v, boolean red) {
+		for (final AirportGeometry.Area area : paved) {
+			if (area.contains(u, v)) {
+				flat(Role.LIGHT_PANEL, u, v, red ? CENTRELINE_LIGHT_RED : CENTRELINE_LIGHT);
+				return;
+			}
+		}
+		put(Role.FIXTURE, u, StationGeometry.WALK_Y, v, LocalDir.PLUS_V, LAMP_POLE);
+		put(Role.LAMP, u, StationGeometry.WALK_Y + 1, v, LocalDir.PLUS_V, red ? END_LIGHT : TOWER_BEACON);
+	}
+
 	/**
 	 * Approach lighting at both ends and the visual glidepath beside the touchdown zone: white lights every third cell up the extended
 	 * centreline with one crossbar across the zone, each a lamp on a short frangible post so it stands out of the grass (a simple
@@ -378,6 +511,10 @@ abstract class PlanAirport extends PlanFitOut {
 	 * the narrow grass strips the geometry keeps clear for them; the red end lights sit on the blast pads, set flush.
 	 */
 	void approachLights() {
+		if (air.dims() == AirportGeometry.REAL) {
+			realApproachLights();
+			return;
+		}
 		final int c = air.runwayCentre(0);
 		final int blink = air.dims().blast();
 		for (final boolean high : new boolean[]{false, true}) {
@@ -397,7 +534,11 @@ abstract class PlanAirport extends PlanFitOut {
 				light(u, end, END_LIGHT);
 			}
 		}
-		// four PAPI boxes beside the touchdown zone, one cell outside the runway shoulder
+		papi();
+	}
+
+	/** Four PAPI boxes beside the first runway's touchdown zone, one cell outside its shoulder. */
+	private void papi() {
 		final int u = air.runwayU0().get(0) - air.dims().shoulder() - 1;
 		int v0 = air.runwayV0() + Math.max(44, spec.airport().runwayLength() / 10);
 		for (int attempt = 0; attempt < 4 + TaxiwayCurve.radius(air); attempt++) {
@@ -613,14 +754,14 @@ abstract class PlanAirport extends PlanFitOut {
 	/** Yellow centrelines and edge lines, blue edge lights and green centreline lights, and a hold line before every runway. */
 	void taxiMarks() {
 		final int centre = air.taxiCentre();
-		final int greenEvery = Math.max(1, air.dims().taxiLightEvery() / 2);
+		final int greenEvery = greenEvery();
 		for (int v = air.taxiV0(); v <= air.taxiV1(); v++) {
-			// a green centreline light every 30 m; the yellow paint fills the cells between them
+			// a green centreline light every 30 m (15 m on a full-size airport); the yellow paint fills the cells between them
 			if (spec.airport().taxiwayLights() && v % greenEvery == 0) {
 				light(centre, v, THRESHOLD_LIGHT);
 			}
 			paint(centre, v, PAINT_YELLOW);
-			if (spec.airport().taxiwayLights() && v % air.dims().taxiLightEvery() == 0) {
+			if (spec.airport().taxiwayLights() && v % air.dims().taxiLightEvery() == 0 && straightBlue(v)) {
 				light(air.taxiU0(), v, TAXI_LIGHT);
 				// the fillet's new edge carries the line; a light here would sit in the middle of that pavement
 				if (!TaxiwayCurve.opensEdge(air, v)) {
@@ -669,9 +810,12 @@ abstract class PlanAirport extends PlanFitOut {
 		}
 		// rapid exits: the same centreline, edge lines, edge lights and hold-short bar as the links, along each exit's diagonal strip
 		final int half = air.exitHalf();
-		for (final int start : air.rapidExits()) {
+		for (final AirportGeometry.Exit exit : air.exits()) {
 			for (int u = gapFrom; u <= gapTo; u++) {
-				final int c = air.exitCentre(start, u);
+				final int c = air.exitCentre(exit, u);
+				if (air.dims() == AirportGeometry.REAL && spec.airport().taxiwayLights() && u % greenEvery == 0 && u < gapTo) {
+					light(u, c, THRESHOLD_LIGHT);
+				}
 				paint(u, c, PAINT_YELLOW);
 				paint(u, c - half, PAINT_YELLOW);
 				paint(u, c + half, PAINT_YELLOW);
@@ -743,6 +887,34 @@ abstract class PlanAirport extends PlanFitOut {
 		if (paint) {
 			paint(u, v, PAINT_YELLOW);
 		}
+	}
+
+	/** Rows between green taxiway centreline lights: 15 m on a full-size airport, half the edge lights' spacing at game scale. */
+	private int greenEvery() {
+		return air.dims() == AirportGeometry.REAL ? GREEN_EVERY_REAL : Math.max(1, air.dims().taxiLightEvery() / 2);
+	}
+
+	/**
+	 * True when the parallel taxiway's straight edge gets a blue light at row {@code v}: always at game scale and with the
+	 * "blue edge lights" switch on; otherwise only near a link's or a rapid exit's mouth, as most airports outside the US light them.
+	 */
+	private boolean straightBlue(int v) {
+		if (air.dims() != AirportGeometry.REAL || spec.airport().blueEdgeLights()) {
+			return true;
+		}
+		final int reach = 2 * air.dims().taxi();
+		for (final int[] link : air.links()) {
+			if (v >= link[0] - reach && v <= link[1] + reach) {
+				return true;
+			}
+		}
+		for (final AirportGeometry.Exit exit : air.exits()) {
+			final int mouth = air.exitCentre(exit, air.taxiU1() + 1);
+			if (Math.abs(v - mouth) <= reach) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** Paint strips stand this far over the pavement's top: clear of it at any distance, too thin to see from the side. */

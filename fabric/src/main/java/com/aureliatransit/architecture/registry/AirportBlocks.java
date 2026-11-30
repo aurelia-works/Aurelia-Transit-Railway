@@ -64,6 +64,14 @@ public final class AirportBlocks {
 	/** The red row across a runway's far end, flush like the threshold row; a lit redstone lamp went dark on the first update. */
 	public static final Block RUNWAY_END_LIGHT = ModBlocks.register("runway_end_light", BlockFamily.AIRPORT, RenderKind.SOLID,
 			new Block(ModBlocks.paving(MapColor.BLACK).luminance(state -> 15)), TIP_GROUND_LIGHT);
+	/**
+	 * A full-size runway's in-pavement centreline light, white (also the touchdown zone's barrettes and an approach light where it
+	 * crosses pavement), and its red twin for the centreline's end zones and the CAT II/III side barrettes.
+	 */
+	public static final Block RUNWAY_CENTRELINE_LIGHT = ModBlocks.register("runway_centreline_light", BlockFamily.AIRPORT, RenderKind.SOLID,
+			new Block(ModBlocks.paving(MapColor.BLACK).luminance(state -> 15)), TIP_GROUND_LIGHT);
+	public static final Block RUNWAY_CENTRELINE_LIGHT_RED = ModBlocks.register("runway_centreline_light_red", BlockFamily.AIRPORT, RenderKind.SOLID,
+			new Block(ModBlocks.paving(MapColor.BLACK).luminance(state -> 15)), TIP_GROUND_LIGHT);
 	public static final Block TAXIWAY_EDGE_LIGHT = ModBlocks.register("taxiway_edge_light", BlockFamily.AIRPORT, RenderKind.SOLID,
 			new Block(ModBlocks.paving(MapColor.GRAY).luminance(state -> 12)), TIP_GROUND_LIGHT);
 	/** The runway's white edge light as it stands at a real airport: a lamp on a short post beside the pavement's edge. */
