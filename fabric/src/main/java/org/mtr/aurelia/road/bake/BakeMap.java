@@ -22,7 +22,7 @@ import org.mtr.aurelia.road.road.palette.PaletteRole;
  *       never removed (as S15's offline rename did).</li>
  *   <li><b>Blocks:</b> asphalt, footway asphalt and gullies become the Vanilla palette's surface (polished deepslate),
  *       footway flags its footway (smooth stone), kerbs its kerb (polished andesite); dropped kerbs keep their tactile
- *       paving's colour, smooth sandstone (buff) or polished granite (red).</li>
+ *       paving's colour, smooth sandstone (buff) or polished granite (red); the concrete barrier becomes smooth stone.</li>
  *   <li><b>Lines:</b> a white line block becomes the Vanilla palette's white marking (smooth quartz) where the line's
  *       centre runs through the block itself, and its surface where only the paint's edge reaches in, so a line comes out
  *       a block wide, as the Vanilla palette paints its dashes. A yellow line block likewise becomes yellow concrete, or a
@@ -42,6 +42,8 @@ public final class BakeMap {
             Optional.empty(), 0, false, false);
     private static final Family GRANITE = new Family("minecraft:polished_granite", Optional.of("minecraft:polished_granite_slab" + SLAB),
             Optional.empty(), 0, false, false);
+    /** The concrete barrier: the Stratos UK palette's vanilla barrier, a full block of smooth stone. */
+    private static final Family BARRIER = new Family("minecraft:smooth_stone", Optional.empty(), Optional.empty(), 0, false, false);
     private static final Family YELLOW = new Family("minecraft:yellow_concrete", Optional.of("minecraft:smooth_sandstone_slab" + SLAB),
             Optional.empty(), 0, false, false);
 
@@ -80,6 +82,9 @@ public final class BakeMap {
             }
             case "kerb" -> {
                 return vanilla.family(PaletteRole.KERB);
+            }
+            case "concrete_barrier" -> {
+                return Optional.of(BARRIER);
             }
             case "dropped_kerb" -> {
                 return Optional.of("red".equals(properties.get("colour")) ? GRANITE : SANDSTONE);
