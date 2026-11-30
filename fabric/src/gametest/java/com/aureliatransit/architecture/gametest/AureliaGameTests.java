@@ -18,6 +18,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.block.AbstractGlassBlock;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockEntityProvider;
@@ -47,6 +48,7 @@ import net.minecraft.test.TestFunction;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.BlockRotation;
 import net.minecraft.util.Hand;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
@@ -58,6 +60,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -906,6 +909,102 @@ public class AureliaGameTests implements FabricGameTest {
 		}
 		Fixtures.removePlayer(context, player);
 		failIfAny(problems, entry.id() + " tooltips " + tips);
+	}
+
+	// ---- registry guard ---------------------------------------------------------------------------------------------
+
+	/** The namespaces whose ids saved worlds, configs and add-ons store: MTR's (ATR keeps it), ATA's, Stratos's and Aurelia's. */
+	private static final Set<String> GUARDED_NAMESPACES = Set.of("mtr", AureliaTransitArchitecture.MOD_ID, "stratos", "aurelia");
+	/** Every registry line of {@link #registryLines} a release had, one per line; a line starting with # is a comment. */
+	private static final String REGISTRY_SNAPSHOT = "/atr/registry-snapshot.txt";
+	private static final String SNAPSHOT_BEGIN = "=== ATR REGISTRY SNAPSHOT BEGIN ===";
+	private static final String SNAPSHOT_END = "=== ATR REGISTRY SNAPSHOT END ===";
+
+	/**
+	 * A block, item, block entity type or entity type id that a world, config or add-on stores must never go, and a block
+	 * property must never lose a value: Minecraft turns a block it can't find into air, an item into nothing, and a state
+	 * with an unknown value into the block's default, so a world opened after such a change silently loses what was
+	 * there. Every line of the committed snapshot must still be registered; new lines are fine.
+	 *
+	 * <p>Without a snapshot the test fails and logs today's lines between {@value #SNAPSHOT_BEGIN} and
+	 * {@value #SNAPSHOT_END}, to be committed as {@code fabric/src/gametest/resources/atr/registry-snapshot.txt}.
+	 */
+	@GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE)
+	public void noRegisteredIdOrBlockStateValueIsEverRemoved(TestContext context) {
+		final List<String> current = registryLines();
+		final Set<String> registered = new HashSet<>(current);
+		for (final String namespace : List.of("mtr", AureliaTransitArchitecture.MOD_ID)) {
+			if (current.stream().noneMatch(line -> line.startsWith("block " + namespace + ":"))) {
+				throw fail("no block is registered under " + namespace + ": the registry guard reads the wrong namespaces");
+			}
+		}
+		final List<String> snapshot;
+		try (InputStream in = AureliaGameTests.class.getResourceAsStream(REGISTRY_SNAPSHOT)) {
+			if (in == null) {
+				AureliaTransitArchitecture.LOGGER.info("[gametest] {} registry lines (commit them as fabric/src/gametest/resources{}):\n{}\n{}\n{}",
+						current.size(), REGISTRY_SNAPSHOT, SNAPSHOT_BEGIN, String.join("\n", current), SNAPSHOT_END);
+				try {
+					final java.nio.file.Path written = FabricLoader.getInstance().getGameDir().resolve("atr-registry-snapshot.txt");
+					java.nio.file.Files.writeString(written, String.join("\n", current) + "\n", StandardCharsets.UTF_8);
+					AureliaTransitArchitecture.LOGGER.info("[gametest] the registry lines are also in {}", written.toAbsolutePath());
+				} catch (java.io.IOException e) {
+					AureliaTransitArchitecture.LOGGER.warn("[gametest] couldn't write the registry lines to a file: {}", e.toString());
+				}
+				throw fail("no registry snapshot at " + REGISTRY_SNAPSHOT + ": copy the " + current.size() + " lines logged between " + SNAPSHOT_BEGIN
+						+ " and " + SNAPSHOT_END + " into fabric/src/gametest/resources" + REGISTRY_SNAPSHOT);
+			}
+			snapshot = new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().map(String::strip)
+					.filter(line -> !line.isEmpty() && !line.startsWith("#")).toList();
+		} catch (java.io.IOException e) {
+			throw fail("cannot read " + REGISTRY_SNAPSHOT + ": " + e);
+		}
+		final List<String> missing = snapshot.stream().filter(line -> !registered.contains(line)).toList();
+		final Set<String> inSnapshot = new HashSet<>(snapshot);
+		final long added = current.stream().filter(line -> !inSnapshot.contains(line)).count();
+		AureliaTransitArchitecture.LOGGER.info("[gametest] registry guard: {} snapshot lines, {} registered lines not in it yet", snapshot.size(), added);
+		failIfAny(missing, "registered ids or block state values gone since the snapshot (worlds and add-ons store them; old ones stay registered)");
+		context.complete();
+	}
+
+	/**
+	 * Sorted lines for every id of {@link #GUARDED_NAMESPACES} in the block, item, block entity type and entity type
+	 * registries: {@code block mtr:rail}, then one {@code block_state mtr:rail facing=true} line per value of each of its
+	 * properties, so a value added later only adds a line.
+	 */
+	private static List<String> registryLines() {
+		final List<String> lines = new ArrayList<>();
+		for (final Identifier id : Registries.BLOCK.getIds()) {
+			if (!GUARDED_NAMESPACES.contains(id.getNamespace())) {
+				continue;
+			}
+			lines.add("block " + id);
+			for (final Property<?> property : Registries.BLOCK.get(id).getStateManager().getProperties()) {
+				for (final String value : valueNames(property)) {
+					lines.add("block_state " + id + " " + property.getName() + "=" + value);
+				}
+			}
+		}
+		addIds(lines, "item", Registries.ITEM.getIds());
+		addIds(lines, "block_entity_type", Registries.BLOCK_ENTITY_TYPE.getIds());
+		addIds(lines, "entity_type", Registries.ENTITY_TYPE.getIds());
+		lines.sort(String::compareTo);
+		return lines;
+	}
+
+	private static void addIds(List<String> lines, String kind, Set<Identifier> ids) {
+		for (final Identifier id : ids) {
+			if (GUARDED_NAMESPACES.contains(id.getNamespace())) {
+				lines.add(kind + " " + id);
+			}
+		}
+	}
+
+	private static <T extends Comparable<T>> List<String> valueNames(Property<T> property) {
+		final List<String> names = new ArrayList<>();
+		for (final T value : property.getValues()) {
+			names.add(property.name(value));
+		}
+		return names;
 	}
 
 	// ---- helpers ----------------------------------------------------------------------------------------------------

@@ -1,0 +1,25 @@
+# MTR 4.0.5 lambdas whose code ATR changed before this test existed (24); DropInLambdaBodiesTest
+org/mtr/mod/Init.lambda$init$12
+org/mtr/mod/Init.lambda$init$13
+org/mtr/mod/Init.lambda$init$14
+org/mtr/mod/Init.lambda$init$16
+org/mtr/mod/InitClient.lambda$init$34
+org/mtr/mod/Items.lambda$static$100
+org/mtr/mod/Items.lambda$static$83
+org/mtr/mod/Items.lambda$static$88
+org/mtr/mod/client/DynamicTextureCache.lambda$getResource$19
+org/mtr/mod/client/DynamicTextureCache.lambda$getResource$20
+org/mtr/mod/item/ItemNodeModifierSelectableBlockBase.lambda$onConnect$0
+org/mtr/mod/render/RenderLifts.lambda$render$6
+org/mtr/mod/render/RenderRails.lambda$renderRailStandard$16
+org/mtr/mod/render/RenderRails.lambda$renderWithinRenderDistance$22
+org/mtr/mod/render/RenderRouteBase.lambda$render$3
+org/mtr/mod/render/RenderVehicles.lambda$render$1
+org/mtr/mod/render/RenderVehicles.lambda$render$12
+org/mtr/mod/render/RenderVehicles.lambda$render$14
+org/mtr/mod/render/RenderVehicles.lambda$render$15
+org/mtr/mod/render/RenderVehicles.lambda$render$9
+org/mtr/mod/resource/ModelPropertiesPart.lambda$addToModelPropertiesPartWrapperMap$18
+org/mtr/mod/resource/ModelPropertiesPart.lambda$writeCache$2
+org/mtr/mod/resource/VehicleResource.lambda$cachedVehicleResourceInitializer$18
+org/mtr/mod/resource/VehicleResource.lambda$queue$22
