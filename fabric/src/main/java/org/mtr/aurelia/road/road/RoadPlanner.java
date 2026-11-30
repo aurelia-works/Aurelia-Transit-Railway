@@ -175,6 +175,12 @@ public final class RoadPlanner {
      */
     public static final String LANE_ENDS_STAGGERED = "LANE_ENDS_STAGGERED";
 
+    /**
+     * Brief 4: a layout with a rail median in a palette that has no barriers or no ballast ({@link Palette#railMedians});
+     * args {@code palette}.
+     */
+    public static final String NO_RAIL_MEDIAN = "NO_RAIL_MEDIAN";
+
     /** G-11: a junction request names no template there is (an unknown template, size or arm layout). */
     public static final String UNKNOWN_JUNCTION = "UNKNOWN_JUNCTION";
 
@@ -296,6 +302,14 @@ public final class RoadPlanner {
         boolean mtrNodes = params.nodeAids() == RoadPlanParams.NodeAids.PREORIENTED || params.nodeAids() == RoadPlanParams.NodeAids.TRACK;
         if (!clearing && mtrNodes && !limits.hasBlock(MtrNodes.BLOCK)) {
             return refused(MTR_MISSING, Map.of());
+        }
+        if (!clearing && profile.railMedian()) { // brief 4: the median's track stands on MTR nodes, whatever the lanes' node aid
+            if (!limits.hasBlock(MtrNodes.BLOCK)) {
+                return refused(MTR_MISSING, Map.of());
+            }
+            if (!palette.get().railMedians()) {
+                return refused(NO_RAIL_MEDIAN, Map.of("palette", params.paletteId()));
+            }
         }
         boolean heightOutside = start.y() < limits.minY() || start.y() >= limits.maxY() || end.y() < limits.minY() || end.y() >= limits.maxY();
         if (heightOutside && !wantShape) {
@@ -620,6 +634,15 @@ public final class RoadPlanner {
             return clearMarkers(plan, nodes, palette, limits, heightOutside);
         }
         plan = withNodeAids(plan, nodes, palette, params.nodeAids());
+        List<List<LaneRail>> tracks = new ArrayList<>();
+        if (profile.railMedian()) { // brief 4: the median's track, on joined MTR nodes like a TRACK road's lanes
+            for (PieceSolution.Solved piece : pieces) {
+                tracks.add(PieceSolver.tracks(profile, params.vertical(), piece.start(), piece.end()));
+            }
+            List<LaneNode> trackNodes = trackNodes(tracks);
+            plan = withNodeColumns(plan, trackNodes, palette, limits);
+            plan = withNodeAids(plan, trackNodes, palette, RoadPlanParams.NodeAids.TRACK);
+        }
         boolean outside = heightOutside;
         for (BlockPlan.Block block : plan.blocks()) {
             if (outside || !limits.contains(block.x(), block.y(), block.z())) {
@@ -630,8 +653,14 @@ public final class RoadPlanner {
         if (outside) {
             return new Outcome(PlanResult.refused(WORLD_LIMIT), wantShape ? Optional.of(plan) : Optional.empty());
         }
-        List<SideEffect> track = params.nodeAids() == RoadPlanParams.NodeAids.TRACK ? track(params, profile, pieces) : List.of();
-        return new Outcome(PlanResult.planned(plan, warnings, track), Optional.empty());
+        List<SideEffect> track = new ArrayList<>();
+        if (params.nodeAids() == RoadPlanParams.NodeAids.TRACK) {
+            track.addAll(track(params, profile, pieces));
+        }
+        if (profile.railMedian()) {
+            track.addAll(trainTrack(params, profile, tracks));
+        }
+        return new Outcome(PlanResult.planned(plan, warnings, List.copyOf(track)), Optional.empty());
     }
 
     /**
@@ -693,6 +722,50 @@ public final class RoadPlanner {
                 int fromB = direction == Lane.Direction.WITH_REFERENCE ? 0 : speed;
                 rails.add(new SideEffect.TrackRail(a.x(), a.nodeY(), a.z(), a.mtrFacing(), b.x(), b.nodeY(), b.z(), b.mtrFacing(), fromA, fromB, shape,
                         radius));
+            }
+        }
+        return rails;
+    }
+
+    /**
+     * The nodes of a rail median's tracks (brief 4), {@code tracks} holding each piece's in order: track 1's nodes along
+     * the road, then track 2's, as {@link LaneNodes} orders a road's lanes. Neighbouring pieces share theirs.
+     */
+    static List<LaneNode> trackNodes(List<List<LaneRail>> tracks) {
+        List<LaneNode> nodes = new ArrayList<>();
+        int count = tracks.get(0).size();
+        for (int track = 0; track < count; track++) {
+            for (int i = 0; i < tracks.size(); i++) {
+                LaneRail rail = tracks.get(i).get(track);
+                if (i == 0) {
+                    nodes.add(new LaneNode(rail.number(), rail.start().x(), rail.start().y(), rail.start().z(), rail.start().heading()));
+                }
+                nodes.add(new LaneNode(rail.number(), rail.end().x(), rail.end().y(), rail.end().z(), rail.end().heading()));
+            }
+        }
+        return nodes;
+    }
+
+    /**
+     * The train track of a rail median (brief 4), {@code tracks} holding each piece's in order: track by track along the
+     * road, one rail per piece between the track's two node blocks, each with its node's MTR heading. Trains run both ways
+     * on both tracks at the road group's speed ({@link RoadGroup#trackSpeed}), as MTR's connector lays a two-way rail; the
+     * rail follows the road's vertical shape as the lanes' do. MTR's default style makes it visible.
+     */
+    static List<SideEffect> trainTrack(RoadPlanParams params, RoadProfile profile, List<List<LaneRail>> tracks) {
+        SideEffect.TrackRail.Shape shape = params.vertical().shape() == RoadPlanParams.Vertical.Shape.TWO_RADII ? SideEffect.TrackRail.Shape.TWO_RADII
+                : SideEffect.TrackRail.Shape.QUADRATIC;
+        double radius = params.vertical().radius().orElse(0);
+        int speed = profile.group().trackSpeed();
+        List<SideEffect> rails = new ArrayList<>();
+        int count = tracks.get(0).size();
+        for (int track = 0; track < count; track++) {
+            for (List<LaneRail> piece : tracks) {
+                LaneRail rail = piece.get(track);
+                LaneNode a = new LaneNode(rail.number(), rail.start().x(), rail.start().y(), rail.start().z(), rail.start().heading());
+                LaneNode b = new LaneNode(rail.number(), rail.end().x(), rail.end().y(), rail.end().z(), rail.end().heading());
+                rails.add(new SideEffect.TrackRail(a.x(), a.nodeY(), a.z(), a.mtrFacing(), b.x(), b.nodeY(), b.z(), b.mtrFacing(), speed, speed, shape,
+                        radius, SideEffect.TrackRail.Use.TRAIN));
             }
         }
         return rails;

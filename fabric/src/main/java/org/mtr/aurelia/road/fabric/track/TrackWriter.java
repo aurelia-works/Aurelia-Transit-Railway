@@ -56,7 +56,8 @@ import org.mtr.mod.packet.PacketUpdateData;
  *       laid with another node aid, such as an old road's blue wool) is {@code SKIPPED}: it can't have track, which is
  *       not a failure. Otherwise, with both node blocks facing the lane's way, {@code Rail.newRail} as MTR's connector
  *       builds one: the angles from {@code Rail.getAngles} given each node block, the road's vertical shape and radius,
- *       <b>no styles</b> (hidden track), the speed from the lane's start node in slot 1 and from its end in slot 2, and
+ *       <b>no styles</b> (hidden track; a rail median's train track gets MTR's "default" style, and its station stop is
+ *       laid with {@code Rail.newPlatformRail}, brief 4), the speed from the lane's start node in slot 1 and from its end in slot 2, and
  *       the flags of MTR's connector at the nearest speed at or below the lane's ({@link RailType}). Then
  *       {@code PacketUpdateData.sendDirectlyToServerRail}; MTR sends it to the players itself.</li>
  *   <li><b>Removing:</b> a rail gone already is {@code NOT_THERE}; so is one that isn't the rail the road made
@@ -73,6 +74,8 @@ import org.mtr.mod.packet.PacketUpdateData;
  * Called on the server thread; the answer completes there too.
  */
 public final class TrackWriter implements SideEffectWriter {
+    /** MTR's own rail style, which its connector gives a new rail. */
+    private static final String DEFAULT_STYLE = "default";
     /** How long MTR has to answer a rails query. */
     static final long ANSWER_SECONDS = 5;
 
@@ -178,8 +181,10 @@ public final class TrackWriter implements SideEffectWriter {
         Position b = new Position(rail.bx(), rail.by(), rail.bz());
         var angles = Rail.getAngles(a, angle(level, rail.ax(), rail.ay(), rail.az()), b, angle(level, rail.bx(), rail.by(), rail.bz()));
         Rail.Shape shape = rail.shape() == TrackRail.Shape.TWO_RADII ? Rail.Shape.TWO_RADII : Rail.Shape.QUADRATIC;
-        Rail made = Rail.newRail(a, angles.left(), b, angles.right(), shape, rail.radius(), new ObjectArrayList<>(), rail.speedFromA(),
-                rail.speedFromB(), false, false, type.canAccelerate, false, type.hasSignal, TransportMode.TRAIN);
+        Rail made = rail.use() == TrackRail.Use.PLATFORM
+                ? Rail.newPlatformRail(a, angles.left(), b, angles.right(), shape, rail.radius(), styles(rail), TransportMode.TRAIN)
+                : Rail.newRail(a, angles.left(), b, angles.right(), shape, rail.radius(), styles(rail), rail.speedFromA(), rail.speedFromB(), false,
+                        false, type.canAccelerate, false, type.hasSignal, TransportMode.TRAIN);
         if (made == null || !made.isValid()) {
             return failed("MTR's newRail made no valid rail");
         }
@@ -241,12 +246,24 @@ public final class TrackWriter implements SideEffectWriter {
      * lane's two speeds (either way round: MTR may store the ends swapped) and the flags of its {@link RailType}.
      */
     static boolean ours(Rail there, TrackRail rail) {
+        if (rail.use() == TrackRail.Use.PLATFORM) {
+            // MTR gives a platform rail its own speed and flags, so the style and the kind are the check
+            return there.isPlatform() && there.getStyles().equals(styles(rail)) && there.getTransportMode() == TransportMode.TRAIN;
+        }
         RailType type = railType(rail.speed());
         long one = there.getSpeedLimitKilometersPerHour(false);
         long two = there.getSpeedLimitKilometersPerHour(true);
         boolean speeds = one == rail.speedFromA() && two == rail.speedFromB() || one == rail.speedFromB() && two == rail.speedFromA();
-        return there.getStyles().isEmpty() && speeds && there.canAccelerate() == type.canAccelerate && !there.isPlatform()
+        return there.getStyles().equals(styles(rail)) && speeds && there.canAccelerate() == type.canAccelerate && !there.isPlatform()
                 && !there.isSiding() && !there.canTurnBack() && there.getTransportMode() == TransportMode.TRAIN;
+    }
+
+    /**
+     * The styles the road gives {@code rail}: none for a lane's (hidden track, as before brief 4), MTR's "default" for a
+     * rail median's, which its own connector gives a new rail; MTR draws a rail only through its styles.
+     */
+    private static ObjectArrayList<String> styles(TrackRail rail) {
+        return rail.train() ? ObjectArrayList.of(DEFAULT_STYLE) : new ObjectArrayList<>();
     }
 
     private static boolean isNode(ServerWorld level, int x, int y, int z) {
