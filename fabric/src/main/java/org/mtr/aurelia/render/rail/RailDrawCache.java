@@ -1,5 +1,6 @@
 package org.mtr.aurelia.render.rail;
 
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import org.joml.Matrix4f;
 import org.mtr.aurelia.client.AureliaClient;
 import org.mtr.aurelia.road.fabric.client.compat.IrisCompat;
@@ -70,7 +71,12 @@ public final class RailDrawCache {
 	private static final long EVICT_CHECK_MILLIS = 1000;
 	/** Vertices built in one pass at most (the first build of a pass always goes ahead); cells over it wait, drawn per frame. */
 	private static final int BUILD_VERTEX_BUDGET = 60_000;
-	/** Pieces of each style whose light is read again each frame. */
+	/** A cell's buffer not drawn for this long (out of range, behind the camera, another detail level) is freed. */
+	private static final long CELL_EVICT_MILLIS = 5000;
+	/**
+	 * Pieces of each style, past {@link #ALWAYS_DRAWN_DISTANCE}, whose light is read again each frame. Nearer pieces drawn from
+	 * buffers are read every frame.
+	 */
 	private static final int LIGHT_SAMPLES_PER_LAYER = 24;
 	/** The per-frame path draws every piece nearer than this, and farther ones only in front of the camera. */
 	private static final double ALWAYS_DRAWN_DISTANCE = 32;
@@ -104,6 +110,26 @@ public final class RailDrawCache {
 	private static boolean cheapShadowPass;
 
 	private RailDrawCache() {
+	}
+
+	/** Frees every buffer while no world is loaded (the title screen, after leaving a world): RenderRails is not called then. */
+	public static void register() {
+		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			if (client.world == null && (!ENTRIES.isEmpty() || !TO_CLOSE.isEmpty())) {
+				freeAll();
+			}
+		});
+	}
+
+	/** Render thread (client ticks run on it), between frames: nothing queued for drawing still uses the buffers. */
+	private static void freeAll() {
+		enabled = false;
+		draws = new ArrayList<>();
+		try {
+			clear();
+		} finally {
+			closePending();
+		}
 	}
 
 	/** Start of {@code RenderRails.render}, in every pass (a shader pack's shadow pass too). */
@@ -215,10 +241,11 @@ public final class RailDrawCache {
 			entry.layers.put(style, layer);
 		}
 		layer.lastUsed = passMillis;
+		final RailCellSkip railCellSkip = layer.select(clientWorld);
 		if (mainPass) {
 			layer.refreshLight(clientWorld);
 		}
-		return layer.select();
+		return railCellSkip;
 	}
 
 	private static Entry entry(Rail rail) {
@@ -278,6 +305,8 @@ public final class RailDrawCache {
 				if (passMillis - layer.lastUsed > EVICT_MILLIS) {
 					layer.close();
 					layers.remove();
+				} else {
+					layer.evictCells();
 				}
 			}
 			if (entry.layers.isEmpty() && passMillis - entry.lastUsed > EVICT_MILLIS) {
@@ -359,6 +388,10 @@ public final class RailDrawCache {
 		private final Cell[] pieceCells;
 		private final ObjectArrayList<Cell> cells = new ObjectArrayList<>();
 		private final RailCellSkip skip = new RailCellSkip();
+		/** Cells drawn from buffers in the last {@link #select}, nearer and farther than {@link #ALWAYS_DRAWN_DISTANCE}. */
+		private final ObjectArrayList<Cell> drawnNear = new ObjectArrayList<>();
+		private final ObjectArrayList<Cell> drawnFar = new ObjectArrayList<>();
+		private final IntArrayList farPieces = new IntArrayList();
 		private int lightCursor;
 		private long lastUsed;
 
@@ -418,8 +451,10 @@ public final class RailDrawCache {
 		}
 
 		/** Queues the cells drawn from buffers this pass and lists them for the per-frame path to skip. */
-		private RailCellSkip select() {
+		private RailCellSkip select(ClientWorld clientWorld) {
 			skip.clear();
+			drawnNear.clear();
+			drawnFar.clear();
 			boolean all = true;
 			final double cameraX = cameraPosition.getXMapped();
 			final double cameraZ = cameraPosition.getZMapped();
@@ -441,10 +476,12 @@ public final class RailDrawCache {
 					skip.add(cell.key);
 					continue;
 				}
-				if (!cell.ensure(this, variant)) {
+				if (!cell.ensure(this, variant, clientWorld)) {
 					all = false;
 					continue;
 				}
+				cell.lastDrawn[variant] = passMillis;
+				(nearest < ALWAYS_DRAWN_DISTANCE ? drawnNear : drawnFar).add(cell);
 				final RailMeshBuilder.Uploaded uploaded = cell.built[variant];
 				if (uploaded != null && uploaded.model != null) {
 					draws.add(new Draw(cell.originX, cell.originY, cell.originZ, uploaded.model));
@@ -547,18 +584,50 @@ public final class RailDrawCache {
 			builder.addQuad(stripMaterial(), new float[]{bx, yStartUp, bz, ax, yStart, az, dx, yEndUp, dz, cx, yEnd, cz}, 0, v1, 1, v2, light);
 		}
 
-		/** Reads the light again at a few pieces; a cell with a changed light is rebuilt when next drawn. */
+		/**
+		 * Reads the light again at the pieces drawn from buffers this pass: all of those near the camera, and a few of the
+		 * farther ones in turn. A cell with a changed light is rebuilt when next drawn.
+		 */
 		private void refreshLight(ClientWorld clientWorld) {
-			final int count = Math.min(LIGHT_SAMPLES_PER_LAYER, lights.length);
+			for (final Cell cell : drawnNear) {
+				readLight(clientWorld, cell);
+			}
+			farPieces.clear();
+			for (final Cell cell : drawnFar) {
+				for (int n = 0; n < cell.pieces.size(); n++) {
+					farPieces.add(cell.pieces.getInt(n));
+				}
+			}
+			final int count = Math.min(LIGHT_SAMPLES_PER_LAYER, farPieces.size());
 			for (int n = 0; n < count; n++) {
-				if (lightCursor >= lights.length) {
+				if (lightCursor >= farPieces.size()) {
 					lightCursor = 0;
 				}
-				final int i = lightCursor++;
-				final int light = light(clientWorld, BlockPos.fromLong(lightPositions[i]));
-				if (light != lights[i]) {
-					lights[i] = light;
-					pieceCells[i].lightVersion++;
+				readLight(clientWorld, farPieces.getInt(lightCursor++));
+			}
+		}
+
+		private void readLight(ClientWorld clientWorld, Cell cell) {
+			for (int n = 0; n < cell.pieces.size(); n++) {
+				readLight(clientWorld, cell.pieces.getInt(n));
+			}
+		}
+
+		private void readLight(ClientWorld clientWorld, int piece) {
+			final int light = light(clientWorld, BlockPos.fromLong(lightPositions[piece]));
+			if (light != lights[piece]) {
+				lights[piece] = light;
+				pieceCells[piece].lightVersion++;
+			}
+		}
+
+		/** Frees the variants of each cell not drawn for {@link #CELL_EVICT_MILLIS}, so a long rail keeps buffers only near the player. */
+		private void evictCells() {
+			for (final Cell cell : cells) {
+				for (int variant = 0; variant < VARIANTS; variant++) {
+					if (cell.hasBuilt[variant] && passMillis - cell.lastDrawn[variant] > CELL_EVICT_MILLIS) {
+						cell.free(variant);
+					}
 				}
 			}
 		}
@@ -567,11 +636,7 @@ public final class RailDrawCache {
 		private void close() {
 			for (final Cell cell : cells) {
 				for (int variant = 0; variant < VARIANTS; variant++) {
-					if (cell.built[variant] != null) {
-						TO_CLOSE.add(cell.built[variant]);
-						cell.built[variant] = null;
-					}
-					cell.hasBuilt[variant] = false;
+					cell.free(variant);
 				}
 			}
 		}
@@ -589,6 +654,8 @@ public final class RailDrawCache {
 		private final RailMeshBuilder.Uploaded[] built = new RailMeshBuilder.Uploaded[VARIANTS];
 		private final boolean[] hasBuilt = new boolean[VARIANTS];
 		private final int[] builtLightVersion = new int[VARIANTS];
+		/** When each variant was last drawn ({@link #passMillis}). */
+		private final long[] lastDrawn = new long[VARIANTS];
 		private int lightVersion;
 
 		private Cell(long key) {
@@ -615,7 +682,7 @@ public final class RailDrawCache {
 		}
 
 		/** Builds the variant if it is missing or its light is out of date and the pass has room; false when there is nothing to draw from yet. */
-		private boolean ensure(Layer layer, int variant) {
+		private boolean ensure(Layer layer, int variant, ClientWorld clientWorld) {
 			if (hasBuilt[variant] && builtLightVersion[variant] == lightVersion) {
 				return true;
 			}
@@ -625,14 +692,25 @@ public final class RailDrawCache {
 				return hasBuilt[variant];
 			}
 			buildBudget -= cost;
-			final RailMeshBuilder.Uploaded uploaded = layer.build(this, variant);
-			if (built[variant] != null) {
-				TO_CLOSE.add(built[variant]);
+			if (!hasBuilt[variant]) {
+				// A new or freed cell: its light may not have been read since it was last drawn
+				layer.readLight(clientWorld, this);
 			}
+			final RailMeshBuilder.Uploaded uploaded = layer.build(this, variant);
+			free(variant);
 			built[variant] = uploaded;
 			hasBuilt[variant] = true;
 			builtLightVersion[variant] = lightVersion;
 			return true;
+		}
+
+		/** Hands the variant's buffers to {@link #TO_CLOSE} once (closed after the pass that may still draw them). */
+		private void free(int variant) {
+			if (built[variant] != null) {
+				TO_CLOSE.add(built[variant]);
+				built[variant] = null;
+			}
+			hasBuilt[variant] = false;
 		}
 	}
 }
