@@ -25,6 +25,7 @@ import org.mtr.aurelia.road.ops.WorldLimits;
 import org.mtr.aurelia.road.proto.PlanResult;
 import org.mtr.aurelia.road.road.RoadPlanParams.End;
 import org.mtr.aurelia.road.road.nodes.MtrNodes;
+import org.mtr.aurelia.road.road.palette.BuiltInPalettes;
 import org.mtr.aurelia.road.road.solve.LaneNode;
 import org.mtr.aurelia.road.undo.SideEffect;
 import org.mtr.aurelia.road.undo.SideEffect.TrackRail;
@@ -131,8 +132,13 @@ class RoadPlannerTrackTest {
                 "the alley's one lane, on the centre line: both ways at 20 km/h (owner, 2026-10-08)");
         assertEquals(alley, rails(plan(withSide(track("alley-7", start, end), RoadPlanParams.DrivingSide.RHT))), "both ways either side");
         for (RoadProfile profile : RoadProfiles.all()) {
-            for (TrackRail rail : rails(plan(track(profile.id(), start, end)))) {
-                assertEquals(profile.group().trackSpeed(), rail.speed(), profile.id());
+            // A rail median builds only in a palette with barriers and ballast, and its train track isn't a lane (brief 4).
+            RoadPlanParams road = track(profile.id(), start, end);
+            road = profile.railMedian() ? road.withPalette(BuiltInPalettes.STRATOS_UK_ID) : road;
+            for (TrackRail rail : rails(plan(road))) {
+                if (rail.use() == TrackRail.Use.LANE) {
+                    assertEquals(profile.group().trackSpeed(), rail.speed(), profile.id());
+                }
             }
         }
     }

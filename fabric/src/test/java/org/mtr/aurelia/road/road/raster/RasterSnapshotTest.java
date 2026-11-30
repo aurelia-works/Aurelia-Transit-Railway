@@ -5,6 +5,7 @@
 package org.mtr.aurelia.road.road.raster;
 
 import org.mtr.aurelia.road.road.palette.BuiltInPalettes;
+import org.mtr.aurelia.road.road.palette.Palette;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -47,12 +48,17 @@ class RasterSnapshotTest {
         }
     }
 
+    /** Vanilla, but for a rail median, which only a palette with barriers and ballast builds (brief 4). */
+    private static Palette palette(RoadProfile profile) {
+        return profile.railMedian() ? BuiltInPalettes.stratosUk() : BuiltInPalettes.vanilla();
+    }
+
     private static List<String> snapshots(RoadProfile profile, boolean update) throws IOException {
         List<String> differences = new ArrayList<>();
         for (Heading heading : Heading.values()) {
             RoadPiece piece = RoadPiece.straight(profile, new BlockXZ(0, 0), heading, 12, 64);
             String actual = profile.id() + ", 12 blocks from block (0, 0), heading " + heading + " (" + heading.degrees() + " degrees)\n"
-                    + "hash " + PlanHash.hex(Rasteriser.plan(piece, BuiltInPalettes.vanilla()), CORE_VERSION) + "\n"
+                    + "hash " + PlanHash.hex(Rasteriser.plan(piece, palette(profile)), CORE_VERSION) + "\n"
                     + RasterAscii.render(Rasteriser.columns(piece));
             Path file = DIRECTORY.resolve(String.format(Locale.ROOT, "%s-%02d-%s.txt", profile.id(), heading.index(), heading));
             if (update) {
