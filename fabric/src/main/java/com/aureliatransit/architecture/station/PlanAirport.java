@@ -255,7 +255,7 @@ abstract class PlanAirport extends PlanFitOut {
 	private void light(int u, int v, String id) {
 		final String lamp = id.equals(EDGE_LIGHT) ? EDGE_LAMP : id.equals(TAXI_LIGHT) ? TAXI_LAMP : null;
 		if (lamp != null && spec.airport().raisedLights()) {
-			// a raised lamp stands off the pavement, on the first ground beside it no aircraft rolls over
+			// a raised lamp stands off the pavement aircraft roll on: on the runway's shoulder, or the grass beside a taxiway
 			for (int d = 1; d <= LAMP_REACH; d++) {
 				for (final int[] step : STEPS) {
 					final int lu = u + step[0] * d;
@@ -274,16 +274,18 @@ abstract class PlanAirport extends PlanFitOut {
 	/** How far from its pavement edge a raised lamp may stand. */
 	private static final int LAMP_REACH = 4;
 	private static final int[][] STEPS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-	/** The runways, blast pads, shoulders and taxiways, where nothing may stand ({@link LayoutValidator}); made on first use. */
+	/**
+	 * The runways, blast pads and taxiways, where a lamp may not stand; made on first use. A runway's shoulder may carry its
+	 * edge lamps, as real ones stand there ({@link LayoutValidator}).
+	 */
 	private List<AirportGeometry.Area> airfield;
 
-	/** Whether (u, v) is runway, blast pad, shoulder or taxiway. */
+	/** Whether (u, v) is runway, blast pad or taxiway. */
 	boolean airfield(int u, int v) {
 		if (airfield == null) {
 			airfield = new java.util.ArrayList<>();
 			for (final AirportGeometry.Area area : air.areas()) {
-				if (area.kind() == AirportGeometry.Kind.RUNWAY || area.kind() == AirportGeometry.Kind.BLAST_PAD
-						|| area.kind() == AirportGeometry.Kind.SHOULDER || area.kind() == AirportGeometry.Kind.TAXIWAY) {
+				if (area.kind() == AirportGeometry.Kind.RUNWAY || area.kind() == AirportGeometry.Kind.BLAST_PAD || area.kind() == AirportGeometry.Kind.TAXIWAY) {
 					airfield.add(area);
 				}
 			}

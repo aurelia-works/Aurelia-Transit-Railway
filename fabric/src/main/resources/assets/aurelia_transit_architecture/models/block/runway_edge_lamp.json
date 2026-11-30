@@ -2,7 +2,7 @@
   "parent": "aurelia_transit_architecture:block/airfield_edge_lamp",
   "textures": {
     "steel": "aurelia_transit_architecture:block/steel_dark",
-    "post": "minecraft:block/yellow_concrete",
+    "post": "aurelia_transit_architecture:block/steel",
     "lens": "aurelia_transit_architecture:block/runway_edge_lamp_lens"
   }
 }

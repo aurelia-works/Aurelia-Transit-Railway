@@ -641,7 +641,7 @@ public final class LayoutValidator {
 
 		/**
 		 * An airport's runways, blast pads, shoulders and taxiways stay flat and clear: nothing but lights set into the ground (y = 0)
-		 * may be planned on them. The floodlight masts and the terminal stand on the apron and beside it.
+		 * may be planned on them, and raised edge lamps on a shoulder. The floodlight masts and the terminal stand on the apron and beside it.
 		 */
 		List<Violation> airfieldObstacles() {
 			final List<Violation> found = new ArrayList<>();
@@ -660,7 +660,10 @@ public final class LayoutValidator {
 					continue;
 				}
 				for (final AirportGeometry.Area area : open) {
-					if (area.contains(block.u(), block.v())) {
+					// a raised edge lamp is frangible and stands on a runway's shoulder, as real ones do
+					final boolean lampOnShoulder = area.kind() == AirportGeometry.Kind.SHOULDER
+							&& (block.blockId().equals(PlanAirport.EDGE_LAMP) || block.blockId().equals(PlanAirport.TAXI_LAMP));
+					if (!lampOnShoulder && area.contains(block.u(), block.v())) {
 						found.add(at(Violation.Kind.AIRFIELD_OBSTACLE, block, where(block) + " stands on a " + area.kind().name().toLowerCase(java.util.Locale.ROOT).replace('_', ' ')));
 						break;
 					}
