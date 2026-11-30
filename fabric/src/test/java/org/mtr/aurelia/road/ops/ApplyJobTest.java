@@ -279,6 +279,23 @@ public class ApplyJobTest {
     }
 
     @Test
+    void aNodeJoinedInMtrSinceIsStillTheRoadsAndUndoOrDeleteRemovesIt() {
+        String placed = org.mtr.aurelia.road.road.nodes.MtrNodes.state(2, false);
+        String joined = org.mtr.aurelia.road.road.nodes.MtrNodes.state(2, true); // the player ran a rail from it in MTR
+        BlockPlan plan = BlockPlan.builder(3465).set(5, 64, 0, "minecraft:air").build();
+        BlockPlan expected = BlockPlan.builder(3465).set(5, 64, 0, placed).build();
+        for (ApplyJob.Guard guard : new ApplyJob.Guard[]{ApplyJob.Guard.SKIP_CHANGED, ApplyJob.Guard.ASK}) {
+            FakeWorld world = new FakeWorld();
+            world.setBlockState(5, 64, 0, joined, null);
+            ApplyJob job = new ApplyJob(plan, expected, guard);
+            finish(job, world);
+            assertSame(Status.DONE, job.status(), guard + ": " + job.failure().orElse(""));
+            assertEquals("minecraft:air", world.blockState(5, 64, 0), guard + ": the node is gone");
+            assertEquals(0, job.skippedBlocks(), guard + ": none skipped");
+        }
+    }
+
+    @Test
     void dataThatChangedSinceCountsAsAChange() {
         FakeWorld world = new FakeWorld();
         world.setBlockState(5, 64, 0, CHEST, "{Items:[]}"); // the items were taken out since

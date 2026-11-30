@@ -148,6 +148,54 @@ class AirportPlanTest {
 		assertEquals(List.of(), out);
 	}
 
+	/**
+	 * Jah's 1.2.0 beta screenshot: at the end links the curved yellow lines ran on past the taxiway's end onto the grass. Every
+	 * yellow cell, and every point along the drawn curve lines, has to lie on pavement.
+	 */
+	@Test
+	void taxiwayPaintStaysOnThePavement() {
+		final List<String> words = new ArrayList<>(List.of("airport, 1 runway"));
+		for (final AirportPresets.Preset preset : AirportPresets.ALL) {
+			words.add(preset.description());
+		}
+		for (final String description : words) {
+			final StationSpec spec = StationDescriptionParser.parse(description).spec();
+			final StationPlan plan = StationPlanner.plan(spec);
+			final AirportGeometry g = AirportGeometry.of(spec.airport());
+			final List<String> off = new ArrayList<>();
+			for (final PlannedBlock b : plan.blocks()) {
+				if (b.y() != StationGeometry.PLATFORM_Y) {
+					continue;
+				}
+				if (b.blockId().equals(PlanAirport.PAINT_YELLOW) && !paved(g, b.u(), b.v())) {
+					off.add("paint " + b.u() + "," + b.v());
+				}
+				if (b.blockId().equals(PlanAirport.BRIDGE_MEMBER)) {
+					for (final com.aureliatransit.architecture.bridge.span.BridgeMember s
+							: com.aureliatransit.architecture.bridge.span.BridgeMember.unpack(b.text())) {
+						for (double t = 0; t <= 1; t += 0.25) {
+							final int u = (int) Math.round(b.u() + s.x0() + (s.x1() - s.x0()) * t);
+							final int v = (int) Math.round(b.v() + s.z0() + (s.z1() - s.z0()) * t);
+							if (!paved(g, u, v)) {
+								off.add("line " + u + "," + v);
+							}
+						}
+					}
+				}
+			}
+			assertEquals(List.of(), off, description);
+		}
+	}
+
+	private static boolean paved(AirportGeometry g, int u, int v) {
+		for (final AirportGeometry.Area area : g.areas()) {
+			if (area.kind() != AirportGeometry.Kind.GRASS && area.contains(u, v)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	@Test
 	void everyAirportPresetParsesWithoutWarningsAndPlansCleanly() {
 		for (final AirportPresets.Preset preset : AirportPresets.ALL) {

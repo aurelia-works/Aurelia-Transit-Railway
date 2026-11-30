@@ -4,6 +4,9 @@
  */
 package org.mtr.aurelia.road.tool;
 
+import java.util.List;
+import org.mtr.aurelia.road.preview.Ring;
+
 import java.util.EnumSet;
 import java.util.Optional;
 import java.util.Set;
@@ -32,6 +35,11 @@ public interface Tool {
     void input(ToolInput input);
 
     ToolOutput output();
+
+    /** Rings the preview draws on the ground beside {@link #output}: a guide, not part of the plan. None by default. */
+    default List<Ring> rings() {
+        return List.of();
+    }
 
     HudModel hud();
 

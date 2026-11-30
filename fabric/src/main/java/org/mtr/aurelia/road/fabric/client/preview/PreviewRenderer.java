@@ -41,6 +41,7 @@ import org.mtr.aurelia.road.ops.BlockPlan.SectionPos;
 import org.mtr.aurelia.road.preview.Handle;
 import org.mtr.aurelia.road.preview.PreviewChoices;
 import org.mtr.aurelia.road.preview.PreviewModel;
+import org.mtr.aurelia.road.preview.Ring;
 import org.mtr.aurelia.road.preview.SectionMesh;
 import org.mtr.aurelia.road.preview.Side;
 import org.mtr.aurelia.road.spi.PreviewSink;
@@ -134,6 +135,9 @@ public final class PreviewRenderer implements PreviewSink {
     private final Map<SectionPos, GpuSection> sections = new HashMap<>();
     private final Map<Region, List<GpuSection>> byRegion = new LinkedHashMap<>();
     private GpuSection handles;
+    /** The curve tool's rings, drawn only while {@link #rings} is on. */
+    private GpuSection ringLines;
+    private boolean rings = true;
     private BufferBuilder faceBuilder;
     private BufferBuilder entityBuilder;
     private BufferBuilder lineBuilder;
@@ -182,6 +186,10 @@ public final class PreviewRenderer implements PreviewSink {
                 this.handles.close();
             }
             this.handles = buildHandles(model.handles());
+            if (this.ringLines != null) {
+                this.ringLines.close();
+            }
+            this.ringLines = buildRings(model.rings());
         }
         this.blocks = model.blockCount();
         this.faces = model.faceCount();
@@ -199,13 +207,17 @@ public final class PreviewRenderer implements PreviewSink {
             this.handles.close();
             this.handles = null;
         }
+        if (this.ringLines != null) {
+            this.ringLines.close();
+            this.ringLines = null;
+        }
         this.blocks = 0;
         this.faces = 0;
         this.edges = 0;
     }
 
     boolean showing() {
-        return !this.sections.isEmpty() || this.handles != null;
+        return !this.sections.isEmpty() || this.handles != null || this.ringLines != null;
     }
 
     void setVisible(boolean visible) {
@@ -218,6 +230,14 @@ public final class PreviewRenderer implements PreviewSink {
 
     void setOutlinesOnly(boolean outlinesOnly) {
         this.outlinesOnly = outlinesOnly;
+    }
+
+    boolean rings() {
+        return this.rings;
+    }
+
+    void setRings(boolean rings) {
+        this.rings = rings;
     }
 
     PreviewChoices.ShaderFaces shaderFaces() {
@@ -432,6 +452,11 @@ public final class PreviewRenderer implements PreviewSink {
             shader.unbind();
             VertexBuffer.unbind();
         }
+        if (this.rings && this.ringLines != null) {
+            drawRegion(context, this.ringLines.region(), List.of(this.ringLines), GpuSection::outlines, shader, true, s -> false);
+            shader.unbind();
+            VertexBuffer.unbind();
+        }
         RenderSystem.lineWidth(1.0F);
         RenderSystem.disableBlend();
         this.timers.end(PreviewTimers.OUTLINES);
@@ -626,6 +651,43 @@ public final class PreviewRenderer implements PreviewSink {
             this.lineBuilder.vertex(cx, y1, cz).color(r, g, b, 255).next();
             this.lineBuilder.vertex(cx, y1 + 2.5F, cz).color(r, g, b, 255).next();
             lines++;
+        }
+        VertexBuffer buffer = upload(this.lineBuilder, lines);
+        return new GpuSection(region, null, null, null, buffer);
+    }
+
+    /** How many straight pieces draw a ring of radius {@code r}: about one a block, at least 48. */
+    private static int ringSegments(double r) {
+        return (int) StrictMath.max(48, StrictMath.min(720, StrictMath.ceil(2 * StrictMath.PI * r)));
+    }
+
+    /** Each ring: a circle just above the road's surface, in the soft accent, or the error colour where the road cuts into it. */
+    private GpuSection buildRings(List<Ring> rings) {
+        if (rings.isEmpty()) {
+            return null;
+        }
+        Ring first = rings.get(0);
+        Region region = Region.ofBlock((int) StrictMath.floor(first.centreX()), (int) StrictMath.floor(first.y()), (int) StrictMath.floor(first.centreZ()));
+        this.lineBuilder.begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);
+        int lines = 0;
+        for (Ring ring : rings) {
+            int colour = ring.tight() ? REFUSED_RGB : HANDLE_RGB;
+            int r = (colour >> 16) & 0xFF;
+            int g = (colour >> 8) & 0xFF;
+            int b = colour & 0xFF;
+            float cx = (float) (ring.centreX() - region.anchorX());
+            float y = (float) (ring.y() - region.anchorY());
+            float cz = (float) (ring.centreZ() - region.anchorZ());
+            int segments = ringSegments(ring.radius());
+            for (int i = 0; i < segments; i++) {
+                double a0 = 2 * StrictMath.PI * i / segments;
+                double a1 = 2 * StrictMath.PI * (i + 1) / segments;
+                this.lineBuilder.vertex(cx + (float) (ring.radius() * StrictMath.cos(a0)), y, cz + (float) (ring.radius() * StrictMath.sin(a0)))
+                        .color(r, g, b, 255).next();
+                this.lineBuilder.vertex(cx + (float) (ring.radius() * StrictMath.cos(a1)), y, cz + (float) (ring.radius() * StrictMath.sin(a1)))
+                        .color(r, g, b, 255).next();
+                lines++;
+            }
         }
         VertexBuffer buffer = upload(this.lineBuilder, lines);
         return new GpuSection(region, null, null, null, buffer);

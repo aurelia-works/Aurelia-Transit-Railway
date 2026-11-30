@@ -11,6 +11,7 @@ import org.mtr.aurelia.road.fabric.client.preview.StratosPreview;
 import org.mtr.aurelia.road.fabric.client.tool.PanelMoveScreen;
 import org.mtr.aurelia.road.fabric.client.tool.ToolHud;
 import org.mtr.aurelia.road.fabric.client.ui.HubIcon;
+import org.mtr.aurelia.road.preview.PreviewChoices;
 import org.mtr.aurelia.road.preview.PreviewChoices.ShaderFaces;
 
 import java.util.ArrayList;
@@ -113,6 +114,15 @@ public final class HubSettings {
         rows.add(new Choice("shaderFaces", Text.translatable("stratos.hub.settings.shader_faces"), shaderFacesTip(), drawn, drawnTips,
                 () -> StratosPreview.shaderFaces().ordinal(), chosen -> StratosPreview.setShaderFaces(ShaderFaces.values()[chosen])));
         rows.add(new Note("shaderFacesNote", Text.translatable("stratos.hub.settings.shader_faces_note")));
+        rows.add(new Toggle("rings", Text.translatable("stratos.hub.settings.rings"), Text.translatable("stratos.hub.settings.rings_tip"),
+                StratosPreview::rings, StratosPreview::setRings));
+        List<Text> wear = new ArrayList<>();
+        for (PreviewChoices.PaintWearLevel level : PreviewChoices.PaintWearLevel.values()) {
+            wear.add(Text.translatable("stratos.hub.settings.paint_wear." + level.name().toLowerCase(Locale.ROOT)));
+        }
+        rows.add(new Choice("paintWear", Text.translatable("stratos.hub.settings.paint_wear"), Text.translatable("stratos.hub.settings.paint_wear_tip"),
+                wear, List.of(), () -> StratosPreview.paintWear().ordinal(),
+                chosen -> StratosPreview.setPaintWear(PreviewChoices.PaintWearLevel.values()[chosen])));
         rows.add(new Measure("drawTime", Text.translatable("stratos.hub.settings.draw_time"), Text.translatable("stratos.hub.settings.draw_time_tip"),
                 HubSettings::drawTime, Text.translatable("stratos.hub.settings.measure"), StratosPreview::measure));
         // 2026-11-26: the tool panel moves, so it can keep clear of other mods' HUDs.

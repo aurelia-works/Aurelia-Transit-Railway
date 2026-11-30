@@ -39,7 +39,7 @@ public final class PreviewModel {
     private static final Comparator<SectionPos> SECTION_ORDER =
             Comparator.comparingInt(SectionPos::x).thenComparingInt(SectionPos::z).thenComparingInt(SectionPos::y);
 
-    public static final PreviewModel EMPTY = new PreviewModel(new TreeMap<>(SECTION_ORDER), List.of(), 0, Style.NORMAL);
+    public static final PreviewModel EMPTY = new PreviewModel(new TreeMap<>(SECTION_ORDER), List.of(), List.of(), 0, Style.NORMAL);
 
     /** How the whole preview is drawn. */
     public enum Style {
@@ -49,7 +49,7 @@ public final class PreviewModel {
         REFUSED
     }
 
-    /** What changed between two previews: the sections to (re)build, the sections to drop, and whether the handles moved. */
+    /** What changed between two previews: the sections to (re)build, the sections to drop, and whether the handles or rings moved. */
     public record Diff(Set<SectionPos> rebuild, Set<SectionPos> drop, boolean handlesChanged) {
         public Diff {
             rebuild = Collections.unmodifiableSet(new LinkedHashSet<>(rebuild));
@@ -63,12 +63,14 @@ public final class PreviewModel {
 
     private final SortedMap<SectionPos, SectionMesh> sections;
     private final List<Handle> handles;
+    private final List<Ring> rings;
     private final int blockCount;
     private final Style style;
 
-    private PreviewModel(SortedMap<SectionPos, SectionMesh> sections, List<Handle> handles, int blockCount, Style style) {
+    private PreviewModel(SortedMap<SectionPos, SectionMesh> sections, List<Handle> handles, List<Ring> rings, int blockCount, Style style) {
         this.sections = Collections.unmodifiableSortedMap(sections);
         this.handles = List.copyOf(handles);
+        this.rings = List.copyOf(rings);
         this.blockCount = blockCount;
         this.style = Objects.requireNonNull(style, "style");
     }
@@ -126,7 +128,7 @@ public final class PreviewModel {
                 sections.put(section.getKey(), new SectionMesh(section.getKey(), states, faces, edges));
             }
         }
-        return new PreviewModel(sections, handles, blocks.size(), style);
+        return new PreviewModel(sections, handles, List.of(), blocks.size(), style);
     }
 
     /**
@@ -258,7 +260,12 @@ public final class PreviewModel {
 
     /** This preview with other handles (R-3: a handle aimed at or picked up); the sections stay as they are. */
     public PreviewModel withHandles(List<Handle> newHandles) {
-        return new PreviewModel(this.sections, newHandles, this.blockCount, this.style);
+        return new PreviewModel(this.sections, newHandles, this.rings, this.blockCount, this.style);
+    }
+
+    /** This preview with other rings (a curve's tightest turn); the sections stay as they are. */
+    public PreviewModel withRings(List<Ring> newRings) {
+        return new PreviewModel(this.sections, this.handles, newRings, this.blockCount, this.style);
     }
 
     /** What changed from {@code previous} to this preview. A change of style rebuilds every section and the handles. */
@@ -276,7 +283,7 @@ public final class PreviewModel {
                 drop.add(pos);
             }
         }
-        return new Diff(rebuild, drop, restyled || !this.handles.equals(previous.handles));
+        return new Diff(rebuild, drop, restyled || !this.handles.equals(previous.handles) || !this.rings.equals(previous.rings));
     }
 
     public Style style() {
@@ -290,6 +297,10 @@ public final class PreviewModel {
 
     public List<Handle> handles() {
         return this.handles;
+    }
+
+    public List<Ring> rings() {
+        return this.rings;
     }
 
     /** How many blocks the plan has. */
@@ -306,6 +317,6 @@ public final class PreviewModel {
     }
 
     public boolean isEmpty() {
-        return this.sections.isEmpty() && this.handles.isEmpty();
+        return this.sections.isEmpty() && this.handles.isEmpty() && this.rings.isEmpty();
     }
 }
