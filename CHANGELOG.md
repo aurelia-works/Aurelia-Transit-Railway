@@ -15,6 +15,7 @@
 - Stratos road building, with permission from its owner: road geometry (#147), the road engine (#162), server side (#166), road blocks with paint drawn from road data (#174), road tools, preview and HUD (#176) and the road hub (#179).
 - Each road lane gets hidden MTR track along it, so a train can follow the road. Going back to a version without road track leaves the track already built in the world's MTR data; remove it with MTR's tools (#180, #190).
 - Bus lane, rural road and highway layouts in the road tools (#207).
+- Motorway lighting columns stand on a new highway's central barrier about every 36 blocks: a grey steel column with a twin bracket and a flat LED lantern over each carriageway, 11.5 m up. The column, bracket and lantern are Stratos blocks in the creative tab too. Switch: "Strip lights" on the hub's Roads settings page, on by default. Highways placed before stay dark.
 - A new highway's central strip gets a concrete safety barrier (the low sloped New Jersey / UK step barrier, 0.875 m) down the middle as one unbroken line, corner to corner round curves and tapered at its ends, with the Stratos UK palette. Switch: "Central barrier" on the hub's Roads settings page, on by default. Highways placed before keep their flat strip.
 - Roads keep left or right: a world driving-side switch (#188), and operators can switch a whole world's roads from the hub (#195).
 - A road can be edited where other roads join it (#189), and junction templates snap onto road ends, mirrored for right-hand traffic (#191).

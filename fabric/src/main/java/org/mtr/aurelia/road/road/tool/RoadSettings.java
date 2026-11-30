@@ -65,6 +65,8 @@ public final class RoadSettings {
     private boolean crossings;
     /** Whether a new highway's central strip is a barrier; on to start. */
     private boolean barrier = true;
+    /** Whether lamp columns stand on a new highway's barrier; on to start. */
+    private boolean stripLights = true;
 
     /** Settings for a game without MTR (tests). */
     public RoadSettings() {
@@ -228,6 +230,15 @@ public final class RoadSettings {
         this.crossings = !this.crossings;
     }
 
+    public boolean stripLights() {
+        return this.stripLights;
+    }
+
+    /** The Strip lights option on or off. */
+    public void setStripLights(boolean stripLights) {
+        this.stripLights = stripLights;
+    }
+
     public boolean barrier() {
         return this.barrier;
     }
@@ -243,7 +254,7 @@ public final class RoadSettings {
      */
     public RoadPlanParams options(RoadPlanParams road) {
         RoadPlanParams crossed = crossed(road);
-        return crossed.withBarrier(this.barrier && strip(road));
+        return crossed.withBarrier(this.barrier && strip(road)).withStripLights(this.stripLights);
     }
 
     /** Whether {@code road}'s layout has a central strip the Barrier option makes a barrier. */
@@ -322,6 +333,7 @@ public final class RoadSettings {
         this.crossings = !road.crossings().isEmpty(); // #193: an edited road keeps its crossing, put back mid-road
         if (strip(road)) {
             this.barrier = road.barrier(); // an edited highway keeps its strip as it was
+            this.stripLights = road.stripLights();
         }
         this.shape = road.vertical().shape();
         road.vertical().radius().ifPresent(r -> this.radius = r);
