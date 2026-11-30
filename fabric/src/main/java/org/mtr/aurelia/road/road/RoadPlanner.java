@@ -607,6 +607,7 @@ public final class RoadPlanner {
         try {
             RoadProfile painted = profile.forCountry(palette.centreLine(), palette.dash());
             plan = Rasteriser.plan(rasterPieces(painted, pieces, params.dashes()), palette, limits.minY(), limits.maxY(), params.crossings());
+            plan = RoadSigns.add(plan, params, profile, palette);
         } catch (Rasteriser.StaggeredLaneEnds staggered) {
             return refused(LANE_ENDS_STAGGERED, Map.of()); // upstream BUG-2
         }

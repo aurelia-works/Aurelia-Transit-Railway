@@ -41,7 +41,8 @@ import org.mtr.aurelia.road.road.LineMarking;
  * {@code "line": true} (its {@code chord} set where the line crosses each block); see {@link Family}.
  * A palette may also paint as a country does: {@code "centreLine": "yellow"}, the colour of the lines between the two
  * directions (the US), and {@code "dash": [3, 9]}, its dashed lines' blocks painted and left (US: 10 ft and 30 ft). Left
- * out, roads keep their own lines (the UK's).
+ * out, roads keep their own lines (the UK's). And {@code "signs": {"pole": ..., "city": ..., "motorway": ...}}: the road signs
+ * at a road's open ends, by road group ({@link SignSet}); its blocks needn't be vanilla, as a game without them places none.
  * Read strictly like Stratos's other files: an unknown field or role, a missing required role, an empty list, a partial
  * block or a raise for the foundation or the marker, an edge on another role than the kerb, gully or dropped kerb, a line on another role than
  * a marking, or (in a file people write,
@@ -49,7 +50,7 @@ import org.mtr.aurelia.road.road.LineMarking;
  * candidate per role, the one the game chose, and no name.
  */
 public record PaletteFile(String id, Optional<String> name, int dataVersion, Map<PaletteRole, List<Family>> roles,
-        Optional<LineMarking.Colour> centreLine, Optional<LineMarking.Dash> dash) {
+        Optional<LineMarking.Colour> centreLine, Optional<LineMarking.Dash> dash, Optional<SignSet> signs) {
     /** The palette file format. */
     public static final int FORMAT = 1;
     /** Minecraft 1.20.1's DataVersion: palettes name states of that version. */
@@ -102,6 +103,7 @@ public record PaletteFile(String id, Optional<String> name, int dataVersion, Map
         roles = Collections.unmodifiableMap(copy);
         Objects.requireNonNull(centreLine, "centreLine");
         Objects.requireNonNull(dash, "dash");
+        Objects.requireNonNull(signs, "signs");
         if (centreLine.isPresent()) {
             // A yellow centre line is doubled between two or more lanes each way (RoadProfile#forCountry).
             List<LineMarking.Colour> needs = centreLine.get() == LineMarking.Colour.YELLOW
@@ -116,7 +118,7 @@ public record PaletteFile(String id, Optional<String> name, int dataVersion, Map
 
     /** A palette whose centre lines keep the road's own colour. */
     public PaletteFile(String id, Optional<String> name, int dataVersion, Map<PaletteRole, List<Family>> roles) {
-        this(id, name, dataVersion, roles, Optional.empty(), Optional.empty());
+        this(id, name, dataVersion, roles, Optional.empty(), Optional.empty(), Optional.empty());
     }
 
     private static String colourId(LineMarking.Colour colour) {
@@ -160,6 +162,7 @@ public record PaletteFile(String id, Optional<String> name, int dataVersion, Map
             JsonObject rolesJson = reader.object("roles");
             Optional<String> centreLineId = reader.optionalString("centreLine");
             Optional<int[]> dashJson = reader.has("dash") ? Optional.of(reader.integers("dash", 2)) : Optional.empty();
+            Optional<JsonObject> signsJson = reader.optionalObject("signs");
             reader.done();
             Optional<LineMarking.Colour> centreLine = Optional.empty();
             if (centreLineId.isPresent()) {
@@ -200,7 +203,22 @@ public record PaletteFile(String id, Optional<String> name, int dataVersion, Map
                 roles.put(role, families);
             }
             Optional<LineMarking.Dash> dash = dashJson.map(pair -> new LineMarking.Dash(pair[0], pair[1]));
-            return new PaletteFile(id, name, dataVersion, roles, centreLine, dash);
+            Optional<SignSet> signs = Optional.empty();
+            if (signsJson.isPresent()) {
+                StrictJson.Reader signsReader = StrictJson.read(signsJson.get(), where + ".signs");
+                String pole = signsReader.string("pole");
+                Map<org.mtr.aurelia.road.road.RoadGroup, String> byGroup = new java.util.LinkedHashMap<>();
+                for (String key : signsJson.get().keySet()) {
+                    if (!key.equals("pole")) {
+                        org.mtr.aurelia.road.road.RoadGroup group = SignSet.group(key)
+                                .orElseThrow(() -> new PaletteException(where + ".signs." + key + " isn't a road group"));
+                        byGroup.put(group, signsReader.string(key));
+                    }
+                }
+                signsReader.done();
+                signs = Optional.of(new SignSet(pole, byGroup));
+            }
+            return new PaletteFile(id, name, dataVersion, roles, centreLine, dash, signs);
         } catch (JsonFormatException e) {
             throw new PaletteException(e.getMessage());
         } catch (IllegalArgumentException e) {
@@ -247,6 +265,12 @@ public record PaletteFile(String id, Optional<String> name, int dataVersion, Map
             pair.add(d.mark());
             pair.add(d.gap());
             json.add("dash", pair);
+        });
+        this.signs.ifPresent(set -> {
+            JsonObject signs = new JsonObject();
+            signs.addProperty("pole", set.pole());
+            set.signs().forEach((group, sign) -> signs.addProperty(group.slug(), sign));
+            json.add("signs", signs);
         });
         return json;
     }

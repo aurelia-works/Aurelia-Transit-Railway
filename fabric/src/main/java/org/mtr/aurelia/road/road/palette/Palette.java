@@ -42,13 +42,15 @@ public final class Palette implements BlockPalette {
     private final Map<PaletteRole, Family> families;
     private final Optional<LineMarking.Colour> centreLine;
     private final Optional<LineMarking.Dash> dash;
+    private final Optional<SignSet> signs;
     private final int steps;
     private final String snapshotJson;
     private final String snapshotId;
 
     private Palette(String id, Optional<String> name, int dataVersion, Map<PaletteRole, Family> families, Optional<LineMarking.Colour> centreLine,
-            Optional<LineMarking.Dash> dash) {
+            Optional<LineMarking.Dash> dash, Optional<SignSet> signs) {
         this.id = id;
+        this.signs = signs;
         this.centreLine = centreLine;
         this.dash = dash;
         this.name = name;
@@ -90,7 +92,16 @@ public final class Palette implements BlockPalette {
                 throw new PaletteException(file.id() + ": roles." + entry.getKey().id() + ": " + e.getMessage());
             }
         }
-        return new Palette(file.id(), file.name(), file.dataVersion(), chosen, file.centreLine(), file.dash());
+        // Road signs only where the game has every block they name; otherwise none, and the snapshot is the palette's without them.
+        Optional<SignSet> signs = Optional.empty();
+        if (file.signs().isPresent() && file.signs().get().blocks().stream().allMatch(lookup::has)) {
+            try {
+                signs = Optional.of(file.signs().get().canonical(lookup::canonical));
+            } catch (IllegalArgumentException e) {
+                throw new PaletteException(file.id() + ": signs: " + e.getMessage());
+            }
+        }
+        return new Palette(file.id(), file.name(), file.dataVersion(), chosen, file.centreLine(), file.dash(), signs);
     }
 
     /**
@@ -130,6 +141,11 @@ public final class Palette implements BlockPalette {
     /** The colour its roads' centre lines are painted ({@link PaletteFile}), if not the road's own. */
     public Optional<LineMarking.Colour> centreLine() {
         return this.centreLine;
+    }
+
+    /** Its road signs, if this game has their blocks ({@link SignSet}). */
+    public Optional<SignSet> signs() {
+        return this.signs;
     }
 
     /** Its dashed lines' pattern ({@link PaletteFile}), if not the road's own. */
@@ -235,7 +251,7 @@ public final class Palette implements BlockPalette {
     private PaletteFile toFile(boolean withName) {
         Map<PaletteRole, List<Family>> roles = new EnumMap<>(PaletteRole.class);
         this.families.forEach((role, family) -> roles.put(role, List.of(family)));
-        return new PaletteFile(this.id, withName ? this.name : Optional.empty(), this.dataVersion, roles, this.centreLine, this.dash);
+        return new PaletteFile(this.id, withName ? this.name : Optional.empty(), this.dataVersion, roles, this.centreLine, this.dash, this.signs);
     }
 
     private static String sha256(String text) {

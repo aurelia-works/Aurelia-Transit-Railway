@@ -61,6 +61,8 @@ public final class RoadSettings {
     private RoadPlanParams.NodeAids nodeAids = RoadPlanParams.NodeAids.TRACK;
     /** Whether new roads get a pedestrian crossing across their middle (#193); off to start. */
     private boolean crossings;
+    /** Whether new roads get the palette's road signs at their open ends ({@code RoadSigns}); off to start, as crossings. */
+    private boolean signs;
 
     /** Settings for a game without MTR (tests). */
     public RoadSettings() {
@@ -222,6 +224,21 @@ public final class RoadSettings {
     /** The Crossing option on or off. */
     public void toggleCrossings() {
         this.crossings = !this.crossings;
+    }
+
+    /** Whether new roads get the palette's road signs at their open ends. */
+    public boolean signs() {
+        return this.signs;
+    }
+
+    /** The Road signs option on or off. */
+    public void setSigns(boolean signs) {
+        this.signs = signs;
+    }
+
+    /** {@code road} with road signs while the option is on. */
+    public RoadPlanParams signed(RoadPlanParams road) {
+        return road.withSigns(this.signs);
     }
 
     /** The width of the crossing the Crossing option puts in: three blocks, a wide UK flush kerb (2.4–3.2 m). */

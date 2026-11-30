@@ -447,5 +447,8 @@
   "stratos.module.blueprints": "Blueprints",
   "stratos.module.blueprints.description": "Place saved builds and schematics.",
   "stratos.module.transit": "Transit",
-  "stratos.module.transit.description": "Improvements for MTR, such as longer render distances."
+  "stratos.module.transit.description": "Improvements for MTR, such as longer render distances.",
+  "stratos.hub.settings.roads": "Roads",
+  "stratos.hub.settings.road_signs": "Road signs",
+  "stratos.hub.settings.road_signs_tip": "New roads get a speed limit sign (the motorway sign on a motorway) at each open end, on the footway beside the traffic entering. The signs come from the palette: Stratos UK uses British Buses and Road's signs when that mod is installed."
 }

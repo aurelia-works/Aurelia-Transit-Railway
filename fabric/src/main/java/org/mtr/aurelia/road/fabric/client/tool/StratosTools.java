@@ -310,6 +310,13 @@ public final class StratosTools {
         session = new ToolSession(StratosPreview.preview(), new Environment());
         // R-5: both road tools may join the ends of the roads the node aids know (yours you can still undo, and this visit's).
         JoinableRoads joins = new JoinableRoads(() -> StratosNodes.aids().roads().roads(), () -> StratosNodes.aids().roads().junctions());
+        // Jah 2026-11-30: road signs (the palette's speed limits, from British Buses and Road in Stratos UK) on the hub's Roads page.
+        org.mtr.aurelia.road.fabric.client.hub.HubSettings.add(new org.mtr.aurelia.road.fabric.client.hub.HubSettings.Page("roads",
+                Text.translatable("stratos.hub.settings.roads"), org.mtr.aurelia.road.fabric.client.ui.HubIcon.ROADS,
+                () -> java.util.List.of(new org.mtr.aurelia.road.fabric.client.hub.HubSettings.Toggle("roadSigns",
+                        Text.translatable("stratos.hub.settings.road_signs"), Text.translatable("stratos.hub.settings.road_signs_tip"),
+                        ROAD_SETTINGS::signs, ROAD_SETTINGS::setSigns)),
+                java.util.Optional.empty()));
         session.register(new StraightTool(ROAD_SETTINGS, joins));
         session.register(new CurveTool(ROAD_SETTINGS, joins));
         session.register(new JunctionTool(ROAD_SETTINGS, joins)); // G-11

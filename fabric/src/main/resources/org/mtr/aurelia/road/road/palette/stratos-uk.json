@@ -37,5 +37,14 @@
     "node_marker": [
       { "full": "minecraft:blue_wool" }
     ]
+  },
+  "signs": {
+    "pole": "britishbusesandroad:road_sign_pole",
+    "alley": "britishbusesandroad:road_sign_speed_limit_20[facing=north]",
+    "residential": "britishbusesandroad:road_sign_speed_limit_30[facing=north]",
+    "city": "britishbusesandroad:road_sign_speed_limit_30[facing=north]",
+    "a-road": "britishbusesandroad:road_sign_national_speed_limit[facing=north]",
+    "dual": "britishbusesandroad:road_sign_national_speed_limit[facing=north]",
+    "motorway": "britishbusesandroad:road_sign_motorway[facing=north]"
   }
 }
