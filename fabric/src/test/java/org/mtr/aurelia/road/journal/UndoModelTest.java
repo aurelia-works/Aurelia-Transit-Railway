@@ -43,7 +43,7 @@ import org.mtr.aurelia.road.world.WorldData;
  *
  * <p>{@link RecoveryTest}, {@code OperationsTest} and {@code WorldDataTest} each check one path; here 200 fixed-seed
  * sequences cross them (an undo cut off after a delete, a redo after a restart after a crash). A failure names its seed
- * and every step; {@code ATR_SEED=<seed>} (or the system property {@code atr.seed}) runs that sequence alone.
+ * and every step; {@code ATR_SEED=<seed>} runs that sequence alone.
  */
 class UndoModelTest {
     private static final String OWNER = "alice";
