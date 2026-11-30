@@ -66,7 +66,9 @@ class CentralBarrierTest {
         Set<Long> strip = strip(road);
         assertFalse(strip.isEmpty());
         for (long at : strip) {
-            assertTrue(tops.get(at).state().startsWith("minecraft:smooth_stone"), "the barrier is broken at " + tops.get(at));
+            assertTrue(tops.get(at).state().startsWith("minecraft:andesite_wall"), "the barrier is broken at " + tops.get(at));
+            // Blocks go in without shape updates, so an unjoined wall would stand in the world as a lone post.
+            assertTrue(tops.get(at).state().contains("=low"), "the wall stands alone at " + tops.get(at));
         }
     }
 
@@ -80,6 +82,6 @@ class CentralBarrierTest {
         assertEquals(before, read);
         assertEquals(before, RoadPlanParams.decode(before.encode()), "nor does its request carry one");
         BlockPlan plan = RoadPlanner.plan(read, WorldLimits.OVERWORLD).plan().orElseThrow();
-        assertTrue(plan.blocks().stream().noneMatch(block -> block.state().startsWith("minecraft:smooth_stone")));
+        assertTrue(plan.blocks().stream().noneMatch(block -> block.state().startsWith("minecraft:andesite_wall")));
     }
 }
