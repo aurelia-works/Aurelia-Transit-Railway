@@ -430,10 +430,16 @@ abstract class PlanAirport extends PlanFitOut {
 	 */
 	private void touchdownLights(int u0, int u1, int c, int v0, int v1, int clear) {
 		final int zone = Math.min(AirportGeometry.along(v1 - v0 + 1, AirportGeometry.APPROACH_METRES), (v1 - v0) / 2 - clear);
+		// on a runway narrower than 45 m the barrettes move in, as a narrower gauge, so the outer light stays a column inside the edge lights
+		final int in = Math.max(0, BARRETTE[BARRETTE.length - 1] - (c - u0 - 2));
+		if (BARRETTE[0] - in < 4) {
+			return;
+		}
 		for (int k = 0; k <= zone; k += BARRETTE_EVERY) {
 			for (final int v : new int[]{v0 + clear + k, v1 - clear - k}) {
-				for (final int off : BARRETTE) {
+				for (final int barrette : BARRETTE) {
 					// the left barrette off the centre column, the right one mirrored across the runway, so an even width stays even
+					final int off = barrette - in;
 					light(c - off, v, CENTRELINE_LIGHT);
 					light(u0 + u1 - (c - off), v, CENTRELINE_LIGHT);
 				}
