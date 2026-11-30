@@ -439,7 +439,7 @@ public record AirportGeometry(AirportSpec spec, int width, int length, int roadU
 			out.add(perimeterRoad(false, false));
 			out.add(perimeterRoad(false, true));
 		}
-		out.add(new Area(Kind.TAXIWAY, taxiU0, taxiU1, taxiV0, taxiV1, OPEN_CLEARANCE));
+		out.addAll(TaxiwayCurve.taxiway(this));
 		for (final int[] link : links) {
 			out.add(new Area(Kind.TAXIWAY, taxiU1 + 1, runwayU0.get(0) - 1, link[0], link[1], OPEN_CLEARANCE));
 		}
@@ -470,8 +470,8 @@ public record AirportGeometry(AirportSpec spec, int width, int length, int roadU
 		}
 		// the turning pads come after the runway so its black surface wins where they overlap
 		if (spec.turnPads()) {
-			out.add(turnPad(false));
-			out.add(turnPad(true));
+			out.addAll(TurnPad.areas(this, false));
+			out.addAll(TurnPad.areas(this, true));
 		}
 		// the grass the square link left outside the curve; before the grass fill, which would otherwise cover it
 		if (TaxiwayCurve.radius(this) >= 2) {
