@@ -6,6 +6,8 @@ import com.aureliatransit.architecture.bridge.world.BridgeStateCodec;
 import com.aureliatransit.architecture.client.WrenchSettings;
 import net.minecraft.block.BlockState;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.color.world.BiomeColors;
+import net.minecraft.client.color.world.GrassColors;
 import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
@@ -53,6 +55,9 @@ public final class BridgeMemberRenderer implements BlockEntityRenderer<BridgeMem
 		TEXTURES.put(BridgeMember.Material.LIGHT, new Identifier("minecraft", "textures/block/red_concrete.png"));
 		TEXTURES.put(BridgeMember.Material.STONE, new Identifier("minecraft", "textures/block/stone_bricks.png"));
 		TEXTURES.put(BridgeMember.Material.PAINT, new Identifier("minecraft", "textures/block/yellow_concrete.png"));
+		// the taxiway's own block, so a band runs on from the blocks round it
+		TEXTURES.put(BridgeMember.Material.PAVE, new Identifier("minecraft", "textures/block/gray_concrete.png"));
+		TEXTURES.put(BridgeMember.Material.TURF, new Identifier("minecraft", "textures/block/grass_block_top.png"));
 	}
 
 	private String skinText;
@@ -89,6 +94,12 @@ public final class BridgeMemberRenderer implements BlockEntityRenderer<BridgeMem
 		// one texture at a time: a buffer from the provider is only good until the next getBuffer call
 		for (final BridgeMember.Material material : BridgeMember.Material.values()) {
 			if (material == BridgeMember.Material.PAINT && !WrenchSettings.curvePaint() || material == BridgeMember.Material.LIGHT) {
+				continue;
+			}
+			if (material == BridgeMember.Material.PAVE || material == BridgeMember.Material.TURF) {
+				if (WrenchSettings.curveFill()) {
+					band(material, entity, world, origin, matrices, vertexConsumers);
+				}
 				continue;
 			}
 			if (material == BridgeMember.Material.PAINT) {
@@ -253,6 +264,59 @@ public final class BridgeMemberRenderer implements BlockEntityRenderer<BridgeMem
 			quad(buffer, matrices.peek().getPositionMatrix(), matrices.peek().getNormalMatrix(), new float[]{c[k], y, c[k + 1]},
 					new float[]{c[k + 2], y, c[k + 3]}, new float[]{c[k + 4], y, c[k + 5]}, new float[]{c[k + 6], y, c[k + 7]}, 0, 1, 0, 1, lit, PLAIN);
 		}
+	}
+
+	/**
+	 * The anchor's pavement or grass bands ({@link BridgeMember#paveCorners}), flat on the ground and facing up. The texture runs on
+	 * the world's block grid, so a band is seamless with the blocks it lies over and beside; grass takes the biome's grass colour.
+	 */
+	private void band(BridgeMember.Material material, BridgeMemberBlockEntity entity, World world, BlockPos origin, MatrixStack matrices,
+			VertexConsumerProvider vertexConsumers) {
+		final int hash = entity.members().hashCode();
+		final Map<BridgeMember.Material, BandCache> caches = bandCache.computeIfAbsent(entity, e -> new EnumMap<>(BridgeMember.Material.class));
+		BandCache cache = caches.get(material);
+		if (cache == null || cache.members() != hash) {
+			final List<BridgeMember> rungs = new ArrayList<>();
+			for (final BridgeMember member : entity.members()) {
+				if (member.material() == material) {
+					rungs.add(member);
+				}
+			}
+			cache = new BandCache(hash, rungs.isEmpty() ? 0 : rungs.get(0).y0(), BridgeMember.paveCorners(rungs));
+			caches.put(material, cache);
+		}
+		final float[] c = cache.corners();
+		if (c.length == 0) {
+			return;
+		}
+		final int tint = material == BridgeMember.Material.TURF
+				? world == null ? GrassColors.getDefaultColor() : BiomeColors.getGrassColor(world, origin)
+				: 0xFFFFFF;
+		final VertexConsumer buffer = vertexConsumers.getBuffer(RenderLayer.getEntitySolid(TEXTURES.get(material)));
+		final Matrix4f position = matrices.peek().getPositionMatrix();
+		final Matrix3f normal = matrices.peek().getNormalMatrix();
+		final float y = cache.y();
+		// texture coordinates from the world grid, kept small so a float keeps its pixels far from the origin
+		final int gridX = Math.floorMod(origin.getX(), 64);
+		final int gridZ = Math.floorMod(origin.getZ(), 64);
+		for (int k = 0; k < c.length; k += 8) {
+			final int lit = world == null ? LightmapTextureManager.MAX_LIGHT_COORDINATE : brightest(world, BlockPos.ofFloored(
+					origin.getX() + (c[k] + c[k + 4]) / 2, origin.getY() + y, origin.getZ() + (c[k + 1] + c[k + 5]) / 2));
+			// counter-clockwise seen from above, whichever way the band runs
+			final float turn = (c[k + 2] - c[k]) * (c[k + 5] - c[k + 1]) - (c[k + 3] - c[k + 1]) * (c[k + 4] - c[k]);
+			final int[] order = turn < 0 ? new int[]{0, 1, 2, 3} : new int[]{3, 2, 1, 0};
+			for (final int corner : order) {
+				final float x = c[k + corner * 2];
+				final float z = c[k + corner * 2 + 1];
+				buffer.vertex(position, x, y, z).color(tint >> 16 & 0xFF, tint >> 8 & 0xFF, tint & 0xFF, 255).texture(gridX + x, gridZ + z)
+						.overlay(OverlayTexture.DEFAULT_UV).light(lit).normal(normal, 0, 1, 0).next();
+			}
+		}
+	}
+
+	private final Map<BridgeMemberBlockEntity, Map<BridgeMember.Material, BandCache>> bandCache = new WeakHashMap<>();
+
+	private record BandCache(int members, float y, float[] corners) {
 	}
 
 	/** Under this many blocks thick a member is a wire or a stay, which a screen pixel can be wider than. */

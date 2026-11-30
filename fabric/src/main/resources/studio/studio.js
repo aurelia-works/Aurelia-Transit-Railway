@@ -1708,32 +1708,58 @@
 	// One model's geometry, split by texture: { texturePath: BufferGeometry } in block units (0..1), rotated by its variant.
 	// Paint the game draws flat over the ground (a taxiway's curved lines), joined at the server like the game joins it: top y,
 	// then four corners as x, z per strip
+	// Flat decals from bridge member blocks, ten numbers each: kind (0 yellow paint, 1 pavement, 2 grass), top y, four corners as
+	// x and z. Pavement and grass take the block grid's own texture coordinates, so they run on seamlessly from the blocks round
+	// them; grass takes the grass blocks' tint.
+	const DECAL_LOOKS = [["minecraft/block/yellow_concrete", 0xe6b422, false], ["minecraft/block/gray_concrete", 0x37383d, true],
+		["minecraft/block/grass_block_top", 0x7cbd4f, true, TINT]];
 	function addDecals(d) {
 		if (!d.length) {
 			return;
 		}
-		const pos = [];
-		const uv = [];
-		const col = [];
 		const tex = [[0, 0], [1, 0], [1, 1], [0, 1]];
-		for (let i = 0; i < d.length; i += 9) {
-			const y = d[i];
-			for (const k of [0, 2, 1, 0, 3, 2]) {
-				pos.push(d[i + 1 + k * 2], y, d[i + 2 + k * 2]);
-				uv.push(tex[k][0], tex[k][1]);
-				col.push(1, 1, 1);
+		DECAL_LOOKS.forEach(([path, color, world, tint], kind) => {
+			const pos = [];
+			const uv = [];
+			const col = [];
+			// the smooth curve edges (kinds 1 and 2) follow the Edges switch, as the wrench's switch does in game
+			if (kind > 0 && !$("smoothEdges").checked) {
+				return;
 			}
-		}
-		const geo = new THREE.BufferGeometry();
-		geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-		geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-		geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-		geo.computeVertexNormals();
-		const mesh = new THREE.Mesh(geo, material("minecraft/block/yellow_concrete", 0xe6b422, false));
-		mesh.userData = { layer: LAYER_OF.PLATFORM_SURFACE || "structure" };
-		mesh.frustumCulled = false;
-		station.add(mesh);
-		meshes.push(mesh);
+			for (let i = 0; i < d.length; i += 10) {
+				if (d[i] !== kind) {
+					continue;
+				}
+				const y = d[i + 1];
+				for (const k of [0, 2, 1, 0, 3, 2]) {
+					const x = d[i + 2 + k * 2];
+					const z = d[i + 3 + k * 2];
+					pos.push(x, y, z);
+					uv.push(world ? x : tex[k][0], world ? 1 - z : tex[k][1]);
+					col.push(tint ? tint.r : 1, tint ? tint.g : 1, tint ? tint.b : 1);
+				}
+			}
+			if (!pos.length) {
+				return;
+			}
+			const geo = new THREE.BufferGeometry();
+			geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+			geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+			geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+			geo.computeVertexNormals();
+			const m = material(path, color, false);
+			if (world && m.map) {
+				m.map.wrapS = m.map.wrapT = THREE.RepeatWrapping;
+				if (m.map.image) {
+					m.map.needsUpdate = true;
+				}
+			}
+			const mesh = new THREE.Mesh(geo, m);
+			mesh.userData = { layer: LAYER_OF.PLATFORM_SURFACE || "structure" };
+			mesh.frustumCulled = false;
+			station.add(mesh);
+			meshes.push(mesh);
+		});
 	}
 
 	function modelGeometry(model) {
@@ -2472,6 +2498,7 @@
 	$("cutAt").addEventListener("input", updateCut);
 	$("faces").addEventListener("change", draw);
 	$("textures").addEventListener("change", () => current && showPlan(current));
+	$("smoothEdges").addEventListener("change", () => current && showPlan(current));
 	// materials depend on the time and on shaders (plain or lit), so a change redraws the station
 	for (const b of document.querySelectorAll("[data-time]")) {
 		b.addEventListener("click", () => {

@@ -26,6 +26,7 @@ public final class TaxiwayCurve {
 	private static final int[][] STEPS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 
 	private static final Map<AirportGeometry, Set<Long>> EXTRA = Collections.synchronizedMap(new WeakHashMap<>());
+	private static final Map<AirportGeometry, Set<Long>> CUT = Collections.synchronizedMap(new WeakHashMap<>());
 	private static final Map<Integer, List<Cell>> RELATIVE = new HashMap<>();
 
 	/**
@@ -155,7 +156,112 @@ public final class TaxiwayCurve {
 		if (bestSu == 0 && bestSv == 0) {
 			bestSu = 1;
 		}
-		return bar(best, bestSu, bestSv, m, g.dims().taxi() / 2, g.width(), g.length());
+		final List<Cell> out = bar(best, bestSu, bestSv, m, g.dims().taxi() / 2, g.width(), g.length());
+		// on a field whose hold sits on the curve, the bar's ends can reach the corner an end link gave back to grass
+		final Set<Long> cut = cutCells(g);
+		out.removeIf(cell -> cut.contains(key(cell.u(), cell.v())));
+		return out;
+	}
+
+	/**
+	 * True when the taxiway runs on past {@code link} on {@code side} (+1 toward higher rows). At an end link it stops flush with
+	 * the link, so there is no curve that way: nothing turns toward a taxiway that is not there.
+	 */
+	public static boolean goesOn(AirportGeometry g, int[] link, int side) {
+		return side > 0 ? g.taxiV1() > link[1] : g.taxiV0() < link[0];
+	}
+
+	/**
+	 * Centre of the one curve at an end link, as {@code {u, v, side}} with {@code side} the way the taxiway does not go, or null
+	 * when the taxiway goes on both ways or the field has no curves.
+	 */
+	public static int[] endTurn(AirportGeometry g, int[] link) {
+		final int r = radius(g);
+		if (r < 2) {
+			return null;
+		}
+		for (final int side : new int[]{1, -1}) {
+			if (!goesOn(g, link, side)) {
+				return new int[]{g.taxiCentre() + r, centre(link) - side * r, side};
+			}
+		}
+		return null;
+	}
+
+	/** Outer radius of the pavement round an end link's curve: the centreline radius plus half a taxiway. */
+	public static int outerRadius(AirportGeometry g) {
+		return radius(g) + g.dims().taxi() / 2;
+	}
+
+	/**
+	 * Taxiway cells outside the outer edge of an end link's curve: the square corner a plane turning into the link never crosses.
+	 * They are grass, so the pavement rounds the corner with the plane.
+	 */
+	public static Set<Long> cutCells(AirportGeometry g) {
+		final Set<Long> hit = CUT.get(g);
+		if (hit != null) {
+			return hit;
+		}
+		final Set<Long> built = new HashSet<>();
+		final double outer = outerRadius(g) + 0.5;
+		for (final int[] link : g.links()) {
+			final int[] turn = endTurn(g, link);
+			if (turn == null) {
+				continue;
+			}
+			for (int u = g.taxiU0(); u <= g.taxiU1() && u < turn[0]; u++) {
+				for (int v = g.taxiV0(); v <= g.taxiV1(); v++) {
+					if ((v - turn[1]) * turn[2] > 0 && Math.hypot(u - turn[0], v - turn[1]) > outer) {
+						built.add(key(u, v));
+					}
+				}
+			}
+		}
+		CUT.put(g, built);
+		return built;
+	}
+
+	/** True when row {@code v} of the taxiway's centreline lies past an end link's curve, where the straight line has ended. */
+	public static boolean pastEndTurn(AirportGeometry g, int v) {
+		for (final int[] link : g.links()) {
+			final int[] turn = endTurn(g, link);
+			if (turn != null && (v - turn[1]) * turn[2] > 0) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * The parallel taxiway for {@link AirportGeometry#areas()}: its rectangle, less the corners {@link #cutCells} gives to grass,
+	 * and those corners as grass.
+	 */
+	public static List<Area> taxiway(AirportGeometry g) {
+		final Set<Long> cut = cutCells(g);
+		final List<Area> out = new ArrayList<>();
+		int runFrom = g.taxiV0();
+		for (int v = g.taxiV0(); v <= g.taxiV1(); v++) {
+			int first = g.taxiU0();
+			while (first <= g.taxiU1() && cut.contains(key(first, v))) {
+				first++;
+			}
+			if (first == g.taxiU0()) {
+				continue;
+			}
+			if (v > runFrom) {
+				out.add(new Area(AirportGeometry.Kind.TAXIWAY, g.taxiU0(), g.taxiU1(), runFrom, v - 1, AirportGeometry.OPEN_CLEARANCE));
+			}
+			if (first <= g.taxiU1()) {
+				out.add(strip(first, g.taxiU1(), v));
+			}
+			// the cut corner is planted, so the ground under the curve's smooth edge (PaveFill) is level grass, not a step down
+			out.add(new Area(AirportGeometry.Kind.GRASS, g.taxiU0(), first - 1, v, v, AirportGeometry.OPEN_CLEARANCE));
+			runFrom = v + 1;
+		}
+		if (runFrom <= g.taxiV1()) {
+			out.add(new Area(AirportGeometry.Kind.TAXIWAY, g.taxiU0(), g.taxiU1(), runFrom, g.taxiV1(), AirportGeometry.OPEN_CLEARANCE));
+		}
+		return out;
 	}
 
 	/** Fillet cells the square taxiway, link, runway, shoulder and blast pad do not already cover. */
@@ -370,8 +476,12 @@ public final class TaxiwayCurve {
 		final int rc = g.runwayCentre(0);
 		final List<Cell> taxiHigh = arc(new Cell(tc, m + r), 0, -1, r);
 		final List<Cell> runHigh = arc(new Cell(rc - r, m), 1, 0, r);
-		out.add(taxiHigh);
-		out.add(mirrorV(taxiHigh, m));
+		if (goesOn(g, link, 1)) {
+			out.add(taxiHigh);
+		}
+		if (goesOn(g, link, -1)) {
+			out.add(mirrorV(taxiHigh, m));
+		}
 		out.add(runHigh);
 		out.add(mirrorV(runHigh, m));
 		final List<Cell> throat = new ArrayList<>();
@@ -463,6 +573,7 @@ public final class TaxiwayCurve {
 			return true;
 		}
 		if (u >= g.taxiU0() && u <= g.taxiU1() && v >= g.taxiV0() && v <= g.taxiV1()) {
+			// a cut corner is grass, but no fillet grows into it: the curve's own pavement stops at its outer radius
 			return true;
 		}
 		final int gapU0 = g.taxiU1() + 1;
@@ -489,7 +600,7 @@ public final class TaxiwayCurve {
 				return true;
 			}
 		}
-		if (g.spec().turnPads() && (g.turnPad(false).contains(u, v) || g.turnPad(true).contains(u, v))) {
+		if (g.spec().turnPads() && (TurnPad.contains(g, false, u, v) || TurnPad.contains(g, true, u, v))) {
 			return true;
 		}
 		if (u >= gapU0 && u <= gapU1) {
