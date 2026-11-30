@@ -13,12 +13,12 @@ import java.util.Objects;
 
 /**
  * The preview's settings a player keeps across restarts (task UI-1c), from the hub's Settings: whether faces are shown or
- * only outlines, and how faces are drawn with a shader pack. Kept in config/aurelia/roads/client.json beside the road choices,
+ * only outlines, how faces are drawn with a shader pack, and how worn road paint is drawn. Kept in config/aurelia/roads/client.json beside the road choices,
  * and read as leniently: anything missing, unknown or unreadable stands for the default.
  */
-public record PreviewChoices(boolean outlinesOnly, ShaderFaces shaderFaces) {
+public record PreviewChoices(boolean outlinesOnly, ShaderFaces shaderFaces, PaintWearLevel paintWear) {
     /** Faces shown, drawn as Auto says: what a new player starts with. */
-    public static final PreviewChoices DEFAULT = new PreviewChoices(false, ShaderFaces.AUTO);
+    public static final PreviewChoices DEFAULT = new PreviewChoices(false, ShaderFaces.AUTO, PaintWearLevel.LIGHT);
 
     /**
      * How the faces are drawn with a shader pack (owner, 2026-10-15). Stratos draws them two ways, as the pack's basic
@@ -54,22 +54,52 @@ public record PreviewChoices(boolean outlinesOnly, ShaderFaces shaderFaces) {
         }
     }
 
+    /** How worn road paint is drawn ({@code PaintWear}): its wear from 0 to 1. */
+    public enum PaintWearLevel {
+        NONE(0F),
+        LIGHT(0.4F),
+        WORN(0.8F);
+
+        private final float wear;
+
+        PaintWearLevel(float wear) {
+            this.wear = wear;
+        }
+
+        public float wear() {
+            return this.wear;
+        }
+    }
+
+    /** Choices from before paint wear: lightly worn, the default. */
+    public PreviewChoices(boolean outlinesOnly, ShaderFaces shaderFaces) {
+        this(outlinesOnly, shaderFaces, PaintWearLevel.LIGHT);
+    }
+
     public PreviewChoices {
         Objects.requireNonNull(shaderFaces, "shaderFaces");
+        Objects.requireNonNull(paintWear, "paintWear");
     }
 
     public PreviewChoices withOutlinesOnly(boolean outlinesOnly) {
-        return new PreviewChoices(outlinesOnly, this.shaderFaces);
+        return new PreviewChoices(outlinesOnly, this.shaderFaces, this.paintWear);
     }
 
     public PreviewChoices withShaderFaces(ShaderFaces shaderFaces) {
-        return new PreviewChoices(this.outlinesOnly, shaderFaces);
+        return new PreviewChoices(this.outlinesOnly, shaderFaces, this.paintWear);
+    }
+
+    public PreviewChoices withPaintWear(PaintWearLevel paintWear) {
+        return new PreviewChoices(this.outlinesOnly, this.shaderFaces, paintWear);
     }
 
     /** Adds the choices to the file's JSON {@code object}: {@code "faces": "shown"} or {@code "outlines_only"}, and {@code "shaderFaces"}. */
     public void writeTo(JsonObject object) {
         object.addProperty("faces", this.outlinesOnly ? "outlines_only" : "shown");
         object.addProperty("shaderFaces", this.shaderFaces.name().toLowerCase(Locale.ROOT));
+        if (this.paintWear != DEFAULT.paintWear) { // written only when changed, so a file at the default is as it was before
+            object.addProperty("paintWear", this.paintWear.name().toLowerCase(Locale.ROOT));
+        }
     }
 
     /** The choices in {@code text}, each one missing or unreadable taken from {@link #DEFAULT}; all of it if {@code text} isn't a JSON object. */
@@ -94,7 +124,16 @@ public record PreviewChoices(boolean outlinesOnly, ShaderFaces shaderFaces) {
                 }
             }
         }
-        return new PreviewChoices("outlines_only".equals(faces), drawn);
+        String paintWear = string(object, "paintWear");
+        PaintWearLevel worn = DEFAULT.paintWear;
+        if (paintWear != null) {
+            for (PaintWearLevel value : PaintWearLevel.values()) {
+                if (value.name().equalsIgnoreCase(paintWear)) {
+                    worn = value;
+                }
+            }
+        }
+        return new PreviewChoices("outlines_only".equals(faces), drawn, worn);
     }
 
     private static String string(JsonObject object, String name) {

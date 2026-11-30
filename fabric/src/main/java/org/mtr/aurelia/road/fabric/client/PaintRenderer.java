@@ -40,6 +40,7 @@ import org.mtr.aurelia.road.fabric.block.LayeredBlock;
 import org.mtr.aurelia.road.fabric.block.StratosBlocks;
 import org.mtr.aurelia.road.fabric.paint.PaintLines;
 import org.mtr.aurelia.road.fabric.paint.PaintPacket;
+import org.mtr.aurelia.road.road.line.PaintWear;
 import org.mtr.aurelia.road.road.line.LineKind;
 import org.mtr.aurelia.road.road.line.LineTop;
 
@@ -67,6 +68,23 @@ public final class PaintRenderer {
     private static final Map<LineKind, List<LineTop.Piece>[]> PIECES = new EnumMap<>(LineKind.class);
     /** One builder for every section, render thread only: a builder's memory is native and never given back. */
     private static final BufferBuilder BUILDER = new BufferBuilder(1 << 16);
+
+    /** How worn the paint is drawn, 0 (as painted) to 1 ({@link PaintWear}); the hub's Settings choose it. */
+    private static float wear = 0.4F;
+
+    /** The paint's wear (0..1). */
+    public static float wear() {
+        return wear;
+    }
+
+    /** Draws the paint {@code value} worn (0..1), rebuilding what is drawn already. */
+    public static void setWear(float value) {
+        float clamped = StrictMath.max(0, StrictMath.min(1, value));
+        if (clamped != wear) {
+            wear = clamped;
+            SECTIONS.values().forEach(section -> section.dirty = true);
+        }
+    }
 
     private PaintRenderer() {
     }
@@ -210,6 +228,7 @@ public final class PaintRenderer {
             this.dirty = false;
             this.builtAt = now;
             BufferBuilder builder = BUILDER;
+            float wear = PaintRenderer.wear;
             boolean begun = false;
             BlockPos.Mutable pos = new BlockPos.Mutable();
             for (Long2IntMap.Entry entry : this.cells.long2IntEntrySet()) {
@@ -242,7 +261,8 @@ public final class PaintRenderer {
                         for (int corner : corners) {
                             float x = (float) piece.x()[corner];
                             float z = (float) piece.z()[corner];
-                            builder.vertex(ox + x, y, oz + z, 1, 1, 1, 1, sprite.getFrameU(x * 16), sprite.getFrameV(z * 16),
+                            float shade = PaintWear.brightness(pos.getX() + x, pos.getZ() + z, wear);
+                            builder.vertex(ox + x, y, oz + z, shade, shade, shade, 1, sprite.getFrameU(x * 16), sprite.getFrameV(z * 16),
                                     OverlayTexture.DEFAULT_UV, light, 0, 1, 0);
                         }
                     }

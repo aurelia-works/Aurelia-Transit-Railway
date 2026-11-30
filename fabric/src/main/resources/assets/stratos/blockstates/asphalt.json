@@ -60,6 +60,20 @@
       {
         "model": "stratos:block/asphalt_3_h2",
         "y": 270
+      },
+      {
+        "model": "stratos:block/asphalt_4_h2"
+      },
+      {
+        "model": "stratos:block/asphalt_4_h2",
+        "y": 180
+      },
+      {
+        "model": "stratos:block/asphalt_5_h2"
+      },
+      {
+        "model": "stratos:block/asphalt_5_h2",
+        "y": 180
       }
     ],
     "layers=2": [
@@ -122,6 +136,20 @@
       {
         "model": "stratos:block/asphalt_3_h4",
         "y": 270
+      },
+      {
+        "model": "stratos:block/asphalt_4_h4"
+      },
+      {
+        "model": "stratos:block/asphalt_4_h4",
+        "y": 180
+      },
+      {
+        "model": "stratos:block/asphalt_5_h4"
+      },
+      {
+        "model": "stratos:block/asphalt_5_h4",
+        "y": 180
       }
     ],
     "layers=3": [
@@ -184,6 +212,20 @@
       {
         "model": "stratos:block/asphalt_3_h6",
         "y": 270
+      },
+      {
+        "model": "stratos:block/asphalt_4_h6"
+      },
+      {
+        "model": "stratos:block/asphalt_4_h6",
+        "y": 180
+      },
+      {
+        "model": "stratos:block/asphalt_5_h6"
+      },
+      {
+        "model": "stratos:block/asphalt_5_h6",
+        "y": 180
       }
     ],
     "layers=4": [
@@ -246,6 +288,20 @@
       {
         "model": "stratos:block/asphalt_3_h8",
         "y": 270
+      },
+      {
+        "model": "stratos:block/asphalt_4_h8"
+      },
+      {
+        "model": "stratos:block/asphalt_4_h8",
+        "y": 180
+      },
+      {
+        "model": "stratos:block/asphalt_5_h8"
+      },
+      {
+        "model": "stratos:block/asphalt_5_h8",
+        "y": 180
       }
     ],
     "layers=5": [
@@ -308,6 +364,20 @@
       {
         "model": "stratos:block/asphalt_3_h10",
         "y": 270
+      },
+      {
+        "model": "stratos:block/asphalt_4_h10"
+      },
+      {
+        "model": "stratos:block/asphalt_4_h10",
+        "y": 180
+      },
+      {
+        "model": "stratos:block/asphalt_5_h10"
+      },
+      {
+        "model": "stratos:block/asphalt_5_h10",
+        "y": 180
       }
     ],
     "layers=6": [
@@ -370,6 +440,20 @@
       {
         "model": "stratos:block/asphalt_3_h12",
         "y": 270
+      },
+      {
+        "model": "stratos:block/asphalt_4_h12"
+      },
+      {
+        "model": "stratos:block/asphalt_4_h12",
+        "y": 180
+      },
+      {
+        "model": "stratos:block/asphalt_5_h12"
+      },
+      {
+        "model": "stratos:block/asphalt_5_h12",
+        "y": 180
       }
     ],
     "layers=7": [
@@ -432,6 +516,20 @@
       {
         "model": "stratos:block/asphalt_3_h14",
         "y": 270
+      },
+      {
+        "model": "stratos:block/asphalt_4_h14"
+      },
+      {
+        "model": "stratos:block/asphalt_4_h14",
+        "y": 180
+      },
+      {
+        "model": "stratos:block/asphalt_5_h14"
+      },
+      {
+        "model": "stratos:block/asphalt_5_h14",
+        "y": 180
       }
     ],
     "layers=8": [
@@ -494,6 +592,20 @@
       {
         "model": "stratos:block/asphalt_3_h16",
         "y": 270
+      },
+      {
+        "model": "stratos:block/asphalt_4_h16"
+      },
+      {
+        "model": "stratos:block/asphalt_4_h16",
+        "y": 180
+      },
+      {
+        "model": "stratos:block/asphalt_5_h16"
+      },
+      {
+        "model": "stratos:block/asphalt_5_h16",
+        "y": 180
       }
     ]
   }
