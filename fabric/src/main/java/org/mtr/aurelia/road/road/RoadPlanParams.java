@@ -26,11 +26,12 @@ import org.mtr.aurelia.road.road.raster.Crossing;
  * <p>Encoding, in {@link ProtoWriter}'s field encoding and this order: tool, profileId, preset, paletteId,
  * drivingSide, ends (each x, y, z, heading index, snapRoadId?, snapPortIndex?), vertical (shape, radius?), nodeAids,
  * overlay, junction? (templateId, size, armProfiles), targetRoadId?, manualEdits?, dashes? (phase, anchor; R-5, present
- * only when it isn't {@link Dashes#FROM_START}), crossings (each at, width; #193).
+ * only when it isn't {@link Dashes#FROM_START}), crossings (each at, width; #193), barrier? (true, written only when a highway's central strip is a barrier), stripLights? (true, after it, written only when lights stand on it), stop? (at, length; brief 4). The last three are
+ * written only up to the last one that is on, so a false barrier or strip lights is written only before a stop.
  */
 public record RoadPlanParams(Tool tool, String profileId, Presets.Preset preset, String paletteId, DrivingSide drivingSide, List<End> ends,
         Vertical vertical, NodeAids nodeAids, boolean overlay, Optional<Junction> junction, Optional<UUID> targetRoadId,
-        Optional<ManualEdits> manualEdits, Dashes dashes, List<Crossing> crossings) {
+        Optional<ManualEdits> manualEdits, Dashes dashes, List<Crossing> crossings, boolean barrier, boolean stripLights, Optional<Stop> stop) {
     /** Profile, palette and template ids: at most 64 bytes of UTF-8. */
     public static final int MAX_ID_BYTES = 64;
     /** At most 16 ends. */
@@ -194,6 +195,55 @@ public record RoadPlanParams(Tool tool, String profileId, Presets.Preset preset,
             throw new IllegalArgumentException("A road has at most " + MAX_CROSSINGS + " crossings");
         }
         crossings = List.copyOf(crossings);
+        if (stripLights && !barrier) {
+            throw new IllegalArgumentException("The strip's lights stand on its barrier, and the road has none");
+        }
+        Objects.requireNonNull(stop, "stop");
+    }
+
+    /** As the canonical constructor, without a station stop: a road as it was placed before them (brief 4). */
+    public RoadPlanParams(Tool tool, String profileId, Presets.Preset preset, String paletteId, DrivingSide drivingSide, List<End> ends,
+            Vertical vertical, NodeAids nodeAids, boolean overlay, Optional<Junction> junction, Optional<UUID> targetRoadId,
+            Optional<ManualEdits> manualEdits, Dashes dashes, List<Crossing> crossings, boolean barrier, boolean stripLights) {
+        this(tool, profileId, preset, paletteId, drivingSide, ends, vertical, nodeAids, overlay, junction, targetRoadId, manualEdits, dashes, crossings,
+                barrier, stripLights, Optional.empty());
+    }
+
+    /**
+     * A station stop on a rail median (brief 4): a platform {@code length} blocks long, its middle {@code at} blocks along
+     * the road's centre line from its first end. The road lays the median's tracks along it as MTR platform rails, so a
+     * median station built over it has its platforms.
+     */
+    public record Stop(double at, int length) {
+        /** The shortest platform: a little more than one MTR car. */
+        public static final int MIN_LENGTH = 8;
+        /** The longest platform: Mumbai CSMT's, as the station planner builds it. */
+        public static final int MAX_LENGTH = 400;
+
+        public Stop {
+            if (!Double.isFinite(at) || at <= 0) {
+                throw new IllegalArgumentException("A station stop is a positive distance along the road, not " + at);
+            }
+            if (length < MIN_LENGTH || length > MAX_LENGTH) {
+                throw new IllegalArgumentException("A station stop is " + MIN_LENGTH + " to " + MAX_LENGTH + " blocks long, not " + length);
+            }
+        }
+    }
+
+    /** As the canonical constructor, without lights on the strip: a road as it was placed before them. */
+    public RoadPlanParams(Tool tool, String profileId, Presets.Preset preset, String paletteId, DrivingSide drivingSide, List<End> ends,
+            Vertical vertical, NodeAids nodeAids, boolean overlay, Optional<Junction> junction, Optional<UUID> targetRoadId,
+            Optional<ManualEdits> manualEdits, Dashes dashes, List<Crossing> crossings, boolean barrier) {
+        this(tool, profileId, preset, paletteId, drivingSide, ends, vertical, nodeAids, overlay, junction, targetRoadId, manualEdits, dashes, crossings,
+                barrier, false);
+    }
+
+    /** As the canonical constructor, with no central barrier: a road as it was placed before the barrier. */
+    public RoadPlanParams(Tool tool, String profileId, Presets.Preset preset, String paletteId, DrivingSide drivingSide, List<End> ends,
+            Vertical vertical, NodeAids nodeAids, boolean overlay, Optional<Junction> junction, Optional<UUID> targetRoadId,
+            Optional<ManualEdits> manualEdits, Dashes dashes, List<Crossing> crossings) {
+        this(tool, profileId, preset, paletteId, drivingSide, ends, vertical, nodeAids, overlay, junction, targetRoadId, manualEdits, dashes, crossings,
+                false);
     }
 
     /** As the canonical constructor, with the dash pattern starting at the road's start ({@link Dashes#FROM_START}) and no crossings. */
@@ -244,25 +294,25 @@ public record RoadPlanParams(Tool tool, String profileId, Presets.Preset preset,
     /** The same parameters with the node aid {@code nodeAids} (R-6). */
     public RoadPlanParams withNodeAids(NodeAids nodeAids) {
         return new RoadPlanParams(this.tool, this.profileId, this.preset, this.paletteId, this.drivingSide, this.ends, this.vertical, nodeAids,
-                this.overlay, this.junction, this.targetRoadId, this.manualEdits, this.dashes, this.crossings);
+                this.overlay, this.junction, this.targetRoadId, this.manualEdits, this.dashes, this.crossings, this.barrier, this.stripLights, this.stop);
     }
 
     /** The same parameters with the ends {@code ends} (R-5: a tool joining a road). */
     public RoadPlanParams withEnds(List<End> ends) {
         return new RoadPlanParams(this.tool, this.profileId, this.preset, this.paletteId, this.drivingSide, ends, this.vertical, this.nodeAids,
-                this.overlay, this.junction, this.targetRoadId, this.manualEdits, this.dashes, this.crossings);
+                this.overlay, this.junction, this.targetRoadId, this.manualEdits, this.dashes, this.crossings, this.barrier, this.stripLights, this.stop);
     }
 
     /** The same parameters with the palette {@code paletteId} (R-9: the tools' palette; a rebuild in another palette). */
     public RoadPlanParams withPalette(String paletteId) {
         return new RoadPlanParams(this.tool, this.profileId, this.preset, paletteId, this.drivingSide, this.ends, this.vertical, this.nodeAids,
-                this.overlay, this.junction, this.targetRoadId, this.manualEdits, this.dashes, this.crossings);
+                this.overlay, this.junction, this.targetRoadId, this.manualEdits, this.dashes, this.crossings, this.barrier, this.stripLights, this.stop);
     }
 
     /** The same parameters with the driving side {@code drivingSide} (P9: the world's, for a new road). */
     public RoadPlanParams withDrivingSide(DrivingSide drivingSide) {
         return new RoadPlanParams(this.tool, this.profileId, this.preset, this.paletteId, drivingSide, this.ends, this.vertical, this.nodeAids,
-                this.overlay, this.junction, this.targetRoadId, this.manualEdits, this.dashes, this.crossings);
+                this.overlay, this.junction, this.targetRoadId, this.manualEdits, this.dashes, this.crossings, this.barrier, this.stripLights, this.stop);
     }
 
     /**
@@ -274,7 +324,7 @@ public record RoadPlanParams(Tool tool, String profileId, Presets.Preset preset,
         String profile = this.profileId.equals(piece.armProfiles().get(0)) ? armProfiles.get(0) : this.profileId;
         return new RoadPlanParams(this.tool, profile, this.preset, this.paletteId, this.drivingSide, this.ends, this.vertical, this.nodeAids,
                 this.overlay, Optional.of(new Junction(piece.templateId(), piece.size(), armProfiles)), this.targetRoadId, this.manualEdits, this.dashes,
-                this.crossings);
+                this.crossings, this.barrier, this.stripLights, this.stop);
     }
 
     /**
@@ -283,19 +333,37 @@ public record RoadPlanParams(Tool tool, String profileId, Presets.Preset preset,
      */
     public RoadPlanParams asJunction() {
         return new RoadPlanParams(Tool.JUNCTION, this.profileId, this.preset, this.paletteId, this.drivingSide, this.ends, this.vertical, this.nodeAids,
-                this.overlay, this.junction, Optional.empty(), Optional.empty(), this.dashes, this.crossings);
+                this.overlay, this.junction, Optional.empty(), Optional.empty(), this.dashes, this.crossings, this.barrier, this.stripLights, this.stop);
     }
 
     /** The same parameters with the dash pattern {@code dashes} (R-5). */
     public RoadPlanParams withDashes(Dashes dashes) {
         return new RoadPlanParams(this.tool, this.profileId, this.preset, this.paletteId, this.drivingSide, this.ends, this.vertical, this.nodeAids,
-                this.overlay, this.junction, this.targetRoadId, this.manualEdits, dashes, this.crossings);
+                this.overlay, this.junction, this.targetRoadId, this.manualEdits, dashes, this.crossings, this.barrier, this.stripLights, this.stop);
+    }
+
+    /** The same parameters with lights on the highway's barrier ({@code stripLights}; the road tools' Strip lights option), only where it has one. */
+    public RoadPlanParams withStripLights(boolean stripLights) {
+        return new RoadPlanParams(this.tool, this.profileId, this.preset, this.paletteId, this.drivingSide, this.ends, this.vertical, this.nodeAids,
+                this.overlay, this.junction, this.targetRoadId, this.manualEdits, this.dashes, this.crossings, this.barrier, this.barrier && stripLights, this.stop);
+    }
+
+    /** The same parameters with a highway's central strip a barrier ({@code barrier}) or flat (the road tools' Barrier option). */
+    public RoadPlanParams withBarrier(boolean barrier) {
+        return new RoadPlanParams(this.tool, this.profileId, this.preset, this.paletteId, this.drivingSide, this.ends, this.vertical, this.nodeAids,
+                this.overlay, this.junction, this.targetRoadId, this.manualEdits, this.dashes, this.crossings, barrier, barrier && this.stripLights, this.stop);
+    }
+
+    /** The same parameters with the station stop {@code stop} (brief 4: the road tools' Station stop option). */
+    public RoadPlanParams withStop(Optional<Stop> stop) {
+        return new RoadPlanParams(this.tool, this.profileId, this.preset, this.paletteId, this.drivingSide, this.ends, this.vertical, this.nodeAids,
+                this.overlay, this.junction, this.targetRoadId, this.manualEdits, this.dashes, this.crossings, this.barrier, this.stripLights, stop);
     }
 
     /** The same parameters with the pedestrian crossings {@code crossings} (#193: the road tools' Crossing option). */
     public RoadPlanParams withCrossings(List<Crossing> crossings) {
         return new RoadPlanParams(this.tool, this.profileId, this.preset, this.paletteId, this.drivingSide, this.ends, this.vertical, this.nodeAids,
-                this.overlay, this.junction, this.targetRoadId, this.manualEdits, this.dashes, crossings);
+                this.overlay, this.junction, this.targetRoadId, this.manualEdits, this.dashes, crossings, this.barrier, this.stripLights, this.stop);
     }
 
     /**
@@ -304,7 +372,7 @@ public record RoadPlanParams(Tool tool, String profileId, Presets.Preset preset,
      */
     public static RoadPlanParams clearMarkers(RoadPlanParams road) {
         return new RoadPlanParams(Tool.CLEAR_MARKERS, road.profileId(), road.preset(), road.paletteId(), road.drivingSide(), road.ends(),
-                road.vertical(), road.nodeAids(), false, Optional.empty(), Optional.empty(), Optional.empty(), road.dashes(), road.crossings());
+                road.vertical(), road.nodeAids(), false, Optional.empty(), Optional.empty(), Optional.empty(), road.dashes(), road.crossings(), road.barrier(), road.stripLights(), road.stop());
     }
 
     /**
@@ -315,7 +383,7 @@ public record RoadPlanParams(Tool tool, String profileId, Presets.Preset preset,
      */
     public RoadPlanParams road() {
         return new RoadPlanParams(Tool.CURVE, this.profileId, this.preset, this.paletteId, this.drivingSide, this.ends, this.vertical, this.nodeAids,
-                this.overlay, this.junction, Optional.empty(), Optional.empty(), this.dashes, this.crossings);
+                this.overlay, this.junction, Optional.empty(), Optional.empty(), this.dashes, this.crossings, this.barrier, this.stripLights, this.stop);
     }
 
     /**
@@ -329,7 +397,7 @@ public record RoadPlanParams(Tool tool, String profileId, Presets.Preset preset,
         }
         Objects.requireNonNull(roadId, "roadId");
         return new RoadPlanParams(tool, road.profileId(), road.preset(), road.paletteId(), road.drivingSide(), road.ends(), road.vertical(),
-                road.nodeAids(), road.overlay(), road.junction(), Optional.of(roadId), answer, road.dashes(), road.crossings());
+                road.nodeAids(), road.overlay(), road.junction(), Optional.of(roadId), answer, road.dashes(), road.crossings(), road.barrier(), road.stripLights(), road.stop());
     }
 
     /** Whether these are a placed road's parameters: a straight or curved road's, or (R-7) a rebuild's. */
@@ -370,6 +438,14 @@ public record RoadPlanParams(Tool tool, String profileId, Presets.Preset preset,
         out.count(this.crossings, MAX_CROSSINGS);
         for (Crossing crossing : this.crossings) {
             out.doubleValue(crossing.at()).nonNegative(crossing.width());
+        }
+        // Each of these is written only when it, or one after it, is on, so a request from before them reads the same.
+        if (this.barrier || this.stop.isPresent()) {
+            out.bool(this.barrier);
+            if (this.stripLights || this.stop.isPresent()) {
+                out.bool(this.stripLights);
+                this.stop.ifPresent(stop -> out.doubleValue(stop.at()).nonNegative(stop.length()));
+            }
         }
         return out.toByteArray();
     }
@@ -420,9 +496,25 @@ public record RoadPlanParams(Tool tool, String profileId, Presets.Preset preset,
             for (int i = 0; i < crossingCount; i++) {
                 crossings.add(new Crossing(in.finiteDouble("crossing at"), in.nonNegative("crossing width")));
             }
+            boolean barrier = false;
+            boolean stripLights = false;
+            Optional<Stop> stop = Optional.empty();
+            if (!in.atEnd()) {
+                barrier = in.bool();
+                if (!in.atEnd()) {
+                    stripLights = in.bool();
+                    if (!in.atEnd()) {
+                        stop = Optional.of(new Stop(in.finiteDouble("stop at"), in.nonNegative("stop length")));
+                    } else if (!stripLights) {
+                        throw new MalformedMessage("road parameters: the strip's lights are written only when they, or a stop, are on");
+                    }
+                } else if (!barrier) {
+                    throw new MalformedMessage("road parameters: the barrier is written only when it, or a later option, is on");
+                }
+            }
             in.end();
             return new RoadPlanParams(tool, profileId, preset, paletteId, drivingSide, ends, new Vertical(shape, radius), nodeAids, overlay,
-                    junction, targetRoadId, manualEdits, dashes, crossings);
+                    junction, targetRoadId, manualEdits, dashes, crossings, barrier, stripLights, stop);
         } catch (IllegalArgumentException e) {
             // A rule across fields, such as a straight road without exactly 2 ends, or a non-positive radius.
             throw new MalformedMessage("road parameters: " + e.getMessage());

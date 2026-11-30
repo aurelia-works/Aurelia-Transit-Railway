@@ -25,13 +25,21 @@ public interface BlockPalette {
         return 1;
     }
 
-    /** The partial block for {@code column} reaching {@code part}/{@link #steps()} of a block, {@code 0 < part < steps()}. */
+    /**
+     * Steps per block {@code column} can stand at: {@link #steps()}, or coarser for a role that stands on the road (the central
+     * barrier, whose slabs don't take a palette of layers down to slabs).
+     */
+    default int steps(Column column) {
+        return steps();
+    }
+
+    /** The partial block for {@code column} reaching {@code part}/{@link #steps(Column)} of a block, {@code 0 < part < steps(column)}. */
     default String partial(Column column, int part) {
         throw new IllegalArgumentException("This palette has no partial blocks");
     }
 
     /**
-     * Steps of {@link #steps()} that {@code column} stands above the road's surface (B-1: the Stratos UK footway and kerb,
+     * Steps of {@link #steps(Column)} that {@code column} stands above the road's surface (B-1: the Stratos UK footway and kerb,
      * one layer up); 0 for most.
      */
     default int raise(Column column) {
@@ -52,6 +60,15 @@ public interface BlockPalette {
      * gully is placed beside a kerb that faces the road.
      */
     default boolean gullies() {
+        return false;
+    }
+
+    /**
+     * Whether it has a central barrier (role {@code barrier}): a highway's strip between the carriageways then stands a block
+     * up, where the road asks for it ({@code RoadPlanParams#barrier}). Old palette snapshots have none, so their roads plan as
+     * they were.
+     */
+    default boolean barriers() {
         return false;
     }
 

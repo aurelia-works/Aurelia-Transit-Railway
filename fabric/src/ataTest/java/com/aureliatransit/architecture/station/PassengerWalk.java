@@ -32,7 +32,12 @@ final class PassengerWalk {
 	 * it ({@link #dug}: the plan's headroom and track envelopes), and walkable on top.
 	 */
 	private final boolean deep;
-	/** y of the ground's top: 0, or the street's floor over a deep station. */
+	/**
+	 * A median station is come to from the cross street under its deck: the street is at {@link #ground}, below the platforms,
+	 * and walked like a deep station's (with nothing dug under it).
+	 */
+	private final boolean median;
+	/** y of the ground's top: 0, the street's floor over a deep station, or the street's surface under a median station's deck. */
 	private final int ground;
 	/** A deep station's void below the street, as keys. */
 	private final Set<Long> dug = new HashSet<>();
@@ -46,7 +51,8 @@ final class PassengerWalk {
 	PassengerWalk(StationPlan plan) {
 		underground = plan.spec().options().underground();
 		deep = plan.spec().options().deepStation();
-		ground = deep ? plan.spec().options().streetDepth() - 1 : 0;
+		median = plan.spec().options().median();
+		ground = deep ? plan.spec().options().streetDepth() - 1 : median ? -plan.spec().options().deckRise() : 0;
 		if (deep) {
 			final List<Box> voids = new ArrayList<>(plan.headroom());
 			voids.addAll(plan.trackEnvelopes());
@@ -98,7 +104,7 @@ final class PassengerWalk {
 	private boolean open(int u, int y, int v) {
 		final PlannedBlock block = block(u, y, v);
 		if (block == null) {
-			if (deep) {
+			if (deep || median) {
 				// over a deep station the ground is everywhere but where it was dug
 				return y > ground || dug.contains(key(u, y, v));
 			}
@@ -117,7 +123,7 @@ final class PassengerWalk {
 	private boolean floor(int u, int y, int v) {
 		final PlannedBlock block = block(u, y, v);
 		if (block == null) {
-			if (deep) {
+			if (deep || median) {
 				// a deep station's street: the top of the ground anywhere it was not dug, its tracks far below
 				return y == ground && !dug.contains(key(u, y, v));
 			}

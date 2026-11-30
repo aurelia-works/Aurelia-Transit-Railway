@@ -311,6 +311,10 @@ public final class StationDescriptionParser {
 		private boolean tram;
 		/** "underground", "subway", "tube", "tunnel": a box under the street (Enviro, 10-20); the word's index, or -1. */
 		private int undergroundAt = -1;
+		/** "median", "highway median": an island in a highway's median on a deck over the cross street; the word's index, or -1. */
+		private int medianAt = -1;
+		/** Where "elevated" (or the like) was written: not built yet, except as a median station's deck. */
+		private int elevatedAt = -1;
 		/** "deep tube", "bored tube", "cut and cover", "box station": which deep underground station the words ask for, or null. */
 		private UndergroundType deepType;
 		/** "27 m deep": blocks from rail level to the street asked for, or 0. */
@@ -984,7 +988,7 @@ public final class StationDescriptionParser {
 
 		private void scan(int i) {
 			final String token = tokens[i];
-			if (negation(i) || entranceWords(i) || deepWords(i) || number(i) || gateWords(i) || openFareLine(i) || busStation(i) || phrase(i)) {
+			if (negation(i) || entranceWords(i) || deepWords(i) || number(i) || gateWords(i) || openFareLine(i) || busStation(i) || median(i) || phrase(i)) {
 				return;
 			}
 			keyword(i, token);
@@ -1154,6 +1158,20 @@ public final class StationDescriptionParser {
 			use(i, j);
 			options = options.withBusStation(true);
 			note(i, "a bus station: lettered bays with shelters and departure boards in front of the entrance");
+			return true;
+		}
+
+		/** "median", "highway median", "in the median": an island in a highway's median, on a deck over the cross street. */
+		private boolean median(int i) {
+			if (!tokens[i].equals("median")) {
+				return false;
+			}
+			final int from = at(i - 1).equals("highway") || at(i - 1).equals("motorway") || at(i - 1).equals("interstate") ? i - 1 : i;
+			use(from, i);
+			if (medianAt < 0) {
+				medianAt = i;
+				note(i, "in a highway's rail median: the island on a deck over the cross street, a fare hall under it, stairs and a lift up");
+			}
 			return true;
 		}
 
@@ -1624,7 +1642,8 @@ public final class StationDescriptionParser {
 			} else if (UNDERGROUND_WORDS.contains(token)) {
 				setStyle(StationStyle.METRO, i);
 			} else if (ELEVATED_WORDS.contains(token)) {
-				warn("elevated stations are not built yet; building at ground level");
+				// a median station is raised over its cross street already; the warning waits until the whole text is read
+				elevatedAt = i;
 			} else if (TERRAIN_WORDS.contains(token)) {
 				note(i, "the ground is changed; undo puts it back");
 			} else if (token.equals("island")) {
@@ -2368,6 +2387,75 @@ public final class StationDescriptionParser {
 		}
 
 		/**
+		 * A median station (SEPTA's Spring Garden, Jah 11-30) is one island between two tracks in a highway's rail median, raised
+		 * on a deck over the cross street, with its fare hall under the deck at street level and stairs and a lift up through
+		 * the island. The highway's median sets its shape: two tracks, a {@value #MEDIAN_ISLAND}-wide island, and the road's own
+		 * barriers either side, so it has no building, footbridge, underpass or street entrance of its own.
+		 */
+		private void medianDefaults() {
+			if (medianAt < 0) {
+				if (elevatedAt >= 0) {
+					warn("elevated stations are not built yet; building at ground level");
+				}
+				return;
+			}
+			if (undergroundAt >= 0) {
+				warn("a median station stands on a deck over the street; building it underground instead");
+				return;
+			}
+			if (terminus || hub) {
+				warn("a median station is a through station on the highway's track; no terminus");
+				terminus = false;
+				hub = false;
+			}
+			if (tracks != null && tracks != 2 || !listed.isEmpty() || sidePlatforms || islandPlatforms != null && islandPlatforms != 1) {
+				warn("a highway's rail median holds two tracks and one island; building that");
+			}
+			tracks = 2;
+			tracksAt = tracksAt < 0 ? medianAt : tracksAt;
+			listed.clear();
+			sidePlatforms = false;
+			islandPlatforms = null;
+			if (islandAt < 0) {
+				islandAt = medianAt;
+			}
+			if (narrow || small || wide || width != null && width != MEDIAN_ISLAND) {
+				warn("the rail median's island is " + MEDIAN_ISLAND + " wide between its tracks; using " + MEDIAN_ISLAND);
+				narrow = false;
+				small = false;
+				wide = false;
+			}
+			width = MEDIAN_ISLAND;
+			if (Boolean.TRUE.equals(building) || Boolean.TRUE.equals(footbridge) || underpass || tram || mezzanine) {
+				warn("a median station is reached from its fare hall under the deck: no station building, footbridge, underpass, tram stop or mezzanine");
+			}
+			building = false;
+			footbridge = false;
+			underpass = false;
+			tram = false;
+			mezzanine = false;
+			// the stair climbs from the fare hall past the cross street and comes out about half way along: room for that
+			// and a train either side of it
+			if (length == null) {
+				length = MEDIAN_LENGTH;
+			} else if (length < MEDIAN_MIN_LENGTH) {
+				warn("a median station's stair comes out " + MEDIAN_MIN_LENGTH + " along its deck; making it " + MEDIAN_MIN_LENGTH + " long");
+				length = MEDIAN_MIN_LENGTH;
+			}
+			options = options.withDeckRise(StationOptions.DEFAULT_DECK_RISE);
+		}
+
+		/**
+		 * As long as the highway's station stop, so the platform's ends meet the stop's rail nodes (room for SEPTA's six-car
+		 * Market-Frankford trains), and the shortest that fits the stair.
+		 */
+		private static final int MEDIAN_LENGTH = 130;
+		private static final int MEDIAN_MIN_LENGTH = 60;
+
+		/** The island of a highway's rail median: the road's track centres are 10 apart, each 2 in from the island's edge. */
+		private static final int MEDIAN_ISLAND = 7;
+
+		/**
 		 * An underground station (Enviro, 10-20) is a through station in a box dug under the street: its platforms at the
 		 * bottom, the box's roof the street, and stairs from the platforms straight up to it (the footbridge's flights, with
 		 * the street for a deck). So it has no roof or building of its own, no ramps onto the tracks and no tram or underpass;
@@ -2527,6 +2615,7 @@ public final class StationDescriptionParser {
 
 		private StationSpec resolve(boolean blank) {
 			applyReal();
+			medianDefaults();
 			undergroundDefaults();
 			tramStopDefaults();
 			final StationSpec.Builder builder = StationSpec.builder();
@@ -2684,7 +2773,7 @@ public final class StationDescriptionParser {
 				if (footbridge == null) {
 					footbridge = true;
 					defaulted.add(sideEdge ? "footbridge (the platforms between the tracks need one)" : "footbridge with a street entrance (the platforms between the tracks need a way in)");
-				} else if (!footbridge && !(tram && !hub) && deepType == null) {
+				} else if (!footbridge && !(tram && !hub) && deepType == null && !options.median()) {
 					warn("with no footbridge the platforms between the tracks are reached by walking across a track");
 				}
 			}

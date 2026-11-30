@@ -1,0 +1,218 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "east": "true"
+      },
+      "apply": {
+        "model": "stratos:block/concrete_barrier_east"
+      }
+    },
+    {
+      "when": {
+        "north": "true"
+      },
+      "apply": {
+        "model": "stratos:block/concrete_barrier_north"
+      }
+    },
+    {
+      "when": {
+        "north_east": "true"
+      },
+      "apply": {
+        "model": "stratos:block/concrete_barrier_north_east"
+      }
+    },
+    {
+      "when": {
+        "north_west": "true"
+      },
+      "apply": {
+        "model": "stratos:block/concrete_barrier_north_west"
+      }
+    },
+    {
+      "when": {
+        "south": "true"
+      },
+      "apply": {
+        "model": "stratos:block/concrete_barrier_south"
+      }
+    },
+    {
+      "when": {
+        "south_east": "true"
+      },
+      "apply": {
+        "model": "stratos:block/concrete_barrier_south_east"
+      }
+    },
+    {
+      "when": {
+        "south_west": "true"
+      },
+      "apply": {
+        "model": "stratos:block/concrete_barrier_south_west"
+      }
+    },
+    {
+      "when": {
+        "west": "true"
+      },
+      "apply": {
+        "model": "stratos:block/concrete_barrier_west"
+      }
+    },
+    {
+      "when": {
+        "east": "true",
+        "north": "false",
+        "north_east": "false",
+        "north_west": "false",
+        "south": "false",
+        "south_east": "false",
+        "south_west": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "stratos:block/concrete_barrier_end_west"
+      }
+    },
+    {
+      "when": {
+        "east": "false",
+        "north": "true",
+        "north_east": "false",
+        "north_west": "false",
+        "south": "false",
+        "south_east": "false",
+        "south_west": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "stratos:block/concrete_barrier_end_south"
+      }
+    },
+    {
+      "when": {
+        "east": "false",
+        "north": "false",
+        "north_east": "true",
+        "north_west": "false",
+        "south": "false",
+        "south_east": "false",
+        "south_west": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "stratos:block/concrete_barrier_end_south_west"
+      }
+    },
+    {
+      "when": {
+        "east": "false",
+        "north": "false",
+        "north_east": "false",
+        "north_west": "true",
+        "south": "false",
+        "south_east": "false",
+        "south_west": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "stratos:block/concrete_barrier_end_south_east"
+      }
+    },
+    {
+      "when": {
+        "east": "false",
+        "north": "false",
+        "north_east": "false",
+        "north_west": "false",
+        "south": "true",
+        "south_east": "false",
+        "south_west": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "stratos:block/concrete_barrier_end_north"
+      }
+    },
+    {
+      "when": {
+        "east": "false",
+        "north": "false",
+        "north_east": "false",
+        "north_west": "false",
+        "south": "false",
+        "south_east": "true",
+        "south_west": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "stratos:block/concrete_barrier_end_north_west"
+      }
+    },
+    {
+      "when": {
+        "east": "false",
+        "north": "false",
+        "north_east": "false",
+        "north_west": "false",
+        "south": "false",
+        "south_east": "false",
+        "south_west": "true",
+        "west": "false"
+      },
+      "apply": {
+        "model": "stratos:block/concrete_barrier_end_north_east"
+      }
+    },
+    {
+      "when": {
+        "east": "false",
+        "north": "false",
+        "north_east": "false",
+        "north_west": "false",
+        "south": "false",
+        "south_east": "false",
+        "south_west": "false",
+        "west": "true"
+      },
+      "apply": {
+        "model": "stratos:block/concrete_barrier_end_east"
+      }
+    },
+    {
+      "when": {
+        "east": "false",
+        "north": "false",
+        "north_east": "false",
+        "north_west": "false",
+        "south": "false",
+        "south_east": "false",
+        "south_west": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "stratos:block/concrete_barrier_end_north"
+      }
+    },
+    {
+      "when": {
+        "east": "false",
+        "north": "false",
+        "north_east": "false",
+        "north_west": "false",
+        "south": "false",
+        "south_east": "false",
+        "south_west": "false",
+        "west": "false"
+      },
+      "apply": {
+        "model": "stratos:block/concrete_barrier_end_south"
+      }
+    }
+  ]
+}

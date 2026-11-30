@@ -130,7 +130,9 @@ public final class LayoutValidator {
 			final List<Violation> found = new ArrayList<>();
 			// an airport's railway station is dug under its terminal, down to the box's floor
 			final AirportStation rail = plan.spec().isAirport() ? AirportStation.of(plan.spec()) : null;
-			final int minY = plan.spec().underpass() ? StationGeometry.UNDERPASS_FLOOR_Y : rail != null ? rail.dy() + MIN_Y : MIN_Y;
+			// a median station's hall is at the street, under its deck
+			final int minY = plan.spec().options().median() ? -plan.spec().options().deckRise()
+					: plan.spec().underpass() ? StationGeometry.UNDERPASS_FLOOR_Y : rail != null ? rail.dy() + MIN_Y : MIN_Y;
 			// platforms and buildings drawn in the station editor may stand past the footprint, inside their own outlines
 			final java.util.Set<Long> drawn = DrawnShape.cellsOf(plan.spec().options().shapes());
 			for (final PlannedBlock block : plan.blocks()) {

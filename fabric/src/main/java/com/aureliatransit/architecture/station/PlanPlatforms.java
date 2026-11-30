@@ -857,7 +857,8 @@ abstract class PlanPlatforms extends PlanState {
 	 * walkable.
 	 */
 	void linesideFence() {
-		if (!spec.features().fence() || !lineside() || StationGeometry.cess(spec) == 0) {
+		// a median station's outer columns are the highway's barriers
+		if (!spec.features().fence() || !lineside() || StationGeometry.cess(spec) == 0 || spec.options().median()) {
 			return;
 		}
 		for (final TrackLayout.Track track : layout.tracks()) {

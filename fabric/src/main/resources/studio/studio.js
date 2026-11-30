@@ -55,6 +55,7 @@
 		q.square = $("square").checked ? "1" : "0";
 		q.doorMarkers = $("doorMarkers").checked ? "1" : "0";
 		q.busStation = $("busStation").checked ? "1" : "0";
+		q.median = $("median").checked ? "1" : "0";
 		// fields from a station file this page has no control for (drawn tracks and shapes) go along unchanged
 		for (const [k, v] of Object.entries(carried)) {
 			if (q[k] === undefined) {
@@ -124,6 +125,9 @@
 		}
 		if (saved.busStation !== undefined) {
 			$("busStation").checked = saved.busStation === "1";
+		}
+		if (saved.median !== undefined) {
+			$("median").checked = saved.median === "1";
 		}
 		carried = Object.assign({}, saved.carried);
 		for (const f of saved.touched || (saved.pinned || "").split(",")) {
@@ -1082,7 +1086,7 @@
 
 	// ---- station files (shared with the game's station editor) -----------------------------------------------------------
 
-	const SWITCHES = ["cctv", "edgeLines", "overheadLine", "fence", "square", "doorMarkers", "busStation"];
+	const SWITCHES = ["cctv", "edgeLines", "overheadLine", "fence", "square", "doorMarkers", "busStation", "median"];
 	const OWN = new Set(fields.concat(SWITCHES, ["pinned", "rolled", "seed", "page"]).map((f) => f.toLowerCase()));
 
 	// A station file's form (field names lower case, as the server reads them) in the shape remember() keeps, for restore().

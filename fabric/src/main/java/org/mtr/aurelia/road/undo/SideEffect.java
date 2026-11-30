@@ -19,11 +19,27 @@ public sealed interface SideEffect permits SideEffect.TrackRail {
      * style. Core knows nothing of MTR.
      */
     record TrackRail(int ax, int ay, int az, int aFacing, int bx, int by, int bz, int bFacing, int speedFromA, int speedFromB, Shape shape,
-            double radius) implements SideEffect {
+            double radius, Use use) implements SideEffect {
         /** The rail's vertical shape, as MTR's {@code Rail.Shape} has it (the road's, roads-v1 §6.1). */
         public enum Shape {
             QUADRATIC,
             TWO_RADII
+        }
+
+        /**
+         * What the rail is for: a lane's hidden track (every rail before brief 4), or a rail median's train track (brief 4),
+         * visible with MTR's default style, and at a station stop a platform rail, on which MTR forms a platform.
+         */
+        public enum Use {
+            LANE,
+            TRAIN,
+            PLATFORM
+        }
+
+        /** A lane's hidden track, as every rail was before brief 4. */
+        public TrackRail(int ax, int ay, int az, int aFacing, int bx, int by, int bz, int bFacing, int speedFromA, int speedFromB, Shape shape,
+                double radius) {
+            this(ax, ay, az, aFacing, bx, by, bz, bFacing, speedFromA, speedFromB, shape, radius, Use.LANE);
         }
 
         public TrackRail {
@@ -40,6 +56,12 @@ public sealed interface SideEffect permits SideEffect.TrackRail {
             if (!(Double.isFinite(radius) && radius >= 0)) {
                 throw new IllegalArgumentException("A rail's vertical radius is 0 or more, not " + radius);
             }
+            Objects.requireNonNull(use, "use");
+        }
+
+        /** Whether trains run on it (a rail median's track or platform), not a lane's hidden buses. */
+        public boolean train() {
+            return this.use != Use.LANE;
         }
 
         /** The faster of its two speeds: the speed of the MTR rail type it is made as. */

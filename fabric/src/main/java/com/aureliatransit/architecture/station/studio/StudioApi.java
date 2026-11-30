@@ -423,6 +423,9 @@ public final class StudioApi {
 		if ("1".equals(q.get("busstation"))) {
 			text = (text.isEmpty() ? "" : text + ", ") + "bus station";
 		}
+		if ("1".equals(q.get("median")) && !text.contains("median")) {
+			text = (text.isEmpty() ? "" : text + ", ") + "highway median";
+		}
 		if (features.height() != StationFeatures.PlatformHeight.AUTO) {
 			text = (text.isEmpty() ? "" : text + ", ") + features.height().key() + " platforms";
 		}

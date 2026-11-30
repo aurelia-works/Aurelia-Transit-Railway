@@ -88,6 +88,9 @@ public final class PlanHash {
                     }
                     writeString(out, rail.shape().name());
                     out.writeDouble(rail.radius());
+                    if (rail.use() != SideEffect.TrackRail.Use.LANE) { // a lane's rail hashes as it did before brief 4
+                        writeString(out, rail.use().name());
+                    }
                 }
             }
             out.flush();

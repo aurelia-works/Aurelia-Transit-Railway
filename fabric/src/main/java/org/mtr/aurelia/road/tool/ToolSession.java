@@ -388,7 +388,7 @@ public final class ToolSession implements EditorClient.Listener {
         if (handlesOnly) {
             // Same plan, other handles: redraw them now. A plan still being worked out takes them when it arrives.
             if (this.shownModel != null) {
-                this.shownModel = this.shownModel.withHandles(output.handles());
+                this.shownModel = this.shownModel.withHandles(output.handles()).withRings(this.active.rings());
                 this.preview.show(this.shownModel);
             }
             return;
@@ -400,7 +400,7 @@ public final class ToolSession implements EditorClient.Listener {
             if (output.handles().isEmpty()) {
                 this.preview.clear();
             } else {
-                this.preview.show(PreviewModel.of(NO_BLOCKS, output.handles()));
+                this.preview.show(PreviewModel.of(NO_BLOCKS, output.handles()).withRings(this.active.rings()));
             }
             return;
         }
@@ -452,7 +452,7 @@ public final class ToolSession implements EditorClient.Listener {
         }
         this.planning = null;
         tool.planned(job, planned);
-        this.shownModel = model.handles().equals(this.shown.handles()) ? model : model.withHandles(this.shown.handles());
+        this.shownModel = model.withHandles(this.shown.handles()).withRings(tool.rings());
         this.preview.show(this.shownModel);
         update();
     }

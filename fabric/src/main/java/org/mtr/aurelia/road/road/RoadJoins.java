@@ -135,9 +135,12 @@ public final class RoadJoins {
                 new Port(1, end.x(), end.y(), end.z(), end.heading(), params.profileId(), endPhase)));
     }
 
-    /** Whether roads of layouts {@code a} and {@code b} can join: the same lanes, at the same offsets, the same way. */
+    /**
+     * Whether roads of layouts {@code a} and {@code b} can join: the same lanes, at the same offsets, the same way, and the
+     * same rail median's tracks (brief 4), so the track runs on across the join on the nodes both roads share.
+     */
     public static boolean sameLanes(RoadProfile a, RoadProfile b) {
-        return a.lanes().equals(b.lanes());
+        return a.lanes().equals(b.lanes()) && a.tracks().equals(b.tracks());
     }
 
     /**

@@ -492,6 +492,10 @@
 		"stratos:footway_asphalt",
 		"stratos:kerb",
 		"stratos:dropped_kerb",
-		"stratos:gully"
+		"stratos:gully",
+		"stratos:concrete_barrier",
+		"stratos:lighting_column",
+		"stratos:lighting_column_bracket",
+		"stratos:lighting_lantern"
 	]
 }

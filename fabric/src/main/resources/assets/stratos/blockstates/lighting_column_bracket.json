@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "facing=north,twin=false": {
+      "model": "stratos:block/lighting_column_bracket_single"
+    },
+    "facing=north,twin=true": {
+      "model": "stratos:block/lighting_column_bracket_twin"
+    },
+    "facing=east,twin=false": {
+      "model": "stratos:block/lighting_column_bracket_single",
+      "y": 90
+    },
+    "facing=east,twin=true": {
+      "model": "stratos:block/lighting_column_bracket_twin",
+      "y": 90
+    },
+    "facing=south,twin=false": {
+      "model": "stratos:block/lighting_column_bracket_single",
+      "y": 180
+    },
+    "facing=south,twin=true": {
+      "model": "stratos:block/lighting_column_bracket_twin",
+      "y": 180
+    },
+    "facing=west,twin=false": {
+      "model": "stratos:block/lighting_column_bracket_single",
+      "y": 270
+    },
+    "facing=west,twin=true": {
+      "model": "stratos:block/lighting_column_bracket_twin",
+      "y": 270
+    }
+  }
+}

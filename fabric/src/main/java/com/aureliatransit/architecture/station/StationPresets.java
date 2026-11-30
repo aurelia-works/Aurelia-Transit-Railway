@@ -71,6 +71,10 @@ public final class StationPresets {
 					"two track concrete terminus, island platform, 130 long, 12 wide platforms, glass canopy, city station building, named Frankford"),
 			new Preset("sixty_ninth_street", BuildingStyle.AMSTERDAM,
 					"three track brick terminus, island and side platforms, 110 long, 12 wide platforms, glass canopy, city station building, named 69th Street"),
+			// SEPTA's Spring Garden (Jah 11-30): the Market-Frankford Line's island in I-95's rail median, on a deck over the cross
+			// street, its fare hall under the deck and stairs and a lift up through the island; as long as the highway's stop
+			new Preset("spring_garden", BuildingStyle.NONE,
+					"two track station, highway median, 130 long, steel canopy, no catenary, named Spring Garden"),
 			new Preset("mumbai", BuildingStyle.MUMBAI,
 					"eighteen track mumbai terminus, nine island platforms, 280 long, 15 wide platforms, train shed, named Mumbai CSMT"),
 			// British suburban stations (Enviro, 10-20), laid out as the real ones: Teddington's two side platforms and

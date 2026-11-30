@@ -23,6 +23,11 @@ import org.mtr.aurelia.road.road.RoadPlanParams;
 import org.mtr.aurelia.road.road.RoadProfile;
 import org.mtr.aurelia.road.road.RoadsModule;
 import org.mtr.aurelia.road.road.solve.PieceSolver;
+import org.mtr.aurelia.road.road.Presets;
+import org.mtr.aurelia.road.road.Lane;
+import org.mtr.aurelia.road.road.RoadProfile;
+import org.mtr.aurelia.road.preview.Ring;
+import org.mtr.aurelia.road.geom.Vec2;
 import org.mtr.aurelia.road.tool.Answer;
 import org.mtr.aurelia.road.tool.Commit;
 import org.mtr.aurelia.road.tool.HandlePicker;
@@ -192,7 +197,7 @@ public final class CurveTool implements Tool {
     private Optional<RoadPlanParams> drawn() {
         return this.start == null || this.end == null ? Optional.empty()
                 : road(this.settings.profile(), this.start, this.end, this.settings.vertical(), this.settings.nodeAids())
-                        .map(params -> this.settings.crossed(params.withPalette(this.settings.palette().id())
+                        .map(params -> this.settings.options(params.withPalette(this.settings.palette().id())
                                 .withDrivingSide(this.loadedSide != null ? this.loadedSide : this.settings.drivingSide())));
     }
 
@@ -436,6 +441,37 @@ public final class CurveTool implements Tool {
         List<Handle> handles = handles(active);
         Optional<PlanJob> job = params().map(p -> StraightTool.RoadJob.of(p, this.joins));
         return new ToolOutput(job, handles);
+    }
+
+    /**
+     * The tightest turn the road may take from its start, one ring to each side: a turn whose centre line comes inside a
+     * ring puts the inner lane under the group's minimum radius ({@link Presets}), and the planner refuses it. The ring on
+     * the side the road turns to is red while the planner refuses this road for that.
+     */
+    @Override
+    public List<Ring> rings() {
+        if (this.start == null) {
+            return List.of();
+        }
+        RoadProfile profile = this.settings.profile();
+        Presets.Preset preset = params().map(RoadPlanParams::preset).orElse(Presets.Preset.GAME_SCALE);
+        int min = Presets.limits(profile.group(), preset).minInnerLaneRadius();
+        int leftmost = 0;
+        int rightmost = 0;
+        for (Lane lane : profile.lanes()) {
+            leftmost = StrictMath.min(leftmost, lane.offsetHalfBlocks());
+            rightmost = StrictMath.max(rightmost, lane.offsetHalfBlocks());
+        }
+        Vec2 right = this.start.facing().normal();
+        double x = this.start.x() + 0.5;
+        double z = this.start.z() + 0.5;
+        double y = this.start.y() + 1.05;
+        boolean turnsRight = this.end != null && right.dot(new Vec2(this.end.x() - this.start.x(), this.end.z() - this.start.z())) > 0;
+        boolean tooTight = planned().flatMap(answer -> answer.result().code()).filter(PieceSolver.RADIUS_TOO_SMALL::equals).isPresent();
+        double toRight = min + rightmost / 2.0; // offsets are in half blocks
+        double toLeft = min - leftmost / 2.0;
+        return List.of(new Ring(x + right.x() * toRight, y, z + right.z() * toRight, toRight, tooTight && turnsRight),
+                new Ring(x - right.x() * toLeft, y, z - right.z() * toLeft, toLeft, tooTight && !turnsRight));
     }
 
     @Override

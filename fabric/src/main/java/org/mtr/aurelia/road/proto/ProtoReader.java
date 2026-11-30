@@ -165,6 +165,11 @@ public final class ProtoReader {
         return Collections.unmodifiableMap(map);
     }
 
+    /** Whether the whole record has been read: for a field added at the end, which older records leave out. */
+    public boolean atEnd() {
+        return this.position == this.bytes.length;
+    }
+
     /** Checks that the whole record was read: trailing bytes make it malformed. */
     public void end() throws MalformedMessage {
         if (this.position != this.bytes.length) {

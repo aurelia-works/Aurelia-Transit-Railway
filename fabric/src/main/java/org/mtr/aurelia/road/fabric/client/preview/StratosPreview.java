@@ -4,6 +4,8 @@
  */
 package org.mtr.aurelia.road.fabric.client.preview;
 
+import org.mtr.aurelia.road.fabric.client.PaintRenderer;
+
 import java.util.List;
 import java.util.Locale;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -90,6 +92,27 @@ public final class StratosPreview {
         return RENDERER.outlinesOnly();
     }
 
+    /** The curve tool's rings: its tightest turn, drawn on the ground. */
+    public static void setRings(boolean rings) {
+        RENDERER.setRings(rings);
+    }
+
+    public static boolean rings() {
+        return RENDERER.rings();
+    }
+
+    /** How worn road paint is drawn; kept with the preview's settings. */
+    private static PreviewChoices.PaintWearLevel paintWear = PreviewChoices.DEFAULT.paintWear();
+
+    public static PreviewChoices.PaintWearLevel paintWear() {
+        return paintWear;
+    }
+
+    public static void setPaintWear(PreviewChoices.PaintWearLevel level) {
+        paintWear = level;
+        PaintRenderer.setWear(level.wear());
+    }
+
     /** Hides or shows the preview without forgetting it (the harness measures with and without). */
     public static void setVisible(boolean visible) {
         RENDERER.setVisible(visible);
@@ -111,13 +134,15 @@ public final class StratosPreview {
 
     /** The settings kept in config/aurelia/roads/client.json (UI-1c). */
     public static PreviewChoices choices() {
-        return new PreviewChoices(RENDERER.outlinesOnly(), RENDERER.shaderFaces());
+        return new PreviewChoices(RENDERER.outlinesOnly(), RENDERER.shaderFaces(), RENDERER.rings(), paintWear);
     }
 
     /** Takes back the settings kept across restarts (UI-1c). */
     public static void restore(PreviewChoices choices) {
         RENDERER.setOutlinesOnly(choices.outlinesOnly());
         RENDERER.setShaderFaces(choices.shaderFaces());
+        RENDERER.setRings(choices.rings());
+        setPaintWear(choices.paintWear());
     }
 
     /** Settings' Measure (UI-1c): times the next 120 frames that draw the preview, then turns the timers off again. */

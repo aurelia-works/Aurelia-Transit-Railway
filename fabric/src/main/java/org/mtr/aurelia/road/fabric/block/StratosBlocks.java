@@ -29,7 +29,8 @@ import org.mtr.aurelia.road.fabric.StratosMod;
  * sound like it. Ids stay in Stratos's {@code stratos:} namespace, so its roads and palettes name them unchanged.
  *
  * <p>Map colours (which the preview draws with too) match the textures' average colours: asphalt and gullies dark grey,
- * flags and kerbs light grey, tactile paving buff (white terracotta's) or red.
+ * flags, kerbs and the concrete barrier light grey, tactile paving buff (white terracotta's) or red. A lighting column's
+ * parts are iron grey, its lantern lit.
  */
 public final class StratosBlocks {
     public static final LayeredBlock ASPHALT = new LayeredBlock(stone(MapColor.GRAY));
@@ -38,6 +39,11 @@ public final class StratosBlocks {
     public static final KerbBlock KERB = new KerbBlock(stone(MapColor.LIGHT_GRAY));
     public static final DroppedKerbBlock DROPPED_KERB = new DroppedKerbBlock(stone(StratosBlocks::droppedKerbColour));
     public static final EdgeBlock GULLY = new EdgeBlock(stone(MapColor.GRAY));
+    /** Precast concrete, lighter than the road; not a full block, so it neither hides nor shades the blocks around it. */
+    public static final ConcreteBarrierBlock CONCRETE_BARRIER = new ConcreteBarrierBlock(stone(MapColor.LIGHT_GRAY).nonOpaque());
+    public static final LightingColumnBlock LIGHTING_COLUMN = new LightingColumnBlock(steel(0));
+    public static final LightingBracketBlock LIGHTING_COLUMN_BRACKET = new LightingBracketBlock(steel(0));
+    public static final LightingLanternBlock LIGHTING_LANTERN = new LightingLanternBlock(steel(15));
 
     /** The blocks by name, in the creative tab's order. */
     private static final List<Named> BLOCKS = List.of(
@@ -46,7 +52,11 @@ public final class StratosBlocks {
             new Named("footway_asphalt", FOOTWAY_ASPHALT),
             new Named("kerb", KERB),
             new Named("dropped_kerb", DROPPED_KERB),
-            new Named("gully", GULLY));
+            new Named("gully", GULLY),
+            new Named("concrete_barrier", CONCRETE_BARRIER),
+            new Named("lighting_column", LIGHTING_COLUMN),
+            new Named("lighting_column_bracket", LIGHTING_COLUMN_BRACKET),
+            new Named("lighting_lantern", LIGHTING_LANTERN));
 
     private record Named(String name, Block block) {
     }
@@ -93,5 +103,16 @@ public final class StratosBlocks {
                 .requiresTool()
                 .strength(1.5F, 6.0F)
                 .sounds(BlockSoundGroup.STONE);
+    }
+
+    /** Like a lighting column's galvanised steel: a pickaxe to drop anything, iron's strength and metal's sounds; {@code light} as a lantern gives. */
+    private static AbstractBlock.Settings steel(int light) {
+        return AbstractBlock.Settings.create()
+                .mapColor(MapColor.IRON_GRAY)
+                .requiresTool()
+                .strength(5.0F, 6.0F)
+                .sounds(BlockSoundGroup.METAL)
+                .nonOpaque()
+                .luminance(state -> light);
     }
 }

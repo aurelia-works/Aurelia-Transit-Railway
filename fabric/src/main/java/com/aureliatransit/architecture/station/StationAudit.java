@@ -920,6 +920,10 @@ public final class StationAudit {
 				deepAccess();
 				return;
 			}
+			if (spec.options().median()) {
+				medianAccess();
+				return;
+			}
 			final Ground[] grid = groundGrid();
 			final StationLayout site = StationLayout.of(spec, layout);
 			final boolean hasStairs = site.building() || site.bridge();
@@ -1015,6 +1019,7 @@ public final class StationAudit {
 					dyMax = spec.options().streetDepth() + PlanDeep.HALL_HEIGHT + 2;
 					dvMin = layout.vMin();
 					dvMax = layout.vMax();
+					streetY = spec.options().streetDepth();
 					final boolean[] seen = deepReach(true, deepLifts());
 					for (final TrackLayout.PlatformBand band : layout.platforms()) {
 						for (int u = band.uMin(); u <= band.uMax(); u++) {
@@ -1063,6 +1068,8 @@ public final class StationAudit {
 		private int dyMax;
 		private int dvMin;
 		private int dvMax;
+		/** The street's walking level in that grid: over a deep station's dig, or under a median station's deck. */
+		private int streetY;
 
 		private boolean inDeepGrid(int u, int y, int v) {
 			return u >= 0 && u < layout.width() && y >= dyMin && y <= dyMax && v >= dvMin && v <= dvMax;
@@ -1077,7 +1084,7 @@ public final class StationAudit {
 			if (block != null) {
 				return passes(block) || block.role() == Role.ESCALATOR && !block.blockId().equals(StylePalette.MTR_ESCALATOR_STEP);
 			}
-			return y >= spec.options().streetDepth() || dug(u, y, v);
+			return y >= streetY || dug(u, y, v);
 		}
 
 		private boolean isStep(int u, int y, int v) {
@@ -1089,7 +1096,7 @@ public final class StationAudit {
 		private boolean deepFloor(int u, int y, int v) {
 			final PlannedBlock block = at(u, y - 1, v);
 			if (block == null) {
-				return y == spec.options().streetDepth() && !dug(u, y - 1, v);
+				return y == streetY && !dug(u, y - 1, v);
 			}
 			return block.role().flatFloor() || block.role() == Role.BUILDING_ROOF || block.role() == Role.STAIR
 					|| block.role() == Role.ESCALATOR && block.blockId().equals(StylePalette.MTR_ESCALATOR_STEP);
@@ -1110,7 +1117,7 @@ public final class StationAudit {
 		private boolean[] deepReach(boolean steps, Map<Long, List<int[]>> lifts) {
 			final boolean[] seen = new boolean[layout.width() * (dyMax - dyMin + 1) * (dvMax - dvMin + 1)];
 			final ArrayDeque<int[]> queue = new ArrayDeque<>();
-			final int street = spec.options().streetDepth();
+			final int street = streetY;
 			for (int u = 0; u < layout.width(); u++) {
 				for (int v = dvMin; v <= dvMax; v++) {
 					final boolean edge = u == 0 || u == layout.width() - 1 || v == dvMin || v == dvMax;
@@ -1203,6 +1210,25 @@ public final class StationAudit {
 			dyMax = spec.options().streetDepth() + PlanDeep.HALL_HEIGHT + 2;
 			dvMin = layout.vMin();
 			dvMax = layout.vMax();
+			streetY = spec.options().streetDepth();
+			walkedAccess();
+		}
+
+		/**
+		 * A median station's island is reached from the street under its deck: into the fare hall, through the gates, up the
+		 * stairs or (step-free) the lift. The same walk as a deep station's, with the street below the platforms.
+		 */
+		private void medianAccess() {
+			streetY = -spec.options().deckRise() + 1;
+			dyMin = streetY - 2;
+			dyMax = StationGeometry.WALK_Y + StationGeometry.HEADROOM + 2;
+			dvMin = layout.vMin();
+			dvMax = layout.vMax();
+			walkedAccess();
+		}
+
+		/** Each platform's grade from the walk in the grid {@link #deepAccess} or {@link #medianAccess} set up. */
+		private void walkedAccess() {
 			final Map<Long, List<int[]>> lifts = deepLifts();
 			final boolean[] flat = deepReach(false, lifts);
 			final boolean[] all = deepReach(true, lifts);

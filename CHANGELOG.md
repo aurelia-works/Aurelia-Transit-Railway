@@ -3,6 +3,8 @@
 ## Unreleased (planned as 1.2.0, 4.0.5+atr.1.2.0, on 2 December)
 
 ### Added
+- Road paint fades in patches where wheels cross it, and asphalt shows some worn and patched blocks. Switch: "Paint wear" on the hub's Preview settings (As painted, Light, Worn), Light by default. Drawing only: the paint in the world is unchanged.
+- While you draw a road curve, two rings on the ground show the tightest turn it may take; the ring on the turning side goes red when the curve is too tight to build. Switch: "Tightest turn" on the hub's Preview settings, on by default.
 - Runway and taxiway edge lights stand as raised lamps on short posts, white and blue, as at real airports. Switch: "Raised edge lights" on the airport wrench, on by default; off gives the flush lights as before.
 - Express trains go first where lines meet. A train on a line set to MTR's "High Speed" route type holds the junction ahead of it, and a slower train from another line waits at its signal until it is through, for at most a minute. The Engine section's signaller lets other lines go first too. Switch: "Express trains go first at junctions", on by default (#141).
 - Passengers travel to any station the network reaches and change trains on the way, with up to two changes. They board only a train or bus that stops where they need to go. Switch: "Passengers change trains", on by default (#136).
@@ -14,6 +16,10 @@
 - Stratos road building, with permission from its owner: road geometry (#147), the road engine (#162), server side (#166), road blocks with paint drawn from road data (#174), road tools, preview and HUD (#176) and the road hub (#179).
 - Each road lane gets hidden MTR track along it, so a train can follow the road. Going back to a version without road track leaves the track already built in the world's MTR data; remove it with MTR's tools (#180, #190).
 - Bus lane, rural road and highway layouts in the road tools (#207).
+- Motorway lighting columns stand on a new highway's central barrier about every 36 blocks: a grey steel column with a twin bracket and a flat LED lantern over each carriageway, 11.5 m up. The column, bracket and lantern are Stratos blocks in the creative tab too. Switch: "Strip lights" on the hub's Roads settings page, on by default. Highways placed before stay dark.
+- A highway layout with a railway down the middle, "Highway, rail median" (51 wide): two carriageways with a ballasted median between concrete barriers, and two MTR tracks on it, laid and visible as the road is placed, following its curves and grades. With "Station stop" on the hub's Roads settings page (off by default), a straight, level one gets a 130-block island stop across its middle: both tracks become MTR platform rails there, for a median station built over them. Roads placed before are unchanged.
+- Median stations, after SEPTA's Spring Garden on the Market-Frankford Line: "highway median" in a station's words (or the station editor's "In a highway's rail median" box, off by default) builds an island between the rail median's two tracks, 130 long like the road's stop, on a deck 10 blocks over the cross street. Under the deck: steel girders over a 20-wide street opening, and a fare hall with glass doors, a gate line and ticket machines, then stairs and a lift up through the island. Preset: Spring Garden. Stations placed before are unchanged.
+- A new highway's central strip gets a concrete safety barrier (the low sloped New Jersey / UK step barrier, 0.875 m) down the middle as one unbroken line, corner to corner round curves and tapered at its ends, with the Stratos UK palette. Switch: "Central barrier" on the hub's Roads settings page, on by default. Highways placed before keep their flat strip.
 - Roads keep left or right: a world driving-side switch (#188), and operators can switch a whole world's roads from the hub (#195).
 - A road can be edited where other roads join it (#189), and junction templates snap onto road ends, mirrored for right-hand traffic (#191).
 - Gullies and crossings on roads. With Distant Horizons installed, its far view shows road edits within seconds; it stays optional (#193).
@@ -57,6 +63,7 @@
 - Freight loading at cargo loaders and unloaders, ATR's driver key box (MTR's own is back), and the Station Codex, which stays as a retired item. Freight already held in trains is lost (#213).
 
 ### Fixed
+- Undoing or deleting a Stratos road removes its rail nodes even after you ran an MTR rail from one; the rail at that node goes with it. Before, those nodes were left behind.
 - MTR 4.0.6's fixes: vehicles no longer snap or jump while syncing, and the Class 345 and Class 377 have their new sounds (#143).
 - A reverse escalator runs down, and board text fits its window (#129).
 - Pressing Esc twice on the dashboard no longer crashes the game (#130).

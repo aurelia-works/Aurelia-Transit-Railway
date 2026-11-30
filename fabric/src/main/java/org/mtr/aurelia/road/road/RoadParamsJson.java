@@ -89,6 +89,18 @@ public final class RoadParamsJson {
             }
             json.add("crossings", crossings);
         }
+        if (params.barrier()) { // left out when off, so records from before the barrier read back the same
+            json.addProperty("barrier", true);
+        }
+        if (params.stripLights()) {
+            json.addProperty("stripLights", true);
+        }
+        params.stop().ifPresent(stop -> { // brief 4: left out without one, so records from before read back the same
+            JsonObject s = new JsonObject();
+            s.addProperty("at", stop.at());
+            s.addProperty("length", stop.length());
+            json.add("stop", s);
+        });
         return json;
     }
 
@@ -177,11 +189,25 @@ public final class RoadParamsJson {
                 }
             }
         }
+        boolean barrier = params.has("barrier") && params.bool("barrier");
+        boolean stripLights = params.has("stripLights") && params.bool("stripLights");
+        Optional<RoadPlanParams.Stop> stop = Optional.empty();
+        if (params.has("stop")) {
+            StrictJson.Reader reader = StrictJson.read(params.object("stop"), "params.stop");
+            double at = reader.number("at");
+            int length = reader.integer("length");
+            reader.done();
+            try {
+                stop = Optional.of(new RoadPlanParams.Stop(at, length));
+            } catch (IllegalArgumentException ex) {
+                throw new JsonFormatException("params.stop: " + ex.getMessage());
+            }
+        }
         params.done();
         try {
             return new RoadPlanParams(tool, profileId, preset, paletteId, drivingSide, ends,
                     new RoadPlanParams.Vertical(shape, radius.map(OptionalDouble::of).orElse(OptionalDouble.empty())), nodeAids, overlay, junction,
-                    targetRoadId, manualEdits, dashes, crossings);
+                    targetRoadId, manualEdits, dashes, crossings, barrier, stripLights, stop);
         } catch (IllegalArgumentException ex) {
             throw new JsonFormatException("params: " + ex.getMessage());
         }
