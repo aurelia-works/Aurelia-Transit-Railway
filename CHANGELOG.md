@@ -5,6 +5,7 @@
 ### Added
 - Road paint fades in patches where wheels cross it, and asphalt shows some worn and patched blocks. Switch: "Paint wear" on the hub's Preview settings (As painted, Light, Worn), Light by default. Drawing only: the paint in the world is unchanged.
 - While you draw a road curve, two rings on the ground show the tightest turn it may take; the ring on the turning side goes red when the curve is too tight to build. Switch: "Tightest turn" on the hub's Preview settings, on by default.
+- Runway and taxiway edge lights stand as raised lamps on short posts, white and blue, as at real airports. Switch: "Raised edge lights" on the airport wrench, on by default; off gives the flush lights as before.
 - Express trains go first where lines meet. A train on a line set to MTR's "High Speed" route type holds the junction ahead of it, and a slower train from another line waits at its signal until it is through, for at most a minute. The Engine section's signaller lets other lines go first too. Switch: "Express trains go first at junctions", on by default (#141).
 - Passengers travel to any station the network reaches and change trains on the way, with up to two changes. They board only a train or bus that stops where they need to go. Switch: "Passengers change trains", on by default (#136).
 - Announcements can speak with ATR's own downloadable voices, Isabella, Lewis and Michael, from the panel's Sound section. They are English only; in another language the computer's voice reads. Nothing is added to the jar (#142).
@@ -74,6 +75,7 @@
 - The two clashes that crashed MTR Rail Works 0.2.3 and MAGIC 1.5.1 at launch are fixed. Neither has been launched with the fix yet (#206).
 - Taxiway curve lines draw as one joined line instead of a chain of squares (#208).
 - At each runway end the taxiway's paving curves with its bend, and the link's edge sweeps round into the runway's shoulder, instead of square corners. No taxiway line runs onto the grass any more.
+- Round each taxiway curve the pavement and grass now meet in one smooth edge instead of block steps. Switch: the airport wrench's "Curve edges", on by default, and "Edges" in Station Studio.
 - Station Studio's Build it builds the station the page shows, not an older pending plan, and the airport page leaves the wrench on its airport page (#209).
 - The dashboard's Resource Pack Creator opens a working creator again: it was an empty page in every ATR jar (#184).
 

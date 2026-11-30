@@ -21,8 +21,11 @@ instructions agree on the marking geometry. Links are at the bottom; no images a
 | Aiming point | 45–60 m by 6 m, 400 m from the threshold on a code 4 runway | 68 by 9 blocks at 600 blocks for a 2,400 m+ runway; 450 blocks on the default 1,700 m runway |
 | Touchdown-zone bars | 22.5 m by 3 m, pairs every 150 m from 150 m; 1/2/3/4/6 pairs by landing distance | `PlanAirport.touchdownBars`: 34 blocks long, 3 blocks wide, at 150 m intervals, 1–4 pairs on the default |
 | Side stripes | 0.9 m wide, inside the pavement edge | 1 block, one column in from each edge |
-| Edge lights | white, not more than 60 m apart | white `runway_edge_light` every 90 blocks (60 m) |
+| Edge lights | white, not more than 60 m apart (AMS 30 m) | white `runway_edge_light` every 90 blocks (60 m) on game-scale runways; every 45 blocks (30 m) on full-size ones (code E dims) |
 | Threshold lights | green, across the threshold | green `runway_threshold_light` at both ends |
+| Centreline lights | in-pavement every 15 m; white, then red and white alternating from 900 m before the end, red for the last 300 m | full-size only: `runway_centreline_light` every 23 blocks (15 m), the red/white and red zones scaled to the planned length and coded from both ends (`centreline lights` switch) |
+| Touchdown zone lights | barrettes of 3 either side of the centreline every 30 m over the first 900 m, or half the runway when shorter | full-size only: barrettes every 45 blocks from the end of the threshold number, over 900 m scaled (`touchdown lights` switch); they move in on runways under 45 m |
+| Approach lights | ICAO CAT I/II/III: 900 m of 5-light centre bars every 30 m, a crossbar at 300 m; CAT II/III adds red side barrettes over the inner 270 m | full-size only, at both ends of every runway: 5-light bars every 45 blocks, the crossbar and (with `cat iii`, the default) red side barrettes, all scaled along the runway; lights on frangible posts over grass, flush where they cross paving |
 | Surface | asphalt or grooved concrete | black concrete; the blast pads are polished andesite |
 
 The aiming point is one bar per side, 45 m long (68 blocks) and 6 m wide (9 blocks) on runways of 1,200 m or more, exactly as
@@ -37,13 +40,30 @@ Annex 14's table prescribes; touchdown-zone pairs march out at 150 m intervals a
 | Centreline | 0.15 m wide, yellow | 1 block yellow |
 | Edge lines | 0.15 m wide, yellow, broken at intersections | 1 block at `taxiU0 + 1` and `taxiU1 - 1`, broken at every link |
 | Runway holding position | two solid and two dashed yellow lines, 0.15 m wide | four 1-block lines, solid pair nearest the runway, dashed pair beyond |
-| Edge lights | blue, not more than 60 m apart | blue `taxiway_edge_light` every 90 blocks |
-| Centreline lights | green, 15–30 m spacing | green `runway_threshold_light` every 45 blocks |
+| Edge lights | blue, not more than 60 m apart; outside the US mostly on curves and at junctions only | blue `taxiway_edge_light` every 90 blocks; on full-size airports `no blue edge lights` keeps them only near links and exit mouths |
+| Centreline lights | green, 15 m spacing (7.5 m on curves) | green `runway_threshold_light` every 45 blocks; every 23 blocks (15 m) on full-size airports, rapid exits included; curves are not closer |
 | Link width | the taxiway's own width | 35 blocks, with its centreline, edge lines, blue lights and hold line |
 
 The parallel taxiway's centreline stands 286 blocks (191 m) from the runway's on the code E layout and 275 blocks (183 m) on the
 default code C one, above Annex 14's 182.5 m code E separation. Two parallel runways are 353 blocks (235 m) apart on the code E
 layout and 330 blocks (220 m) on the code C one, above the 210 m used for non-instrument parallel runways.
+
+## Full-size layouts
+
+Full-size (code E) airports take their layout from the 40-airport table in
+[research/airport-runways-top40.md](research/airport-runways-top40.md). Widths and light spacing are real; anything placed *along*
+the runway is a share of a real 3,500 m runway, scaled to the planned length (`AirportGeometry.along`).
+
+| Feature | Real (table) | In the plan |
+|---|---|---|
+| Close pair | 21 of 40 airports; clusters at ~205–250, ~290–390 and ~400–550 m | `close pair` (320 m) or `N m apart` (210–800 m) |
+| Wide pair | 1.3–2.1 km | `wide pair`, capped at 800 m (1,200 blocks) by the plan's memory |
+| End-around taxiway | centreline at least 457 m past the runway end | 457 m scaled, never closer than the blast pad and the approach lights |
+| Rapid exits | 30°, first at ~1,600–1,800 m, then every 300–600 m, often in both landing directions | at 45%, 60% and 75% of the length, both directions, each kept only where it clears the links |
+| Category | CAT I or CAT II/III | `cat i` or `cat iii` (default); `cat ii` reads as CAT III |
+
+Presets in the dev panel: Dubai-style close pair (384 m), Atlanta-style close pair (306 m) and Incheon-style CAT III pair (426 m).
+The names say "-style": the runways are not copies of the real ones.
 
 ## Apron and stands
 
@@ -139,3 +159,6 @@ Landside forecourt:
 - [FAA AIM, Chapter 2, Section 3 — Airport Marking Aids and Signs](https://www.faa.gov/air_traffic/publications/atpubs/aim_html/chap2_section_3.html)
 - [Heathrow — Aircraft Aprons, Stands, Types and Markings](https://www.heathrow.com/content/dam/heathrow/web/common/documents/company/team-heathrow/airside/operational-safety-insttructions/ASGrOps_OSI_030_Aircraft_Aprons_Stands_Types_and_Markings_v3.pdf)
 - [ICAO Annex 14 Chapter 6 extract — visual aids](https://www.flashtechnology.com/wp-content/uploads/2017/09/ICAO-Annex-14-Chapter-6-2013.pdf)
+- [FAA AC 150/5340-30J draft — design and installation of airport visual aids](https://www.faa.gov/documentLibrary/media/Advisory_Circular/draft-150-5340-30J.pdf)
+- [ADB Safegate — ICAO visual aids per operational category](https://adbsafegate.com/media/3tkmclpc/visual-aids-per-opearational-category-icao-9th-ed.pdf)
+- The runway layouts and their sources per airport: [research/airport-runways-top40.md](research/airport-runways-top40.md)

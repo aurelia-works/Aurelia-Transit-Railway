@@ -37,6 +37,11 @@ final class AirportWords {
 	private static final Set<String> SMALL = Set.of("small", "tiny", "regional", "minor", "local");
 	private static final Set<String> LARGE = Set.of("large", "big", "major", "international", "huge");
 	private static final Set<String> NO = Set.of("no", "without", "remote");
+	private static final Set<String> PAIR = Set.of("pair", "pairs");
+	private static final Set<String> CENTRELINE = Set.of("centreline", "centerline", "centrelines", "centerlines");
+	private static final Map<String, Integer> CATEGORY = Map.ofEntries(Map.entry("1", AirportSpec.CAT_I), Map.entry("i", AirportSpec.CAT_I),
+			Map.entry("2", AirportSpec.CAT_III), Map.entry("ii", AirportSpec.CAT_III), Map.entry("3", AirportSpec.CAT_III),
+			Map.entry("iii", AirportSpec.CAT_III), Map.entry("iiia", AirportSpec.CAT_III), Map.entry("iiib", AirportSpec.CAT_III));
 	/** Words a "no" may stand before its noun across: "without a train station", "no terminal building". */
 	private static final Set<String> ARTICLES = Set.of("a", "an", "the", "any");
 	/** Words of a railway station's own layout: with them, "airport" names the station, not an airport to build. */
@@ -133,6 +138,12 @@ final class AirportWords {
 		private Boolean perimeter;
 		private Boolean approachLights;
 		private Boolean landTransit;
+		private Boolean raisedLights;
+		private Integer pairSpacing;
+		private Boolean centrelineLights;
+		private Boolean touchdownLights;
+		private Boolean blueEdgeLights;
+		private Integer category;
 		private int size;
 		private boolean always;
 
@@ -224,6 +235,10 @@ final class AirportWords {
 					landTransit = feature(i - 1, i, landTransit, AirportFeatures.Feature.LAND_TRANSIT, "the landside transit");
 				} else if (BAYS.contains(token) && (at(i - 1).equals("bus") || at(i - 1).equals("buses"))) {
 					landTransit = feature(i - 1, i, landTransit, AirportFeatures.Feature.LAND_TRANSIT, "the landside transit");
+				} else if (PAIR.contains(token) && (at(i - 1).equals("close") || at(i - 1).equals("wide"))) {
+					pairWord(i);
+				} else if (token.equals("cat") && CATEGORY.containsKey(at(i + 1))) {
+					categoryWord(i);
 				} else if (number(token) != null) {
 					numberWord(i);
 				}
@@ -264,6 +279,12 @@ final class AirportWords {
 				return;
 			}
 			final Integer n = digits(at(j));
+			// "runways 400 m apart": the number is the spacing, read on its own token
+			final boolean apart = n != null && at((unit(at(j + 1)) > 0 ? j + 2 : j + 1)).equals("apart");
+			if (apart) {
+				use(i, i);
+				return;
+			}
 			if (n != null) {
 				final double factor = unit(at(j + 1));
 				int end = factor > 0 ? j + 1 : j;
@@ -368,11 +389,67 @@ final class AirportWords {
 			}
 		}
 
-		/** "taxiway lights" or "no taxiway lights": the blue edge and green centreline lights. */
+		/** "taxiway lights" or "no taxiway lights": the blue edge and green centreline lights; "no raised lights": flush edge lights. */
 		private void lightsWord(int i) {
 			final String noun = at(i - 1);
 			if (noun.equals("taxiway") || noun.equals("taxiways")) {
 				taxiwayLights = feature(i - 1, i, taxiwayLights, AirportFeatures.Feature.TAXIWAY_LIGHTS, "the taxiway lights");
+			}
+			if (noun.equals("raised")) {
+				raisedLights = feature(i - 1, i, raisedLights, AirportFeatures.Feature.RAISED_LIGHTS, "the raised edge lights");
+			}
+			if (CENTRELINE.contains(noun) && !at(i - 2).equals("taxiway")) {
+				final int from = at(i - 2).equals("runway") ? i - 2 : i - 1;
+				centrelineLights = feature(from, i, centrelineLights, AirportFeatures.Feature.CENTRELINE_LIGHTS, "the runway centreline lights");
+			}
+			if (noun.equals("touchdown") || (noun.equals("zone") && at(i - 2).equals("touchdown"))) {
+				touchdownLights = feature(noun.equals("zone") ? i - 2 : i - 1, i, touchdownLights, AirportFeatures.Feature.TOUCHDOWN_LIGHTS,
+						"the touchdown zone lights");
+			}
+			if (noun.equals("edge") && at(i - 2).equals("blue")) {
+				blueEdgeLights = feature(i - 2, i, blueEdgeLights, AirportFeatures.Feature.BLUE_EDGE_LIGHTS,
+						"blue taxiway edge lights on the straights too");
+			}
+		}
+
+		/** "close pair" or "wide pair": two runways, their centrelines 320 m or 800 m apart. */
+		private void pairWord(int i) {
+			use(i - 1, i);
+			final boolean wide = at(i - 1).equals("wide");
+			setPairSpacing(wide ? AirportSpec.WIDE_PAIR_SPACING : AirportSpec.CLOSE_PAIR_SPACING, i - 1,
+					(wide ? "a wide pair of runways, " : "a close pair of runways, ") + (wide ? AirportSpec.WIDE_PAIR_SPACING : AirportSpec.CLOSE_PAIR_SPACING)
+							+ " m apart" + (wide ? " (real ones are 1.3-2.1 km apart, more than the plan holds)" : ""));
+			if (runways == null) {
+				runways = 2;
+			}
+		}
+
+		/** Two runways' spacing, once; the first phrase wins. */
+		private void setPairSpacing(int metres, int at, String note) {
+			if (pairSpacing == null) {
+				pairSpacing = metres;
+				note(at, note);
+			} else if (pairSpacing != metres) {
+				warn("runway spacing given twice; using " + pairSpacing + " m");
+			}
+		}
+
+		/** "CAT I", "CAT II/III", "cat 3": the approach lighting's category. */
+		private void categoryWord(int i) {
+			int end = i + 1;
+			int value = CATEGORY.get(at(i + 1));
+			// "cat ii/iii" reads as "cat ii iii": the second number belongs to the same phrase
+			if (CATEGORY.containsKey(at(i + 2))) {
+				end = i + 2;
+				value = Math.max(value, CATEGORY.get(at(i + 2)));
+			}
+			use(i, end);
+			if (category == null) {
+				category = value;
+				note(i, value == AirportSpec.CAT_I ? "CAT I approach lights: centre row and crossbar"
+						: "CAT II/III approach lights: centre row, crossbar and red side barrettes");
+			} else if (category != value) {
+				warn("approach category given twice; using " + (category == AirportSpec.CAT_I ? "CAT I" : "CAT II/III"));
 			}
 		}
 
@@ -420,6 +497,17 @@ final class AirportWords {
 				}
 				// "1856 m runway 05/23": the numbers after the noun
 				designator(j + 1);
+			} else if (noun.equals("apart")) {
+				final int metres = (int) Math.round(factor == 0 || factor == AirportSpec.BLOCKS_PER_METRE ? n : factor == 1 ? n / AirportSpec.BLOCKS_PER_METRE : n * 1000.0);
+				final int clamped = Math.max(AirportSpec.MIN_PAIR_SPACING, Math.min(AirportSpec.MAX_PAIR_SPACING, metres));
+				use(i, j);
+				if (clamped != metres) {
+					warn("runways " + metres + " m apart is outside " + AirportSpec.MIN_PAIR_SPACING + ".." + AirportSpec.MAX_PAIR_SPACING + " m; using " + clamped);
+				}
+				setPairSpacing(clamped, i, "runways " + clamped + " m apart");
+				if (runways == null) {
+					runways = 2;
+				}
 			} else if (GATE.contains(noun) && factor == 0) {
 				setGates(n, i, j);
 			} else if (TERMINAL.contains(noun) && factor == 0) {
@@ -550,8 +638,16 @@ final class AirportWords {
 			final boolean fence = perimeter == null || perimeter;
 			final boolean approach = approachLights == null || approachLights;
 			final boolean transit = landTransit == null || landTransit;
+			final boolean raised = raisedLights == null || raisedLights;
+			int spacing = pairSpacing == null ? 0 : pairSpacing;
+			if (spacing != 0 && r < 2) {
+				warn("a runway spacing needs two runways; left out");
+				spacing = 0;
+			}
 			AirportSpec spec = new AirportSpec(r, len, wid, g, t, false, heading == null ? AirportSpec.DEFAULT_HEADING : heading,
-					paint, lights, apronPaint, tower, fore, signs, pads, lanes, support, fence, approach, transit);
+					paint, lights, apronPaint, tower, fore, signs, pads, lanes, support, fence, approach, transit, raised, spacing,
+					centrelineLights == null || centrelineLights, touchdownLights == null || touchdownLights,
+					blueEdgeLights == null || blueEdgeLights, category == null ? 0 : category);
 			if (rail) {
 				if (!t) {
 					warn("a railway station needs the terminal over it; left out");

@@ -81,7 +81,20 @@ public record AirportGeometry(AirportSpec spec, int width, int length, int roadU
 	 * stripes 30 m long and the runway number 12 m past them. Until 11-07 the taxiway was 14 m wide, the terminal 6.7 m tall, and
 	 * the runway's centreline dashes 9 m/7 m instead of ICAO's 30 m/20 m.
 	 */
-	public static final Dims REAL = new Dims(120, 60, 18, 60, 84, 66, 35, 235, 285, 16, 30, 34, 36, 18, 9, 7, 45, 65, 90, 90, 45, 30, 11);
+	public static final Dims REAL = new Dims(120, 60, 18, 60, 84, 66, 35, 235, 285, 16, 30, 34, 36, 18, 9, 7, 45, 65, 45, 90, 45, 30, 11);
+	/**
+	 * The real main runway the full-size airport's runway stands for: the 40 busiest airports' main runways are 3-4.4 km
+	 * (docs/research/airport-runways-top40.md). Things laid out along a runway (rapid exits, the touchdown zone, the approach
+	 * lights, the red end zone, the end-around taxiway) keep their place as a share of this length on the planned runway, which
+	 * the plan's memory holds to 800 m; widths, spacings and the gaps between lights stay real.
+	 */
+	public static final double REAL_RUNWAY_METRES = 3500;
+	/** A full-size approach lighting system: 900 m (ICAO CAT I/II/III), its crossbar 300 m out, red side barrettes for the inner 270 m. */
+	public static final double APPROACH_METRES = 900;
+	/** An end-around taxiway's centreline at least 457 m past the runway end (FAA AC 150/5300-13B), so tails stay below departures. */
+	public static final double END_AROUND_METRES = 457;
+	/** Where a full-size runway's rapid exits leave it, as shares of its length from the landing threshold (Dubai, Incheon, Schiphol). */
+	static final double[] REAL_EXITS = {0.45, 0.60, 0.75};
 	/** A runway longer than this gets a link in the middle as well. */
 	public static final int MID_LINK_LENGTH = 480;
 
@@ -108,6 +121,32 @@ public record AirportGeometry(AirportSpec spec, int width, int length, int roadU
 		return runwayWidth >= REAL_WIDTH ? REAL : runwayWidth >= REGIONAL_WIDTH ? REGIONAL : COMPACT;
 	}
 
+	/** Rows on a planned runway {@code runwayLength} long for {@code metres} along a real {@link #REAL_RUNWAY_METRES} one. */
+	public static int along(int runwayLength, double metres) {
+		return (int) Math.round(runwayLength * metres / REAL_RUNWAY_METRES);
+	}
+
+	/** Rows of a full-size runway's approach lighting system, from the light nearest the runway to the farthest. */
+	public static int approachLength(int runwayLength) {
+		return along(runwayLength, APPROACH_METRES);
+	}
+
+	/**
+	 * The open margin past each runway end: the dimensions' own, or on a full-size airport enough for the blast pad and the
+	 * approach lights beyond it.
+	 */
+	static int endMargin(AirportSpec spec, Dims d) {
+		return d == REAL ? Math.max(d.end(), d.blast() + 2 + approachLength(spec.runwayLength()) + 6) : d.end();
+	}
+
+	/**
+	 * Rows from the runway's end to the end-around taxiway's centreline: 457 m on a real airport, as a share of the runway here, and
+	 * never closer than just past the blast pad.
+	 */
+	static int endAroundOffset(AirportSpec spec, Dims d) {
+		return Math.max(d.blast() + d.taxi() / 2 + 8, along(spec.runwayLength(), END_AROUND_METRES));
+	}
+
 	public static AirportGeometry of(AirportSpec spec) {
 		if (!spec.present()) {
 			throw new IllegalArgumentException("not an airport");
@@ -125,14 +164,17 @@ public record AirportGeometry(AirportSpec spec, int width, int length, int roadU
 		final int taxiU1 = taxiU0 + d.taxi() - 1;
 		final List<Integer> runwayU0 = new ArrayList<>();
 		int u = taxiU1 + 1 + d.gap();
+		// "close pair", "wide pair", "400 m apart": centrelines that far apart; otherwise the dimensions' own open ground
+		final int runwayGap = spec.pairSpacing() > 0 ? AirportSpec.blocks(spec.pairSpacing()) - spec.runwayWidth() : d.runwayGap();
 		for (int i = 0; i < spec.runways(); i++) {
 			runwayU0.add(u);
-			u += spec.runwayWidth() + d.runwayGap();
+			u += spec.runwayWidth() + runwayGap;
 		}
 		final int width = runwayU0.get(runwayU0.size() - 1) + spec.runwayWidth() + d.shoulder() + SITE;
-		final int length = spec.runwayLength() + 2 * (SITE + d.end());
-		final int runwayV0 = SITE + d.end();
-		final int runwayV1 = SITE + d.end() + spec.runwayLength() - 1;
+		final int end = endMargin(spec, d);
+		final int length = spec.runwayLength() + 2 * (SITE + end);
+		final int runwayV0 = SITE + end;
+		final int runwayV1 = SITE + end + spec.runwayLength() - 1;
 		final int stands = spec.gates() * d.standPitch();
 		final int firstStand = runwayV0 + spec.runwayLength() / 2 - stands / 2;
 		final List<Integer> standV = new ArrayList<>();
@@ -141,9 +183,11 @@ public record AirportGeometry(AirportSpec spec, int width, int length, int roadU
 		}
 		final int apronV0 = firstStand - d.terminalEnd();
 		final int apronV1 = firstStand + stands - 1 + d.terminalEnd();
-		// a second runway is reached round the end of the first, so the taxiway runs on to the margin
-		final int taxiV0 = spec.runways() > 1 ? SITE : runwayV0 + d.linkInset();
-		final int taxiV1 = spec.runways() > 1 ? length - SITE - 1 : runwayV1 - d.linkInset();
+		// a second runway is reached round the end of the first, so the taxiway runs on to the end-around taxiway: at the margin
+		// at game scale, 457 m (scaled) past the runway's end on a full-size airport
+		final int around = d == REAL ? runwayV0 - endAroundOffset(spec, d) - d.taxi() / 2 : SITE;
+		final int taxiV0 = spec.runways() > 1 ? around : runwayV0 + d.linkInset();
+		final int taxiV1 = spec.runways() > 1 ? length - 1 - around : runwayV1 - d.linkInset();
 		final List<int[]> links = new ArrayList<>();
 		links.add(new int[]{runwayV0 + d.linkInset(), runwayV0 + d.linkInset() + d.taxi() - 1});
 		links.add(new int[]{runwayV1 - d.linkInset() - d.taxi() + 1, runwayV1 - d.linkInset()});
@@ -165,9 +209,57 @@ public record AirportGeometry(AirportSpec spec, int width, int length, int roadU
 	 * it joins the taxiway before the far link and clear of the middle one. None on a runway shorter than {@link #RAPID_EXIT_LENGTH}.
 	 */
 	public List<Integer> rapidExits() {
+		final List<Integer> out = new ArrayList<>();
+		for (final Exit exit : exits()) {
+			if (!exit.back()) {
+				out.add(exit.start());
+			}
+		}
+		return List.copyOf(out);
+	}
+
+	/**
+	 * One rapid exit: the row where it leaves the first runway, and which way it runs. A forward exit serves landings from the
+	 * low end and runs toward +v as it nears the taxiway; a back exit serves landings from the high end and runs toward -v.
+	 */
+	public record Exit(int start, boolean back) {
+	}
+
+	/**
+	 * Every rapid exit. At game scale: forward ones at a quarter and three quarters of the runway ({@link #gameExits()}). On a
+	 * full-size airport: at {@link #REAL_EXITS} of the length from each threshold, in both landing directions as at Dubai and
+	 * Incheon, each only where it joins the taxiway clear of every link.
+	 */
+	public List<Exit> exits() {
 		if (spec.runwayLength() < RAPID_EXIT_LENGTH) {
 			return List.of();
 		}
+		final List<Exit> out = new ArrayList<>();
+		if (dims != REAL) {
+			for (final int start : gameExits()) {
+				out.add(new Exit(start, false));
+			}
+			return List.copyOf(out);
+		}
+		for (final boolean back : new boolean[]{false, true}) {
+			for (final double share : REAL_EXITS) {
+				final int rows = (int) Math.round(spec.runwayLength() * share);
+				final Exit exit = new Exit(back ? runwayV1 - rows : runwayV0 + rows, back);
+				final int end = exitCentre(exit, taxiU1 + 1);
+				boolean clear = end - exitHalf() > links.get(0)[1] && end + exitHalf() < links.get(1)[0];
+				for (int i = 2; i < links.size(); i++) {
+					clear &= end + exitHalf() < links.get(i)[0] || end - exitHalf() > links.get(i)[1];
+				}
+				if (clear) {
+					out.add(exit);
+				}
+			}
+		}
+		return List.copyOf(out);
+	}
+
+	/** The game-scale exits' first rows, forward only, as before the full-size layouts. */
+	private List<Integer> gameExits() {
 		// an exit runs sqrt(3) rows along for every column across the gap (367 rows at the real 212), so on a shorter runway the
 		// second one would join the taxiway past the far link, or past the airport's end: only exits that join before the far link,
 		// and clear of the middle link (a runway of about 1,380 to 1,540 brings the first exit onto it)
@@ -185,9 +277,15 @@ public record AirportGeometry(AirportSpec spec, int width, int length, int roadU
 		return List.copyOf(out);
 	}
 
-	/** The centreline row of a rapid exit that leaves the runway at row {@code start}, in column {@code u} of the gap to the taxiway. */
+	/** The centreline row of a forward rapid exit that leaves the runway at row {@code start}, in column {@code u} of the gap to the taxiway. */
 	public int exitCentre(int start, int u) {
 		return start + (int) Math.round((runwayU0.get(0) - 1 - u) * EXIT_ROWS_PER_COLUMN);
+	}
+
+	/** The centreline row of {@code exit} in column {@code u} of the gap to the taxiway. */
+	public int exitCentre(Exit exit, int u) {
+		final int rows = (int) Math.round((runwayU0.get(0) - 1 - u) * EXIT_ROWS_PER_COLUMN);
+		return exit.back() ? exit.start() - rows : exit.start() + rows;
 	}
 
 	/** Half the width of a rapid exit across the rows: the taxiway's half width. */
@@ -229,7 +327,8 @@ public record AirportGeometry(AirportSpec spec, int width, int length, int roadU
 
 	/** Rows of the end-around taxiway at the low end (the high end mirrors it): it carries a second runway's traffic round the first. */
 	public int[] endAround() {
-		return new int[]{SITE, SITE + dims.taxi() - 1};
+		final int from = dims == REAL ? runwayV0 - endAroundOffset(spec, dims) - dims.taxi() / 2 : SITE;
+		return new int[]{from, from + dims.taxi() - 1};
 	}
 
 	/** The row range of the stub from the end-around taxiway to a second runway's blast pad, at the low end. */
@@ -372,10 +471,25 @@ public record AirportGeometry(AirportSpec spec, int width, int length, int roadU
 
 	/** The first and last column of the approach light bars at the low end; the high end mirrors them. */
 	public int[] approachZone() {
-		final int c = runwayCentre(0);
+		return approachZone(0);
+	}
+
+	/**
+	 * The same for runway {@code i}. A full-size runway's system ({@link #approachLength}) is as wide as its crossbar,
+	 * {@link #CROSSBAR_HALF} either side of the centreline.
+	 */
+	public int[] approachZone(int i) {
+		final int c = runwayCentre(i);
 		final int far = runwayV0 - dims.blast() - 2;
+		if (dims == REAL) {
+			// one more column on the high side: an even-width runway's crossbar is mirrored about its two middle columns
+			return new int[]{c - CROSSBAR_HALF, c + CROSSBAR_HALF + 1, far - approachLength(spec.runwayLength()), far};
+		}
 		return new int[]{c - 3, c + 3, far - 20, far};
 	}
+
+	/** Half a full-size approach system's crossbar: 30 m across (ICAO), 22 blocks either side of the centreline. */
+	public static final int CROSSBAR_HALF = 22;
 
 	/** The turning pads at the runway ends: a 15-row widening eight cells past each edge, paved after the runway so it stays black. */
 	public Area turnPad(boolean high) {
@@ -444,9 +558,9 @@ public record AirportGeometry(AirportSpec spec, int width, int length, int roadU
 			out.add(new Area(Kind.TAXIWAY, taxiU1 + 1, runwayU0.get(0) - 1, link[0], link[1], OPEN_CLEARANCE));
 		}
 		// rapid exits: one column at a time, each a strip of the taxiway's width whose centre moves 30 degrees off the runway
-		for (final int start : rapidExits()) {
+		for (final Exit exit : exits()) {
 			for (int u = taxiU1 + 1; u <= runwayU0.get(0) - 1; u++) {
-				final int c = exitCentre(start, u);
+				final int c = exitCentre(exit, u);
 				out.add(new Area(Kind.TAXIWAY, u, u, c - exitHalf(), c + exitHalf(), OPEN_CLEARANCE));
 			}
 		}
@@ -483,9 +597,12 @@ public record AirportGeometry(AirportSpec spec, int width, int length, int roadU
 			out.add(new Area(Kind.GRASS, taxiU1 + 1, runwayU0.get(0) - 1, 0, length - 1, OPEN_CLEARANCE));
 		}
 		if (spec.approachLights()) {
-			final int[] low = approachZone();
-			out.add(new Area(Kind.GRASS, low[0], low[1], low[2], low[3], OPEN_CLEARANCE));
-			out.add(new Area(Kind.GRASS, low[0], low[1], mirror(low[3]), mirror(low[2]), OPEN_CLEARANCE));
+			// a full-size airport lights every runway's ends; game scale the first runway's only
+			for (int i = 0; i < (dims == REAL ? spec.runways() : 1); i++) {
+				final int[] low = approachZone(i);
+				out.add(new Area(Kind.GRASS, low[0], low[1], low[2], low[3], OPEN_CLEARANCE));
+				out.add(new Area(Kind.GRASS, low[0], low[1], mirror(low[3]), mirror(low[2]), OPEN_CLEARANCE));
+			}
 		}
 		return out;
 	}

@@ -908,32 +908,57 @@ public final class StudioApi {
 	/** The game's seam cover at a free end of a paint strip ({@code BridgeMemberRenderer}). */
 	private static final float PAINT_OVERLAP = 0.03f;
 
+	/** Decal kinds: what the page draws a decal with. */
+	private static final int DECAL_PAINT = 0;
+	private static final int DECAL_PAVE = 1;
+	private static final int DECAL_TURF = 2;
+
 	/**
-	 * A bridge member block's paint strips, joined as the game draws them ({@link BridgeMember#paintCorners}): per strip the top y,
-	 * then its four corners as x and z, in the page's block coordinates. The block faces the plan's +v; +u is to its right.
+	 * A bridge member block's paint strips, joined as the game draws them ({@link BridgeMember#paintCorners}), and its pavement
+	 * bands ({@link BridgeMember.Material#PAVE}): per decal its kind (paint, pavement, grass), the top y, then its four corners as x and z, in the page's
+	 * block coordinates. The block faces the plan's +v; +u is to its right.
 	 */
 	private static void paintDecals(StringBuilder decals, PlannedBlock block, LocalFrame frame, Heading forward) {
 		final Heading right = forward.right();
 		final int x = frame.x(block.u(), block.v());
 		final int z = frame.z(block.u(), block.v());
 		final List<BridgeMember> paint = new ArrayList<>();
+		final List<BridgeMember> pave = new ArrayList<>();
+		final List<BridgeMember> turf = new ArrayList<>();
 		for (final BridgeMember local : BridgeMember.unpack(block.text())) {
-			if (local.material() == BridgeMember.Material.PAINT) {
-				paint.add(local.placed(right.dx(), right.dz(), forward.dx(), forward.dz()));
+			final BridgeMember placed = local.placed(right.dx(), right.dz(), forward.dx(), forward.dz());
+			switch (local.material()) {
+				case PAINT -> paint.add(placed);
+				case PAVE -> pave.add(placed);
+				case TURF -> turf.add(placed);
+				default -> {
+				}
 			}
 		}
+		bandDecals(decals, DECAL_PAVE, block, pave, x, z);
+		bandDecals(decals, DECAL_TURF, block, turf, x, z);
 		if (paint.isEmpty()) {
 			return;
 		}
 		final float[] c = BridgeMember.paintCorners(paint, paint.get(0).thickness() / 2, PAINT_OVERLAP);
 		for (int i = 0; i < paint.size(); i++) {
-			if (Float.isNaN(c[i * 8])) {
-				continue;
+			if (!Float.isNaN(c[i * 8])) {
+				decal(decals, DECAL_PAINT, block.y() + paint.get(i).y0(), x, z, c, i * 8);
 			}
-			decals.append(decals.length() == 0 ? "" : ",").append(block.y() + paint.get(i).y0());
-			for (int k = 0; k < 8; k++) {
-				decals.append(',').append((k % 2 == 0 ? x : z) + c[i * 8 + k]);
-			}
+		}
+	}
+
+	private static void bandDecals(StringBuilder decals, int kind, PlannedBlock block, List<BridgeMember> rungs, int x, int z) {
+		final float[] corners = BridgeMember.paveCorners(rungs);
+		for (int i = 0; i < corners.length; i += 8) {
+			decal(decals, kind, block.y() + rungs.get(0).y0(), x, z, corners, i);
+		}
+	}
+
+	private static void decal(StringBuilder decals, int kind, float y, int x, int z, float[] corners, int at) {
+		decals.append(decals.length() == 0 ? "" : ",").append(kind).append(',').append(y);
+		for (int k = 0; k < 8; k++) {
+			decals.append(',').append((k % 2 == 0 ? x : z) + corners[at + k]);
 		}
 	}
 

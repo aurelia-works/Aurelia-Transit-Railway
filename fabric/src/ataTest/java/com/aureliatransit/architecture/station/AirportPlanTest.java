@@ -173,6 +173,10 @@ class AirportPlanTest {
 				if (b.blockId().equals(PlanAirport.BRIDGE_MEMBER)) {
 					for (final com.aureliatransit.architecture.bridge.span.BridgeMember s
 							: com.aureliatransit.architecture.bridge.span.BridgeMember.unpack(b.text())) {
+						// the smooth-edge bands (PAVE, TURF) lie over the grass on purpose; this guards the yellow lines
+						if (s.material() != com.aureliatransit.architecture.bridge.span.BridgeMember.Material.PAINT) {
+							continue;
+						}
 						for (double t = 0; t <= 1; t += 0.25) {
 							final int u = (int) Math.round(b.u() + s.x0() + (s.x1() - s.x0()) * t);
 							final int v = (int) Math.round(b.v() + s.z0() + (s.z1() - s.z0()) * t);

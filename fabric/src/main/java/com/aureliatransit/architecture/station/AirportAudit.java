@@ -63,6 +63,16 @@ final class AirportAudit {
 			return cells.get(StationAudit.key(u, y, v));
 		}
 
+		/** Whether a raised edge lamp stands outward ({@code side}) of the runway edge at (u, v), off the pavement. */
+		private boolean lampBeside(int u, int side, int v) {
+			for (int d = 1; d <= 4; d++) {
+				if (is(u + side * d, StationGeometry.WALK_Y, v, PlanAirport.EDGE_LAMP)) {
+					return true;
+				}
+			}
+			return false;
+		}
+
 		private boolean is(int u, int y, int v, String id) {
 			final PlannedBlock block = at(u, y, v);
 			return block != null && block.blockId().equals(id);
@@ -128,8 +138,15 @@ final class AirportAudit {
 
 		void runways() {
 			// the runway's pavement, its painted lines and its lights make one area (the lines and lights cut the black apart)
-			final List<Set<Long>> all = components(ground(Set.of(PlanAirport.RUNWAY_SURFACE, PlanAirport.PAINT_WHITE, PlanAirport.EDGE_LIGHT,
-					PlanAirport.THRESHOLD_LIGHT)));
+			// in-pavement lights count only between the thresholds: past them they are approach lights on the blast pad or a taxiway
+			final Set<Long> cells = ground(Set.of(PlanAirport.RUNWAY_SURFACE, PlanAirport.PAINT_WHITE, PlanAirport.EDGE_LIGHT, PlanAirport.THRESHOLD_LIGHT));
+			for (final PlannedBlock block : plan.blocks()) {
+				if (block.y() == StationGeometry.PLATFORM_Y && air.runwayV0() <= block.v() && block.v() <= air.runwayV1()
+						&& (block.blockId().equals(PlanAirport.CENTRELINE_LIGHT) || block.blockId().equals(PlanAirport.CENTRELINE_LIGHT_RED))) {
+					cells.add(StationAudit.key(block.u(), block.y(), block.v()));
+				}
+			}
+			final List<Set<Long>> all = components(cells);
 			runwayAreas = new ArrayList<>();
 			for (final Set<Long> area : all) {
 				// white lines alone (the stands') are not a runway: it has pavement. A runway drawn on its own in the editor is
@@ -169,7 +186,8 @@ final class AirportAudit {
 				int lights = 0;
 				int centre = 0;
 				for (int v = air.runwayV0(); v <= air.runwayV1(); v++) {
-					if (is(air.runwayU0().get(i), 0, v, PlanAirport.EDGE_LIGHT) || is(air.runwayU1(i), 0, v, PlanAirport.EDGE_LIGHT)) {
+					if (is(air.runwayU0().get(i), 0, v, PlanAirport.EDGE_LIGHT) || is(air.runwayU1(i), 0, v, PlanAirport.EDGE_LIGHT)
+							|| lampBeside(air.runwayU0().get(i), -1, v) || lampBeside(air.runwayU1(i), 1, v)) {
 						lights++;
 					}
 					if (is(air.runwayCentre(i), 0, v, PlanAirport.PAINT_WHITE)) {
@@ -186,7 +204,53 @@ final class AirportAudit {
 				return;
 			}
 			add(Topic.RUNWAYS, Status.PASS, airport.runways() + (airport.runways() == 1 ? " runway, " : " runways, each ") + airport.runwayLength() + " x "
-					+ airport.runwayWidth() + " blocks with edge lights, threshold bars, numbers and a centreline", "");
+					+ airport.runwayWidth() + " blocks with edge lights, threshold bars, numbers and a centreline" + realLayout(), "");
+		}
+
+		/**
+		 * On a full-size airport, what the plan measures against the real ones (docs/research/airport-runways-top40.md): the two
+		 * runways' spacing, the centreline lights' spacing, the touchdown zone's and the approach lights' length, and the rapid exits.
+		 */
+		private String realLayout() {
+			if (air.dims() != AirportGeometry.REAL) {
+				return "";
+			}
+			final List<String> parts = new ArrayList<>();
+			if (airport.runways() > 1) {
+				final int apart = air.runwayCentre(1) - air.runwayCentre(0);
+				parts.add(String.format(java.util.Locale.ROOT, "runways %.0f m apart", apart / AirportSpec.BLOCKS_PER_METRE));
+			}
+			final List<Integer> centre = new ArrayList<>();
+			int touchdown = -1;
+			for (int v = air.runwayV0(); v <= air.runwayV1(); v++) {
+				if (is(air.runwayCentre(0), 0, v, PlanAirport.CENTRELINE_LIGHT) || is(air.runwayCentre(0), 0, v, PlanAirport.CENTRELINE_LIGHT_RED)) {
+					centre.add(v);
+				}
+				if (v - air.runwayV0() < airport.runwayLength() / 2) {
+					// a barrette light left of the centreline (a narrow runway moves them in)
+					for (int off = 4; off <= PlanAirport.BARRETTE[PlanAirport.BARRETTE.length - 1]; off++) {
+						if (is(air.runwayCentre(0) - off, 0, v, PlanAirport.CENTRELINE_LIGHT)) {
+							touchdown = v - air.runwayV0();
+							break;
+						}
+					}
+				}
+			}
+			if (centre.size() > 1) {
+				parts.add(String.format(java.util.Locale.ROOT, "centreline lights every %.0f m",
+						(centre.get(centre.size() - 1) - centre.get(0)) / (double) (centre.size() - 1) / AirportSpec.BLOCKS_PER_METRE));
+			}
+			if (touchdown > 0) {
+				parts.add(String.format(java.util.Locale.ROOT, "touchdown zone lights to %.0f m", touchdown / AirportSpec.BLOCKS_PER_METRE));
+			}
+			if (airport.approachLights()) {
+				parts.add(String.format(java.util.Locale.ROOT, "%s approach lights %.0f m long", airport.category() == AirportSpec.CAT_I ? "CAT I" : "CAT II/III",
+						AirportGeometry.approachLength(airport.runwayLength()) / AirportSpec.BLOCKS_PER_METRE));
+			}
+			if (!air.exits().isEmpty()) {
+				parts.add(air.exits().size() + (air.exits().size() == 1 ? " rapid exit" : " rapid exits") + " at 30 degrees");
+			}
+			return parts.isEmpty() ? "" : "; " + String.join(", ", parts);
 		}
 
 		/** Taxiway pavement, painted, or lit: the cells an aircraft can taxi on besides the runway and the apron. */
@@ -203,7 +267,7 @@ final class AirportAudit {
 				final long key = StationAudit.key(block.u(), block.y(), block.v());
 				if (id.equals(PlanAirport.APRON_SURFACE) || id.equals(PlanAirport.BLAST_SURFACE) || TAXI.contains(id)
 						|| id.equals(PlanAirport.RUNWAY_SURFACE) || id.equals(PlanAirport.PAINT_WHITE) || id.equals(PlanAirport.EDGE_LIGHT)
-						|| id.equals(PlanAirport.THRESHOLD_LIGHT)) {
+						|| id.equals(PlanAirport.THRESHOLD_LIGHT) || id.equals(PlanAirport.CENTRELINE_LIGHT) || id.equals(PlanAirport.CENTRELINE_LIGHT_RED)) {
 					drivable.add(key);
 					if (id.equals(PlanAirport.APRON_SURFACE) && air.apronU0() <= block.u() && block.u() <= air.apronU1()) {
 						apron.add(key);

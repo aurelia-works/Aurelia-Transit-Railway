@@ -232,7 +232,10 @@ public final class TaxiwayCurve {
 		return false;
 	}
 
-	/** The parallel taxiway for {@link AirportGeometry#areas()}: its rectangle, less the corners {@link #cutCells} gives to grass. */
+	/**
+	 * The parallel taxiway for {@link AirportGeometry#areas()}: its rectangle, less the corners {@link #cutCells} gives to grass,
+	 * and those corners as grass.
+	 */
 	public static List<Area> taxiway(AirportGeometry g) {
 		final Set<Long> cut = cutCells(g);
 		final List<Area> out = new ArrayList<>();
@@ -251,6 +254,8 @@ public final class TaxiwayCurve {
 			if (first <= g.taxiU1()) {
 				out.add(strip(first, g.taxiU1(), v));
 			}
+			// the cut corner is planted, so the ground under the curve's smooth edge (PaveFill) is level grass, not a step down
+			out.add(new Area(AirportGeometry.Kind.GRASS, g.taxiU0(), first - 1, v, v, AirportGeometry.OPEN_CLEARANCE));
 			runFrom = v + 1;
 		}
 		if (runFrom <= g.taxiV1()) {
@@ -273,7 +278,7 @@ public final class TaxiwayCurve {
 	/** Extra cells with a side still on the grass: the new pavement edge. */
 	public static List<Cell> boundary(AirportGeometry g) {
 		final Set<Long> extra = extraCells(g);
-		final List<Integer> exits = g.rapidExits();
+		final List<AirportGeometry.Exit> exits = g.exits();
 		final List<Cell> out = new ArrayList<>();
 		for (final long cell : extra) {
 			final int u = u(cell);
@@ -540,7 +545,7 @@ public final class TaxiwayCurve {
 		}
 		final int half = g.dims().taxi() / 2;
 		final int half2 = half * half;
-		final List<Integer> exits = g.rapidExits();
+		final List<AirportGeometry.Exit> exits = g.exits();
 		for (final int[] link : g.links()) {
 			for (final List<Cell> line : polylines(g, link)) {
 				for (final Cell cell : line) {
@@ -563,7 +568,7 @@ public final class TaxiwayCurve {
 	}
 
 	/** True when something already paves (u, v), or it sits outside the gap the fillet is allowed to fill. */
-	private static boolean taken(AirportGeometry g, int u, int v, List<Integer> exits) {
+	private static boolean taken(AirportGeometry g, int u, int v, List<AirportGeometry.Exit> exits) {
 		if (u < 0 || v < 0 || u >= g.width() || v >= g.length()) {
 			return true;
 		}
@@ -600,8 +605,8 @@ public final class TaxiwayCurve {
 		}
 		if (u >= gapU0 && u <= gapU1) {
 			final int half = g.exitHalf();
-			for (final int start : exits) {
-				final int c = g.exitCentre(start, u);
+			for (final AirportGeometry.Exit exit : exits) {
+				final int c = g.exitCentre(exit, u);
 				if (v >= c - half && v <= c + half) {
 					return true;
 				}
@@ -610,7 +615,7 @@ public final class TaxiwayCurve {
 		return u < gapU0 || u > gapU1;
 	}
 
-	private static boolean paved(AirportGeometry g, Set<Long> extra, List<Integer> exits, int u, int v) {
+	private static boolean paved(AirportGeometry g, Set<Long> extra, List<AirportGeometry.Exit> exits, int u, int v) {
 		return extra.contains(key(u, v)) || taken(g, u, v, exits);
 	}
 
