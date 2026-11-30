@@ -117,6 +117,15 @@ class RoadSignsTest {
     }
 
     @Test
+    void aRailMedianSetFasterRunsItsMedianTracksAtThatSpeedToo() {
+        RoadPlanParams fast = road("dual-51").withSpeed(120).withNodeAids(RoadPlanParams.NodeAids.TRACK);
+        PlanResult result = RoadPlanner.plan(fast, WITH_BBR.withModBlocks(java.util.Set.of(org.mtr.aurelia.road.road.nodes.MtrNodes.BLOCK)));
+        List<Integer> speeds = result.sideEffects().stream().filter(SideEffect.TrackRail.class::isInstance)
+                .map(effect -> ((SideEffect.TrackRail) effect).speed()).distinct().toList();
+        assertEquals(List.of(120), speeds, "the lanes' and the median's MTR tracks all run at the road's speed, as its signs post");
+    }
+
+    @Test
     void theOptionIsSavedOnlyWhenOn() throws Exception {
         assertFalse(RoadsModule.INSTANCE.paramsToJson(road("city-17").withSigns(false)).contains("signs"));
         String on = RoadsModule.INSTANCE.paramsToJson(road("city-17"));

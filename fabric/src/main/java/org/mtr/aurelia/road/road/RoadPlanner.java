@@ -762,7 +762,7 @@ public final class RoadPlanner {
         SideEffect.TrackRail.Shape shape = params.vertical().shape() == RoadPlanParams.Vertical.Shape.TWO_RADII ? SideEffect.TrackRail.Shape.TWO_RADII
                 : SideEffect.TrackRail.Shape.QUADRATIC;
         double radius = params.vertical().radius().orElse(0);
-        int speed = profile.group().trackSpeed();
+        int speed = params.speedOr(profile.group().trackSpeed());
         List<LaneNode> nodes = new ArrayList<>();
         List<SideEffect> rails = new ArrayList<>();
         int count = tracks.get(0).size();

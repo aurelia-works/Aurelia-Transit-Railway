@@ -361,19 +361,19 @@ public record RoadPlanParams(Tool tool, String profileId, Presets.Preset preset,
     /** The same parameters with lights on the highway's barrier ({@code stripLights}; the road tools' Strip lights option), only where it has one. */
     public RoadPlanParams withStripLights(boolean stripLights) {
         return new RoadPlanParams(this.tool, this.profileId, this.preset, this.paletteId, this.drivingSide, this.ends, this.vertical, this.nodeAids,
-                this.overlay, this.junction, this.targetRoadId, this.manualEdits, this.dashes, this.crossings, this.barrier, this.barrier && stripLights, this.stop);
+                this.overlay, this.junction, this.targetRoadId, this.manualEdits, this.dashes, this.crossings, this.barrier, this.barrier && stripLights, this.stop, this.signs, this.speed);
     }
 
     /** The same parameters with a highway's central strip a barrier ({@code barrier}) or flat (the road tools' Barrier option). */
     public RoadPlanParams withBarrier(boolean barrier) {
         return new RoadPlanParams(this.tool, this.profileId, this.preset, this.paletteId, this.drivingSide, this.ends, this.vertical, this.nodeAids,
-                this.overlay, this.junction, this.targetRoadId, this.manualEdits, this.dashes, this.crossings, barrier, barrier && this.stripLights, this.stop);
+                this.overlay, this.junction, this.targetRoadId, this.manualEdits, this.dashes, this.crossings, barrier, barrier && this.stripLights, this.stop, this.signs, this.speed);
     }
 
     /** The same parameters with the station stop {@code stop} (brief 4: the road tools' Station stop option). */
     public RoadPlanParams withStop(Optional<Stop> stop) {
         return new RoadPlanParams(this.tool, this.profileId, this.preset, this.paletteId, this.drivingSide, this.ends, this.vertical, this.nodeAids,
-                this.overlay, this.junction, this.targetRoadId, this.manualEdits, this.dashes, this.crossings, this.barrier, this.stripLights, stop);
+                this.overlay, this.junction, this.targetRoadId, this.manualEdits, this.dashes, this.crossings, this.barrier, this.stripLights, stop, this.signs, this.speed);
     }
 
     /** The same parameters with road signs at the road's open ends, or none ({@code RoadSigns}). */
