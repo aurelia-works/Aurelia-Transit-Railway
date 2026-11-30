@@ -11,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.mtr.aurelia.road.road.line.LineKind;
 
 /**
  * Turns a planned block (id, facing, extra state) into its real model for Station Studio's 3D view, read from the same
@@ -66,6 +67,9 @@ public final class BlockModels {
 		final int colon = blockId.indexOf(':');
 		final String namespace = colon < 0 ? "minecraft" : blockId.substring(0, colon);
 		final String name = blockId.substring(colon + 1);
+		if (namespace.equals("stratos") && isLine(name)) {
+			return gameProperties("stratos:asphalt", facing, state); // the asphalt the game places for a line block
+		}
 		final Map<String, Object> blockstate = file(namespace, "blockstates/" + name + ".json");
 		final Set<String> names = blockstate == null ? Set.of() : propertyNames(blockstate);
 		final Heading heading = facing == null ? Heading.NORTH : facing;
@@ -150,6 +154,11 @@ public final class BlockModels {
 		final int colon = blockId.indexOf(':');
 		final String namespace = colon < 0 ? "minecraft" : blockId.substring(0, colon);
 		final String name = blockId.substring(colon + 1);
+		if (namespace.equals("stratos") && isLine(name)) {
+			// A road's line block has no model of its own: the game places asphalt there and paints the line over it
+			// (PaintLines, PaintRenderer), so Studio draws the asphalt, at the line block's layers, rather than a hole.
+			return build("stratos:asphalt", facing, state);
+		}
 		final Map<String, Object> blockstate = file(namespace, "blockstates/" + name + ".json");
 		final List<Map<String, Object>> picks = new ArrayList<>();
 		if (blockstate != null) {
@@ -185,6 +194,16 @@ public final class BlockModels {
 			}
 		}
 		return out.append("]}").toString();
+	}
+
+	/** Whether {@code name} is one of the road's line blocks ({@code white_line} and the like) in Stratos's namespace. */
+	private static boolean isLine(String name) {
+		for (final LineKind kind : LineKind.values()) {
+			if (kind.id().equals(name)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** The block's property values as the game would set them: FACING or axis from the front, then the plan's extras. */
