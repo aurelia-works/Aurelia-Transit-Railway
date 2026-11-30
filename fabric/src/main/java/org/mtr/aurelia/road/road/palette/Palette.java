@@ -196,6 +196,11 @@ public final class Palette implements BlockPalette {
         return this.families.containsKey(PaletteRole.BARRIER);
     }
 
+    /** Whether it can build a rail median (brief 4): it has the barriers either side and the ballast between them. */
+    public boolean railMedians() {
+        return barriers() && this.families.containsKey(PaletteRole.TRACKWAY);
+    }
+
     @Override
     public boolean gullies() {
         return kerbEdges() && family(PaletteRole.GULLY).map(Family::edge).orElse(false);

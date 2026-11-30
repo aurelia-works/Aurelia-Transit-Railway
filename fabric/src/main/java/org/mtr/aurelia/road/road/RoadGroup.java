@@ -16,7 +16,7 @@ public enum RoadGroup {
     RESIDENTIAL("residential", Set.of(15, 17), 40),
     CITY_STREET("city", Set.of(17, 29), 40),
     A_ROAD("a-road", Set.of(21), 60),
-    DUAL_CARRIAGEWAY("dual", Set.of(33), 80),
+    DUAL_CARRIAGEWAY("dual", Set.of(33, 51), 80),
     MOTORWAY("motorway", Set.of(51), 120);
 
     private final String slug;

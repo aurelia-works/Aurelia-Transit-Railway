@@ -52,6 +52,8 @@ public final class JournalCodec {
     private static final byte RECOVERED = 7;
     private static final byte RETIRED = 8;
     private static final String TRACK_RAIL = "trackRail";
+    /** A rail median's rail (brief 4): a lane's rail's fields and then its use. A lane's rail keeps the older form, so journals read the same. */
+    private static final String TRAIN_RAIL = "trainRail";
     private static final int MAX_STRING = 1 << 20;
     private static final int MAX_EFFECTS = 100_000;
 
@@ -286,7 +288,7 @@ public final class JournalCodec {
         out.writeInt(effects.size());
         for (SideEffect effect : effects) {
             if (effect instanceof SideEffect.TrackRail rail) {
-                out.writeUTF(TRACK_RAIL);
+                out.writeUTF(rail.train() ? TRAIN_RAIL : TRACK_RAIL);
                 out.writeInt(rail.ax());
                 out.writeInt(rail.ay());
                 out.writeInt(rail.az());
@@ -299,6 +301,9 @@ public final class JournalCodec {
                 out.writeInt(rail.speedFromB());
                 out.writeUTF(rail.shape().name());
                 out.writeDouble(rail.radius());
+                if (rail.train()) {
+                    out.writeUTF(rail.use().name());
+                }
             } else {
                 throw new IllegalArgumentException("No journal form for " + effect);
             }
@@ -313,11 +318,20 @@ public final class JournalCodec {
         List<SideEffect> effects = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
             String kind = in.readUTF();
-            if (!kind.equals(TRACK_RAIL)) {
+            boolean train = kind.equals(TRAIN_RAIL);
+            if (!train && !kind.equals(TRACK_RAIL)) {
                 throw new IOException("unknown side effect " + kind);
             }
-            effects.add(new SideEffect.TrackRail(in.readInt(), in.readInt(), in.readInt(), in.readInt(), in.readInt(), in.readInt(), in.readInt(),
-                    in.readInt(), in.readInt(), in.readInt(), SideEffect.TrackRail.Shape.valueOf(in.readUTF()), in.readDouble()));
+            int ax = in.readInt(), ay = in.readInt(), az = in.readInt(), aFacing = in.readInt();
+            int bx = in.readInt(), by = in.readInt(), bz = in.readInt(), bFacing = in.readInt();
+            int speedFromA = in.readInt(), speedFromB = in.readInt();
+            SideEffect.TrackRail.Shape shape = SideEffect.TrackRail.Shape.valueOf(in.readUTF());
+            double radius = in.readDouble();
+            SideEffect.TrackRail.Use use = train ? SideEffect.TrackRail.Use.valueOf(in.readUTF()) : SideEffect.TrackRail.Use.LANE;
+            if (train && use == SideEffect.TrackRail.Use.LANE) {
+                throw new IOException("a train rail with a lane's use");
+            }
+            effects.add(new SideEffect.TrackRail(ax, ay, az, aFacing, bx, by, bz, bFacing, speedFromA, speedFromB, shape, radius, use));
         }
         return effects;
     }

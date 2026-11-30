@@ -35,6 +35,10 @@
       { "full": "stratos:concrete_barrier", "half": "stratos:concrete_barrier", "raise": 8 },
       { "full": "minecraft:smooth_stone", "half": "minecraft:smooth_stone", "raise": 8 }
     ],
+    "trackway": [
+      { "full": "minecraft:gravel", "half": "aurelia_transit_architecture:gravel_ballast_slab" },
+      { "full": "minecraft:andesite", "half": "minecraft:andesite_slab[type=bottom,waterlogged=false]" }
+    ],
     "foundation": [
       { "full": "minecraft:stone" }
     ],

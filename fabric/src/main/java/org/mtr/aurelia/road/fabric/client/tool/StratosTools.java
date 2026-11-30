@@ -314,7 +314,10 @@ public final class StratosTools {
                 () -> List.of(new HubSettings.Toggle("barrier", Text.translatable("stratos.hub.settings.barrier"),
                         Text.translatable("stratos.hub.settings.barrier_tip"), ROAD_SETTINGS::barrier, ROAD_SETTINGS::setBarrier),
                         new HubSettings.Toggle("stripLights", Text.translatable("stratos.hub.settings.strip_lights"),
-                                Text.translatable("stratos.hub.settings.strip_lights_tip"), ROAD_SETTINGS::stripLights, ROAD_SETTINGS::setStripLights)),
+                                Text.translatable("stratos.hub.settings.strip_lights_tip"), ROAD_SETTINGS::stripLights, ROAD_SETTINGS::setStripLights),
+                        // brief 4: a highway with a rail median gets a station stop, whose tracks are MTR platform rails
+                        new HubSettings.Toggle("stationStop", Text.translatable("stratos.hub.settings.station_stop"),
+                                Text.translatable("stratos.hub.settings.station_stop_tip"), ROAD_SETTINGS::stationStop, ROAD_SETTINGS::setStationStop)),
                 Optional.empty()));
         session = new ToolSession(StratosPreview.preview(), new Environment());
         // R-5: both road tools may join the ends of the roads the node aids know (yours you can still undo, and this visit's).
