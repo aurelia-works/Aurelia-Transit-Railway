@@ -190,7 +190,7 @@ public final class Rasteriser {
         if (palette.kerbEdges()) {
             cells = withKerbs(cells);
         }
-        if (palette.lines(LineMarking.Colour.WHITE) || palette.lines(LineMarking.Colour.YELLOW)) {
+        if (java.util.Arrays.stream(LineMarking.Colour.values()).anyMatch(palette::lines)) {
             cells = withLines(cells, pieces, owned, palette);
         }
         if (palette.droppedKerbs() && !crossings.isEmpty()) {

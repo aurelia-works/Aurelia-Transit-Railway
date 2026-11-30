@@ -34,9 +34,9 @@ class StratosUkPaletteTest {
     @Test
     void stratosUkIsTheDefaultAndComesFirst() {
         assertEquals(BuiltInPalettes.STRATOS_UK_ID, BuiltInPalettes.DEFAULT_ID);
-        assertEquals(List.of(BuiltInPalettes.STRATOS_UK_ID, BuiltInPalettes.VANILLA_ID), Palettes.BUILT_IN.all().stream().map(Palette::id).toList());
+        assertEquals(List.of(BuiltInPalettes.STRATOS_UK_ID, BuiltInPalettes.STRATOS_US_ID, BuiltInPalettes.VANILLA_ID), Palettes.BUILT_IN.all().stream().map(Palette::id).toList());
         assertTrue(BuiltInPalettes.isBuiltIn(BuiltInPalettes.STRATOS_UK_ID));
-        assertEquals(List.of(BuiltInPalettes.STRATOS_UK_ID, BuiltInPalettes.VANILLA_ID), BuiltInPalettes.files().stream().map(PaletteFile::id).toList());
+        assertEquals(List.of(BuiltInPalettes.STRATOS_UK_ID, BuiltInPalettes.STRATOS_US_ID, BuiltInPalettes.VANILLA_ID), BuiltInPalettes.files().stream().map(PaletteFile::id).toList());
     }
 
     @Test

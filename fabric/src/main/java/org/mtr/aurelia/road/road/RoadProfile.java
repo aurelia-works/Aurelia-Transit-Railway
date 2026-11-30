@@ -7,6 +7,7 @@ package org.mtr.aurelia.road.road;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * A road's cross-section (spec roads-v1 §2): its id (such as {@code city-17}), its group and its sections from left to
@@ -51,5 +52,63 @@ public record RoadProfile(String id, RoadGroup group, List<Section> sections) {
             start += section.width();
         }
         return List.copyOf(lanes);
+    }
+
+    /**
+     * This profile painted as a palette's country paints it ({@code PaletteFile}): dashed lines in {@code dash}, and the
+     * lines that divide the two directions in {@code centre}: its centre line, and on a divided road the edge lines beside
+     * the middle. A yellow centre line between two or more lanes each way is a solid double yellow, as on US streets.
+     */
+    public RoadProfile forCountry(Optional<LineMarking.Colour> centre, Optional<LineMarking.Dash> dash) {
+        boolean wide = lanesEachWay() >= 2;
+        List<Section> painted = new ArrayList<>(this.sections.size());
+        for (int i = 0; i < this.sections.size(); i++) {
+            Section section = this.sections.get(i);
+            if (section.marking().isEmpty()) {
+                painted.add(section);
+                continue;
+            }
+            LineMarking marking = section.marking().get();
+            if (dash.isPresent() && !marking.isSolid()) {
+                marking = new LineMarking(marking.colour(), dash.get().mark(), dash.get().gap());
+            }
+            boolean dividing = section.band() == Band.CENTRE_LINE || section.band() == Band.EDGE && (median(i - 1, -1) || median(i + 1, 1));
+            if (centre.isPresent() && dividing) {
+                marking = section.band() == Band.CENTRE_LINE && centre.get() == LineMarking.Colour.YELLOW && wide
+                        ? LineMarking.solid(LineMarking.Colour.DOUBLE_YELLOW)
+                        : new LineMarking(centre.get(), marking.mark(), marking.gap());
+            }
+            painted.add(new Section(section.band(), section.width(), Optional.of(marking)));
+        }
+        return new RoadProfile(this.id, this.group, painted);
+    }
+
+    private int lanesEachWay() {
+        int left = 0;
+        int right = 0;
+        for (Lane lane : lanes()) {
+            if (lane.offsetHalfBlocks() < 0) {
+                left++;
+            } else if (lane.offsetHalfBlocks() > 0) {
+                right++;
+            }
+        }
+        return StrictMath.min(left, right);
+    }
+
+    /**
+     * Whether the section at {@code index} divides the two directions: a central reservation or barrier, or a gutter with
+     * an edge line on its far side too (a dual carriageway's narrow middle), found looking {@code step} away from the line.
+     */
+    private boolean median(int index, int step) {
+        if (index < 0 || index >= this.sections.size()) {
+            return false;
+        }
+        Band band = this.sections.get(index).band();
+        if (band == Band.GUTTER) {
+            int far = index + step;
+            return far >= 0 && far < this.sections.size() && this.sections.get(far).band() == Band.EDGE;
+        }
+        return band == Band.CENTRAL_RESERVATION || band == Band.BARRIER;
     }
 }

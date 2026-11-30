@@ -20,6 +20,8 @@ public enum PaletteRole {
     SURFACE("surface", true, true),
     MARKING_WHITE("marking_white", true, true),
     MARKING_YELLOW("marking_yellow", true, false),
+    /** A solid double yellow centre line (US streets with two or more lanes each way). Optional. */
+    MARKING_DOUBLE_YELLOW("marking_double_yellow", true, false),
     KERB("kerb", true, true),
     FOOTWAY("footway", true, true),
     GUTTER("gutter", true, true),

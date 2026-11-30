@@ -40,12 +40,17 @@ public final class Palette implements BlockPalette {
     private final Optional<String> name;
     private final int dataVersion;
     private final Map<PaletteRole, Family> families;
+    private final Optional<LineMarking.Colour> centreLine;
+    private final Optional<LineMarking.Dash> dash;
     private final int steps;
     private final String snapshotJson;
     private final String snapshotId;
 
-    private Palette(String id, Optional<String> name, int dataVersion, Map<PaletteRole, Family> families) {
+    private Palette(String id, Optional<String> name, int dataVersion, Map<PaletteRole, Family> families, Optional<LineMarking.Colour> centreLine,
+            Optional<LineMarking.Dash> dash) {
         this.id = id;
+        this.centreLine = centreLine;
+        this.dash = dash;
         this.name = name;
         this.dataVersion = dataVersion;
         this.families = Collections.unmodifiableMap(new EnumMap<>(families));
@@ -85,7 +90,7 @@ public final class Palette implements BlockPalette {
                 throw new PaletteException(file.id() + ": roles." + entry.getKey().id() + ": " + e.getMessage());
             }
         }
-        return new Palette(file.id(), file.name(), file.dataVersion(), chosen);
+        return new Palette(file.id(), file.name(), file.dataVersion(), chosen, file.centreLine(), file.dash());
     }
 
     /**
@@ -120,6 +125,16 @@ public final class Palette implements BlockPalette {
     /** Every role it gives and the family chosen for it, in Stratos's order of roles. */
     public Map<PaletteRole, Family> families() {
         return this.families;
+    }
+
+    /** The colour its roads' centre lines are painted ({@link PaletteFile}), if not the road's own. */
+    public Optional<LineMarking.Colour> centreLine() {
+        return this.centreLine;
+    }
+
+    /** Its dashed lines' pattern ({@link PaletteFile}), if not the road's own. */
+    public Optional<LineMarking.Dash> dash() {
+        return this.dash;
     }
 
     /** {@code <id>@<12 hex digits>}: the exact palette, as a world's snapshot and a road's record name it. */
@@ -220,7 +235,7 @@ public final class Palette implements BlockPalette {
     private PaletteFile toFile(boolean withName) {
         Map<PaletteRole, List<Family>> roles = new EnumMap<>(PaletteRole.class);
         this.families.forEach((role, family) -> roles.put(role, List.of(family)));
-        return new PaletteFile(this.id, withName ? this.name : Optional.empty(), this.dataVersion, roles);
+        return new PaletteFile(this.id, withName ? this.name : Optional.empty(), this.dataVersion, roles, this.centreLine, this.dash);
     }
 
     private static String sha256(String text) {

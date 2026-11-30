@@ -604,7 +604,7 @@ final class WorldTasks {
                         continue; // G-11: a junction isn't rebuilt (its give-way lines are its own)
                     }
                     Optional<Palette> palette = world.limits().palettes().byId(road.params().paletteId());
-                    if (palette.isEmpty() || !(palette.get().lines(LineMarking.Colour.WHITE) || palette.get().lines(LineMarking.Colour.YELLOW))) {
+                    if (palette.isEmpty() || java.util.Arrays.stream(LineMarking.Colour.values()).noneMatch(palette.get()::lines)) {
                         continue; // no line blocks to redraw
                     }
                     if (yours(road, world.operations(), this.owner)) {
