@@ -133,6 +133,7 @@ final class AirportWords {
 		private Boolean perimeter;
 		private Boolean approachLights;
 		private Boolean landTransit;
+		private Boolean raisedLights;
 		private int size;
 		private boolean always;
 
@@ -368,11 +369,14 @@ final class AirportWords {
 			}
 		}
 
-		/** "taxiway lights" or "no taxiway lights": the blue edge and green centreline lights. */
+		/** "taxiway lights" or "no taxiway lights": the blue edge and green centreline lights; "no raised lights": flush edge lights. */
 		private void lightsWord(int i) {
 			final String noun = at(i - 1);
 			if (noun.equals("taxiway") || noun.equals("taxiways")) {
 				taxiwayLights = feature(i - 1, i, taxiwayLights, AirportFeatures.Feature.TAXIWAY_LIGHTS, "the taxiway lights");
+			}
+			if (noun.equals("raised")) {
+				raisedLights = feature(i - 1, i, raisedLights, AirportFeatures.Feature.RAISED_LIGHTS, "the raised edge lights");
 			}
 		}
 
@@ -550,8 +554,9 @@ final class AirportWords {
 			final boolean fence = perimeter == null || perimeter;
 			final boolean approach = approachLights == null || approachLights;
 			final boolean transit = landTransit == null || landTransit;
+			final boolean raised = raisedLights == null || raisedLights;
 			AirportSpec spec = new AirportSpec(r, len, wid, g, t, false, heading == null ? AirportSpec.DEFAULT_HEADING : heading,
-					paint, lights, apronPaint, tower, fore, signs, pads, lanes, support, fence, approach, transit);
+					paint, lights, apronPaint, tower, fore, signs, pads, lanes, support, fence, approach, transit, raised);
 			if (rail) {
 				if (!t) {
 					warn("a railway station needs the terminal over it; left out");
