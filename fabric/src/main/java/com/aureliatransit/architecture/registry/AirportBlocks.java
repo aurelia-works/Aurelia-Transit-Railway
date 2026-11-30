@@ -41,6 +41,8 @@ public final class AirportBlocks {
 	/** A windsock on top of its post: the post's head, the swivel and the cone blowing north. */
 	private static final VoxelShape SOCK = union(box(7, 0, 12, 9, 15, 14.5), box(4.5, 8, 0, 11.5, 15.5, 12.5));
 	private static final VoxelShape FLOODLIGHT = union(box(7, 0, 7, 9, 8, 9), box(2, 8, 2, 14, 16, 14));
+	/** A raised edge lamp: a base plate, a short post and the lens on top. */
+	private static final VoxelShape EDGE_LAMP = union(box(5, 0, 5, 11, 1, 11), box(7, 1, 7, 9, 5, 9), box(6, 5, 6, 10, 10, 10));
 	/** A walk-through arch, two blocks high: its posts block, the way through between them is open. */
 	private static final VoxelShape ARCH = union(box(0, 0, 5, 3, 16, 11), box(13, 0, 5, 16, 16, 11));
 	/** The scanner's tunnel along its facing, a belt through it; solid to walk into. */
@@ -64,6 +66,12 @@ public final class AirportBlocks {
 			new Block(ModBlocks.paving(MapColor.BLACK).luminance(state -> 15)), TIP_GROUND_LIGHT);
 	public static final Block TAXIWAY_EDGE_LIGHT = ModBlocks.register("taxiway_edge_light", BlockFamily.AIRPORT, RenderKind.SOLID,
 			new Block(ModBlocks.paving(MapColor.GRAY).luminance(state -> 12)), TIP_GROUND_LIGHT);
+	/** The runway's white edge light as it stands at a real airport: a lamp on a short post beside the pavement's edge. */
+	public static final Block RUNWAY_EDGE_LAMP = ModBlocks.register("runway_edge_lamp", BlockFamily.AIRPORT, RenderKind.SOLID,
+			new ShapedBlock(ModBlocks.metal().luminance(state -> 15), EDGE_LAMP));
+	/** The taxiway's blue edge light on its post. */
+	public static final Block TAXIWAY_EDGE_LAMP = ModBlocks.register("taxiway_edge_lamp", BlockFamily.AIRPORT, RenderKind.SOLID,
+			new ShapedBlock(ModBlocks.metal().luminance(state -> 12), EDGE_LAMP));
 	public static final Block APRON_FLOODLIGHT = ModBlocks.register("apron_floodlight", BlockFamily.AIRPORT, RenderKind.SOLID,
 			new ShapedBlock(ModBlocks.metal().luminance(state -> 15), FLOODLIGHT));
 	public static final Block CHECK_IN_DESK = ModBlocks.register("check_in_desk", BlockFamily.AIRPORT, RenderKind.CUTOUT,

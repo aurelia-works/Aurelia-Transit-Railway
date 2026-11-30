@@ -63,6 +63,16 @@ final class AirportAudit {
 			return cells.get(StationAudit.key(u, y, v));
 		}
 
+		/** Whether a raised edge lamp stands outward ({@code side}) of the runway edge at (u, v), off the pavement. */
+		private boolean lampBeside(int u, int side, int v) {
+			for (int d = 1; d <= 4; d++) {
+				if (is(u + side * d, StationGeometry.WALK_Y, v, PlanAirport.EDGE_LAMP)) {
+					return true;
+				}
+			}
+			return false;
+		}
+
 		private boolean is(int u, int y, int v, String id) {
 			final PlannedBlock block = at(u, y, v);
 			return block != null && block.blockId().equals(id);
@@ -169,7 +179,8 @@ final class AirportAudit {
 				int lights = 0;
 				int centre = 0;
 				for (int v = air.runwayV0(); v <= air.runwayV1(); v++) {
-					if (is(air.runwayU0().get(i), 0, v, PlanAirport.EDGE_LIGHT) || is(air.runwayU1(i), 0, v, PlanAirport.EDGE_LIGHT)) {
+					if (is(air.runwayU0().get(i), 0, v, PlanAirport.EDGE_LIGHT) || is(air.runwayU1(i), 0, v, PlanAirport.EDGE_LIGHT)
+							|| lampBeside(air.runwayU0().get(i), -1, v) || lampBeside(air.runwayU1(i), 1, v)) {
 						lights++;
 					}
 					if (is(air.runwayCentre(i), 0, v, PlanAirport.PAINT_WHITE)) {

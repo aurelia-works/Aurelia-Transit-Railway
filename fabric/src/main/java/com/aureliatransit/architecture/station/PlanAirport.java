@@ -64,6 +64,10 @@ abstract class PlanAirport extends PlanFitOut {
 	static final String END_LIGHT = "aurelia_transit_architecture:runway_end_light";
 	/** Taxiway edge lights: blue. */
 	static final String TAXI_LIGHT = "aurelia_transit_architecture:taxiway_edge_light";
+	/** Runway edge lights as real ones stand: a white lamp on a short post, above the pavement. */
+	static final String EDGE_LAMP = "aurelia_transit_architecture:runway_edge_lamp";
+	/** Taxiway edge lights as real ones stand: a blue lamp on a short post. */
+	static final String TAXI_LAMP = "aurelia_transit_architecture:taxiway_edge_lamp";
 	/** The perimeter service road's darker asphalt, and the mown grass between the runway and taxiway. */
 	static final String SERVICE_SURFACE = "minecraft:andesite";
 	static final String GRASS_SURFACE = "minecraft:grass_block";
@@ -244,8 +248,52 @@ abstract class PlanAirport extends PlanFitOut {
 		flat(Role.PLATFORM_SURFACE, u, v, id);
 	}
 
+	/**
+	 * A light at (u, v). Edge lights stand as raised lamps on the floor when the airport has them, the floor under them left to
+	 * whatever paves the cell; every other light, and edge lights without them, lies flush in the floor.
+	 */
 	private void light(int u, int v, String id) {
+		final String lamp = id.equals(EDGE_LIGHT) ? EDGE_LAMP : id.equals(TAXI_LIGHT) ? TAXI_LAMP : null;
+		if (lamp != null && spec.airport().raisedLights()) {
+			// a raised lamp stands off the pavement, on the first ground beside it no aircraft rolls over
+			for (int d = 1; d <= LAMP_REACH; d++) {
+				for (final int[] step : STEPS) {
+					final int lu = u + step[0] * d;
+					final int lv = v + step[1] * d;
+					if (!airfield(lu, lv)) {
+						put(Role.FIXTURE, lu, StationGeometry.WALK_Y, lv, LocalDir.PLUS_V, lamp);
+						return;
+					}
+				}
+			}
+		}
+		// no ground beside it (between two paved areas): set into the pavement, as real airports do there
 		flat(Role.LIGHT_PANEL, u, v, id);
+	}
+
+	/** How far from its pavement edge a raised lamp may stand. */
+	private static final int LAMP_REACH = 4;
+	private static final int[][] STEPS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+	/** The runways, blast pads, shoulders and taxiways, where nothing may stand ({@link LayoutValidator}); made on first use. */
+	private List<AirportGeometry.Area> airfield;
+
+	/** Whether (u, v) is runway, blast pad, shoulder or taxiway. */
+	boolean airfield(int u, int v) {
+		if (airfield == null) {
+			airfield = new java.util.ArrayList<>();
+			for (final AirportGeometry.Area area : air.areas()) {
+				if (area.kind() == AirportGeometry.Kind.RUNWAY || area.kind() == AirportGeometry.Kind.BLAST_PAD
+						|| area.kind() == AirportGeometry.Kind.SHOULDER || area.kind() == AirportGeometry.Kind.TAXIWAY) {
+					airfield.add(area);
+				}
+			}
+		}
+		for (final AirportGeometry.Area area : airfield) {
+			if (area.contains(u, v)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private void light(int u, int v, String id, String state) {

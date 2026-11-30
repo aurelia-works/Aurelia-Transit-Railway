@@ -30,11 +30,12 @@ package com.aureliatransit.architecture.station;
  * @param perimeter      the perimeter service road, its fence and the landside gate
  * @param approachLights approach light bars, PAPI units and the red runway end lights
  * @param landTransit    the taxi rank and bus bays on the forecourt
+ * @param raisedLights   runway and taxiway edge lights as raised lamps beside the pavement; off, flush lights in it
  */
 public record AirportSpec(int runways, int runwayLength, int runwayWidth, int gates, boolean terminal, boolean rail, int heading,
 		boolean runwayMarkings, boolean taxiwayLights, boolean apronMarkings, boolean controlTower, boolean forecourt,
 		boolean taxiwaySigns, boolean turnPads, boolean apronLanes, boolean supportBuildings, boolean perimeter,
-		boolean approachLights, boolean landTransit) {
+		boolean approachLights, boolean landTransit, boolean raisedLights) {
 
 	/** The runway numbers when the words give none: 09 at the low end, 27 at the high. */
 	public static final int DEFAULT_HEADING = 9;
@@ -47,6 +48,15 @@ public record AirportSpec(int runways, int runwayLength, int runwayWidth, int ga
 
 	public AirportSpec(int runways, int runwayLength, int runwayWidth, int gates, boolean terminal, boolean rail) {
 		this(runways, runwayLength, runwayWidth, gates, terminal, rail, runways == 0 ? 0 : DEFAULT_HEADING);
+	}
+
+	/** An airport from before raised lamps: they are on, as every feature is for old saves and words. */
+	public AirportSpec(int runways, int runwayLength, int runwayWidth, int gates, boolean terminal, boolean rail, int heading,
+			boolean runwayMarkings, boolean taxiwayLights, boolean apronMarkings, boolean controlTower, boolean forecourt,
+			boolean taxiwaySigns, boolean turnPads, boolean apronLanes, boolean supportBuildings, boolean perimeter,
+			boolean approachLights, boolean landTransit) {
+		this(runways, runwayLength, runwayWidth, gates, terminal, rail, heading, runwayMarkings, taxiwayLights, apronMarkings, controlTower,
+				forecourt, taxiwaySigns, turnPads, apronLanes, supportBuildings, perimeter, approachLights, landTransit, FEATURE_ON);
 	}
 
 	public AirportSpec(int runways, int runwayLength, int runwayWidth, int gates, boolean terminal, boolean rail, int heading) {
@@ -99,19 +109,19 @@ public record AirportSpec(int runways, int runwayLength, int runwayWidth, int ga
 	/** The same airport with or without a railway station under its terminal. */
 	public AirportSpec withRail(boolean value) {
 		return new AirportSpec(runways, runwayLength, runwayWidth, gates, terminal, value, heading, runwayMarkings, taxiwayLights,
-				apronMarkings, controlTower, forecourt, taxiwaySigns, turnPads, apronLanes, supportBuildings, perimeter, approachLights, landTransit);
+				apronMarkings, controlTower, forecourt, taxiwaySigns, turnPads, apronLanes, supportBuildings, perimeter, approachLights, landTransit, raisedLights);
 	}
 
 	/** The same airport with its runways numbered {@code value} (1..18) at the low end and {@code value + 18} at the high end. */
 	public AirportSpec withHeading(int value) {
 		return new AirportSpec(runways, runwayLength, runwayWidth, gates, terminal, rail, value, runwayMarkings, taxiwayLights,
-				apronMarkings, controlTower, forecourt, taxiwaySigns, turnPads, apronLanes, supportBuildings, perimeter, approachLights, landTransit);
+				apronMarkings, controlTower, forecourt, taxiwaySigns, turnPads, apronLanes, supportBuildings, perimeter, approachLights, landTransit, raisedLights);
 	}
 
 	/** The same airport with the runway's painted markings on or off ({@link AirportFeatures}). */
 	public AirportSpec withRunwayMarkings(boolean value) {
 		return new AirportSpec(runways, runwayLength, runwayWidth, gates, terminal, rail, heading, value, taxiwayLights, apronMarkings,
-				controlTower, forecourt, taxiwaySigns, turnPads, apronLanes, supportBuildings, perimeter, approachLights, landTransit);
+				controlTower, forecourt, taxiwaySigns, turnPads, apronLanes, supportBuildings, perimeter, approachLights, landTransit, raisedLights);
 	}
 
 	/** The two-digit number painted at the runways' low end ("05"), or with {@code high} at the high end ("23"). */
