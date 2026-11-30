@@ -13,7 +13,7 @@ public final class StationBuildSettings extends PersistentState {
 
 	public static final int MIN = 1;
 	public static final int MAX = 4096;
-	/** About 12,800 cells a second: a large station builds in seconds and a fresh-terrain chunk still only loads in its ring. */
+	/** 5,120 cells a second (256 a tick at 20 ticks a second): a large station builds in seconds and a fresh-terrain chunk still only loads in its ring. */
 	public static final int DEFAULT = 256;
 	/** The steps the panel slider offers; the command accepts any value in the range. */
 	public static final int[] STEPS = {16, 32, 64, 128, 256, 512, 1024, 2048, 4096};
