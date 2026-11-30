@@ -445,6 +445,8 @@
 		"aurelia_transit_architecture:utrecht_hall_roof",
 		"aurelia_transit_architecture:utrecht_hall_beam",
 		"aurelia_transit_architecture:runway_edge_light",
+		"aurelia_transit_architecture:runway_edge_lamp",
+		"aurelia_transit_architecture:taxiway_edge_lamp",
 		"aurelia_transit_architecture:runway_threshold_light",
 		"aurelia_transit_architecture:runway_centreline_light",
 		"aurelia_transit_architecture:runway_centreline_light_red",
