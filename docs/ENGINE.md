@@ -7,7 +7,8 @@ signals, departures and saved data. Since 2026-11-23 we build it ourselves from 
 
 ## Rebuilding the jar
 
-The fork's `atrJar` task does the build. It copies the sources, points fastutil and Gson at the Shadow-Libraries
+The fork's `atrJar` task does the build. It first builds the Transport System Map website (`npm ci` and
+`npm run build` in `website/`) and bakes it into `WebserverResources`, and stops if the site is missing. It then copies the sources, points fastutil and Gson at the Shadow-Libraries
 copies (`org.mtr.libraries.*`), swaps the few Java 21 calls for Java 17 forms, and turns records into classes with
 public fields, as the old jar had them. It then compiles for Java 17 against ATR's own `libs/Shadow-Libraries-*.jar`.
 
@@ -17,7 +18,10 @@ cd <fork checkout, branch atr>
 cp build/atr/libs/Transport-Simulation-Core-0.0.1.jar <ATR repo>/libs/
 ```
 
-The fork's build needs JDK 21 to run. The jar it makes runs on Java 17.
+The fork's build needs JDK 21 and Node 20.19 or newer to run. The jar it makes runs on Java 17.
+
+The 2026-11-23 jar was built without the website, so the map page came up empty until the 2026-11-30 rebuild.
+`EngineWebMapTest` fails if a rebuilt jar has no map website.
 
 ## How the first build was checked against the jar MTR shipped
 
