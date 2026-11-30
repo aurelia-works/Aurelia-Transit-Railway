@@ -19,7 +19,11 @@ public enum Band {
     HARD_SHOULDER("surface"),
     CENTRAL_RESERVATION("central_reservation"),
     BARRIER("barrier"),
-    GUTTER("gutter");
+    GUTTER("gutter"),
+    /** The ballast of a rail median between its barriers (ATR, brief 4: a highway with a railway down the middle). */
+    TRACKWAY("trackway"),
+    /** The column of a rail median a track's MTR nodes stand on: ballast like the rest of the trackway. */
+    TRACK("trackway");
 
     private final String paletteRole;
 

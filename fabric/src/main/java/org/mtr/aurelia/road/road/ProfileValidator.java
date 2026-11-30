@@ -30,6 +30,7 @@ public final class ProfileValidator {
         LANE_OFF_BLOCK_CENTRE,
         LANE_AT_EDGE,
         CENTRE_LINE_WIDTH,
+        TRACK_WIDTH,
         MARKING_ON_WRONG_BAND,
         BAD_PATTERN
     }
@@ -74,6 +75,9 @@ public final class ProfileValidator {
         checkLanes(id, sections, problems);
         for (int i = 0; i < sections.size(); i++) {
             Section section = sections.get(i);
+            if (section.band() == Band.TRACK && section.width() != 1) {
+                problems.add(new Problem(Code.TRACK_WIDTH, id + ": a track is " + section.width() + " wide; it must be 1, the column its nodes stand on"));
+            }
             if (section.band() == Band.CENTRE_LINE && section.width() != 1) {
                 problems.add(new Problem(Code.CENTRE_LINE_WIDTH, id + ": the centre line is " + section.width() + " wide; it must be 1"));
             }
