@@ -62,6 +62,15 @@ public enum PaletteRole {
         return this.required;
     }
 
+    /**
+     * Whether it stands on the road rather than forming it (the central barrier): its family may have a slab or layers and a
+     * raise like a surface role's, but they don't set the palette's {@link Palette#steps()}. A barrier of slabs leaves a
+     * palette of layers its layers ({@link Palette#steps(org.mtr.aurelia.road.road.raster.Column)}).
+     */
+    public boolean standing() {
+        return this == BARRIER;
+    }
+
     /** The role named {@code id} in a palette file. */
     public static Optional<PaletteRole> byId(String id) {
         for (PaletteRole role : values()) {

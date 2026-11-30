@@ -51,7 +51,7 @@ public final class Palette implements BlockPalette {
         this.families = Collections.unmodifiableMap(new EnumMap<>(families));
         int steps = 8;
         for (Map.Entry<PaletteRole, Family> entry : this.families.entrySet()) {
-            if (entry.getKey().surface()) {
+            if (entry.getKey().surface() && !entry.getKey().standing()) {
                 steps = StrictMath.min(steps, entry.getValue().steps());
             }
         }
@@ -156,7 +156,13 @@ public final class Palette implements BlockPalette {
     @Override
     public String partial(Column column, int part) {
         Family family = familyFor(column);
-        return family.turned(family.painted(family.partial(part, this.steps), column.chord()), column.kerb());
+        return family.turned(family.painted(family.partial(part, steps(column)), column.chord()), column.kerb());
+    }
+
+    /** {@link #steps()}, or for a standing role ({@link PaletteRole#standing}) the coarser of that and its family's. */
+    @Override
+    public int steps(Column column) {
+        return PaletteRole.of(column).standing() ? StrictMath.min(this.steps, familyFor(column).steps()) : this.steps;
     }
 
     @Override
@@ -176,12 +182,18 @@ public final class Palette implements BlockPalette {
     @Override
     public int raise(Column column) {
         int raise = familyFor(column).raise();
-        return raise * this.steps % Family.MAX_RAISE == 0 ? raise * this.steps / Family.MAX_RAISE : 0;
+        int steps = steps(column);
+        return raise * steps % Family.MAX_RAISE == 0 ? raise * steps / Family.MAX_RAISE : 0;
     }
 
     @Override
     public boolean kerbEdges() {
         return family(PaletteRole.KERB).map(Family::edge).orElse(false);
+    }
+
+    @Override
+    public boolean barriers() {
+        return this.families.containsKey(PaletteRole.BARRIER);
     }
 
     @Override

@@ -39,6 +39,8 @@ import org.mtr.aurelia.road.tool.HudModel.Text;
  *       through the server's palettes. A palette chosen on another server and missing here stands for Stratos UK.</li>
  *   <li><b>The Crossing option</b> (#193; owner, 2026-11-24): off to start; {@code ;} switches it. While it is on, new
  *       roads get a pedestrian crossing across their middle ({@link #crossed}).</li>
+ *   <li><b>The Barrier option</b> (2026-11-29): on to start; the hub's Roads settings switch it. While it is on, a new
+ *       highway's central strip is a concrete barrier, where the palette has one ({@link #options}).</li>
  *   <li><b>The driving side</b> (P9) isn't the player's to choose: it is the world's, as the server says, left-hand until it
  *       does.</li>
  * </ul>
@@ -61,6 +63,8 @@ public final class RoadSettings {
     private RoadPlanParams.NodeAids nodeAids = RoadPlanParams.NodeAids.TRACK;
     /** Whether new roads get a pedestrian crossing across their middle (#193); off to start. */
     private boolean crossings;
+    /** Whether a new highway's central strip is a barrier; on to start. */
+    private boolean barrier = true;
 
     /** Settings for a game without MTR (tests). */
     public RoadSettings() {
@@ -224,6 +228,29 @@ public final class RoadSettings {
         this.crossings = !this.crossings;
     }
 
+    public boolean barrier() {
+        return this.barrier;
+    }
+
+    /** The Barrier option on or off. */
+    public void setBarrier(boolean barrier) {
+        this.barrier = barrier;
+    }
+
+    /**
+     * {@code road} with the options a new road takes: the Crossing option's crossing ({@link #crossed}) and, where its layout
+     * has a central strip, the Barrier option. A layout without one is left without the flag, so it reads as it did.
+     */
+    public RoadPlanParams options(RoadPlanParams road) {
+        RoadPlanParams crossed = crossed(road);
+        return crossed.withBarrier(this.barrier && strip(road));
+    }
+
+    /** Whether {@code road}'s layout has a central strip the Barrier option makes a barrier. */
+    private static boolean strip(RoadPlanParams road) {
+        return RoadProfiles.byId(road.profileId()).map(p -> !p.withCentralBarrier().equals(p)).orElse(false);
+    }
+
     /** The width of the crossing the Crossing option puts in: three blocks, a wide UK flush kerb (2.4–3.2 m). */
     public static final int CROSSING_WIDTH = 3;
 
@@ -285,7 +312,7 @@ public final class RoadSettings {
     }
 
     /**
-     * Takes {@code road}'s layout, palette, node aid, crossing (#193), shape and radius (R-10; owner, 2026-10-13: the hub follows the road
+     * Takes {@code road}'s layout, palette, node aid, crossing (#193), a highway's barrier, shape and radius (R-10; owner, 2026-10-13: the hub follows the road
      * being edited, and keeps them for the next road). A palette or layout this game hasn't got stays as it was.
      */
     public void follow(RoadPlanParams road) {
@@ -293,6 +320,9 @@ public final class RoadSettings {
         setPalette(road.paletteId());
         this.nodeAids = road.nodeAids();
         this.crossings = !road.crossings().isEmpty(); // #193: an edited road keeps its crossing, put back mid-road
+        if (strip(road)) {
+            this.barrier = road.barrier(); // an edited highway keeps its strip as it was
+        }
         this.shape = road.vertical().shape();
         road.vertical().radius().ifPresent(r -> this.radius = r);
     }
