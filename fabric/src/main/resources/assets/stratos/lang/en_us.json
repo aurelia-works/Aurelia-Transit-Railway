@@ -73,6 +73,8 @@
   "stratos.hub.settings.roads": "Roads",
   "stratos.hub.settings.barrier": "Central barrier",
   "stratos.hub.settings.barrier_tip": "A new highway's central strip gets a low stone wall down the middle. Off: the strip stays flat, as before.",
+  "stratos.hub.settings.strip_lights": "Strip lights",
+  "stratos.hub.settings.strip_lights_tip": "Lamp columns stand on a new highway's central wall, about every 24 blocks, with a lamp over each side of the road. Needs the central barrier.",
   "stratos.hub.settings.faces": "Faces",
   "stratos.hub.settings.faces_tip": "Outlines only leaves the faces out, for a shader pack that shows them badly.",
   "stratos.hub.settings.faces.shown": "Shown",

@@ -312,7 +312,9 @@ public final class StratosTools {
         // 2026-11-29: the highway's central barrier, a switch on the hub's Roads settings page.
         HubSettings.add(new HubSettings.Page("roads", Text.translatable("stratos.hub.settings.roads"), HubIcon.ROADS,
                 () -> List.of(new HubSettings.Toggle("barrier", Text.translatable("stratos.hub.settings.barrier"),
-                        Text.translatable("stratos.hub.settings.barrier_tip"), ROAD_SETTINGS::barrier, ROAD_SETTINGS::setBarrier)),
+                        Text.translatable("stratos.hub.settings.barrier_tip"), ROAD_SETTINGS::barrier, ROAD_SETTINGS::setBarrier),
+                        new HubSettings.Toggle("stripLights", Text.translatable("stratos.hub.settings.strip_lights"),
+                                Text.translatable("stratos.hub.settings.strip_lights_tip"), ROAD_SETTINGS::stripLights, ROAD_SETTINGS::setStripLights)),
                 Optional.empty()));
         session = new ToolSession(StratosPreview.preview(), new Environment());
         // R-5: both road tools may join the ends of the roads the node aids know (yours you can still undo, and this visit's).

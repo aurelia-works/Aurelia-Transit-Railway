@@ -92,6 +92,9 @@ public final class RoadParamsJson {
         if (params.barrier()) { // left out when off, so records from before the barrier read back the same
             json.addProperty("barrier", true);
         }
+        if (params.stripLights()) {
+            json.addProperty("stripLights", true);
+        }
         return json;
     }
 
@@ -181,11 +184,12 @@ public final class RoadParamsJson {
             }
         }
         boolean barrier = params.has("barrier") && params.bool("barrier");
+        boolean stripLights = params.has("stripLights") && params.bool("stripLights");
         params.done();
         try {
             return new RoadPlanParams(tool, profileId, preset, paletteId, drivingSide, ends,
                     new RoadPlanParams.Vertical(shape, radius.map(OptionalDouble::of).orElse(OptionalDouble.empty())), nodeAids, overlay, junction,
-                    targetRoadId, manualEdits, dashes, crossings, barrier);
+                    targetRoadId, manualEdits, dashes, crossings, barrier, stripLights);
         } catch (IllegalArgumentException ex) {
             throw new JsonFormatException("params: " + ex.getMessage());
         }
