@@ -17,6 +17,7 @@ import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
+import org.mtr.aurelia.road.fabric.net.EditorNetworking;
 
 /**
  * A precast concrete safety barrier, the low sloped barrier down a motorway's central reserve (a New Jersey or UK step
@@ -63,6 +64,16 @@ public class ConcreteBarrierBlock extends Block {
     @Override
     protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
         builder.add(JOINS);
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBlockAdded(BlockState state, World world, BlockPos pos, BlockState oldState, boolean notify) {
+        super.onBlockAdded(state, world, pos, oldState, notify);
+        // Like every Stratos block, it turns the world's mark for Stratos blocks on (UI-1c).
+        if (!world.isClient && world.getServer() != null) {
+            EditorNetworking.stratosBlockPlaced(world.getServer());
+        }
     }
 
     @Override
