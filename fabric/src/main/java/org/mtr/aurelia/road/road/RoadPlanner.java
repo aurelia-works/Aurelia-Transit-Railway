@@ -626,11 +626,13 @@ public final class RoadPlanner {
         BlockPlan plan;
         try {
             RoadProfile drawn = params.barrier() && palette.barriers() ? profile.withCentralBarrier() : profile;
-            plan = Rasteriser.plan(rasterPieces(drawn, pieces, params.dashes()), palette, limits.minY(), limits.maxY(), params.crossings());
+            RoadProfile painted = drawn.forCountry(palette.centreLine(), palette.dash());
+            plan = Rasteriser.plan(rasterPieces(painted, pieces, params.dashes()), palette, limits.minY(), limits.maxY(), params.crossings());
             plan = BarrierJoins.join(plan);
             if (params.stripLights()) {
                 plan = StripLights.add(plan);
             }
+            plan = RoadSigns.add(plan, params, profile, palette);
         } catch (Rasteriser.StaggeredLaneEnds staggered) {
             return refused(LANE_ENDS_STAGGERED, Map.of()); // upstream BUG-2
         }
@@ -711,7 +713,8 @@ public final class RoadPlanner {
      *       traffic swaps them. A lane whose traffic runs from the road's start gets the speed for setting off from its
      *       start node and 0 from its end (MTR's one-way rule, spike S14); the other way round for the other side. A
      *       shared lane (the alley's) gets the speed both ways (owner, 2026-10-08).</li>
-     *   <li><b>The speed:</b> the road group's ({@link RoadGroup#trackSpeed}, G-4+).</li>
+     *   <li><b>The speed:</b> the road's own if it has one, else its group's ({@link RoadGroup#trackSpeed}, G-4+); its
+     *       signs show the same ({@code RoadSigns}).</li>
      *   <li><b>The shape:</b> the road's vertical shape and radius, as the solver built each lane's rail (G-3), so MTR's
      *       rail follows the slope as the road does.</li>
      * </ul>
@@ -720,7 +723,7 @@ public final class RoadPlanner {
         SideEffect.TrackRail.Shape shape = params.vertical().shape() == RoadPlanParams.Vertical.Shape.TWO_RADII ? SideEffect.TrackRail.Shape.TWO_RADII
                 : SideEffect.TrackRail.Shape.QUADRATIC;
         double radius = params.vertical().radius().orElse(0);
-        int speed = profile.group().trackSpeed();
+        int speed = params.speedOr(profile.group().trackSpeed());
         List<SideEffect> rails = new ArrayList<>();
         int lanes = pieces.get(0).lanes().size();
         for (int lane = 0; lane < lanes; lane++) {
@@ -759,7 +762,7 @@ public final class RoadPlanner {
         SideEffect.TrackRail.Shape shape = params.vertical().shape() == RoadPlanParams.Vertical.Shape.TWO_RADII ? SideEffect.TrackRail.Shape.TWO_RADII
                 : SideEffect.TrackRail.Shape.QUADRATIC;
         double radius = params.vertical().radius().orElse(0);
-        int speed = profile.group().trackSpeed();
+        int speed = params.speedOr(profile.group().trackSpeed());
         List<LaneNode> nodes = new ArrayList<>();
         List<SideEffect> rails = new ArrayList<>();
         int count = tracks.get(0).size();

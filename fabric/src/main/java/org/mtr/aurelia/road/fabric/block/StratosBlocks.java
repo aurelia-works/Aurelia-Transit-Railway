@@ -39,6 +39,9 @@ public final class StratosBlocks {
     public static final KerbBlock KERB = new KerbBlock(stone(MapColor.LIGHT_GRAY));
     public static final DroppedKerbBlock DROPPED_KERB = new DroppedKerbBlock(stone(StratosBlocks::droppedKerbColour));
     public static final EdgeBlock GULLY = new EdgeBlock(stone(MapColor.GRAY));
+    /** US road signs (Jah 2026-11-30; MUTCD R2-1, a public domain design) on galvanised posts; the speed is in the state. */
+    public static final SignBlock.Post US_SIGN_POST = new SignBlock.Post(metal());
+    public static final SpeedSignBlock US_SPEED_LIMIT = new SpeedSignBlock(metal());
     /** Precast concrete, lighter than the road; not a full block, so it neither hides nor shades the blocks around it. */
     public static final ConcreteBarrierBlock CONCRETE_BARRIER = new ConcreteBarrierBlock(stone(MapColor.LIGHT_GRAY).nonOpaque());
     public static final LightingColumnBlock LIGHTING_COLUMN = new LightingColumnBlock(steel(0));
@@ -53,6 +56,8 @@ public final class StratosBlocks {
             new Named("kerb", KERB),
             new Named("dropped_kerb", DROPPED_KERB),
             new Named("gully", GULLY),
+            new Named("us_sign_post", US_SIGN_POST),
+            new Named("us_speed_limit", US_SPEED_LIMIT),
             new Named("concrete_barrier", CONCRETE_BARRIER),
             new Named("lighting_column", LIGHTING_COLUMN),
             new Named("lighting_column_bracket", LIGHTING_COLUMN_BRACKET),
@@ -93,6 +98,11 @@ public final class StratosBlocks {
 
     private static AbstractBlock.Settings stone(MapColor colour) {
         return stone(state -> colour);
+    }
+
+    /** A sign or its post: thin metal, a pickaxe to drop it. */
+    private static AbstractBlock.Settings metal() {
+        return AbstractBlock.Settings.create().mapColor(MapColor.IRON_GRAY).requiresTool().strength(1.0F, 3.0F).sounds(BlockSoundGroup.METAL).nonOpaque();
     }
 
     /** Like stone: a pickaxe to drop anything, its strength and sounds. */

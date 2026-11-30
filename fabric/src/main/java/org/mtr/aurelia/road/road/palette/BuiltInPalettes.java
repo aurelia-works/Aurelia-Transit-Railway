@@ -35,6 +35,8 @@ public final class BuiltInPalettes {
     public static final String VANILLA_ID = "vanilla";
     /** The Stratos UK palette's id. */
     public static final String STRATOS_UK_ID = "stratos_uk";
+    /** The Stratos US palette's id: Stratos UK's blocks, centre lines yellow. */
+    public static final String STRATOS_US_ID = "stratos_us";
     /** The default palette's id (ADR-0044: Stratos UK wherever Stratos is installed). */
     public static final String DEFAULT_ID = STRATOS_UK_ID;
 
@@ -55,8 +57,10 @@ public final class BuiltInPalettes {
     };
 
     private static final PaletteFile STRATOS_UK_FILE = file("stratos-uk.json");
+    private static final PaletteFile STRATOS_US_FILE = file("stratos-us.json");
     private static final PaletteFile VANILLA_FILE = file("vanilla.json");
     private static final Palette STRATOS_UK = resolve(STRATOS_UK_FILE);
+    private static final Palette STRATOS_US = resolve(STRATOS_US_FILE);
     private static final Palette VANILLA = resolve(VANILLA_FILE);
     private static final Palette PROVISIONAL = resolve(file("vanilla-provisional.json"));
 
@@ -66,6 +70,11 @@ public final class BuiltInPalettes {
     /** The Stratos UK palette, resolved without a game (as a game with Stratos resolves it). */
     public static Palette stratosUk() {
         return STRATOS_UK;
+    }
+
+    /** The Stratos US palette, resolved without a game: Stratos UK's blocks, centre lines yellow. */
+    public static Palette stratosUs() {
+        return STRATOS_US;
     }
 
     /** The Vanilla palette, resolved without a game (every block is Minecraft's own). */
@@ -80,17 +89,17 @@ public final class BuiltInPalettes {
 
     /** The built-in palettes resolved without a game, in the hub's order (the default first). */
     public static List<Palette> all() {
-        return List.of(STRATOS_UK, VANILLA);
+        return List.of(STRATOS_UK, STRATOS_US, VANILLA);
     }
 
     /** The built-in palette files, for a game to resolve with what it knows, in the hub's order. */
     public static List<PaletteFile> files() {
-        return List.of(STRATOS_UK_FILE, VANILLA_FILE);
+        return List.of(STRATOS_UK_FILE, STRATOS_US_FILE, VANILLA_FILE);
     }
 
     /** Whether {@code id} is a built-in palette's: named in the lang file ({@code stratos.palette.<id>}), never replaced by a file. */
     public static boolean isBuiltIn(String id) {
-        return VANILLA_ID.equals(id) || STRATOS_UK_ID.equals(id);
+        return VANILLA_ID.equals(id) || STRATOS_UK_ID.equals(id) || STRATOS_US_ID.equals(id);
     }
 
     private static PaletteFile file(String name) {

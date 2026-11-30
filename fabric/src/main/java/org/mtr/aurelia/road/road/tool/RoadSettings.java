@@ -4,19 +4,23 @@
  */
 package org.mtr.aurelia.road.road.tool;
 
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
+import org.mtr.aurelia.road.road.RoadGroup;
 import org.mtr.aurelia.road.road.RoadPlanParams;
 import org.mtr.aurelia.road.road.RoadProfile;
 import org.mtr.aurelia.road.road.RoadProfiles;
 import org.mtr.aurelia.road.road.palette.BuiltInPalettes;
 import org.mtr.aurelia.road.road.palette.Palette;
 import org.mtr.aurelia.road.road.palette.Palettes;
+import org.mtr.aurelia.road.road.palette.SignSet;
 import org.mtr.aurelia.road.road.raster.Crossing;
 import org.mtr.aurelia.road.road.solve.PieceSolver;
 import org.mtr.aurelia.road.tool.HudModel.Text;
@@ -71,6 +75,10 @@ public final class RoadSettings {
     private RoadPlanParams.NodeAids nodeAids = RoadPlanParams.NodeAids.TRACK;
     /** Whether new roads get a pedestrian crossing across their middle (#193); off to start. */
     private boolean crossings;
+    /** Whether new roads get the palette's road signs at their open ends ({@code RoadSigns}); off to start, as crossings. */
+    private boolean signs;
+    /** Each road group's speed for new roads in km/h, where it isn't the group's own: their hidden MTR track's and signs'. */
+    private final Map<RoadGroup, Integer> speeds = new EnumMap<>(RoadGroup.class);
     /** Whether a new highway's central strip is a barrier; on to start. */
     private boolean barrier = true;
     /** Whether lamp columns stand on a new highway's barrier; on to start. */
@@ -240,6 +248,78 @@ public final class RoadSettings {
     /** The Crossing option on or off. */
     public void toggleCrossings() {
         this.crossings = !this.crossings;
+    }
+
+    /** Whether new roads get the palette's road signs at their open ends. */
+    public boolean signs() {
+        return this.signs;
+    }
+
+    /** The Road signs option on or off. */
+    public void setSigns(boolean signs) {
+        this.signs = signs;
+    }
+
+    /** {@code road} with road signs while the option is on, at the speed chosen for its group. */
+    public RoadPlanParams signed(RoadPlanParams road) {
+        RoadGroup group = RoadProfiles.byId(road.profileId()).map(RoadProfile::group).orElse(null);
+        return road.withSigns(this.signs).withSpeed(group == null ? 0 : this.speeds.getOrDefault(group, 0));
+    }
+
+    /** The speed new roads of {@code group} get, in km/h: the one chosen, or the group's own. */
+    public int speed(RoadGroup group) {
+        return this.speeds.getOrDefault(group, group.trackSpeed());
+    }
+
+    /** What the speed is shown in: the palette's signs' unit, or km/h (MTR's) without signs. */
+    public SignSet.Unit speedUnit() {
+        return palette().signs().map(SignSet::unit).orElse(SignSet.Unit.KMH);
+    }
+
+    /** The speed new roads of {@code group} get, as their signs post it (the nearest sign there is), in {@link #speedUnit}. */
+    public int postedSpeed(RoadGroup group) {
+        int kmh = speed(group);
+        return palette().signs().filter(set -> !set.speeds().isEmpty()).map(set -> set.posted(kmh)).orElse(speedUnit().fromKmh(kmh));
+    }
+
+    /** Whether {@code group} runs at its own speed, none having been chosen. */
+    public boolean ownSpeed(RoadGroup group) {
+        return !this.speeds.containsKey(group);
+    }
+
+    /**
+     * Steps the speed of new roads of {@code group} up or down to the next posted one: the palette's next speed sign, or
+     * the unit's step (5 mph, 10 km/h) without signs; from {@code step} up to {@link RoadPlanParams#MAX_SPEED}.
+     */
+    public void stepSpeed(RoadGroup group, boolean up) {
+        SignSet.Unit unit = speedUnit();
+        int now = postedSpeed(group);
+        java.util.SortedSet<Integer> posted = palette().signs().filter(set -> !set.speeds().isEmpty())
+                .map(set -> (java.util.SortedSet<Integer>) new java.util.TreeSet<>(set.speeds().keySet())).orElse(null);
+        int next;
+        if (posted != null) {
+            java.util.SortedSet<Integer> side = up ? posted.tailSet(now + 1) : posted.headSet(now);
+            if (side.isEmpty()) {
+                return;
+            }
+            next = up ? side.first() : side.last();
+        } else {
+            next = now + (up ? unit.step : -unit.step);
+            if (next < unit.step || unit.toKmh(next) > RoadPlanParams.MAX_SPEED) {
+                return;
+            }
+        }
+        int kmh = StrictMath.min(RoadPlanParams.MAX_SPEED, unit.toKmh(next));
+        if (kmh == group.trackSpeed()) {
+            this.speeds.remove(group);
+        } else {
+            this.speeds.put(group, kmh);
+        }
+    }
+
+    /** Every group back to its own speed. */
+    public void resetSpeeds() {
+        this.speeds.clear();
     }
 
     public boolean stripLights() {

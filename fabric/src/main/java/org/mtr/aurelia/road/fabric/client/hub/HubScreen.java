@@ -92,6 +92,9 @@ public final class HubScreen extends CompatScreen {
     private static final int SETTINGS_ROW = 16;
     private static final int SETTINGS_CONTROL = 13;
     private static final int SWITCH_WIDTH = 18;
+    /** A Stepper's buttons, and the value between them. */
+    private static final int STEP_BUTTON = 13;
+    private static final int STEP_VALUE = 64;
     private static final int SWITCH_HEIGHT = 9;
     /** A disabled tile's veil. */
     private static final int FADE = 0xA015181C;
@@ -583,7 +586,18 @@ public final class HubScreen extends CompatScreen {
             }
             return StrictMath.max(0, width);
         }
+        if (row instanceof HubSettings.Stepper stepper) {
+            return 2 * STEP_BUTTON + 2 + STEP_VALUE;
+        }
         return row instanceof HubSettings.Toggle ? SWITCH_WIDTH : 0;
+    }
+
+    /** One of a Stepper's two buttons, {@code sign} on it, at ({@code x}, {@code y}). */
+    private void stepButton(DrawContext graphics, int x, int y, String sign, Runnable press) {
+        tileBack(graphics, x, y, STEP_BUTTON, SETTINGS_CONTROL, false, true, false);
+        Text text = Text.literal(sign);
+        graphics.drawText(this.textRenderer, text, x + (STEP_BUTTON - this.textRenderer.getWidth(text)) / 2, y + 3, RoadColours.TEXT_MAIN, false);
+        hot(new Box(x, y, STEP_BUTTON, SETTINGS_CONTROL), press, List.of());
     }
 
     /** Draws one row of a Settings page at ({@code x}, {@code y}), {@code width} wide; returns the height it took. */
@@ -601,6 +615,9 @@ public final class HubScreen extends CompatScreen {
         } else if (row instanceof HubSettings.Toggle toggle) {
             label = toggle.label();
             tip = toggle.tip();
+        } else if (row instanceof HubSettings.Stepper stepper) {
+            label = stepper.label();
+            tip = stepper.tip();
         } else {
             HubSettings.Measure measure = (HubSettings.Measure) row;
             label = measure.label();
@@ -636,6 +653,16 @@ public final class HubScreen extends CompatScreen {
             int knobX = on ? sx + SWITCH_WIDTH - 2 - knob : sx + 2;
             AureliaChrome.rounded(graphics, knobX, sy + 2, knob, knob, knob / 2, on ? RoadColours.ON_ACCENT : RoadColours.TEXT_MUTED);
             hot(new Box(sx, sy, SWITCH_WIDTH, SWITCH_HEIGHT), () -> toggle.set().accept(!toggle.on().getAsBoolean()), tipLines(label, tip));
+        } else if (row instanceof HubSettings.Stepper stepper) {
+            int ux = right - STEP_BUTTON;
+            int vx = ux - 1 - STEP_VALUE;
+            int dx = vx - 1 - STEP_BUTTON;
+            stepButton(graphics, dx, y, "\u2212", stepper.down());
+            tileBack(graphics, vx, y, STEP_VALUE, SETTINGS_CONTROL, false, true, false);
+            Text value = UiText.fit(this.textRenderer, stepper.value().get(), STEP_VALUE - 6);
+            graphics.drawText(this.textRenderer, value, vx + (STEP_VALUE - this.textRenderer.getWidth(value)) / 2, y + 3, RoadColours.TEXT_MAIN, false);
+            hot(new Box(vx, y, STEP_VALUE, SETTINGS_CONTROL), null, tipLines(label, tip));
+            stepButton(graphics, ux, y, "+", stepper.up());
         } else if (row instanceof HubSettings.Measure measure) {
             Text button = measure.button();
             int bw = this.textRenderer.getWidth(button) + 12;

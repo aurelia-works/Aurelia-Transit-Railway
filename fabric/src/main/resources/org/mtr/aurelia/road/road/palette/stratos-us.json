@@ -1,0 +1,138 @@
+{
+  "format": 1,
+  "id": "stratos_us",
+  "dataVersion": 3465,
+  "centreLine": "yellow",
+  "dash": [3, 9],
+  "roles": {
+    "surface": [
+      {
+        "full": "stratos:asphalt[layers=8]",
+        "layers": "stratos:asphalt[layers={layers}]"
+      },
+      {
+        "full": "minecraft:polished_deepslate",
+        "half": "minecraft:polished_deepslate_slab[type=bottom,waterlogged=false]"
+      }
+    ],
+    "marking_white": [
+      {
+        "full": "stratos:white_line[chord=0,layers=8]",
+        "layers": "stratos:white_line[chord=0,layers={layers}]",
+        "line": true
+      },
+      {
+        "full": "minecraft:smooth_quartz",
+        "half": "minecraft:smooth_quartz_slab[type=bottom,waterlogged=false]"
+      }
+    ],
+    "marking_yellow": [
+      {
+        "full": "stratos:yellow_line[chord=0,layers=8]",
+        "layers": "stratos:yellow_line[chord=0,layers={layers}]",
+        "line": true
+      },
+      {
+        "full": "minecraft:yellow_terracotta"
+      }
+    ],
+    "marking_double_yellow": [
+      {
+        "full": "stratos:double_yellow_line[chord=0,layers=8]",
+        "layers": "stratos:double_yellow_line[chord=0,layers={layers}]",
+        "line": true
+      },
+      {
+        "full": "minecraft:yellow_terracotta"
+      }
+    ],
+    "kerb": [
+      {
+        "full": "stratos:kerb[facing=north,layers=8,shape=straight]",
+        "layers": "stratos:kerb[facing=north,layers={layers},shape=straight]",
+        "raise": 1,
+        "edge": true
+      },
+      {
+        "full": "minecraft:polished_andesite",
+        "half": "minecraft:polished_andesite_slab[type=bottom,waterlogged=false]"
+      }
+    ],
+    "footway": [
+      {
+        "full": "stratos:footway_flags[layers=8]",
+        "layers": "stratos:footway_flags[layers={layers}]",
+        "raise": 1
+      },
+      {
+        "full": "minecraft:smooth_stone",
+        "half": "minecraft:smooth_stone_slab[type=bottom,waterlogged=false]"
+      }
+    ],
+    "gutter": [
+      {
+        "full": "stratos:asphalt[layers=8]",
+        "layers": "stratos:asphalt[layers={layers}]"
+      },
+      {
+        "full": "minecraft:polished_andesite",
+        "half": "minecraft:polished_andesite_slab[type=bottom,waterlogged=false]"
+      }
+    ],
+    "gully": [
+      {
+        "full": "stratos:gully[facing=north,layers=8]",
+        "layers": "stratos:gully[facing=north,layers={layers}]",
+        "edge": true
+      },
+      {
+        "full": "minecraft:polished_deepslate",
+        "half": "minecraft:polished_deepslate_slab[type=bottom,waterlogged=false]"
+      }
+    ],
+    "dropped_kerb": [
+      {
+        "full": "stratos:dropped_kerb[colour=buff,facing=north,layers=8]",
+        "layers": "stratos:dropped_kerb[colour=buff,facing=north,layers={layers}]",
+        "edge": true
+      },
+      {
+        "full": "minecraft:smooth_sandstone",
+        "half": "minecraft:smooth_sandstone_slab[type=bottom,waterlogged=false]"
+      }
+    ],
+    "foundation": [
+      {
+        "full": "minecraft:stone"
+      }
+    ],
+    "node_marker": [
+      {
+        "full": "minecraft:blue_wool"
+      }
+    ]
+  },
+  "signs": {
+    "pole": "stratos:us_sign_post",
+    "unit": "mph",
+    "speeds": {
+      "5": "stratos:us_speed_limit[facing=north,speed=5]",
+      "10": "stratos:us_speed_limit[facing=north,speed=10]",
+      "15": "stratos:us_speed_limit[facing=north,speed=15]",
+      "20": "stratos:us_speed_limit[facing=north,speed=20]",
+      "25": "stratos:us_speed_limit[facing=north,speed=25]",
+      "30": "stratos:us_speed_limit[facing=north,speed=30]",
+      "35": "stratos:us_speed_limit[facing=north,speed=35]",
+      "40": "stratos:us_speed_limit[facing=north,speed=40]",
+      "45": "stratos:us_speed_limit[facing=north,speed=45]",
+      "50": "stratos:us_speed_limit[facing=north,speed=50]",
+      "55": "stratos:us_speed_limit[facing=north,speed=55]",
+      "60": "stratos:us_speed_limit[facing=north,speed=60]",
+      "65": "stratos:us_speed_limit[facing=north,speed=65]",
+      "70": "stratos:us_speed_limit[facing=north,speed=70]",
+      "75": "stratos:us_speed_limit[facing=north,speed=75]",
+      "80": "stratos:us_speed_limit[facing=north,speed=80]",
+      "85": "stratos:us_speed_limit[facing=north,speed=85]"
+    }
+  }
+}

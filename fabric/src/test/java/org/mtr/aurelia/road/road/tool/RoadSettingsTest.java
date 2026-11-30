@@ -43,6 +43,8 @@ class RoadSettingsTest {
         RoadSettings settings = new RoadSettings(() -> false, () -> false, () -> available.get(0));
         assertEquals(BuiltInPalettes.stratosUk(), settings.palette());
         settings.cyclePalette();
+        assertEquals(BuiltInPalettes.stratosUs(), settings.palette(), "then Stratos US");
+        settings.cyclePalette();
         assertEquals(BuiltInPalettes.vanilla(), settings.palette(), "then Vanilla");
         settings.cyclePalette();
         assertEquals(BuiltInPalettes.stratosUk(), settings.palette(), "wrapping round");

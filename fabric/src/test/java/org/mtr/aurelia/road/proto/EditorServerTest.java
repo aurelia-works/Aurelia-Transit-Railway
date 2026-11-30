@@ -269,7 +269,7 @@ class EditorServerTest {
         assertTrue(server().hasSession(ALICE));
         assertFalse(server().hasSession(BOB));
         send(ALICE, new HelloAck(Protocol.VERSION, "0.1.0", List.of()));
-        assertEquals(List.of(new HelloResult(true, Optional.empty()), new Message.Palettes(List.of(BuiltInPalettes.stratosUk().json(), BuiltInPalettes.vanilla().json())),
+        assertEquals(List.of(new HelloResult(true, Optional.empty()), new Message.Palettes(List.of(BuiltInPalettes.stratosUk().json(), BuiltInPalettes.stratosUs().json(), BuiltInPalettes.vanilla().json())),
                 new YourRoads(List.of()), new Message.StratosBlocks(true)), take(ALICE),
                 "then the server's palettes (R-9), the player's roads (F-5): none yet, and (UI-1c) the mark for Stratos blocks, on until the platform says");
         assertTrue(server().isEditing(ALICE));
