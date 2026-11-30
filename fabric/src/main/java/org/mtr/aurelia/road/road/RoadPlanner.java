@@ -181,6 +181,12 @@ public final class RoadPlanner {
      */
     public static final String NO_RAIL_MEDIAN = "NO_RAIL_MEDIAN";
 
+    /**
+     * Brief 4: a station stop on a road that can't take one: it has no rail median, or isn't one straight, level piece
+     * along the block grid or at 45°, or the platform doesn't fit with {@value #STOP_MARGIN} blocks to spare at each end.
+     */
+    public static final String STOP_NOT_HERE = "STOP_NOT_HERE";
+
     /** G-11: a junction request names no template there is (an unknown template, size or arm layout). */
     public static final String UNKNOWN_JUNCTION = "UNKNOWN_JUNCTION";
 
@@ -634,14 +640,21 @@ public final class RoadPlanner {
             return clearMarkers(plan, nodes, palette, limits, heightOutside);
         }
         plan = withNodeAids(plan, nodes, palette, params.nodeAids());
-        List<List<LaneRail>> tracks = new ArrayList<>();
+        MedianTrack median = MedianTrack.NONE;
         if (profile.railMedian()) { // brief 4: the median's track, on joined MTR nodes like a TRACK road's lanes
+            List<List<LaneRail>> tracks = new ArrayList<>();
             for (PieceSolution.Solved piece : pieces) {
                 tracks.add(PieceSolver.tracks(profile, params.vertical(), piece.start(), piece.end()));
             }
-            List<LaneNode> trackNodes = trackNodes(tracks);
-            plan = withNodeColumns(plan, trackNodes, palette, limits);
-            plan = withNodeAids(plan, trackNodes, palette, RoadPlanParams.NodeAids.TRACK);
+            Optional<MedianTrack> laid = medianTrack(params, profile, tracks);
+            if (laid.isEmpty()) {
+                return refused(STOP_NOT_HERE, Map.of());
+            }
+            median = laid.get();
+            plan = withNodeColumns(plan, median.nodes(), palette, limits);
+            plan = withNodeAids(plan, median.nodes(), palette, RoadPlanParams.NodeAids.TRACK);
+        } else if (params.stop().isPresent()) {
+            return refused(STOP_NOT_HERE, Map.of());
         }
         boolean outside = heightOutside;
         for (BlockPlan.Block block : plan.blocks()) {
@@ -657,9 +670,7 @@ public final class RoadPlanner {
         if (params.nodeAids() == RoadPlanParams.NodeAids.TRACK) {
             track.addAll(track(params, profile, pieces));
         }
-        if (profile.railMedian()) {
-            track.addAll(trainTrack(params, profile, tracks));
-        }
+        track.addAll(median.rails());
         return new Outcome(PlanResult.planned(plan, warnings, List.copyOf(track)), Optional.empty());
     }
 
@@ -727,48 +738,100 @@ public final class RoadPlanner {
         return rails;
     }
 
-    /**
-     * The nodes of a rail median's tracks (brief 4), {@code tracks} holding each piece's in order: track 1's nodes along
-     * the road, then track 2's, as {@link LaneNodes} orders a road's lanes. Neighbouring pieces share theirs.
-     */
-    static List<LaneNode> trackNodes(List<List<LaneRail>> tracks) {
-        List<LaneNode> nodes = new ArrayList<>();
-        int count = tracks.get(0).size();
-        for (int track = 0; track < count; track++) {
-            for (int i = 0; i < tracks.size(); i++) {
-                LaneRail rail = tracks.get(i).get(track);
-                if (i == 0) {
-                    nodes.add(new LaneNode(rail.number(), rail.start().x(), rail.start().y(), rail.start().z(), rail.start().heading()));
-                }
-                nodes.add(new LaneNode(rail.number(), rail.end().x(), rail.end().y(), rail.end().z(), rail.end().heading()));
-            }
-        }
-        return nodes;
+    /** A rail median's track as the road lays it (brief 4): its node blocks and its rails, in order track by track. */
+    record MedianTrack(List<LaneNode> nodes, List<SideEffect> rails) {
+        static final MedianTrack NONE = new MedianTrack(List.of(), List.of());
     }
 
     /**
-     * The train track of a rail median (brief 4), {@code tracks} holding each piece's in order: track by track along the
-     * road, one rail per piece between the track's two node blocks, each with its node's MTR heading. Trains run both ways
-     * on both tracks at the road group's speed ({@link RoadGroup#trackSpeed}), as MTR's connector lays a two-way rail; the
-     * rail follows the road's vertical shape as the lanes' do. MTR's default style makes it visible.
+     * The track of a rail median (brief 4), {@code tracks} holding each piece's in order: track by track along the road,
+     * one rail per piece between the track's two node blocks, each with its node's MTR heading. Neighbouring pieces share
+     * their nodes. Trains run both ways on both tracks at the road group's speed ({@link RoadGroup#trackSpeed}), as MTR's
+     * connector lays a two-way rail; each rail follows the road's vertical shape as the lanes' do, and MTR's default style
+     * makes it visible.
+     *
+     * <p>With a station stop ({@link RoadPlanParams#stop}), each track is split at the platform's two ends, on new nodes,
+     * and the stretch between is a platform rail, on which MTR forms a platform. A stop needs a road of one straight, level
+     * piece heading along the block grid or at 45°, so the ends fall on blocks of the track; and room for the platform,
+     * with at least {@value #STOP_MARGIN} blocks of plain track either side. Empty when the stop doesn't fit.
      */
-    static List<SideEffect> trainTrack(RoadPlanParams params, RoadProfile profile, List<List<LaneRail>> tracks) {
+    static Optional<MedianTrack> medianTrack(RoadPlanParams params, RoadProfile profile, List<List<LaneRail>> tracks) {
         SideEffect.TrackRail.Shape shape = params.vertical().shape() == RoadPlanParams.Vertical.Shape.TWO_RADII ? SideEffect.TrackRail.Shape.TWO_RADII
                 : SideEffect.TrackRail.Shape.QUADRATIC;
         double radius = params.vertical().radius().orElse(0);
         int speed = profile.group().trackSpeed();
+        List<LaneNode> nodes = new ArrayList<>();
         List<SideEffect> rails = new ArrayList<>();
         int count = tracks.get(0).size();
         for (int track = 0; track < count; track++) {
-            for (List<LaneRail> piece : tracks) {
-                LaneRail rail = piece.get(track);
-                LaneNode a = new LaneNode(rail.number(), rail.start().x(), rail.start().y(), rail.start().z(), rail.start().heading());
-                LaneNode b = new LaneNode(rail.number(), rail.end().x(), rail.end().y(), rail.end().z(), rail.end().heading());
-                rails.add(new SideEffect.TrackRail(a.x(), a.nodeY(), a.z(), a.mtrFacing(), b.x(), b.nodeY(), b.z(), b.mtrFacing(), speed, speed, shape,
-                        radius, SideEffect.TrackRail.Use.TRAIN));
+            for (int i = 0; i < tracks.size(); i++) {
+                LaneRail rail = tracks.get(i).get(track);
+                LaneNode a = node(rail.number(), rail.start());
+                LaneNode b = node(rail.number(), rail.end());
+                if (i == 0) {
+                    nodes.add(a);
+                }
+                if (params.stop().isEmpty()) {
+                    rails.add(trainRail(a, b, speed, shape, radius, SideEffect.TrackRail.Use.TRAIN));
+                    nodes.add(b);
+                    continue;
+                }
+                Optional<LaneNode[]> ends = tracks.size() == 1 ? stopEnds(params.stop().get(), a, b) : Optional.empty();
+                if (ends.isEmpty()) {
+                    return Optional.empty();
+                }
+                LaneNode p1 = ends.get()[0];
+                LaneNode p2 = ends.get()[1];
+                rails.add(trainRail(a, p1, speed, shape, radius, SideEffect.TrackRail.Use.TRAIN));
+                rails.add(trainRail(p1, p2, speed, shape, radius, SideEffect.TrackRail.Use.PLATFORM));
+                rails.add(trainRail(p2, b, speed, shape, radius, SideEffect.TrackRail.Use.TRAIN));
+                nodes.add(p1);
+                nodes.add(p2);
+                nodes.add(b);
             }
         }
-        return rails;
+        return Optional.of(new MedianTrack(List.copyOf(nodes), List.copyOf(rails)));
+    }
+
+    /** How many blocks of plain track a station stop leaves at least at either end of its road (brief 4). */
+    static final int STOP_MARGIN = 2;
+
+    /**
+     * The two nodes of a station stop's platform on the straight, level track from {@code a} to {@code b} (brief 4): on
+     * the track's own blocks, {@code stop}'s length about its middle as near as the blocks allow. Empty when the track
+     * isn't straight, level and along the grid or at 45°, or the platform doesn't fit.
+     */
+    private static Optional<LaneNode[]> stopEnds(RoadPlanParams.Stop stop, LaneNode a, LaneNode b) {
+        Heading heading = a.heading();
+        if (b.heading() != heading || a.y() != b.y() || !(heading.isCardinal() || heading.isDiagonal())) {
+            return Optional.empty();
+        }
+        int sx = (int) StrictMath.signum(StrictMath.rint(heading.tangent().x() * 1000));
+        int sz = (int) StrictMath.signum(StrictMath.rint(heading.tangent().z() * 1000));
+        int dx = b.x() - a.x();
+        int dz = b.z() - a.z();
+        int steps = sx != 0 ? dx / sx : dz / sz;
+        if (steps <= 0 || dx != steps * sx || dz != steps * sz) {
+            return Optional.empty(); // not along the track's own heading
+        }
+        double step = StrictMath.hypot(sx, sz);
+        long first = StrictMath.round((stop.at() - stop.length() / 2.0) / step);
+        long last = StrictMath.round((stop.at() + stop.length() / 2.0) / step);
+        if (first < STOP_MARGIN || last > steps - STOP_MARGIN || last <= first) {
+            return Optional.empty();
+        }
+        return Optional.of(new LaneNode[] {
+                new LaneNode(a.lane(), a.x() + (int) first * sx, a.y(), a.z() + (int) first * sz, heading),
+                new LaneNode(a.lane(), a.x() + (int) last * sx, a.y(), a.z() + (int) last * sz, heading)});
+    }
+
+    private static LaneNode node(int number, RoadPlanParams.End end) {
+        return new LaneNode(number, end.x(), end.y(), end.z(), end.heading());
+    }
+
+    private static SideEffect.TrackRail trainRail(LaneNode a, LaneNode b, int speed, SideEffect.TrackRail.Shape shape, double radius,
+            SideEffect.TrackRail.Use use) {
+        return new SideEffect.TrackRail(a.x(), a.nodeY(), a.z(), a.mtrFacing(), b.x(), b.nodeY(), b.z(), b.mtrFacing(), speed, speed, shape, radius, use);
     }
 
     /** The radius of the tightest arc of any of {@code solved}'s lanes; infinite when every lane is straight. */
