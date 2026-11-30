@@ -156,7 +156,7 @@ abstract class PlanColumns extends PlanMovingWalks {
 
 	/** Column v for one column line: the platform's spacing minus cells where stairs, railings or piers stand, with gaps of at most 9. */
 	List<Integer> columnVForLine(TrackLayout.PlatformBand band, int line) {
-		if (!site.bridge()) {
+		if (!site.bridge() && !spec.options().median()) {
 			return canopyV(band);
 		}
 		// up to the roof cell over the cap: a sign or a stair there leaves the column carrying nothing
@@ -166,7 +166,9 @@ abstract class PlanColumns extends PlanMovingWalks {
 		for (final int v : canopyV(band)) {
 			boolean clash = false;
 			for (final int u : lines) {
-				for (int y = StationGeometry.WALK_Y; y <= top; y++) {
+				// a median station's stair comes up through the island: no floor there to stand on
+				clash = holes.contains(new Cell(u, StationGeometry.PLATFORM_Y, v));
+				for (int y = StationGeometry.WALK_Y; y <= top && !clash; y++) {
 					if (taken(u, y, v)) {
 						clash = true;
 						break;
@@ -182,7 +184,9 @@ abstract class PlanColumns extends PlanMovingWalks {
 		}
 		// the footbridge pier carries the roof at bridgeV, so gaps are measured with it as a support
 		final List<Integer> supports = new ArrayList<>(kept);
-		supports.add(site.bridgeV());
+		if (site.bridge()) {
+			supports.add(site.bridgeV());
+		}
 		supports.sort(Comparator.naturalOrder());
 		// fill any remaining gap longer than the girder spans with a midpoint column that stands free
 		final List<Integer> extra = new ArrayList<>();
@@ -205,6 +209,12 @@ abstract class PlanColumns extends PlanMovingWalks {
 					if (clash) {
 						break;
 					}
+				}
+				if (clash && spec.options().median()) {
+					// the median's stair takes the island's middle: stand the column on the nearest free row that still
+					// halves the gap
+					mid = freeRowNear(lines, a, b, mid, top);
+					clash = mid < 0;
 				}
 				if (clash) {
 					break;
@@ -229,6 +239,32 @@ abstract class PlanColumns extends PlanMovingWalks {
 			endColumn(kept, band, line, top, new int[]{first + 2, first + 1, first + 3, first + 4, first});
 		}
 		return kept;
+	}
+
+	/**
+	 * The row nearest {@code mid} between {@code a} and {@code b}, at most a girder's span past {@code a}, where the column
+	 * lines stand on platform floor and are free up to the roof; -1 when there is none. A row short of halving the gap leaves
+	 * the rest to the next column.
+	 */
+	private int freeRowNear(List<Integer> lines, int a, int b, int mid, int top) {
+		for (int step = 1; step <= StationGeometry.MAX_BEAM_SPAN; step++) {
+			for (final int v : new int[]{mid - step, mid + step}) {
+				if (v <= a || v >= b || v - a > StationGeometry.MAX_BEAM_SPAN) {
+					continue;
+				}
+				boolean free = true;
+				for (final int u : lines) {
+					free &= !holes.contains(new Cell(u, StationGeometry.PLATFORM_Y, v));
+					for (int y = StationGeometry.PLATFORM_Y; y <= top && free; y++) {
+						free = !taken(u, y, v) || y == StationGeometry.PLATFORM_Y && at(u, y, v) != null;
+					}
+				}
+				if (free) {
+					return v;
+				}
+			}
+		}
+		return -1;
 	}
 
 	/** Adds the first of {@code candidates} where the column line is free from the walking surface to the roof. */

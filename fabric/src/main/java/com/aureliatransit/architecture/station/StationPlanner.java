@@ -76,6 +76,7 @@ public final class StationPlanner {
 			return planning.finish();
 		}
 		planning.underpass();
+		planning.median();
 		planning.escalators();
 		planning.travelators();
 		planning.floors();
@@ -126,6 +127,7 @@ public final class StationPlanner {
 		planning.parking();
 		planning.busStation();
 		planning.underground();
+		planning.medianDeck();
 		planning.shoulders();
 		planning.stationSquare();
 		planning.streetEntranceFittings();

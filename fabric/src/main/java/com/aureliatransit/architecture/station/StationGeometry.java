@@ -298,9 +298,10 @@ public final class StationGeometry {
 			return new TrackLayout(airport.width(), airport.length(), 0, List.of(), List.of());
 		}
 		final String bands = bandPattern(spec);
-		// room for a ballast shoulder and a cess path beside an outer track whose side is open (no street, building or box)
-		final int cess = cess(spec);
-		final int cessLeft = bands.charAt(0) == 'T' && sideShift(spec) == 0 ? cess : 0;
+		// room for a ballast shoulder and a cess path beside an outer track whose side is open (no street, building or box); a
+		// median station's tracks keep the same room to the highway's barriers, so it lines up with the road's median
+		final int cess = spec.options().median() ? MEDIAN_SIDE : cess(spec);
+		final int cessLeft = bands.charAt(0) == 'T' && (sideShift(spec) == 0 || spec.options().median()) ? cess : 0;
 		final int cessRight = bands.charAt(bands.length() - 1) == 'T' && !(spec.real().hallOverTracks() && streetEntrance(spec)) ? cess : 0;
 		final List<TrackLayout.Track> tracks = new ArrayList<>();
 		final List<TrackLayout.PlatformBand> platforms = new ArrayList<>();
@@ -347,7 +348,8 @@ public final class StationGeometry {
 		// an underground station's box: a wall column each side, and two rows past each platform end for its end walls (its
 		// platforms never ramp down onto the tracks)
 		final int box = boxMargin(spec);
-		final int ramps = spec.options().deepStation() ? deepEndRows(spec) : spec.stepFree() || box > 0 ? RAMP_LENGTH : 0;
+		// a median station's island ends at its fences: the track beyond runs on in the highway's median, which is no way in
+		final int ramps = spec.options().deepStation() ? deepEndRows(spec) : spec.options().median() ? 0 : spec.stepFree() || box > 0 ? RAMP_LENGTH : 0;
 		final int access = spec.options().deepStation() ? accessRows(spec) : 0;
 		final int shift = sideShift(spec);
 		if (shift == 0) {
@@ -367,13 +369,19 @@ public final class StationGeometry {
 					band.vFrom(), band.vTo(), band.deadEnd(), band.level()));
 		}
 		// a real station's hall is entered from the street beside the last track too
-		final int farStreet = spec.real().hallOverTracks() && streetEntrance(spec) ? streetWidth(spec) : 0;
+		final int farStreet = spec.real().hallOverTracks() && streetEntrance(spec) ? streetWidth(spec) : spec.options().median() ? MEDIAN_CARRIAGEWAY : 0;
 		return new TrackLayout(railWidth + shift + farStreet + box, builtLength(spec.platformLength()), ramps, shiftedTracks, shiftedPlatforms,
 				spec.sideBuilding() ? shift : 0, 0, 0, parking, 0, access);
 	}
 
-	/** Columns before the first band: an underground box's wall, a car park, a side building with its apron, or a street. */
+	/**
+	 * Columns before the first band: an underground box's wall, a car park, a side building with its apron, a street, or a
+	 * median station's carriageway.
+	 */
 	static int sideShift(StationSpec spec) {
+		if (spec.options().median()) {
+			return MEDIAN_CARRIAGEWAY;
+		}
 		final int parking = lotDepth(spec);
 		return boxMargin(spec) + parking + (spec.sideBuilding() ? APRON + buildingDepth(spec.buildingScale())
 				: streetEntrance(spec) ? squareDepth(spec) + streetWidth(spec) : 0);
@@ -393,6 +401,18 @@ public final class StationGeometry {
 
 	/** Columns past an open outer track's clearance with a track bed: a ballast shoulder, then a cess path. */
 	public static final int CESS = 2;
+
+	/**
+	 * Columns past a median station's outer track envelope out to the highway's barrier: its first column is the barrier's, so
+	 * the station is exactly the rail median ({@code dual-51}: barrier, three of trackway, then the track).
+	 */
+	public static final int MEDIAN_SIDE = 3;
+
+	/**
+	 * Columns of carriageway either side of a median station ({@code dual-51}: 51 wide, its median 19). The road built them;
+	 * they are the station's footprint only so its deck can carry them over the cross street.
+	 */
+	public static final int MEDIAN_CARRIAGEWAY = 16;
 
 	/** {@link #CESS} for a surface station with a track bed and no hall roof, else 0 (the ground beside the track stays as it is). */
 	static int cess(StationSpec spec) {
