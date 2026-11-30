@@ -60,6 +60,8 @@ import org.mtr.aurelia.road.undo.SideEffect;
 import org.mtr.aurelia.road.fabric.StratosMod;
 import org.mtr.aurelia.road.fabric.client.editor.StratosEditorClient;
 import org.mtr.aurelia.road.fabric.client.hub.HubScreen;
+import org.mtr.aurelia.road.fabric.client.hub.HubSettings;
+import org.mtr.aurelia.road.fabric.client.ui.HubIcon;
 import org.mtr.aurelia.road.fabric.client.nodes.StratosNodes;
 import org.mtr.aurelia.road.fabric.client.preview.StratosPreview;
 import org.mtr.aurelia.road.fabric.net.EditorNetworking;
@@ -307,6 +309,11 @@ public final class StratosTools {
             KeyBindingHelper.registerKeyBinding(mapping);
         }
         loadChoices();
+        // 2026-11-29: the highway's central barrier, a switch on the hub's Roads settings page.
+        HubSettings.add(new HubSettings.Page("roads", Text.translatable("stratos.hub.settings.roads"), HubIcon.ROADS,
+                () -> List.of(new HubSettings.Toggle("barrier", Text.translatable("stratos.hub.settings.barrier"),
+                        Text.translatable("stratos.hub.settings.barrier_tip"), ROAD_SETTINGS::barrier, ROAD_SETTINGS::setBarrier)),
+                Optional.empty()));
         session = new ToolSession(StratosPreview.preview(), new Environment());
         // R-5: both road tools may join the ends of the roads the node aids know (yours you can still undo, and this visit's).
         JoinableRoads joins = new JoinableRoads(() -> StratosNodes.aids().roads().roads(), () -> StratosNodes.aids().roads().junctions());

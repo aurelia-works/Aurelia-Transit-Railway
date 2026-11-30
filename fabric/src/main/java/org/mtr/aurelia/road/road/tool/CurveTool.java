@@ -192,7 +192,7 @@ public final class CurveTool implements Tool {
     private Optional<RoadPlanParams> drawn() {
         return this.start == null || this.end == null ? Optional.empty()
                 : road(this.settings.profile(), this.start, this.end, this.settings.vertical(), this.settings.nodeAids())
-                        .map(params -> this.settings.crossed(params.withPalette(this.settings.palette().id())
+                        .map(params -> this.settings.options(params.withPalette(this.settings.palette().id())
                                 .withDrivingSide(this.loadedSide != null ? this.loadedSide : this.settings.drivingSide())));
     }
 

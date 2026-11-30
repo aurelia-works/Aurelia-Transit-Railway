@@ -212,7 +212,7 @@ public final class StraightTool implements Tool {
         }
         RoadPlanParams.End from = RoadPlanParams.End.at(this.start.x(), this.start.y(), this.start.z(), this.end.heading());
         RoadPlanParams.End joined = this.startJoin.map(j -> JoinableRoads.joined(from, j)).orElse(from);
-        return Optional.of(this.settings.crossed(RoadPlanParams.straight(this.settings.profile().id(), joined, this.end, this.settings.vertical(),
+        return Optional.of(this.settings.options(RoadPlanParams.straight(this.settings.profile().id(), joined, this.end, this.settings.vertical(),
                 this.settings.nodeAids()).withPalette(this.settings.palette().id()).withDrivingSide(this.settings.drivingSide())));
     }
 

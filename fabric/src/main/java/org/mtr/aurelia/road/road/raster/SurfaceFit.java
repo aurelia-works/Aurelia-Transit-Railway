@@ -7,8 +7,8 @@ package org.mtr.aurelia.road.road.raster;
 import org.mtr.aurelia.road.ops.BlockPlan;
 
 /**
- * Turns a column's target top into blocks (spec roads-v1 §6.2; task G-7). The top is rounded to the palette's steps
- * ({@link BlockPalette#steps()}: 1 for full blocks, 2 for slabs, 8 for layers), halves up, and raised by
+ * Turns a column's target top into blocks (spec roads-v1 §6.2; task G-7). The top is rounded to the column's steps
+ * ({@link BlockPalette#steps(Column)}: 1 for full blocks, 2 for slabs, 8 for layers), halves up, and raised by
  * {@link BlockPalette#raise} (B-1: the footway one layer above the road). Then, from the top down:
  * <ul>
  *   <li>a partial block ({@link BlockPalette#partial}) when the top isn't on a whole block;</li>
@@ -37,7 +37,7 @@ public final class SurfaceFit {
 
     /** Adds column {@code (x, z)}'s blocks to {@code plan}. */
     public static void stack(BlockPlan.Builder plan, int x, int z, Column column, double top, BlockPalette palette, int minY, int maxY) {
-        int steps = palette.steps();
+        int steps = palette.steps(column);
         // The fitted top, in steps; a raised column (B-1's footway and kerb) whole steps above it.
         long units = (long) StrictMath.floor(top * steps + 0.5) + palette.raise(column);
         int whole = (int) StrictMath.floorDiv(units, (long) steps);

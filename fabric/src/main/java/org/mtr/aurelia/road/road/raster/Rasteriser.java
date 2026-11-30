@@ -449,8 +449,8 @@ public final class Rasteriser {
                             continue;
                         }
                         Cell cell = lined.get(index).getValue();
-                        if (raised(cell.column().band())) {
-                            continue;
+                        if (raised(cell.column().band()) || cell.column().band() == Band.BARRIER) {
+                            continue; // a line beside the barrier stops at its foot, so the barrier has no hole
                         }
                         Column column = cell.column().painted(Optional.of(marking.colour()), OptionalInt.of(traced.chord()));
                         lined.set(index, Map.entry(block, new Cell(column, cell.top())));

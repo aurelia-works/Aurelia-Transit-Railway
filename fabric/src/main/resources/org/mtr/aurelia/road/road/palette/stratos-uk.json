@@ -31,6 +31,9 @@
       { "full": "stratos:dropped_kerb[colour=buff,facing=north,layers=8]", "layers": "stratos:dropped_kerb[colour=buff,facing=north,layers={layers}]", "edge": true },
       { "full": "minecraft:smooth_sandstone", "half": "minecraft:smooth_sandstone_slab[type=bottom,waterlogged=false]" }
     ],
+    "barrier": [
+      { "full": "minecraft:smooth_stone", "half": "minecraft:smooth_stone_slab[type=bottom,waterlogged=false]", "raise": 8 }
+    ],
     "foundation": [
       { "full": "minecraft:stone" }
     ],

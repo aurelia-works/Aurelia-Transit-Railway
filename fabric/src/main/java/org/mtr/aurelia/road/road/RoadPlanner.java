@@ -605,7 +605,8 @@ public final class RoadPlanner {
         // The foundation and the clearance stop at the build height; the surface itself is checked below.
         BlockPlan plan;
         try {
-            plan = Rasteriser.plan(rasterPieces(profile, pieces, params.dashes()), palette, limits.minY(), limits.maxY(), params.crossings());
+            RoadProfile drawn = params.barrier() && palette.barriers() ? profile.withCentralBarrier() : profile;
+            plan = Rasteriser.plan(rasterPieces(drawn, pieces, params.dashes()), palette, limits.minY(), limits.maxY(), params.crossings());
         } catch (Rasteriser.StaggeredLaneEnds staggered) {
             return refused(LANE_ENDS_STAGGERED, Map.of()); // upstream BUG-2
         }
