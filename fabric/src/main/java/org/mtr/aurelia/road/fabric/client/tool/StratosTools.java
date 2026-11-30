@@ -310,13 +310,10 @@ public final class StratosTools {
         session = new ToolSession(StratosPreview.preview(), new Environment());
         // R-5: both road tools may join the ends of the roads the node aids know (yours you can still undo, and this visit's).
         JoinableRoads joins = new JoinableRoads(() -> StratosNodes.aids().roads().roads(), () -> StratosNodes.aids().roads().junctions());
-        // Jah 2026-11-30: road signs (the palette's speed limits, from British Buses and Road in Stratos UK) on the hub's Roads page.
+        // Jah 2026-11-30: the hub's Roads page: road signs, and each road type's speed (its hidden MTR track's and signs').
         org.mtr.aurelia.road.fabric.client.hub.HubSettings.add(new org.mtr.aurelia.road.fabric.client.hub.HubSettings.Page("roads",
-                Text.translatable("stratos.hub.settings.roads"), org.mtr.aurelia.road.fabric.client.ui.HubIcon.ROADS,
-                () -> java.util.List.of(new org.mtr.aurelia.road.fabric.client.hub.HubSettings.Toggle("roadSigns",
-                        Text.translatable("stratos.hub.settings.road_signs"), Text.translatable("stratos.hub.settings.road_signs_tip"),
-                        ROAD_SETTINGS::signs, ROAD_SETTINGS::setSigns)),
-                java.util.Optional.empty()));
+                Text.translatable("stratos.hub.settings.roads"), org.mtr.aurelia.road.fabric.client.ui.HubIcon.ROADS, StratosTools::roadsRows,
+                java.util.Optional.of(ROAD_SETTINGS::resetSpeeds)));
         session.register(new StraightTool(ROAD_SETTINGS, joins));
         session.register(new CurveTool(ROAD_SETTINGS, joins));
         session.register(new JunctionTool(ROAD_SETTINGS, joins)); // G-11
@@ -545,5 +542,25 @@ public final class StratosTools {
         public void placed(Commit<?> commit, UUID operationId) {
             StratosNodes.placed(commit, operationId);
         }
+    }
+
+    /** The hub's Roads page: the Road signs switch, then a speed for each road type, in the palette's signs' unit. */
+    private static java.util.List<org.mtr.aurelia.road.fabric.client.hub.HubSettings.Row> roadsRows() {
+        java.util.List<org.mtr.aurelia.road.fabric.client.hub.HubSettings.Row> rows = new java.util.ArrayList<>();
+        rows.add(new org.mtr.aurelia.road.fabric.client.hub.HubSettings.Toggle("roadSigns", Text.translatable("stratos.hub.settings.road_signs"),
+                Text.translatable("stratos.hub.settings.road_signs_tip"), ROAD_SETTINGS::signs, ROAD_SETTINGS::setSigns));
+        rows.add(new org.mtr.aurelia.road.fabric.client.hub.HubSettings.Note("speedsNote", Text.translatable("stratos.hub.settings.speeds_note")));
+        for (org.mtr.aurelia.road.road.RoadGroup group : org.mtr.aurelia.road.road.RoadGroup.values()) {
+            rows.add(new org.mtr.aurelia.road.fabric.client.hub.HubSettings.Stepper("speed." + group.slug(),
+                    Text.translatable("stratos.road.group." + group.slug()), Text.translatable("stratos.hub.settings.speed_tip"),
+                    () -> speedText(group), () -> ROAD_SETTINGS.stepSpeed(group, false), () -> ROAD_SETTINGS.stepSpeed(group, true)));
+        }
+        return rows;
+    }
+
+    /** A road type's speed as its row shows it: "30 mph", and "(own)" while it is the type's own. */
+    private static Text speedText(org.mtr.aurelia.road.road.RoadGroup group) {
+        Text speed = Text.translatable("stratos.hub.settings.speed", ROAD_SETTINGS.postedSpeed(group), ROAD_SETTINGS.speedUnit().slug);
+        return ROAD_SETTINGS.ownSpeed(group) ? Text.translatable("stratos.hub.settings.speed_own", speed) : speed;
     }
 }

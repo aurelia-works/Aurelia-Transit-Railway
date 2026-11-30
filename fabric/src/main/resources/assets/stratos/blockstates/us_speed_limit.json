@@ -1,0 +1,259 @@
+{
+  "variants": {
+    "facing=north,speed=5": {
+      "model": "stratos:block/us_speed_limit_5"
+    },
+    "facing=north,speed=10": {
+      "model": "stratos:block/us_speed_limit_10"
+    },
+    "facing=north,speed=15": {
+      "model": "stratos:block/us_speed_limit_15"
+    },
+    "facing=north,speed=20": {
+      "model": "stratos:block/us_speed_limit_20"
+    },
+    "facing=north,speed=25": {
+      "model": "stratos:block/us_speed_limit_25"
+    },
+    "facing=north,speed=30": {
+      "model": "stratos:block/us_speed_limit_30"
+    },
+    "facing=north,speed=35": {
+      "model": "stratos:block/us_speed_limit_35"
+    },
+    "facing=north,speed=40": {
+      "model": "stratos:block/us_speed_limit_40"
+    },
+    "facing=north,speed=45": {
+      "model": "stratos:block/us_speed_limit_45"
+    },
+    "facing=north,speed=50": {
+      "model": "stratos:block/us_speed_limit_50"
+    },
+    "facing=north,speed=55": {
+      "model": "stratos:block/us_speed_limit_55"
+    },
+    "facing=north,speed=60": {
+      "model": "stratos:block/us_speed_limit_60"
+    },
+    "facing=north,speed=65": {
+      "model": "stratos:block/us_speed_limit_65"
+    },
+    "facing=north,speed=70": {
+      "model": "stratos:block/us_speed_limit_70"
+    },
+    "facing=north,speed=75": {
+      "model": "stratos:block/us_speed_limit_75"
+    },
+    "facing=north,speed=80": {
+      "model": "stratos:block/us_speed_limit_80"
+    },
+    "facing=north,speed=85": {
+      "model": "stratos:block/us_speed_limit_85"
+    },
+    "facing=east,speed=5": {
+      "model": "stratos:block/us_speed_limit_5",
+      "y": 90
+    },
+    "facing=east,speed=10": {
+      "model": "stratos:block/us_speed_limit_10",
+      "y": 90
+    },
+    "facing=east,speed=15": {
+      "model": "stratos:block/us_speed_limit_15",
+      "y": 90
+    },
+    "facing=east,speed=20": {
+      "model": "stratos:block/us_speed_limit_20",
+      "y": 90
+    },
+    "facing=east,speed=25": {
+      "model": "stratos:block/us_speed_limit_25",
+      "y": 90
+    },
+    "facing=east,speed=30": {
+      "model": "stratos:block/us_speed_limit_30",
+      "y": 90
+    },
+    "facing=east,speed=35": {
+      "model": "stratos:block/us_speed_limit_35",
+      "y": 90
+    },
+    "facing=east,speed=40": {
+      "model": "stratos:block/us_speed_limit_40",
+      "y": 90
+    },
+    "facing=east,speed=45": {
+      "model": "stratos:block/us_speed_limit_45",
+      "y": 90
+    },
+    "facing=east,speed=50": {
+      "model": "stratos:block/us_speed_limit_50",
+      "y": 90
+    },
+    "facing=east,speed=55": {
+      "model": "stratos:block/us_speed_limit_55",
+      "y": 90
+    },
+    "facing=east,speed=60": {
+      "model": "stratos:block/us_speed_limit_60",
+      "y": 90
+    },
+    "facing=east,speed=65": {
+      "model": "stratos:block/us_speed_limit_65",
+      "y": 90
+    },
+    "facing=east,speed=70": {
+      "model": "stratos:block/us_speed_limit_70",
+      "y": 90
+    },
+    "facing=east,speed=75": {
+      "model": "stratos:block/us_speed_limit_75",
+      "y": 90
+    },
+    "facing=east,speed=80": {
+      "model": "stratos:block/us_speed_limit_80",
+      "y": 90
+    },
+    "facing=east,speed=85": {
+      "model": "stratos:block/us_speed_limit_85",
+      "y": 90
+    },
+    "facing=south,speed=5": {
+      "model": "stratos:block/us_speed_limit_5",
+      "y": 180
+    },
+    "facing=south,speed=10": {
+      "model": "stratos:block/us_speed_limit_10",
+      "y": 180
+    },
+    "facing=south,speed=15": {
+      "model": "stratos:block/us_speed_limit_15",
+      "y": 180
+    },
+    "facing=south,speed=20": {
+      "model": "stratos:block/us_speed_limit_20",
+      "y": 180
+    },
+    "facing=south,speed=25": {
+      "model": "stratos:block/us_speed_limit_25",
+      "y": 180
+    },
+    "facing=south,speed=30": {
+      "model": "stratos:block/us_speed_limit_30",
+      "y": 180
+    },
+    "facing=south,speed=35": {
+      "model": "stratos:block/us_speed_limit_35",
+      "y": 180
+    },
+    "facing=south,speed=40": {
+      "model": "stratos:block/us_speed_limit_40",
+      "y": 180
+    },
+    "facing=south,speed=45": {
+      "model": "stratos:block/us_speed_limit_45",
+      "y": 180
+    },
+    "facing=south,speed=50": {
+      "model": "stratos:block/us_speed_limit_50",
+      "y": 180
+    },
+    "facing=south,speed=55": {
+      "model": "stratos:block/us_speed_limit_55",
+      "y": 180
+    },
+    "facing=south,speed=60": {
+      "model": "stratos:block/us_speed_limit_60",
+      "y": 180
+    },
+    "facing=south,speed=65": {
+      "model": "stratos:block/us_speed_limit_65",
+      "y": 180
+    },
+    "facing=south,speed=70": {
+      "model": "stratos:block/us_speed_limit_70",
+      "y": 180
+    },
+    "facing=south,speed=75": {
+      "model": "stratos:block/us_speed_limit_75",
+      "y": 180
+    },
+    "facing=south,speed=80": {
+      "model": "stratos:block/us_speed_limit_80",
+      "y": 180
+    },
+    "facing=south,speed=85": {
+      "model": "stratos:block/us_speed_limit_85",
+      "y": 180
+    },
+    "facing=west,speed=5": {
+      "model": "stratos:block/us_speed_limit_5",
+      "y": 270
+    },
+    "facing=west,speed=10": {
+      "model": "stratos:block/us_speed_limit_10",
+      "y": 270
+    },
+    "facing=west,speed=15": {
+      "model": "stratos:block/us_speed_limit_15",
+      "y": 270
+    },
+    "facing=west,speed=20": {
+      "model": "stratos:block/us_speed_limit_20",
+      "y": 270
+    },
+    "facing=west,speed=25": {
+      "model": "stratos:block/us_speed_limit_25",
+      "y": 270
+    },
+    "facing=west,speed=30": {
+      "model": "stratos:block/us_speed_limit_30",
+      "y": 270
+    },
+    "facing=west,speed=35": {
+      "model": "stratos:block/us_speed_limit_35",
+      "y": 270
+    },
+    "facing=west,speed=40": {
+      "model": "stratos:block/us_speed_limit_40",
+      "y": 270
+    },
+    "facing=west,speed=45": {
+      "model": "stratos:block/us_speed_limit_45",
+      "y": 270
+    },
+    "facing=west,speed=50": {
+      "model": "stratos:block/us_speed_limit_50",
+      "y": 270
+    },
+    "facing=west,speed=55": {
+      "model": "stratos:block/us_speed_limit_55",
+      "y": 270
+    },
+    "facing=west,speed=60": {
+      "model": "stratos:block/us_speed_limit_60",
+      "y": 270
+    },
+    "facing=west,speed=65": {
+      "model": "stratos:block/us_speed_limit_65",
+      "y": 270
+    },
+    "facing=west,speed=70": {
+      "model": "stratos:block/us_speed_limit_70",
+      "y": 270
+    },
+    "facing=west,speed=75": {
+      "model": "stratos:block/us_speed_limit_75",
+      "y": 270
+    },
+    "facing=west,speed=80": {
+      "model": "stratos:block/us_speed_limit_80",
+      "y": 270
+    },
+    "facing=west,speed=85": {
+      "model": "stratos:block/us_speed_limit_85",
+      "y": 270
+    }
+  }
+}

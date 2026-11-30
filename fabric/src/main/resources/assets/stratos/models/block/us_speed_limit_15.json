@@ -1,0 +1,6 @@
+{
+  "parent": "stratos:block/us_speed_limit",
+  "textures": {
+    "face": "stratos:block/us_speed_limit_15"
+  }
+}

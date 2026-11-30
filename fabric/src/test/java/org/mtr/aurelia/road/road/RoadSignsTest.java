@@ -11,16 +11,19 @@ import org.junit.jupiter.api.Test;
 import org.mtr.aurelia.road.geom.Heading;
 import org.mtr.aurelia.road.ops.BlockPlan;
 import org.mtr.aurelia.road.ops.WorldLimits;
+import org.mtr.aurelia.road.proto.PlanResult;
 import org.mtr.aurelia.road.road.RoadPlanParams.End;
 import org.mtr.aurelia.road.road.palette.BlockLookup;
 import org.mtr.aurelia.road.road.palette.BuiltInPalettes;
 import org.mtr.aurelia.road.road.palette.Palette;
 import org.mtr.aurelia.road.road.palette.PaletteException;
 import org.mtr.aurelia.road.road.palette.Palettes;
+import org.mtr.aurelia.road.undo.SideEffect;
 
 /**
  * Road signs (Jah 2026-11-30): with British Buses and Road installed, a Stratos UK road gets its speed limit sign at each
- * open end, facing the traffic entering; without that mod, or with the option off, the road is exactly as before.
+ * open end, facing the traffic entering, posting the speed of the road's hidden MTR track; without that mod, or with the
+ * option off, the road is exactly as before.
  */
 class RoadSignsTest {
     /** Stratos UK as a game with British Buses and Road resolves it. */
@@ -85,10 +88,42 @@ class RoadSignsTest {
     }
 
     @Test
+    void aUsCityStreetGetsItsOwn25SignsOnTheRight() {
+        RoadPlanParams us = road("city-17").withPalette(BuiltInPalettes.STRATOS_US_ID).withDrivingSide(RoadPlanParams.DrivingSide.RHT);
+        BlockPlan plan = RoadPlanner.plan(us, WITHOUT_BBR).plan().orElseThrow();
+        Map<String, String> signs = new TreeMap<>();
+        plan.blocks().stream().filter(block -> block.state().startsWith("stratos:us_"))
+                .forEach(block -> signs.put(block.x() + "," + block.y() + "," + block.z(), block.state()));
+        List<String> faces = signs.values().stream().filter(state -> state.startsWith("stratos:us_speed_limit[")).toList();
+        assertEquals(List.of("stratos:us_speed_limit[facing=east,speed=25]", "stratos:us_speed_limit[facing=west,speed=25]"),
+                faces.stream().sorted().toList(), "a city street's track runs at 40 km/h: 25 mph; " + signs);
+        signs.forEach((at, state) -> {
+            int z = Integer.parseInt(at.split(",")[2]);
+            if (state.contains("facing=west")) {
+                assertTrue(z > 0, "heading east, the right is south: " + at);
+            }
+        });
+    }
+
+    @Test
+    void aRoadSetFasterRunsItsTrackAndPostsItsSignsAtThatSpeed() {
+        RoadPlanParams fast = road("city-17").withSpeed(80).withNodeAids(RoadPlanParams.NodeAids.TRACK);
+        PlanResult result = RoadPlanner.plan(fast, WITH_BBR.withModBlocks(java.util.Set.of(org.mtr.aurelia.road.road.nodes.MtrNodes.BLOCK)));
+        List<Integer> speeds = result.sideEffects().stream().filter(SideEffect.TrackRail.class::isInstance)
+                .map(effect -> ((SideEffect.TrackRail) effect).speed()).distinct().toList();
+        assertEquals(List.of(80), speeds, "the hidden track runs at the road's speed");
+        assertEquals(2, signs(result.plan().orElseThrow()).values().stream().filter(state -> state.contains("speed_limit_50")).count(),
+                "and its signs post it: 80 km/h is 50 mph");
+    }
+
+    @Test
     void theOptionIsSavedOnlyWhenOn() throws Exception {
         assertFalse(RoadsModule.INSTANCE.paramsToJson(road("city-17").withSigns(false)).contains("signs"));
         String on = RoadsModule.INSTANCE.paramsToJson(road("city-17"));
         assertTrue(on.contains("\"signs\":true"), on);
         assertEquals(road("city-17"), RoadPlanParams.decode(road("city-17").encode()));
+        RoadPlanParams fast = road("city-17").withSigns(false).withSpeed(80);
+        assertTrue(RoadsModule.INSTANCE.paramsToJson(fast).contains("\"speed\":80"));
+        assertEquals(fast, RoadPlanParams.decode(fast.encode()));
     }
 }

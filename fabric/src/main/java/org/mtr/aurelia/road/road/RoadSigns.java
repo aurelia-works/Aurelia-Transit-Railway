@@ -13,8 +13,9 @@ import org.mtr.aurelia.road.road.palette.PaletteRole;
 import org.mtr.aurelia.road.road.palette.SignSet;
 
 /**
- * Road signs at a road's open ends (Jah 2026-11-30): the palette's sign for the road's group (a speed limit, or the
- * motorway sign) on a short pole, on the footway at the near side of the traffic entering the road there, facing it.
+ * Road signs at a road's open ends (Jah 2026-11-30): the speed limit of the road's hidden MTR track (its own speed, or
+ * its group's) as the palette posts it, or the palette's sign for the road's group (the UK motorway sign), on a short
+ * pole on the footway at the near side of the traffic entering the road there, facing it.
  * <ul>
  *   <li>An end that runs on into a road of the same layout (its dashes carry on from it, {@link RoadJoins#dashes}) gets
  *       none: the limit doesn't change there.</li>
@@ -37,7 +38,7 @@ public final class RoadSigns {
             return plan;
         }
         SignSet set = palette.signs().get();
-        Optional<String> sign = set.sign(profile.group());
+        Optional<String> sign = set.sign(profile.group(), params.speedOr(profile.group().trackSpeed()));
         Optional<Family> footway = palette.family(PaletteRole.FOOTWAY);
         if (sign.isEmpty() || footway.isEmpty()) {
             return plan;

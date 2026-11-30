@@ -92,6 +92,9 @@ public final class RoadParamsJson {
         if (params.signs()) { // left out when off, so older records read back the same
             json.addProperty("signs", true);
         }
+        if (params.speed() != 0) { // left out at the group's speed, as before
+            json.addProperty("speed", params.speed());
+        }
         return json;
     }
 
@@ -181,11 +184,12 @@ public final class RoadParamsJson {
             }
         }
         boolean signs = params.has("signs") && params.bool("signs");
+        int speed = params.optionalInteger("speed").orElse(0);
         params.done();
         try {
             return new RoadPlanParams(tool, profileId, preset, paletteId, drivingSide, ends,
                     new RoadPlanParams.Vertical(shape, radius.map(OptionalDouble::of).orElse(OptionalDouble.empty())), nodeAids, overlay, junction,
-                    targetRoadId, manualEdits, dashes, crossings, signs);
+                    targetRoadId, manualEdits, dashes, crossings, signs, speed);
         } catch (IllegalArgumentException ex) {
             throw new JsonFormatException("params: " + ex.getMessage());
         }

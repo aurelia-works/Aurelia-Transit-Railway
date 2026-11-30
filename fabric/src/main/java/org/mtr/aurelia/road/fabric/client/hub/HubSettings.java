@@ -32,7 +32,7 @@ import java.util.function.Supplier;
  */
 public final class HubSettings {
     /** One row of a page. */
-    public sealed interface Row permits Choice, Toggle, Note, Measure {
+    public sealed interface Row permits Choice, Toggle, Note, Measure, Stepper {
         String id();
     }
 
@@ -47,6 +47,10 @@ public final class HubSettings {
 
     /** A label and a switch. */
     public record Toggle(String id, Text label, Text tip, BooleanSupplier on, Consumer<Boolean> set) implements Row {
+    }
+
+    /** A label and a value read every frame between a step down and a step up button (a road group's speed, say). */
+    public record Stepper(String id, Text label, Text tip, Supplier<Text> value, Runnable down, Runnable up) implements Row {
     }
 
     /** A muted note across the page, under the row it explains. */

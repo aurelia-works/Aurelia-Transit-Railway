@@ -41,8 +41,9 @@ import org.mtr.aurelia.road.road.LineMarking;
  * {@code "line": true} (its {@code chord} set where the line crosses each block); see {@link Family}.
  * A palette may also paint as a country does: {@code "centreLine": "yellow"}, the colour of the lines between the two
  * directions (the US), and {@code "dash": [3, 9]}, its dashed lines' blocks painted and left (US: 10 ft and 30 ft). Left
- * out, roads keep their own lines (the UK's). And {@code "signs": {"pole": ..., "city": ..., "motorway": ...}}: the road signs
- * at a road's open ends, by road group ({@link SignSet}); its blocks needn't be vanilla, as a game without them places none.
+ * out, roads keep their own lines (the UK's). And {@code "signs": {"pole": ..., "unit": "mph", "speeds": {"30": ...}, "motorway": ...}}: the
+ * road signs at a road's open ends, by the speed they post and by road group ({@link SignSet}); its blocks needn't be
+ * vanilla, as a game without them places none.
  * Read strictly like Stratos's other files: an unknown field or role, a missing required role, an empty list, a partial
  * block or a raise for the foundation or the marker, an edge on another role than the kerb, gully or dropped kerb, a line on another role than
  * a marking, or (in a file people write,
@@ -207,16 +208,37 @@ public record PaletteFile(String id, Optional<String> name, int dataVersion, Map
             if (signsJson.isPresent()) {
                 StrictJson.Reader signsReader = StrictJson.read(signsJson.get(), where + ".signs");
                 String pole = signsReader.string("pole");
+                String unitSlug = signsReader.optionalString("unit").orElse(SignSet.Unit.MPH.slug);
+                SignSet.Unit unit = SignSet.Unit.of(unitSlug).orElseThrow(() -> new PaletteException(where + ".signs.unit isn't mph or km/h: " + unitSlug));
+                java.util.SortedMap<Integer, String> bySpeed = new java.util.TreeMap<>();
+                Optional<JsonObject> speedsJson = signsReader.optionalObject("speeds");
+                if (speedsJson.isPresent()) {
+                    StrictJson.Reader speedsReader = StrictJson.read(speedsJson.get(), where + ".signs.speeds");
+                    for (String key : speedsJson.get().keySet()) {
+                        int speed;
+                        try {
+                            speed = Integer.parseInt(key);
+                        } catch (NumberFormatException e) {
+                            throw new PaletteException(where + ".signs.speeds." + key + " isn't a speed");
+                        }
+                        bySpeed.put(speed, speedsReader.string(key));
+                    }
+                    speedsReader.done();
+                }
                 Map<org.mtr.aurelia.road.road.RoadGroup, String> byGroup = new java.util.LinkedHashMap<>();
                 for (String key : signsJson.get().keySet()) {
-                    if (!key.equals("pole")) {
+                    if (!key.equals("pole") && !key.equals("unit") && !key.equals("speeds")) {
                         org.mtr.aurelia.road.road.RoadGroup group = SignSet.group(key)
                                 .orElseThrow(() -> new PaletteException(where + ".signs." + key + " isn't a road group"));
                         byGroup.put(group, signsReader.string(key));
                     }
                 }
                 signsReader.done();
-                signs = Optional.of(new SignSet(pole, byGroup));
+                try {
+                    signs = Optional.of(new SignSet(pole, unit, bySpeed, byGroup));
+                } catch (IllegalArgumentException e) {
+                    throw new PaletteException(where + ": " + e.getMessage());
+                }
             }
             return new PaletteFile(id, name, dataVersion, roles, centreLine, dash, signs);
         } catch (JsonFormatException e) {
@@ -269,6 +291,12 @@ public record PaletteFile(String id, Optional<String> name, int dataVersion, Map
         this.signs.ifPresent(set -> {
             JsonObject signs = new JsonObject();
             signs.addProperty("pole", set.pole());
+            signs.addProperty("unit", set.unit().slug);
+            if (!set.speeds().isEmpty()) {
+                JsonObject speeds = new JsonObject();
+                set.speeds().forEach((speed, sign) -> speeds.addProperty(Integer.toString(speed), sign));
+                signs.add("speeds", speeds);
+            }
             set.signs().forEach((group, sign) -> signs.addProperty(group.slug(), sign));
             json.add("signs", signs);
         });

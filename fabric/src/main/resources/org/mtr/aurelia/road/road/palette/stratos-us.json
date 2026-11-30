@@ -111,5 +111,28 @@
         "full": "minecraft:blue_wool"
       }
     ]
+  },
+  "signs": {
+    "pole": "stratos:us_sign_post",
+    "unit": "mph",
+    "speeds": {
+      "5": "stratos:us_speed_limit[facing=north,speed=5]",
+      "10": "stratos:us_speed_limit[facing=north,speed=10]",
+      "15": "stratos:us_speed_limit[facing=north,speed=15]",
+      "20": "stratos:us_speed_limit[facing=north,speed=20]",
+      "25": "stratos:us_speed_limit[facing=north,speed=25]",
+      "30": "stratos:us_speed_limit[facing=north,speed=30]",
+      "35": "stratos:us_speed_limit[facing=north,speed=35]",
+      "40": "stratos:us_speed_limit[facing=north,speed=40]",
+      "45": "stratos:us_speed_limit[facing=north,speed=45]",
+      "50": "stratos:us_speed_limit[facing=north,speed=50]",
+      "55": "stratos:us_speed_limit[facing=north,speed=55]",
+      "60": "stratos:us_speed_limit[facing=north,speed=60]",
+      "65": "stratos:us_speed_limit[facing=north,speed=65]",
+      "70": "stratos:us_speed_limit[facing=north,speed=70]",
+      "75": "stratos:us_speed_limit[facing=north,speed=75]",
+      "80": "stratos:us_speed_limit[facing=north,speed=80]",
+      "85": "stratos:us_speed_limit[facing=north,speed=85]"
+    }
   }
 }

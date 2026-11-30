@@ -450,5 +450,12 @@
   "stratos.module.transit.description": "Improvements for MTR, such as longer render distances.",
   "stratos.hub.settings.roads": "Roads",
   "stratos.hub.settings.road_signs": "Road signs",
-  "stratos.hub.settings.road_signs_tip": "New roads get a speed limit sign (the motorway sign on a motorway) at each open end, on the footway beside the traffic entering. The signs come from the palette: Stratos UK uses British Buses and Road's signs when that mod is installed."
+  "stratos.hub.settings.road_signs_tip": "New roads get a speed limit sign (the motorway sign on a motorway) at each open end, on the footway beside the traffic entering, posting the road's speed. Stratos UK uses British Buses and Road's signs (20 to 60, and national) when that mod is installed; Stratos US has its own, which you can change by using them with an empty hand.",
+  "block.stratos.us_sign_post": "US Sign Post",
+  "block.stratos.us_speed_limit": "Speed Limit Sign (US)",
+  "block.stratos.us_speed_limit.set": "Speed limit %s mph",
+  "stratos.hub.settings.speeds_note": "Speed of each road type: its hidden MTR track runs at it, and its signs post it (the nearest sign there is).",
+  "stratos.hub.settings.speed": "%s %s",
+  "stratos.hub.settings.speed_own": "%s \u00b7",
+  "stratos.hub.settings.speed_tip": "The speed new roads of this type get. The hidden MTR track that buses and cars drive on runs at it, and the road signs post it. A dot means it is the type's own speed."
 }

@@ -40,11 +40,15 @@
   },
   "signs": {
     "pole": "britishbusesandroad:road_sign_pole",
-    "alley": "britishbusesandroad:road_sign_speed_limit_20[facing=north]",
-    "residential": "britishbusesandroad:road_sign_speed_limit_30[facing=north]",
-    "city": "britishbusesandroad:road_sign_speed_limit_30[facing=north]",
-    "a-road": "britishbusesandroad:road_sign_national_speed_limit[facing=north]",
-    "dual": "britishbusesandroad:road_sign_national_speed_limit[facing=north]",
+    "unit": "mph",
+    "speeds": {
+      "20": "britishbusesandroad:road_sign_speed_limit_20[facing=north]",
+      "30": "britishbusesandroad:road_sign_speed_limit_30[facing=north]",
+      "40": "britishbusesandroad:road_sign_speed_limit_40[facing=north]",
+      "50": "britishbusesandroad:road_sign_speed_limit_50[facing=north]",
+      "60": "britishbusesandroad:road_sign_speed_limit_60[facing=north]",
+      "70": "britishbusesandroad:road_sign_national_speed_limit[facing=north]"
+    },
     "motorway": "britishbusesandroad:road_sign_motorway[facing=north]"
   }
 }
