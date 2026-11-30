@@ -89,9 +89,6 @@ public record PreviewChoices(boolean outlinesOnly, ShaderFaces shaderFaces, Pain
         return new PreviewChoices(this.outlinesOnly, shaderFaces, this.paintWear);
     }
 
-    public PreviewChoices withPaintWear(PaintWearLevel paintWear) {
-        return new PreviewChoices(this.outlinesOnly, this.shaderFaces, paintWear);
-    }
 
     /** Adds the choices to the file's JSON {@code object}: {@code "faces": "shown"} or {@code "outlines_only"}, and {@code "shaderFaces"}. */
     public void writeTo(JsonObject object) {
