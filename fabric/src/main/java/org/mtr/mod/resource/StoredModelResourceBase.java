@@ -50,6 +50,10 @@ public interface StoredModelResourceBase {
 				);
 				dynamicVehicleModel.writeFloorsAndDoorways(new ObjectArrayList<>(), new ObjectArrayList<>(), new Object2ObjectOpenHashMap<>(), new Object2ObjectOpenHashMap<>(), new Object2ObjectOpenHashMap<>(), objModels);
 				models = new ObjectObjectImmutablePair<>(OptimizedModelWrapper.fromObjModels(objModels.get(PartCondition.NORMAL)), dynamicVehicleModel);
+				if (this instanceof RailResource) {
+					// RailDrawCache bakes many pieces of a rail into one buffer from these parts
+					models.left().setRailObjModels(objModels.get(PartCondition.NORMAL));
+				}
 			} catch (Exception e) {
 				Init.LOGGER.error("[{}] Invalid model!", modelResource, e);
 				models = new ObjectObjectImmutablePair<>(null, null);
