@@ -41,8 +41,8 @@ public final class AirportBlocks {
 	/** A windsock on top of its post: the post's head, the swivel and the cone blowing north. */
 	private static final VoxelShape SOCK = union(box(7, 0, 12, 9, 15, 14.5), box(4.5, 8, 0, 11.5, 15.5, 12.5));
 	private static final VoxelShape FLOODLIGHT = union(box(7, 0, 7, 9, 8, 9), box(2, 8, 2, 14, 16, 14));
-	/** A raised edge lamp: a base plate, a short post and the lens on top. */
-	private static final VoxelShape EDGE_LAMP = union(box(5, 0, 5, 11, 1, 11), box(7, 1, 7, 9, 5, 9), box(5, 5, 5, 11, 11, 11));
+	/** A raised edge lamp, about 0.45 m: a short frangible stand, then the lamp housing and its dome lens. */
+	private static final VoxelShape EDGE_LAMP = union(box(6.5, 0, 6.5, 9.5, 3.25, 9.5), box(6, 3.25, 6, 10, 7.25, 10));
 	/** A walk-through arch, two blocks high: its posts block, the way through between them is open. */
 	private static final VoxelShape ARCH = union(box(0, 0, 5, 3, 16, 11), box(13, 0, 5, 16, 16, 11));
 	/** The scanner's tunnel along its facing, a belt through it; solid to walk into. */
