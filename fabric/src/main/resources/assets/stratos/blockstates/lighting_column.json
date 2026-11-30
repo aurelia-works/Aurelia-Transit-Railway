@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "section=base": {
+      "model": "stratos:block/lighting_column_base"
+    },
+    "section=lower": {
+      "model": "stratos:block/lighting_column_lower"
+    },
+    "section=upper": {
+      "model": "stratos:block/lighting_column_upper"
+    }
+  }
+}
