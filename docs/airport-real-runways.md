@@ -1,7 +1,7 @@
 # Plan: airport runways and lights from real airports
 
-Branch `feat/airport-real-runways`. Brief 5 of 2026-11-30. **Plan only: nothing here is built until Jah or the Claude Code
-session says go.** The evidence is the 40-airport table in [research/airport-runways-top40.md](research/airport-runways-top40.md);
+Branch `feat/airport-real-runways`. Brief 5 of 2026-11-30. Jah said build it (option 1) the same day; what was built and
+what was left is under [Built](#built) at the end. The evidence is the 40-airport table in [research/airport-runways-top40.md](research/airport-runways-top40.md);
 the numbers below cite it. The build stacks on PR #226 (raised edge lamps), which should merge first.
 
 ## What the table says the planner gets wrong today
@@ -86,3 +86,24 @@ end-around taxiways, signs beyond today's hold signs.
 2. A wide pair at the real ~1.4 km is about 2,100 blocks across the plan. Allow it, or cap the wide pair at about 800 m?
 3. Should old saved airports pick up the new lights when they are planned again (as #226 does for raised lamps), or keep the old
    flush lights until the words ask?
+
+## Built
+
+Option 1, on full-size (code E) airports only: a game-scale airport plans exactly as before. Old descriptions plan the same
+layout; every new word changes a plan only when it is typed, and every new light has a "no …" switch on the airport wrench.
+
+- **Words**: `close pair`, `wide pair`, `N m apart` (210–800 m, clamped with a warning), `cat i` / `cat iii`,
+  `no centreline lights`, `no touchdown lights`, `no blue edge lights`.
+- **Geometry**: pair spacing from the words; the end-around taxiway 457 m out (scaled); rapid exits at 45/60/75% in both
+  directions; an approach area of grass past each end, so a full-size footprint is longer than before.
+- **Lights**: edge lamps every 30 m; centreline lights every 15 m with the red/white and red zones; touchdown zone barrettes;
+  approach lights at both ends of every runway with the PAPI kept beside the first; green taxiway centreline every 15 m.
+- **Blocks**: new `runway_centreline_light` and `runway_centreline_light_red` (in-pavement, glowing). No old id changed.
+- **Audit**: its pass line on a full-size airport reports the spacing, light spacing, touchdown zone, approach length and exits.
+- **Presets**: Dubai-, Atlanta- and Incheon-style pairs.
+
+Answers taken for the open questions: wide pair capped at 800 m; old full-size airports pick up the new lights when planned again
+(as #226 does), and keep blue taxiway edges unless the words say `no blue edge lights`.
+
+Not built: the crossing runway, sequenced flashers, separate barrette and approach-bar blocks (the centreline light blocks are
+used), 7.5 m green lights on curves, a validator rule for approach lights, and the US ALSF-2/MALSR systems.
