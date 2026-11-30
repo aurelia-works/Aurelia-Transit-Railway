@@ -846,6 +846,7 @@
   "screen.aurelia_transit_architecture.station_wrench.preset.canary_wharf": "Canary Wharf",
   "screen.aurelia_transit_architecture.station_wrench.preset.vijzelgracht": "Vijzelgracht",
   "screen.aurelia_transit_architecture.station_wrench.preset.westminster": "Westminster",
+  "screen.aurelia_transit_architecture.station_wrench.preset.spring_garden": "Spring Garden",
   "block.aurelia_transit_architecture.buffer_stop": "Buffer Stop",
   "block.aurelia_transit_architecture.heritage_buffer_stop": "Heritage Buffer Stop",
   "tooltip.aurelia_transit_architecture.buffer_joins": "Place several side by side across a track: they join into one buffer",
