@@ -34,6 +34,8 @@ public class BlockNode extends BlockWaterloggable implements DirectionHelper, Wa
 
 	public BlockNode(TransportMode transportMode) {
 		super(org.mtr.mod.Blocks.createDefaultBlockSettings(true).nonOpaque());
+		// MTR 4.0.5 saves have no is_11_25, and a property a save leaves out takes the default state's value: true would turn every old node 11.25 degrees
+		setDefaultState2(getDefaultState2().with(new Property<>(IS_11_25.data), false));
 		this.transportMode = transportMode;
 	}
 
