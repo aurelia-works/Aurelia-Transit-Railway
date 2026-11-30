@@ -71,9 +71,6 @@ public record PreviewChoices(boolean outlinesOnly, ShaderFaces shaderFaces, bool
         return new PreviewChoices(this.outlinesOnly, shaderFaces, this.rings);
     }
 
-    public PreviewChoices withRings(boolean rings) {
-        return new PreviewChoices(this.outlinesOnly, this.shaderFaces, rings);
-    }
 
     /** Adds the choices to the file's JSON {@code object}: {@code "faces": "shown"} or {@code "outlines_only"}, {@code "shaderFaces"}, and {@code "rings": "hidden"} when they are. */
     public void writeTo(JsonObject object) {
