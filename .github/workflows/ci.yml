@@ -124,6 +124,35 @@ jobs:
         # cache only: a Maven flake here must not fail the run, or it would block the release it exists to protect
         continue-on-error: true
         run: ./gradlew setupFiles :fabric:compileAtaTestJava
+  # The Minecraft 1.20.4 jar (-PminecraftVersion=1.20.4: versions/1.20.4.properties and src/mc1.20.4/java). Tests and game
+  # tests run on 1.20.1 only, so pull requests compile it and master builds and keeps the jar.
+  build-1204:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/creator-page
+      - name: Compile for 1.20.4
+        if: github.event_name != 'push'
+        run: ./gradlew setupFiles :fabric:compileJava -PminecraftVersion=1.20.4
+      - name: Tools that shrink the jar
+        if: github.event_name == 'push'
+        run: sudo apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y ffmpeg vorbis-tools python3-pil python3-fonttools
+      - name: Build the 1.20.4 jar
+        if: github.event_name == 'push'
+        run: ./gradlew setupFiles build -x test -x ataTest -PminecraftVersion=1.20.4
+      - name: Check the Resource Pack Creator page is in the build
+        run: test "$(stat -c %s fabric/build/classes/java/main/org/mtr/mod/generated/WebserverResources.class)" -gt 100000
+      - name: Keep the jar
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ATR-fabric-1.20.4
+          path: build/release/*.jar
+          retention-days: 7
   # ATA's unit tests over 8 jobs, balanced by each class's time on CI (-Pata.tests.shard, fabric/build.gradle,
   # fabric/ata-test-times.properties)
   ata-unit:
@@ -216,7 +245,7 @@ jobs:
   # request, or the sweeps in a run that leaves the station code alone. A failed or cancelled job never does.
   ci-ok:
     if: always()
-    needs: [changes, build, ata-unit, ata-slow-unit, ata-gametest]
+    needs: [changes, build, build-1204, ata-unit, ata-slow-unit, ata-gametest]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
