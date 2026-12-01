@@ -28,7 +28,7 @@ Phase statuses are as of 2026-11-26. Jah's scope decisions of 2026-11-24 are app
 1. Rail drawing rebuild: draw rails once and reuse them, instead of rebuilding every frame.
 2. ATR's side of the simulation tick and network speed-ups (the engine side is in the Transport Simulation Core fork).
 3. Rebuild MTR's menus and screens.
-4. Move `aureliamap/` to its own repo.
+4. Move `aureliamap/` to its own repo: now `aurelia-works/aureliamap`.
 5. Ship the 1.20.4 build.
 
 The reasoning for each is in the deep scope of 2026-11-30 (Jah's project files, `atr-audit/deep-scope.md`, not in the repo).

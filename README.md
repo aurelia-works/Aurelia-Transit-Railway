@@ -30,7 +30,7 @@ ATR keeps the MTR 4.0.5 transport simulation on 1.20.1: trains, boats, cable car
 - Minecraft Transit Railway by jonafanho (Jonathan Ho), MIT. Upstream source: https://github.com/Minecraft-Transit-Railway/Minecraft-Transit-Railway
 - Nemo's Transit Expansion (NTE), MIT, for the OBJ and model work carried into MTR 4.0.
 - Stratos by IndusGaming, for the road building. Its code is All Rights Reserved and is included with its owner's permission; it is not covered by ATR's MIT licence.
-- AureliaMap is a fork of BlueMap by Blue (Lukas Rieger) and contributors, MIT.
+- AureliaMap is a fork of BlueMap by Blue (Lukas Rieger) and contributors, MIT. It lives in its own repo, `aurelia-works/aureliamap`.
 - Fonts bundled with the mod:
   - Roboto by Google, under the [Apache License 2.0](http://www.apache.org/licenses/LICENSE-2.0).
   - [Barlow](https://github.com/jpt/barlow) by The Barlow Project Authors, under the [Open Font License](https://scripts.sil.org/OFL).

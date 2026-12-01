@@ -92,7 +92,7 @@ permission above.
 ## AureliaMap
 
 AureliaMap, ATR's web map, is a fork of BlueMap and BlueMapAPI by Blue (Lukas Rieger) and contributors, MIT licensed.
-Its own notices and bundled libraries are listed in `aureliamap/LICENSE` and `aureliamap/THIRD_PARTY_NOTICES.md`.
+It lives in its own repository, `aurelia-works/aureliamap`, and ATR's jar contains none of its code. Its notices and bundled libraries are listed in that repository's `LICENSE` and `THIRD_PARTY_NOTICES.md`.
 
 ## Announcer voices (downloaded, not shipped)
 
