@@ -1,9 +1,10 @@
 package org.mtr.aurelia.client.screen;
 
-import org.mtr.atr.compat.ClientCompat;
 import org.mtr.aurelia.client.ClientOperators;
 import org.mtr.aurelia.client.MtrBridge;
+import org.mtr.aurelia.client.ui.AureliaFrameScreen;
 import org.mtr.aurelia.client.ui.AureliaPalette;
+import org.mtr.aurelia.client.ui.AureliaTokens;
 import org.mtr.aurelia.dashboard.DashboardParentAccess;
 import org.mtr.aurelia.jump.JumpTarget;
 import org.mtr.aurelia.overlap.Point;
@@ -26,10 +27,10 @@ import java.util.Optional;
  * Jump to any station, platform, depot or siding (MTR #1112). Sends a normal /tp command, so the server decides who may
  * use it (operators / cheats on), exactly as if the player typed it.
  */
-public final class JumpScreen extends Screen implements DashboardParentAccess {
+public final class JumpScreen extends AureliaFrameScreen implements DashboardParentAccess {
 
-	private static final int MARGIN = 8;
-	private static final int TOP = 32;
+	private static final int MARGIN = AureliaTokens.GUTTER;
+	private static final int TOP = AureliaTokens.CONTENT_TOP;
 	private static final int COLOR_TEXT = AureliaPalette.TEXT;
 	private static final int COLOR_DIM = AureliaPalette.TEXT_DIM;
 	private static final int COLOR_ERROR = AureliaPalette.DANGER;
@@ -57,13 +58,13 @@ public final class JumpScreen extends Screen implements DashboardParentAccess {
 		search = addDrawableChild(new TextFieldWidget(textRenderer, x, TOP, listWidth, 16, Text.translatable("gui.aurelia.jump.search")));
 		search.setPlaceholder(Text.translatable("gui.aurelia.jump.search"));
 		search.setChangedListener(text -> refresh());
-		list = addDrawableChild(new SimpleListWidget<>(client, x, TOP + 20, listWidth, height - 84 - TOP, target -> {
+		list = addDrawableChild(new SimpleListWidget<>(client, x, TOP + 20, listWidth, height - 90 - TOP, target -> {
 			selected = target;
 			jumpButton.active = target != null && canTeleport();
 		}));
-		jumpButton = addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.jump.go"), button -> jump()).dimensions(x, height - 56, listWidth, 20).build());
+		jumpButton = addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.jump.go"), button -> jump()).dimensions(x, height - 62, listWidth, 20).build());
 		jumpButton.active = false;
-		addDrawableChild(ButtonWidget.builder(Text.translatable("gui.done"), button -> close()).dimensions(width / 2 - 75, height - 26, 150, 20).build());
+		addDoneButton();
 		collect();
 		refresh();
 		setInitialFocus(search);
@@ -132,11 +133,9 @@ public final class JumpScreen extends Screen implements DashboardParentAccess {
 
 	@Override
 	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-		ClientCompat.renderBackground(this, context, mouseX, mouseY, delta);
 		super.render(context, mouseX, mouseY, delta);
-		context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 12, COLOR_TEXT);
 		if (!canTeleport()) {
-			context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.jump.no_permission"), width / 2, height - 34, COLOR_ERROR);
+			context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.jump.no_permission"), width / 2, height - 40, COLOR_ERROR);
 		} else if (targets.isEmpty()) {
 			context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.jump.none"), width / 2, height / 2, COLOR_DIM);
 		}

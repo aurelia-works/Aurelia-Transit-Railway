@@ -1,8 +1,9 @@
 package org.mtr.aurelia.client.screen;
 
-import org.mtr.atr.compat.ClientCompat;
 import org.mtr.aurelia.client.MtrBridge;
+import org.mtr.aurelia.client.ui.AureliaFrameScreen;
 import org.mtr.aurelia.client.ui.AureliaPalette;
+import org.mtr.aurelia.client.ui.AureliaTokens;
 import org.mtr.aurelia.depot.DepotHealth;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
@@ -21,10 +22,10 @@ import java.util.Map;
  * Every depot's last path generation result plus setup mistakes, worst first. MTR's own depot screen shows this for one
  * depot at a time; here it is the whole network. Reads data only when opened, on Refresh and after Regenerate.
  */
-public final class DepotHealthScreen extends Screen {
+public final class DepotHealthScreen extends AureliaFrameScreen {
 
-	private static final int MARGIN = 8;
-	private static final int TOP = 32;
+	private static final int MARGIN = AureliaTokens.GUTTER;
+	private static final int TOP = AureliaTokens.CONTENT_TOP;
 	private static final int BUTTON_WIDTH = 110;
 	private static final int COLOR_TEXT = AureliaPalette.TEXT;
 	private static final int COLOR_DIM = AureliaPalette.TEXT_DIM;
@@ -80,7 +81,7 @@ public final class DepotHealthScreen extends Screen {
 		regenerateOneButton = addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.depots.regenerate_one"), button -> regenerate(false)).dimensions(rightX, listBottom - 44, half, 20).build());
 		regenerateAllButton = addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.depots.regenerate_all"), button -> regenerate(true)).dimensions(rightX, listBottom - 20, half - BUTTON_WIDTH / 2 - 4, 20).build());
 		addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.depots.refresh"), button -> refresh()).dimensions(rightX + half - BUTTON_WIDTH / 2, listBottom - 20, BUTTON_WIDTH / 2, 20).build());
-		addDrawableChild(ButtonWidget.builder(Text.translatable("gui.done"), button -> close()).dimensions(width / 2 - 75, height - 26, 150, 20).build());
+		addDoneButton();
 		refresh();
 	}
 
@@ -219,9 +220,7 @@ public final class DepotHealthScreen extends Screen {
 
 	@Override
 	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-		ClientCompat.renderBackground(this, context, mouseX, mouseY, delta);
 		super.render(context, mouseX, mouseY, delta);
-		context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 12, COLOR_TEXT);
 		final int half = (width - MARGIN * 3) / 2;
 		final int rightX = MARGIN * 2 + half;
 		if (problems.isEmpty()) {

@@ -1,8 +1,9 @@
 package org.mtr.aurelia.client.screen;
 
-import org.mtr.atr.compat.ClientCompat;
 import org.mtr.aurelia.client.MtrBridge;
+import org.mtr.aurelia.client.ui.AureliaFrameScreen;
 import org.mtr.aurelia.client.ui.AureliaPalette;
+import org.mtr.aurelia.client.ui.AureliaTokens;
 import org.mtr.aurelia.overlap.Box;
 import org.mtr.aurelia.overlap.OverlapResolver;
 import org.mtr.aurelia.overlap.Zones;
@@ -22,10 +23,10 @@ import java.util.Map;
  * Platforms inside two or more station zones. MTR gives such a platform to the first station in its list; this screen
  * lets the player pick the station instead, by cutting the other zones back so only the chosen one contains it.
  */
-public final class StationOverlapScreen extends Screen {
+public final class StationOverlapScreen extends AureliaFrameScreen {
 
-	private static final int MARGIN = 8;
-	private static final int TOP = 32;
+	private static final int MARGIN = AureliaTokens.GUTTER;
+	private static final int TOP = AureliaTokens.CONTENT_TOP;
 	private static final int COLOR_TEXT = AureliaPalette.TEXT;
 	private static final int COLOR_DIM = AureliaPalette.TEXT_DIM;
 	private static final int COLOR_OK = AureliaPalette.SUCCESS;
@@ -64,7 +65,7 @@ public final class StationOverlapScreen extends Screen {
 		conflictList = addDrawableChild(new SimpleListWidget<>(client, MARGIN, TOP, half, listBottom - TOP, this::selectEntry));
 		stationList = addDrawableChild(new SimpleListWidget<>(client, rightX, TOP + 14, half, 12 * 5 + 4, this::selectStation));
 		applyButton = addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.overlap.apply"), button -> apply()).dimensions(rightX, listBottom - 20, half, 20).build());
-		addDrawableChild(ButtonWidget.builder(Text.translatable("gui.done"), button -> close()).dimensions(width / 2 - 75, height - 26, 150, 20).build());
+		addDoneButton();
 		final Entry keep = selectedEntry;
 		final Long keepStation = selectedStationId;
 		rebuild();
@@ -230,9 +231,7 @@ public final class StationOverlapScreen extends Screen {
 
 	@Override
 	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-		ClientCompat.renderBackground(this, context, mouseX, mouseY, delta);
 		super.render(context, mouseX, mouseY, delta);
-		context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 12, COLOR_TEXT);
 		final int half = (width - MARGIN * 3) / 2;
 		final int rightX = MARGIN * 2 + half;
 		if (entries.isEmpty()) {

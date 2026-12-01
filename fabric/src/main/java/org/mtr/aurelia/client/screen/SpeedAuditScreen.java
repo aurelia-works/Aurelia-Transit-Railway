@@ -1,9 +1,10 @@
 package org.mtr.aurelia.client.screen;
 
-import org.mtr.atr.compat.ClientCompat;
 import org.mtr.aurelia.client.ClientOperators;
 import org.mtr.aurelia.client.MtrBridge;
+import org.mtr.aurelia.client.ui.AureliaFrameScreen;
 import org.mtr.aurelia.client.ui.AureliaPalette;
+import org.mtr.aurelia.client.ui.AureliaTokens;
 import org.mtr.aurelia.speed.SpeedAudit;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
@@ -19,11 +20,10 @@ import java.util.Locale;
  * client): slow spots between faster rails, and curves set faster than is comfortable. Changes nothing; Jump takes
  * the player to the rail to fix it with MTR's own tools.
  */
-public final class SpeedAuditScreen extends Screen {
+public final class SpeedAuditScreen extends AureliaFrameScreen {
 
-	private static final int MARGIN = 8;
-	private static final int TOP = 32;
-	private static final int COLOR_TEXT = AureliaPalette.TEXT;
+	private static final int MARGIN = AureliaTokens.GUTTER;
+	private static final int TOP = AureliaTokens.CONTENT_TOP;
 	private static final int COLOR_DIM = AureliaPalette.TEXT_DIM;
 	private static final int COLOR_OK = AureliaPalette.SUCCESS;
 	private static final int COLOR_SLOW = AureliaPalette.DANGER;
@@ -52,7 +52,7 @@ public final class SpeedAuditScreen extends Screen {
 		}));
 		jumpButton = addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.jump.go"), button -> jump()).dimensions(rightX, listBottom - 20, half / 2 - 2, 20).build());
 		addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.depots.refresh"), button -> refresh()).dimensions(rightX + half / 2 + 2, listBottom - 20, half - half / 2 - 2, 20).build());
-		addDrawableChild(ButtonWidget.builder(Text.translatable("gui.done"), button -> close()).dimensions(width / 2 - 75, height - 26, 150, 20).build());
+		addDoneButton();
 		refresh();
 	}
 
@@ -97,9 +97,7 @@ public final class SpeedAuditScreen extends Screen {
 
 	@Override
 	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-		ClientCompat.renderBackground(this, context, mouseX, mouseY, delta);
 		super.render(context, mouseX, mouseY, delta);
-		context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 12, COLOR_TEXT);
 		final int half = (width - MARGIN * 3) / 2;
 		final int rightX = MARGIN * 2 + half;
 		final long slow = findings.stream().filter(finding -> finding.kind() == SpeedAudit.Kind.SLOW_SPOT).count();

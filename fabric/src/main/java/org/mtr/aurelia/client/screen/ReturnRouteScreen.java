@@ -1,8 +1,9 @@
 package org.mtr.aurelia.client.screen;
 
-import org.mtr.atr.compat.ClientCompat;
 import org.mtr.aurelia.client.MtrBridge;
+import org.mtr.aurelia.client.ui.AureliaFrameScreen;
 import org.mtr.aurelia.client.ui.AureliaPalette;
+import org.mtr.aurelia.client.ui.AureliaTokens;
 import org.mtr.aurelia.route.ReturnRoute;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
@@ -23,10 +24,10 @@ import java.util.Locale;
  * Builds the opposite direction of a route in one go: stops reversed, each moved to the other platform of its
  * station (ends keep theirs). Every stop can be switched to another platform of the same station before saving.
  */
-public final class ReturnRouteScreen extends Screen {
+public final class ReturnRouteScreen extends AureliaFrameScreen {
 
-	private static final int MARGIN = 8;
-	private static final int TOP = 32;
+	private static final int MARGIN = AureliaTokens.GUTTER;
+	private static final int TOP = AureliaTokens.CONTENT_TOP;
 	private static final int BUTTON_WIDTH = 120;
 	private static final int COLOR_TEXT = AureliaPalette.TEXT;
 	private static final int COLOR_DIM = AureliaPalette.TEXT_DIM;
@@ -84,7 +85,7 @@ public final class ReturnRouteScreen extends Screen {
 		}).dimensions(buttonsX, TOP + 48, BUTTON_WIDTH, 20).build());
 		createButton = addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.return.create"), button -> create()).dimensions(buttonsX, TOP + 76, BUTTON_WIDTH, 20).build());
 		regenerateButton = addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.stops.regenerate"), button -> regenerate()).dimensions(buttonsX, TOP + 100, BUTTON_WIDTH, 20).build());
-		addDrawableChild(ButtonWidget.builder(Text.translatable("gui.done"), button -> close()).dimensions(width / 2 - 75, height - 26, 150, 20).build());
+		addDoneButton();
 
 		final Route keep = selectedRoute;
 		final List<ReturnRoute.Choice> keepPlan = plan;
@@ -210,9 +211,7 @@ public final class ReturnRouteScreen extends Screen {
 
 	@Override
 	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-		ClientCompat.renderBackground(this, context, mouseX, mouseY, delta);
 		super.render(context, mouseX, mouseY, delta);
-		context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 12, COLOR_TEXT);
 		final int leftWidth = Math.min(170, (width - MARGIN * 3) / 3);
 		final int rightX = MARGIN * 2 + leftWidth;
 		if (selectedRoute == null) {

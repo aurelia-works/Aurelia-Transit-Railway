@@ -1,8 +1,9 @@
 package org.mtr.aurelia.client.screen;
 
-import org.mtr.atr.compat.ClientCompat;
 import org.mtr.aurelia.client.MtrBridge;
+import org.mtr.aurelia.client.ui.AureliaFrameScreen;
 import org.mtr.aurelia.client.ui.AureliaPalette;
+import org.mtr.aurelia.client.ui.AureliaTokens;
 import org.mtr.aurelia.overlap.HeightRange;
 import org.mtr.aurelia.overlap.Zones;
 import net.minecraft.client.gui.DrawContext;
@@ -25,10 +26,10 @@ import java.util.Optional;
  * Edit the height (Y range) of a station or depot zone. MTR stores it but its dashboard always draws zones with no
  * height limit (MTR issue #815). Limiting heights separates stations stacked above each other.
  */
-public final class ZoneHeightScreen extends Screen {
+public final class ZoneHeightScreen extends AureliaFrameScreen {
 
-	private static final int MARGIN = 8;
-	private static final int TOP = 32;
+	private static final int MARGIN = AureliaTokens.GUTTER;
+	private static final int TOP = AureliaTokens.CONTENT_TOP;
 	private static final int BUTTON_WIDTH = 110;
 	private static final int COLOR_TEXT = AureliaPalette.TEXT;
 	private static final int COLOR_DIM = AureliaPalette.TEXT_DIM;
@@ -76,7 +77,7 @@ public final class ZoneHeightScreen extends Screen {
 			topField.setText("");
 		}).dimensions(rightX, TOP + 80, fieldWidth, 20).build());
 		saveButton = addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.height.save"), button -> save()).dimensions(rightX + fieldWidth + 8, TOP + 80, fieldWidth, 20).build());
-		addDrawableChild(ButtonWidget.builder(Text.translatable("gui.done"), button -> close()).dimensions(width / 2 - 75, height - 26, 150, 20).build());
+		addDoneButton();
 		refreshAreas();
 		if (selectedArea != null) {
 			fillFields();
@@ -188,9 +189,7 @@ public final class ZoneHeightScreen extends Screen {
 
 	@Override
 	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-		ClientCompat.renderBackground(this, context, mouseX, mouseY, delta);
 		super.render(context, mouseX, mouseY, delta);
-		context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 12, COLOR_TEXT);
 		final int half = (width - MARGIN * 3) / 2;
 		final int rightX = MARGIN * 2 + half;
 		final int fieldWidth = (half - 8) / 2;

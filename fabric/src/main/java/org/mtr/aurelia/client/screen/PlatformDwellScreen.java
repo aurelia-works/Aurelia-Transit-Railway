@@ -1,8 +1,9 @@
 package org.mtr.aurelia.client.screen;
 
-import org.mtr.atr.compat.ClientCompat;
 import org.mtr.aurelia.client.MtrBridge;
+import org.mtr.aurelia.client.ui.AureliaFrameScreen;
 import org.mtr.aurelia.client.ui.AureliaPalette;
+import org.mtr.aurelia.client.ui.AureliaTokens;
 import org.mtr.aurelia.dwell.DwellTime;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
@@ -25,10 +26,10 @@ import java.util.Set;
 import java.util.function.LongUnaryOperator;
 
 /** Set the dwell time of many platforms at once: all platforms, one station's, or every stop of one route. */
-public final class PlatformDwellScreen extends Screen {
+public final class PlatformDwellScreen extends AureliaFrameScreen {
 
-	private static final int MARGIN = 8;
-	private static final int TOP = 32;
+	private static final int MARGIN = AureliaTokens.GUTTER;
+	private static final int TOP = AureliaTokens.CONTENT_TOP;
 	private static final int BUTTON_WIDTH = 110;
 	private static final int COLOR_TEXT = AureliaPalette.TEXT;
 	private static final int COLOR_DIM = AureliaPalette.TEXT_DIM;
@@ -96,7 +97,7 @@ public final class PlatformDwellScreen extends Screen {
 		minusButton = addDrawableChild(ButtonWidget.builder(Text.literal("-5 s"), button -> apply(millis -> DwellTime.adjust(millis, -NUDGE_MILLIS), "-5 s")).dimensions(buttonsX, TOP + 88, BUTTON_WIDTH / 2 - 2, 20).build());
 		plusButton = addDrawableChild(ButtonWidget.builder(Text.literal("+5 s"), button -> apply(millis -> DwellTime.adjust(millis, NUDGE_MILLIS), "+5 s")).dimensions(buttonsX + BUTTON_WIDTH / 2 + 2, TOP + 88, BUTTON_WIDTH / 2 - 2, 20).build());
 		regenerateButton = addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.stops.regenerate"), button -> regenerate()).dimensions(buttonsX, TOP + 116, BUTTON_WIDTH, 20).build());
-		addDrawableChild(ButtonWidget.builder(Text.translatable("gui.done"), button -> close()).dimensions(width / 2 - 75, height - 26, 150, 20).build());
+		addDoneButton();
 
 		refreshScopes();
 		refreshPlatforms();
@@ -219,9 +220,7 @@ public final class PlatformDwellScreen extends Screen {
 
 	@Override
 	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-		ClientCompat.renderBackground(this, context, mouseX, mouseY, delta);
 		super.render(context, mouseX, mouseY, delta);
-		context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 12, COLOR_TEXT);
 		final int leftWidth = Math.min(180, (width - MARGIN * 3) / 3);
 		final int rightX = MARGIN * 2 + leftWidth;
 		context.drawTextWithShadow(textRenderer, selectedScope == null

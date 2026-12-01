@@ -96,6 +96,8 @@ public final class PanelShots implements ClientModInitializer {
 		shots.add(new Shot("14-speed", SpeedAuditScreen::new));
 		shots.add(new Shot("15-trains", TrainInspectorScreen::new));
 		shots.add(new Shot("16-jump", JumpScreen::new));
+		shots.add(new Shot("16b-signaller", SignallerScreen::new));
+		shots.add(new Shot("16c-route-control", RouteControlScreen::new));
 		shots.add(new Shot("17-panel-builder", parent -> new AureliaPanelScreen(null, AureliaPanelScreen.Tab.BUILDER)));
 		// No screen: the Rail Builder's work beside the player, built while the screens above were shot
 		shots.add(new Shot("18-rail-builder-world", parent -> null));

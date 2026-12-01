@@ -1,8 +1,9 @@
 package org.mtr.aurelia.client.screen;
 
-import org.mtr.atr.compat.ClientCompat;
 import org.mtr.aurelia.client.MtrBridge;
+import org.mtr.aurelia.client.ui.AureliaFrameScreen;
 import org.mtr.aurelia.client.ui.AureliaPalette;
+import org.mtr.aurelia.client.ui.AureliaTokens;
 import org.mtr.aurelia.timetable.Timetable;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
@@ -25,9 +26,9 @@ import java.util.OptionalLong;
  * "times at the first station" helper), MTR's trains-per-hour mode (a gap for a range of hours), and loops that
  * "repeat infinitely" (trains spread evenly round the loop). Nothing is sent until Save.
  */
-public final class DepartureEditorScreen extends Screen {
+public final class DepartureEditorScreen extends AureliaFrameScreen {
 
-	private static final int MARGIN = 8;
+	private static final int MARGIN = AureliaTokens.GUTTER;
 	private static final int TOP = 30;
 	private static final int ROW = 22;
 	private static final int GAP = 4;
@@ -202,7 +203,7 @@ public final class DepartureEditorScreen extends Screen {
 
 		saveTimedButton = addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.departures.save_timed"), b -> saveTimed()).dimensions(x, listBottom - 20, rightWidth, 20).build());
 		saveHourlyButton = addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.departures.save_hourly"), b -> saveHourly()).dimensions(x, listBottom - 20, rightWidth, 20).build());
-		addDrawableChild(ButtonWidget.builder(Text.translatable("gui.done"), b -> close()).dimensions(width / 2 - 75, height - 24, 150, 20).build());
+		addDoneButton();
 
 		final List<Depot> depots = new ArrayList<>(MtrBridge.dashboardData().depots);
 		depots.removeIf(depot -> depot.getTransportMode().continuousMovement);
@@ -394,13 +395,12 @@ public final class DepartureEditorScreen extends Screen {
 
 	@Override
 	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-		ClientCompat.renderBackground(this, context, mouseX, mouseY, delta);
 		super.render(context, mouseX, mouseY, delta);
-		context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 10, COLOR_TEXT);
 		final int x = contentX();
 		final int rightWidth = width - x - MARGIN;
 		final int listBottom = height - 52;
-		context.drawCenteredTextWithShadow(textRenderer, status, width / 2, height - 34, statusColor);
+		// Above the frame's footer strip, where the other tool screens put their status line
+		context.drawCenteredTextWithShadow(textRenderer, status, width / 2, height - 40, statusColor);
 		if (selected == null) {
 			context.drawTextWithShadow(textRenderer, Text.translatable("gui.aurelia.departures.pick"), x, TOP, COLOR_DIM);
 			return;

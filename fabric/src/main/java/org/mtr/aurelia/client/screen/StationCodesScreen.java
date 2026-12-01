@@ -1,8 +1,9 @@
 package org.mtr.aurelia.client.screen;
 
-import org.mtr.atr.compat.ClientCompat;
 import org.mtr.aurelia.client.MtrBridge;
+import org.mtr.aurelia.client.ui.AureliaFrameScreen;
 import org.mtr.aurelia.client.ui.AureliaPalette;
+import org.mtr.aurelia.client.ui.AureliaTokens;
 import org.mtr.aurelia.codes.StationCodes;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
@@ -24,10 +25,10 @@ import java.util.Set;
  * Number the stations of a route (JR East style "JY17"). Codes are added as the last '|' parts of the station name, so
  * MTR's own signs and maps show them.
  */
-public final class StationCodesScreen extends Screen {
+public final class StationCodesScreen extends AureliaFrameScreen {
 
-	private static final int MARGIN = 8;
-	private static final int TOP = 32;
+	private static final int MARGIN = AureliaTokens.GUTTER;
+	private static final int TOP = AureliaTokens.CONTENT_TOP;
 	private static final int COLOR_TEXT = AureliaPalette.TEXT;
 	private static final int COLOR_DIM = AureliaPalette.TEXT_DIM;
 	private static final int COLOR_OK = AureliaPalette.SUCCESS;
@@ -68,7 +69,7 @@ public final class StationCodesScreen extends Screen {
 		digitsField = field(rightX, fieldWidth, "2", 1, 3);
 		applyButton = addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.codes.apply"), button -> apply()).dimensions(rightX, listBottom - 20, rightWidth / 2 - 3, 20).build());
 		removeButton = addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.codes.remove"), button -> remove()).dimensions(rightX + rightWidth / 2 + 3, listBottom - 20, rightWidth / 2 - 3, 20).build());
-		addDrawableChild(ButtonWidget.builder(Text.translatable("gui.done"), button -> close()).dimensions(width / 2 - 75, height - 26, 150, 20).build());
+		addDoneButton();
 
 		final List<Route> routes = new ArrayList<>(MtrBridge.dashboardData().routes);
 		routes.sort(Comparator.comparing(route -> MtrBridge.displayName(route.getName()).toLowerCase(Locale.ROOT)));
@@ -182,9 +183,7 @@ public final class StationCodesScreen extends Screen {
 
 	@Override
 	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-		ClientCompat.renderBackground(this, context, mouseX, mouseY, delta);
 		super.render(context, mouseX, mouseY, delta);
-		context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 12, COLOR_TEXT);
 		final int leftWidth = Math.min(180, (width - MARGIN * 3) / 3);
 		final int rightX = MARGIN * 2 + leftWidth;
 		final int rightWidth = width - rightX - MARGIN;

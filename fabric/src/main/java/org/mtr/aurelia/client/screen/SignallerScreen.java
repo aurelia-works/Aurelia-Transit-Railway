@@ -1,15 +1,15 @@
 package org.mtr.aurelia.client.screen;
 
-import org.mtr.atr.compat.ClientCompat;
 import org.mtr.aurelia.client.ClientOperators;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.text.Text;
 import org.mtr.aurelia.client.EngineClient;
 import org.mtr.aurelia.client.MtrBridge;
+import org.mtr.aurelia.client.ui.AureliaFrameScreen;
 import org.mtr.aurelia.client.ui.AureliaPalette;
+import org.mtr.aurelia.client.ui.AureliaTokens;
 import org.mtr.core.data.Route;
 import org.mtr.mod.InitClient;
 import org.mtr.mod.engine.JunctionPriority;
@@ -24,10 +24,10 @@ import java.util.Locale;
  * The signaller: which lines go first at junctions. High Speed lines always do; an operator clicks any other line to
  * let it go first too. Reached only from the Engine tab of the Aurelia panel.
  */
-public final class SignallerScreen extends Screen {
+public final class SignallerScreen extends AureliaFrameScreen {
 
-	private static final int MARGIN = 8;
-	private static final int TOP = 32;
+	private static final int MARGIN = AureliaTokens.GUTTER;
+	private static final int TOP = AureliaTokens.CONTENT_TOP;
 	private static final int COLOR_EXPRESS = AureliaPalette.ACCENT_LIGHT;
 	private static final int COLOR_FIRST = AureliaPalette.SUCCESS;
 	private static final int COLOR_NORMAL = AureliaPalette.TEXT;
@@ -56,7 +56,7 @@ public final class SignallerScreen extends Screen {
 		search.setPlaceholder(Text.translatable("gui.aurelia.stops.search"));
 		search.setChangedListener(text -> refresh());
 		lines = addDrawableChild(new SimpleListWidget<>(client, left, TOP + 20, listWidth, height - TOP - 20 - 58, this::toggle));
-		addDrawableChild(ButtonWidget.builder(Text.translatable("gui.done"), button -> close()).dimensions(width / 2 - 75, height - 26, 150, 20).build());
+		addDoneButton();
 		if (MtrBridge.dashboardData().routes.isEmpty()) {
 			// the Dashboard has not loaded the network this session: load it without opening the Dashboard
 			loadingTicks = 60;
@@ -106,9 +106,7 @@ public final class SignallerScreen extends Screen {
 
 	@Override
 	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-		ClientCompat.renderBackground(this, context, mouseX, mouseY, delta);
 		super.render(context, mouseX, mouseY, delta);
-		context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 10, AureliaPalette.TEXT);
 		context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.signaller.hint"), width / 2, height - 46, AureliaPalette.TEXT_DIM);
 		final String empty = shownRoutes == 0 ? (loadingTicks > 0 ? "gui.aurelia.signaller.loading" : "gui.aurelia.signaller.none") : noMatch ? "gui.aurelia.signaller.no_match" : null;
 		if (empty != null) {
