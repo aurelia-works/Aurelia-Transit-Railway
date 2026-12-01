@@ -407,7 +407,7 @@ public final class DepotWindowScreen extends Screen {
 		context.drawText(textRenderer, textRenderer.trimToWidth(hint, w), x, top + windowHeight - TAB_HEIGHT / 2 - PAD - 8, AureliaPalette.TEXT_DISABLED, false);
 	}
 
-	/** One hour's trains per hour, in MTR's quarter steps, with MTR's own wording ("1.5/hr (33.3s)"). */
+	/** One hour's trains per hour, in MTR's quarter steps: "2.5 trains, one every 20 s". */
 	private final class HourSlider extends SliderWidget {
 
 		private final int hour;
@@ -424,7 +424,14 @@ public final class DepotWindowScreen extends Screen {
 
 		@Override
 		protected void updateMessage() {
-			setMessage(Text.literal(EditDepotScreenAccessor.atr$frequencyText(current())));
+			// quarter steps; a Minecraft hour lasts 50 real seconds
+			final double perHour = current() / 4.0;
+			setMessage(perHour == 0 ? Text.translatable("gui.aurelia.depot_window.no_trains")
+					: Text.translatable("gui.aurelia.depot_window.per_hour", trim(perHour), trim(50 / perHour)));
+		}
+
+		private static String trim(double value) {
+			return value == Math.rint(value) ? String.valueOf((long) value) : String.format(java.util.Locale.ROOT, "%.1f", value);
 		}
 
 		@Override

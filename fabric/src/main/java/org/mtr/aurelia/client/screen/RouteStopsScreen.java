@@ -2,6 +2,7 @@ package org.mtr.aurelia.client.screen;
 
 import org.mtr.atr.compat.ClientCompat;
 import org.mtr.aurelia.client.MtrBridge;
+import org.mtr.aurelia.client.ui.AureliaChrome;
 import org.mtr.aurelia.client.ui.AureliaPalette;
 import org.mtr.aurelia.route.StopOrder;
 import net.minecraft.client.gui.DrawContext;
@@ -223,7 +224,7 @@ public final class RouteStopsScreen extends Screen {
 		final int rightX = MARGIN * 2 + leftWidth;
 		context.drawTextWithShadow(textRenderer, selectedRoute == null ? Text.translatable("gui.aurelia.stops.pick_route") : Text.translatable("gui.aurelia.stops.hint"), rightX, TOP + 2, COLOR_DIM);
 		if (MtrBridge.dashboardData().routes.isEmpty()) {
-			context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.stops.no_routes"), MARGIN + leftWidth / 2, height / 2, COLOR_DIM);
+			AureliaChrome.wrapped(context, textRenderer, Text.translatable("gui.aurelia.stops.no_routes"), MARGIN + leftWidth / 2, height / 2 - 10, leftWidth - 8, true, COLOR_DIM);
 		}
 		context.drawCenteredTextWithShadow(textRenderer, status, width / 2, height - 40, statusColor);
 	}

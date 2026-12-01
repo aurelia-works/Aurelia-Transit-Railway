@@ -32,7 +32,8 @@ public abstract class AureliaBackgroundMixin {
 		}
 		final MinecraftClient client = MinecraftClient.getInstance();
 		final boolean world = client != null && client.world != null;
-		context.fill(0, 0, this.width, this.height, world && AureliaUi.keepsWorldBehind((Screen) (Object) this) ? AureliaPalette.SCRIM : AureliaPalette.SURFACE);
+		// past the edges, so the fill still covers the window while the screen grows in (AureliaPopInMixin)
+		context.fill(-this.width, -this.height, this.width * 2, this.height * 2, world && AureliaUi.keepsWorldBehind((Screen) (Object) this) ? AureliaPalette.SCRIM : AureliaPalette.SURFACE);
 		ci.cancel();
 	}
 }

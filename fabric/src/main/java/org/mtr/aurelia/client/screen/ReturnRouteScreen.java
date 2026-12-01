@@ -2,6 +2,7 @@ package org.mtr.aurelia.client.screen;
 
 import org.mtr.atr.compat.ClientCompat;
 import org.mtr.aurelia.client.MtrBridge;
+import org.mtr.aurelia.client.ui.AureliaChrome;
 import org.mtr.aurelia.client.ui.AureliaPalette;
 import org.mtr.aurelia.route.ReturnRoute;
 import net.minecraft.client.gui.DrawContext;
@@ -78,6 +79,7 @@ public final class ReturnRouteScreen extends Screen {
 			updateButtons();
 		}));
 		cycleButton = addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.return.cycle"), button -> cycleSelected()).dimensions(buttonsX, TOP + 20, BUTTON_WIDTH, 20).build());
+		cycleButton.setTooltip(net.minecraft.client.gui.tooltip.Tooltip.of(Text.translatable("gui.aurelia.return.cycle.tooltip")));
 		depotsButton = addDrawableChild(ButtonWidget.builder(depotsLabel(), button -> {
 			addToDepots = !addToDepots;
 			button.setMessage(depotsLabel());
@@ -216,7 +218,7 @@ public final class ReturnRouteScreen extends Screen {
 		final int leftWidth = Math.min(170, (width - MARGIN * 3) / 3);
 		final int rightX = MARGIN * 2 + leftWidth;
 		if (selectedRoute == null) {
-			context.drawTextWithShadow(textRenderer, Text.translatable("gui.aurelia.return.pick_route"), rightX, TOP + 26, COLOR_DIM);
+			AureliaChrome.wrapped(context, textRenderer, Text.translatable("gui.aurelia.return.pick_route"), rightX + 4, TOP + 26, width - rightX - MARGIN - BUTTON_WIDTH - 14, false, COLOR_DIM);
 		}
 		final int rightWidth = width - rightX - MARGIN;
 		int y = TOP + 128;

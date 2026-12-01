@@ -3,6 +3,7 @@ package org.mtr.aurelia.client.screen;
 import org.mtr.atr.compat.ClientCompat;
 import org.mtr.aurelia.client.MtrBridge;
 import org.mtr.aurelia.client.PresetStore;
+import org.mtr.aurelia.client.ui.AureliaChrome;
 import org.mtr.aurelia.client.ui.AureliaPalette;
 import org.mtr.aurelia.preset.PresetCheck;
 import org.mtr.aurelia.preset.PresetLibrary;
@@ -300,7 +301,7 @@ public final class TrainPresetScreen extends Screen {
 			context.drawTextWithShadow(textRenderer, Text.translatable("gui.aurelia.presets.current", cars.size(), formatLength(selectedSidingTrainLength), formatLength(selectedSiding.getRailLength())), rightX, TOP + 12, COLOR_DIM);
 		}
 		if (MtrBridge.dashboardData().sidings.isEmpty()) {
-			context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.presets.no_sidings"), MARGIN + half / 2, height / 2, COLOR_DIM);
+			AureliaChrome.wrapped(context, textRenderer, Text.translatable("gui.aurelia.presets.no_sidings"), MARGIN + half / 2, height / 2 - 10, half - 8, true, COLOR_DIM);
 		}
 		context.drawCenteredTextWithShadow(textRenderer, status, width / 2, height - 38, statusColor);
 	}

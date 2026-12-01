@@ -1,0 +1,68 @@
+package org.mtr.aurelia.client.screen.panel;
+
+import org.mtr.aurelia.config.AureliaSettings;
+import org.mtr.libraries.com.google.gson.JsonElement;
+import org.mtr.libraries.com.google.gson.JsonObject;
+
+/**
+ * The Aurelia panel's own switches, in the {@code panel} section of {@code config/aurelia/settings.json}: which clock the
+ * greeting reads (the world's time of day, or the computer's), and whether a settings window pops in or just appears.
+ * A missing section or key keeps the default, so old settings files load unchanged.
+ */
+public final class PanelSettings {
+
+	private static final String REAL_CLOCK = "real_clock";
+	private static final String POP_IN = "pop_in";
+
+	private static boolean loaded;
+	private static boolean realClock;
+	private static boolean popIn = true;
+
+	private PanelSettings() {
+	}
+
+	/** True: the greeting follows the computer's clock. False (default): Minecraft's time of day. */
+	public static boolean realClock() {
+		load();
+		return realClock;
+	}
+
+	public static void toggleRealClock() {
+		load();
+		realClock = !realClock;
+		save();
+	}
+
+	/** Whether a section's settings window grows in over the tiles (on by default). */
+	public static boolean popIn() {
+		load();
+		return popIn;
+	}
+
+	public static void togglePopIn() {
+		load();
+		popIn = !popIn;
+		save();
+	}
+
+	private static void save() {
+		final JsonObject json = AureliaSettings.section(AureliaSettings.PANEL);
+		json.addProperty(REAL_CLOCK, realClock);
+		json.addProperty(POP_IN, popIn);
+		AureliaSettings.put(AureliaSettings.PANEL, json);
+	}
+
+	private static void load() {
+		if (loaded) {
+			return;
+		}
+		loaded = true;
+		final JsonObject json = AureliaSettings.section(AureliaSettings.PANEL);
+		realClock = bool(json.get(REAL_CLOCK), false);
+		popIn = bool(json.get(POP_IN), true);
+	}
+
+	private static boolean bool(JsonElement element, boolean fallback) {
+		return element != null && element.isJsonPrimitive() && element.getAsJsonPrimitive().isBoolean() ? element.getAsBoolean() : fallback;
+	}
+}

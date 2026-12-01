@@ -29,9 +29,4 @@ public interface EditDepotScreenAccessor {
 	static String atr$pathStatus(Depot depot) {
 		throw new AssertionError();
 	}
-
-	@Invoker("getSliderString")
-	static String atr$frequencyText(int value) {
-		throw new AssertionError();
-	}
 }
