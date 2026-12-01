@@ -19,7 +19,10 @@ import net.minecraft.server.world.ServerWorld;
 
 /**
  * Sends road paint to players: all of a dimension's when a player arrives in it (joining, changing dimension,
- * respawning) at the end of that tick, then each tick's changes to the players there.
+ * respawning in another dimension) at the end of that tick, then each tick's changes to the players there.
+ * A respawn in the same dimension sends nothing more: the client keeps its paint (it forgets it only on a reset or a
+ * disconnect), and the changes went on reaching the player while they were dead, because they go to every connected
+ * player whose dimension it is, not only to the world's entities.
  */
 public final class PaintSync {
     private static volatile PaintResends<ServerPlayerEntity> resends;
@@ -42,7 +45,11 @@ public final class PaintSync {
             }
         });
         ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register((player, origin, destination) -> resend(player));
-        ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> resend(newPlayer));
+        ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
+            if (oldPlayer.getServerWorld() != newPlayer.getServerWorld()) {
+                resend(newPlayer);
+            }
+        });
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (resends != null) {
                 resends.flush();
@@ -51,8 +58,12 @@ public final class PaintSync {
                 Long2IntMap changes = PaintStore.of(world).drain();
                 if (!changes.isEmpty()) {
                     List<PaintPacket> packets = packets(false, changes);
-                    for (ServerPlayerEntity player : world.getPlayers()) {
-                        send(player, packets);
+                    // The player list, not world.getPlayers(): a dead player can drop out of the world's entities before
+                    // respawning, and the respawn in the same dimension doesn't send it all again.
+                    for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+                        if (player.getServerWorld() == world) {
+                            send(player, packets);
+                        }
                     }
                 }
             }
