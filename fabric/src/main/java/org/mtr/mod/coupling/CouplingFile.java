@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Car lists that differ from the siding template, so a reload can put them back. The core save stores a vehicle's
@@ -43,8 +44,10 @@ final class CouplingFile {
 	 * so a dimension forgets only consists it has seen: another dimension's stay until that one restores them.
 	 */
 	private final Map<Long, String> dimensions = new ConcurrentHashMap<>();
-	private boolean loadFailed;
-	private boolean dirty;
+	/** Set on the server thread, read on the simulation threads. */
+	private volatile boolean loadFailed;
+	/** Set on the simulation threads, cleared by {@link #save} on the server thread before it reads the consists. */
+	private final AtomicBoolean dirty = new AtomicBoolean();
 
 	CouplingFile(Path path) {
 		this.path = path;
@@ -53,7 +56,7 @@ final class CouplingFile {
 	void load() {
 		consists.clear();
 		dimensions.clear();
-		dirty = false;
+		dirty.set(false);
 		loadFailed = false;
 		if (!Files.isRegularFile(path)) {
 			return;
@@ -80,11 +83,11 @@ final class CouplingFile {
 			final List<VehicleCar> cars = new ArrayList<>(vehicle.vehicleExtraData.immutableVehicleCars);
 			if (ids(cars).equals(template)) {
 				if (consists.remove(vehicle.getId()) != null) {
-					dirty = true;
+					dirty.set(true);
 				}
 			} else {
 				consists.put(vehicle.getId(), ConsistEdit.carsToJson(cars));
-				dirty = true;
+				dirty.set(true);
 			}
 		}
 	}
@@ -115,7 +118,7 @@ final class CouplingFile {
 			if (dimension.equals(entry.getValue()) && !liveIds.contains(entry.getKey())) {
 				iterator.remove();
 				if (consists.remove(entry.getKey()) != null) {
-					dirty = true;
+					dirty.set(true);
 				}
 			}
 		}
@@ -131,7 +134,8 @@ final class CouplingFile {
 	}
 
 	void save() {
-		if (loadFailed || !dirty) {
+		// Cleared before the consists are read: a change made while writing marks it again for the next save
+		if (loadFailed || !dirty.getAndSet(false)) {
 			return;
 		}
 		final JsonObject consistsJson = new JsonObject();
@@ -152,8 +156,8 @@ final class CouplingFile {
 			} catch (AtomicMoveNotSupportedException e) {
 				Files.move(temporary, path, StandardCopyOption.REPLACE_EXISTING);
 			}
-			dirty = false;
 		} catch (IOException e) {
+			dirty.set(true);
 			LOGGER.error("Could not write {}", path, e);
 		}
 	}
