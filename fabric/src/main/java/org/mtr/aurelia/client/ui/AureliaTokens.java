@@ -33,6 +33,10 @@ public final class AureliaTokens {
 	public static final int HAIRLINE = 0x16FFFFFF;
 	/** A hovered control's edge (Studio's {@code --line-strong}). */
 	public static final int HAIRLINE_STRONG = 0x2BFFFFFF;
+	/** A button's edge at rest: opaque, about 3.3:1 on {@link #GROUND}, so a button reads as one without hovering it. */
+	public static final int CONTROL_EDGE = 0xFF5A6478;
+	/** A hovered button's edge, lighter (about 5:1 on {@link #GROUND}), so hover shows on the edge and not only the face. */
+	public static final int CONTROL_EDGE_HOVER = 0xFF8A93A6;
 	/** How thick a hairline is. */
 	public static final int HAIRLINE_WIDTH = 1;
 
@@ -52,6 +56,8 @@ public final class AureliaTokens {
 	public static final int ACCENT_TEXT = 0xFF7AA7FF;
 	/** The keyboard focus ring. */
 	public static final int FOCUS = ACCENT_TEXT;
+	/** The focus ring on the green primary button, where {@link #FOCUS} would be only 1.9:1. */
+	public static final int FOCUS_ON_GO = INK;
 	/** How thick the focus ring is. */
 	public static final int FOCUS_WIDTH = 2;
 	/** The primary action's face (Done, Save): Minecraft's menu green. */

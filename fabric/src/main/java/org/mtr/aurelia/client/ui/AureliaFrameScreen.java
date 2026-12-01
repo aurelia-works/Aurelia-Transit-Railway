@@ -23,8 +23,6 @@ import org.mtr.atr.compat.CompatBackgroundScreen;
  */
 public abstract class AureliaFrameScreen extends CompatBackgroundScreen {
 
-	private ButtonWidget doneButton;
-
 	protected AureliaFrameScreen(Text title) {
 		super(title);
 	}
@@ -62,8 +60,7 @@ public abstract class AureliaFrameScreen extends CompatBackgroundScreen {
 
 	/** Adds Done, centred in the footer strip; it closes the screen. */
 	protected final ButtonWidget addDoneButton() {
-		doneButton = addDrawableChild(ButtonWidget.builder(Text.translatable("gui.done"), button -> close()).dimensions(width / 2 - AureliaTokens.DONE_WIDTH / 2, doneY(height), AureliaTokens.DONE_WIDTH, AureliaTokens.CONTROL_HEIGHT).build());
-		return doneButton;
+		return addDrawableChild(new AureliaPrimaryButton(width / 2 - AureliaTokens.DONE_WIDTH / 2, doneY(height), AureliaTokens.DONE_WIDTH, AureliaTokens.CONTROL_HEIGHT, Text.translatable("gui.done"), button -> close()));
 	}
 
 	@Override
@@ -71,15 +68,6 @@ public abstract class AureliaFrameScreen extends CompatBackgroundScreen {
 		ClientCompat.renderBackground(this, context, mouseX, mouseY, delta);
 		super.render(context, mouseX, mouseY, delta);
 		final boolean framed = framed();
-		if (framed && doneButton != null && doneButton.visible) {
-			// The widgets above drew Done as an ordinary button; the primary action is green
-			final int x = doneButton.getX();
-			final int y = doneButton.getY();
-			final int w = doneButton.getWidth();
-			final int h = doneButton.getHeight();
-			AureliaChrome.bevelButton(context, x, y, w, h, doneButton.isHovered(), doneButton.active, doneButton.isFocused() && AureliaUi.keyboardNavigation(), true);
-			context.drawCenteredTextWithShadow(textRenderer, doneButton.getMessage(), x + w / 2, y + (h - AureliaTokens.TYPE_GLYPH) / 2, doneButton.active ? AureliaTokens.GO_INK : AureliaTokens.INK_FAINT);
-		}
 		context.drawCenteredTextWithShadow(textRenderer, title, width / 2, titleY(framed), framed ? AureliaTokens.INK : AureliaPalette.TEXT);
 	}
 

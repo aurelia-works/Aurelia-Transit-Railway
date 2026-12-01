@@ -1,5 +1,6 @@
 package org.mtr.aurelia.client.ui;
 
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.text.Text;
@@ -30,11 +31,16 @@ public final class AureliaChrome {
 	 * into the panel with no edge to speak of. On a framed screen ({@link AureliaFrameScreen}) it is {@link #bevelButton}.
 	 */
 	public static void button(DrawContext context, int x, int y, int w, int h, boolean hovered, boolean active, boolean focused) {
+		button(context, x, y, w, h, hovered, active, focused, false);
+	}
+
+	/** {@link #button}, with {@code primary} for the green button that finishes a framed screen ({@link AureliaPrimaryButton}). */
+	public static void button(DrawContext context, int x, int y, int w, int h, boolean hovered, boolean active, boolean focused, boolean primary) {
 		if (w <= 0 || h <= 0) {
 			return;
 		}
 		if (AureliaFrameScreen.framedNow()) {
-			bevelButton(context, x, y, w, h, hovered, active, focused, false);
+			bevelButton(context, x, y, w, h, hovered, active, focused, primary);
 			return;
 		}
 		final boolean hot = hovered && active;
@@ -60,25 +66,44 @@ public final class AureliaChrome {
 		final int line = AureliaTokens.HAIRLINE_WIDTH;
 		final boolean hot = hovered && active;
 		if (!active) {
+			// Flat, with no hover: the faint label and the missing bevel say it can't be pressed
 			rounded(context, x, y, w, h, corner, AureliaTokens.HAIRLINE);
 			rounded(context, x + line, y + line, w - 2 * line, h - 2 * line, corner - line, AureliaTokens.PANEL);
 			return;
 		}
+		// Held down: the face drops onto its bottom edge, as the game's buttons do
+		final int drop = pressed(hovered, active) ? AureliaTokens.BEVEL_EDGE / 2 : 0;
+		final int edge = drop > 0 ? AureliaTokens.BEVEL_EDGE / 2 : AureliaTokens.BEVEL_EDGE;
 		if (primary) {
 			rounded(context, x, y, w, h, corner, AureliaTokens.GO_EDGE);
-			rounded(context, x, y, w, h - AureliaTokens.BEVEL_EDGE, corner, hot ? AureliaTokens.GO_HOVER : AureliaTokens.GO);
+			rounded(context, x, y + drop, w, h - drop - edge, corner, hot ? AureliaTokens.GO_HOVER : AureliaTokens.GO);
 		} else {
-			rounded(context, x, y, w, h, corner, hot ? AureliaTokens.HAIRLINE_STRONG : AureliaTokens.HAIRLINE);
-			rounded(context, x + line, y + line, w - 2 * line, h - 2 * line, corner - line, hot ? AureliaTokens.PANEL_3 : AureliaTokens.PANEL_2);
-			context.fill(x + line, y + h - line - AureliaTokens.BEVEL_EDGE, x + w - line, y + h - line, AureliaTokens.BEVEL_EDGE_COLOR);
+			rounded(context, x, y, w, h, corner, hot ? AureliaTokens.CONTROL_EDGE_HOVER : AureliaTokens.CONTROL_EDGE);
+			rounded(context, x + line, y + line + drop, w - 2 * line, h - 2 * line - drop, corner - line, hot ? AureliaTokens.PANEL_3 : AureliaTokens.PANEL_2);
+			context.fill(x + line, y + h - line - edge, x + w - line, y + h - line, AureliaTokens.BEVEL_EDGE_COLOR);
 		}
-		context.fill(x + line, y + line, x + w - line, y + line + AureliaTokens.BEVEL_HIGHLIGHT, AureliaTokens.BEVEL_HIGHLIGHT_COLOR);
+		context.fill(x + line, y + line + drop, x + w - line, y + line + drop + AureliaTokens.BEVEL_HIGHLIGHT, AureliaTokens.BEVEL_HIGHLIGHT_COLOR);
 		if (focused) {
-			roundedFrame(context, x, y, w, h, corner, AureliaTokens.FOCUS);
+			final int ring = primary ? AureliaTokens.FOCUS_ON_GO : AureliaTokens.FOCUS;
+			roundedFrame(context, x, y, w, h, corner, ring);
 			for (int i = 1; i < AureliaTokens.FOCUS_WIDTH; i++) {
-				frame(context, x + i, y + i, w - 2 * i, h - 2 * i, AureliaTokens.FOCUS);
+				frame(context, x + i, y + i, w - 2 * i, h - 2 * i, ring);
 			}
 		}
+	}
+
+	/** Whether a button on a framed screen is held down now: hovered, enabled and the left mouse button down. */
+	public static boolean pressed(boolean hovered, boolean active) {
+		if (!hovered || !active || !AureliaFrameScreen.framedNow()) {
+			return false;
+		}
+		final MinecraftClient client = MinecraftClient.getInstance();
+		return client != null && client.mouse.wasLeftButtonClicked();
+	}
+
+	/** How far a button's label moves down while the button is held, so it travels with the face. */
+	public static int pressOffset(boolean hovered, boolean active) {
+		return pressed(hovered, active) ? AureliaTokens.BEVEL_EDGE / 2 : 0;
 	}
 
 	/** Two pixels of {@link AureliaPalette#FOCUS} just inside a control's edge. */
@@ -89,8 +114,13 @@ public final class AureliaChrome {
 
 	/** The text colour of a control's label: {@link AureliaTokens}' ink on a framed screen. */
 	public static int labelColor(boolean active) {
+		return labelColor(active, false);
+	}
+
+	/** {@link #labelColor(boolean)}, white on the green primary button. */
+	public static int labelColor(boolean active, boolean primary) {
 		if (AureliaFrameScreen.framedNow()) {
-			return active ? AureliaTokens.INK : AureliaTokens.INK_FAINT;
+			return active ? primary ? AureliaTokens.GO_INK : AureliaTokens.INK : AureliaTokens.INK_FAINT;
 		}
 		return active ? AureliaPalette.TEXT : AureliaPalette.TEXT_DISABLED;
 	}
