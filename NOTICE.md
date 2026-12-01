@@ -84,9 +84,9 @@ permission above.
 
 | Font | Files | Licence |
 |---|---|---|
-| Roboto 2.137, Copyright 2011 Google Inc. | `assets/aurelia_transit_architecture/font/roboto_medium.ttf`, `roboto_bold.ttf` | Apache-2.0 (`ROBOTO_LICENSE.txt` beside them) |
-| Barlow SemiBold, Copyright 2017 The Barlow Project Authors | `assets/aurelia_transit_architecture/font/barlow_semibold.ttf` | SIL OFL 1.1 (`barlow_semibold.LICENSE.txt`) |
-| Hind SemiBold, Copyright (c) 2014 Indian Type Foundry | `assets/aurelia_transit_architecture/font/hind_semibold.ttf` | SIL OFL 1.1 (`hind_semibold.LICENSE.txt`) |
+| Roboto 2.137, Copyright 2011 Google Inc. | `assets/aurelia_transit_architecture/font/roboto_medium.ttf`, `roboto_bold.ttf` | Apache-2.0 (`roboto_license.txt` beside them) |
+| Barlow SemiBold, Copyright 2017 The Barlow Project Authors | `assets/aurelia_transit_architecture/font/barlow_semibold.ttf` | SIL OFL 1.1 (`barlow_semibold_license.txt`) |
+| Hind SemiBold, Copyright (c) 2014 Indian Type Foundry | `assets/aurelia_transit_architecture/font/hind_semibold.ttf` | SIL OFL 1.1 (`hind_semibold_license.txt`) |
 | Noto Sans and Noto Serif CJK TC (from MTR) | `assets/mtr/font/` | SIL OFL 1.1 |
 
 ## AureliaMap
