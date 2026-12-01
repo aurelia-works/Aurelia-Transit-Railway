@@ -27,10 +27,14 @@ public final class AureliaChrome {
 	/**
 	 * A button face. Each state reads on its own: hover lifts the face and lightens the edge, keyboard focus draws a
 	 * two-pixel blue ring inside the edge (inside, because MTR packs buttons edge to edge), and a disabled button sinks
-	 * into the panel with no edge to speak of.
+	 * into the panel with no edge to speak of. On a framed screen ({@link AureliaFrameScreen}) it is {@link #bevelButton}.
 	 */
 	public static void button(DrawContext context, int x, int y, int w, int h, boolean hovered, boolean active, boolean focused) {
 		if (w <= 0 || h <= 0) {
+			return;
+		}
+		if (AureliaFrameScreen.framedNow()) {
+			bevelButton(context, x, y, w, h, hovered, active, focused, false);
 			return;
 		}
 		final boolean hot = hovered && active;
@@ -43,14 +47,51 @@ public final class AureliaChrome {
 		}
 	}
 
+	/**
+	 * A button on a framed screen, in {@link AureliaTokens}' look: an enabled one sits on a darker bottom edge under a
+	 * faint top highlight, the way the game's buttons do; a disabled one is flat. {@code primary} is the green of the one
+	 * action that finishes the screen (Done).
+	 */
+	public static void bevelButton(DrawContext context, int x, int y, int w, int h, boolean hovered, boolean active, boolean focused, boolean primary) {
+		if (w <= 0 || h <= 0) {
+			return;
+		}
+		final int corner = AureliaTokens.CORNER_CONTROL;
+		final int line = AureliaTokens.HAIRLINE_WIDTH;
+		final boolean hot = hovered && active;
+		if (!active) {
+			rounded(context, x, y, w, h, corner, AureliaTokens.HAIRLINE);
+			rounded(context, x + line, y + line, w - 2 * line, h - 2 * line, corner - line, AureliaTokens.PANEL);
+			return;
+		}
+		if (primary) {
+			rounded(context, x, y, w, h, corner, AureliaTokens.GO_EDGE);
+			rounded(context, x, y, w, h - AureliaTokens.BEVEL_EDGE, corner, hot ? AureliaTokens.GO_HOVER : AureliaTokens.GO);
+		} else {
+			rounded(context, x, y, w, h, corner, hot ? AureliaTokens.HAIRLINE_STRONG : AureliaTokens.HAIRLINE);
+			rounded(context, x + line, y + line, w - 2 * line, h - 2 * line, corner - line, hot ? AureliaTokens.PANEL_3 : AureliaTokens.PANEL_2);
+			context.fill(x + line, y + h - line - AureliaTokens.BEVEL_EDGE, x + w - line, y + h - line, AureliaTokens.BEVEL_EDGE_COLOR);
+		}
+		context.fill(x + line, y + line, x + w - line, y + line + AureliaTokens.BEVEL_HIGHLIGHT, AureliaTokens.BEVEL_HIGHLIGHT_COLOR);
+		if (focused) {
+			roundedFrame(context, x, y, w, h, corner, AureliaTokens.FOCUS);
+			for (int i = 1; i < AureliaTokens.FOCUS_WIDTH; i++) {
+				frame(context, x + i, y + i, w - 2 * i, h - 2 * i, AureliaTokens.FOCUS);
+			}
+		}
+	}
+
 	/** Two pixels of {@link AureliaPalette#FOCUS} just inside a control's edge. */
 	public static void focusRing(DrawContext context, int x, int y, int w, int h) {
 		roundedFrame(context, x, y, w, h, AureliaPalette.RADIUS_SMALL, AureliaPalette.FOCUS);
 		frame(context, x + 1, y + 1, w - 2, h - 2, fade(AureliaPalette.FOCUS, 0.45F));
 	}
 
-	/** The text colour of a control's label. */
+	/** The text colour of a control's label: {@link AureliaTokens}' ink on a framed screen. */
 	public static int labelColor(boolean active) {
+		if (AureliaFrameScreen.framedNow()) {
+			return active ? AureliaTokens.INK : AureliaTokens.INK_FAINT;
+		}
 		return active ? AureliaPalette.TEXT : AureliaPalette.TEXT_DISABLED;
 	}
 
