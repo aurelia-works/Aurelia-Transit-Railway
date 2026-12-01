@@ -119,7 +119,7 @@ class PlayTestFixesTest {
 			final java.util.regex.Matcher file = java.util.regex.Pattern.compile("\"file\": \"aurelia_transit_architecture:([a-z_]+)\\.ttf\"").matcher(json);
 			assertTrue(file.find(), style + ": no ttf provider in " + name + ".json");
 			assertTrue(java.nio.file.Files.exists(fonts.resolve(file.group(1) + ".ttf")), style + ": " + file.group(1) + ".ttf");
-			assertTrue(java.nio.file.Files.exists(fonts.resolve(file.group(1) + ".LICENSE.txt")), style + ": the font's licence");
+			assertTrue(java.nio.file.Files.exists(fonts.resolve(file.group(1) + "_license.txt")), style + ": the font's licence");
 		}
 	}
 

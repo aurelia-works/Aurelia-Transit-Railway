@@ -470,7 +470,7 @@ public final class DepotWindowScreen extends Screen {
 			renderButton(context, mouseX, mouseY, delta);
 		}
 
-		@Override
+		/** Minecraft 1.20.1's name; no @Override, because 1.20.4's ClickableWidget has no such method. */
 		protected void renderButton(DrawContext context, int mouseX, int mouseY, float delta) {
 			AureliaChrome.checkbox(context, getX(), getY(), height, checked, isHovered(), isFocused());
 			context.drawText(textRenderer, getMessage(), getX() + 20, getY() + (height - 8) / 2, AureliaPalette.TEXT, false);

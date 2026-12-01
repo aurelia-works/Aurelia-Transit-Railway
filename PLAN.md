@@ -3,7 +3,7 @@
 Phase statuses are as of 2026-11-26. Jah's scope decisions of 2026-11-24 are applied below. The brief for the run to V1 is Jah's `ATR-GOAL.md`, which is not in the repo. Old handoffs and agent notes are in `dev/`; the long per-phase notes of finished phases are in this file's git history.
 
 ## What ATR is
-- A drop-in replacement for MTR 4.0.5 on Minecraft 1.20.1 Fabric: mod id `mtr`, block and item ids, the save format and the 4.0.5 methods add-ons hook (`DropInSignaturesTest`) never change. 1.20.1 first; a 1.20.4 jar comes after 1.2.0 (see the order below).
+- A drop-in replacement for MTR 4.0.5 on Minecraft 1.20.1 Fabric: mod id `mtr`, block and item ids, the save format and the 4.0.5 methods add-ons hook (`DropInSignaturesTest`) never change. 1.20.1 first; from the release after 1.2.0 each release also has a 1.20.4 jar.
 - Generators for stations, airports, bridges, earthworks and rails. Stations and airports should look like real ones, not like valid block plans.
 - Light: it has to run well on old PCs.
 - Audience: Jah's Aurelia Metropolis server first, then public (Modrinth, CurseForge, GitHub). Public launch only after the in-game test pass (T) and the re-filmed trailer (TR), which is the last item before launch.
@@ -27,7 +27,7 @@ Phase statuses are as of 2026-11-26. Jah's scope decisions of 2026-11-24 are app
 ## Order after 1.2.0 (Jah, 2026-11-30)
 1. Rail drawing rebuild: draw rails once and reuse them, instead of rebuilding every frame.
 2. ATR's side of the simulation tick and network speed-ups (the engine side is in the Transport Simulation Core fork).
-3. Rebuild MTR's menus and screens.
+3. Menus and screens: Jah's in-game agent does them, not the cloud sessions (Jah, 2026-12-01). The cloud attempt, #240, is closed; its branch `claude/atr-ui-frame` is kept.
 4. Move `aureliamap/` to its own repo: now `aurelia-works/aureliamap`.
 5. Ship the 1.20.4 build.
 
