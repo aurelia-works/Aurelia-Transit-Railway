@@ -39,6 +39,9 @@ public final class Presets {
         // Highway (dual carriageway, 80 km/h track): game-scale 70 and 1:16; UK-faithful 510 (DMRB one step below 720 at
         // 120 km/h) and 4 %, DMRB's desirable maximum on a dual carriageway.
         put(RoadGroup.DUAL_CARRIAGEWAY, new Limits(70, Grade.oneIn(16)), new Limits(510, Grade.percent(4)));
+        // Slip road (60 km/h track): game-scale 25 and 1:12; real-world 70 (TxDOT's minimum radius at 30 mph and 6 %
+        // superelevation) and 7 %, FDOT's steepest ramp grade at 25-30 mph (FDM table 211.9.1).
+        put(RoadGroup.SLIP_ROAD, new Limits(25, Grade.oneIn(12)), new Limits(70, Grade.percent(7)));
         // Motorway comes with its profile (G-4+).
     }
 

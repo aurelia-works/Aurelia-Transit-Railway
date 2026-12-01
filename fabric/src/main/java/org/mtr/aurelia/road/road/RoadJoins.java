@@ -58,6 +58,11 @@ public final class RoadJoins {
      */
     public static final String PROFILE_MISMATCH = "PROFILE_MISMATCH";
     /**
+     * A one-way road (a slip road) joined start to start or end to end, so its traffic would meet the other road's head
+     * on: a one-way road's start joins only another's end, and its end only another's start.
+     */
+    public static final String ONE_WAY_AGAINST = "ONE_WAY_AGAINST";
+    /**
      * P9: the roads keep to different sides (one placed before the world's driving side changed), so their one-way lanes
      * would meet head-on at the joint. Roads with only shared lanes (the alley) join whatever their side.
      */
@@ -377,6 +382,9 @@ public final class RoadJoins {
                 args.put("joins", other.id());
                 return refused(PROFILE_MISMATCH, args);
             }
+            if (profile.group().oneWay() && index == i) {
+                return refused(ONE_WAY_AGAINST, Map.of());
+            }
             if (placed.get(road).drivingSide() != params.drivingSide() && !shared(profile)) {
                 return refused(SIDE_MISMATCH, Map.of());
             }
@@ -449,10 +457,10 @@ public final class RoadJoins {
      * {@code params} the way round a tool should store it (R-5), so that a joint is one whose dashes can carry on exactly:
      * the road's start on another road's end, or its end on another road's start. A road joined only the other way (its
      * start on a road's start, or its end on a road's end) is turned round: the same road, its ends swapped and its
-     * headings turned.
+     * headings turned. A one-way road is never turned: its traffic runs the way it was drawn ({@link #ONE_WAY_AGAINST}).
      */
     public static RoadPlanParams orient(RoadPlanParams params) {
-        if (params.ends().size() != 2) {
+        if (params.ends().size() != 2 || RoadProfiles.byId(params.profileId()).map(profile -> profile.group().oneWay()).orElse(false)) {
             return params;
         }
         OptionalInt start = params.ends().get(0).snapPortIndex();

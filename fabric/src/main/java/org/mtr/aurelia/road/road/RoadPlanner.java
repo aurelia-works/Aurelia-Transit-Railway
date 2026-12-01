@@ -733,7 +733,7 @@ public final class RoadPlanner {
                 LaneNode a = new LaneNode(rail.number(), rail.start().x(), rail.start().y(), rail.start().z(), rail.start().heading());
                 LaneNode b = new LaneNode(rail.number(), rail.end().x(), rail.end().y(), rail.end().z(), rail.end().heading());
                 int fromA = direction == Lane.Direction.AGAINST_REFERENCE ? 0 : speed;
-                int fromB = direction == Lane.Direction.WITH_REFERENCE ? 0 : speed;
+                int fromB = direction == Lane.Direction.WITH_REFERENCE || direction == Lane.Direction.FORWARD ? 0 : speed;
                 rails.add(new SideEffect.TrackRail(a.x(), a.nodeY(), a.z(), a.mtrFacing(), b.x(), b.nodeY(), b.z(), b.mtrFacing(), fromA, fromB, shape,
                         radius));
             }

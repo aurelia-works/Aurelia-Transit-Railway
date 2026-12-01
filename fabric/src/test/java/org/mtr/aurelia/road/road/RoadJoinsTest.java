@@ -181,4 +181,18 @@ class RoadJoinsTest {
         }
         return blocks;
     }
+
+    @Test
+    void aSlipRoadJoinsOnlyEndToStart() {
+        RoadPlanParams ramp = RoadPlanParams.straight("slip-13", End.at(0, 64, 0, Heading.E), End.at(40, 64, 0, Heading.E));
+        UUID r = new UUID(2, 2);
+        Map<UUID, RoadPlanParams> placed = Map.of(r, ramp);
+        assertTrue(RoadPlanner.plan(RoadPlanParams.straight("slip-13", joined(40, 64, 0, Heading.E, r, 1), End.at(80, 64, 0, Heading.E)), WORLD, placed)
+                .isPlanned(), "on from its end");
+        assertRefused(RoadJoins.ONE_WAY_AGAINST, Map.of(),
+                RoadPlanner.plan(RoadPlanParams.straight("slip-13", joined(0, 64, 0, Heading.W, r, 0), End.at(-40, 64, 0, Heading.W)), WORLD, placed),
+                "two slip roads' starts would meet head on");
+        RoadPlanParams west = RoadPlanParams.straight("slip-13", End.at(40, 64, 0, Heading.W), End.at(0, 64, 0, Heading.W));
+        assertEquals(west, RoadJoins.orient(west), "a one-way road keeps the way it was drawn");
+    }
 }

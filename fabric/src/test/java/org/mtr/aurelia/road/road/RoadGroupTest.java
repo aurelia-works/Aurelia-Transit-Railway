@@ -26,6 +26,7 @@ class RoadGroupTest {
         expected.put(RoadGroup.A_ROAD, 60);
         expected.put(RoadGroup.DUAL_CARRIAGEWAY, 80);
         expected.put(RoadGroup.MOTORWAY, 120);
+        expected.put(RoadGroup.SLIP_ROAD, 60);
         for (RoadGroup group : RoadGroup.values()) {
             assertEquals(expected.get(group), group.trackSpeed(), group.name());
             assertTrue(MTR_SPEEDS.contains(group.trackSpeed()), group + " " + group.trackSpeed());
