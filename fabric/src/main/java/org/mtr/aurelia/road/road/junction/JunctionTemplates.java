@@ -81,6 +81,18 @@ public final class JunctionTemplates {
         return CACHE.computeIfAbsent(List.of(templateId, size, List.copyOf(armProfiles), flows, side), key -> work(templateId, size, armProfiles, flows, side));
     }
 
+    /** The stem of a T-junction: its third arm. */
+    public static final int STEM = 2;
+
+    /**
+     * Slip roads: a T-junction on a {@code major} road whose stem is the slip road {@code slip}, taking its traffic in when
+     * the slip road's end joins the stem ({@code slipEnd}) and letting traffic out onto it when its start does.
+     */
+    public static Optional<JunctionTemplate> slipTee(int size, String major, String slip, boolean slipEnd, RoadPlanParams.DrivingSide side) {
+        RoadPlanParams.Junction.Flow stem = slipEnd ? RoadPlanParams.Junction.Flow.IN : RoadPlanParams.Junction.Flow.OUT;
+        return of(T_JUNCTION, size, List.of(major, major, slip), List.of(RoadPlanParams.Junction.Flow.BOTH, RoadPlanParams.Junction.Flow.BOTH, stem), side);
+    }
+
     /** The templates worked out so far, by id, size, layouts, flows and side: the planner and the tool ask on every request and aim. */
     private static final Map<List<Object>, Optional<JunctionTemplate>> CACHE = new ConcurrentHashMap<>();
 

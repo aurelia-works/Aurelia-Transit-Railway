@@ -254,6 +254,71 @@ class JunctionTemplatesTest {
         assertTrue(!org.mtr.aurelia.road.road.RoadParamsJson.toJson(placed.params()).getAsJsonObject("junction").has("armFlows"));
     }
 
+    /**
+     * Slip roads meet city roads (2026-12-01): a T on a City street takes a slip road on its stem, and the hidden MTR
+     * track at the stem runs only the legal way, on both driving sides: away from the junction onto a slip road whose
+     * start is there, towards it from one whose end is there. A slip road drawn onto the stem the wrong way round is
+     * refused, and one drawn the right way joins.
+     */
+    @Test
+    void slipRoadTrackAtACityTeeRunsOnlyTheLegalWay() {
+        WorldLimits tracked = WorldLimits.OVERWORLD.withModBlocks(java.util.Set.of(org.mtr.aurelia.road.road.nodes.MtrNodes.BLOCK));
+        for (RoadPlanParams.DrivingSide side : SIDES) {
+            for (String major : List.of("city-17")) {
+                for (boolean slipEnd : List.of(true, false)) {
+                    String what = major + " slip " + (slipEnd ? "end" : "start") + " " + side;
+                    JunctionTemplate t = JunctionTemplates.slipTee(10, major, "slip-13", slipEnd, side).orElseThrow(() -> new AssertionError(what));
+                    RoadPlanParams slip = slipEnd
+                            ? RoadPlanParams.straight("slip-13", RoadPlanParams.End.at(0, 64, 40, Heading.N), RoadPlanParams.End.at(0, 64, 20, Heading.N))
+                            : RoadPlanParams.straight("slip-13", RoadPlanParams.End.at(0, 64, 20, Heading.S), RoadPlanParams.End.at(0, 64, 40, Heading.S));
+                    Map<UUID, RoadPlanParams> roads = new LinkedHashMap<>();
+                    roads.put(UUID.randomUUID(), slip.withDrivingSide(side));
+                    JunctionSnap.Placed placed = assertInstanceOf(JunctionSnap.Placed.class,
+                            JunctionSnap.snap(t, RoadGraph.of(roads), 0, 64, 20, JunctionTemplates.STEM), what);
+                    org.mtr.aurelia.road.proto.PlanResult result = RoadPlanner.plan(placed.params().withNodeAids(RoadPlanParams.NodeAids.TRACK), tracked, roads);
+                    assertTrue(result.isPlanned(), what);
+                    RoadPlanParams.End stem = placed.junction().arm(JunctionTemplates.STEM);
+                    int atStem = 0;
+                    for (org.mtr.aurelia.road.undo.SideEffect effect : result.sideEffects()) {
+                        if (!(effect instanceof org.mtr.aurelia.road.undo.SideEffect.TrackRail rail)) {
+                            continue;
+                        }
+                        boolean fromStem = rail.ax() == stem.x() && rail.az() == stem.z();
+                        boolean toStem = rail.bx() == stem.x() && rail.bz() == stem.z();
+                        if (!fromStem && !toStem) {
+                            continue;
+                        }
+                        atStem++;
+                        assertEquals(0, rail.speedFromB(), what + ": junction track runs one way");
+                        assertTrue(slipEnd ? fromStem : toStem, what + ": track runs " + (slipEnd ? "into" : "out of") + " the slip road the wrong way");
+                    }
+                    assertEquals(2, atStem, what + ": the slip road turns to or from both sides of the major road");
+                    UUID junctionId = UUID.randomUUID();
+                    Map<UUID, RoadPlanParams> junctionOnly = Map.of(junctionId, placed.params());
+                    RoadPlanParams.End port = new RoadPlanParams.End(stem.x(), stem.y(), stem.z(), stem.heading(), Optional.of(junctionId),
+                            java.util.OptionalInt.of(org.mtr.aurelia.road.road.RoadJoins.ARM_PORTS + JunctionTemplates.STEM));
+                    // Away from the junction: the stem is the road's start. Towards it: the stem is its end.
+                    RoadPlanParams away = RoadPlanParams.straight("slip-13", port, RoadPlanParams.End.at(stem.x() + 20 * dx(stem), stem.y(), stem.z() + 20 * dz(stem), stem.heading()))
+                            .withDrivingSide(side);
+                    RoadPlanParams towards = RoadPlanParams.straight("slip-13", RoadPlanParams.End.at(stem.x() + 20 * dx(stem), stem.y(), stem.z() + 20 * dz(stem), stem.heading().opposite()),
+                            new RoadPlanParams.End(stem.x(), stem.y(), stem.z(), stem.heading().opposite(), port.snapRoadId(), port.snapPortIndex())).withDrivingSide(side);
+                    RoadPlanParams legal = slipEnd ? towards : away;
+                    RoadPlanParams wrong = slipEnd ? away : towards;
+                    assertEquals(Optional.of(org.mtr.aurelia.road.road.RoadJoins.ONE_WAY_ARM_AGAINST), RoadPlanner.plan(wrong, WorldLimits.OVERWORLD, junctionOnly).code(), what);
+                    assertTrue(RoadPlanner.plan(legal, WorldLimits.OVERWORLD, junctionOnly).isPlanned(), what + ": " + RoadPlanner.plan(legal, WorldLimits.OVERWORLD, junctionOnly).code());
+                }
+            }
+        }
+    }
+
+    private static int dx(RoadPlanParams.End port) {
+        return (int) StrictMath.round(port.heading().cos());
+    }
+
+    private static int dz(RoadPlanParams.End port) {
+        return (int) StrictMath.round(port.heading().sin());
+    }
+
     private static RoadPlanParams.End end(int x, Heading heading) {
         return RoadPlanParams.End.at(x, 64, 0, heading);
     }

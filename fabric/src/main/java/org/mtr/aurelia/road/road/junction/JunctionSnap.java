@@ -50,18 +50,11 @@ public final class JunctionSnap {
      * that road.
      */
     public static Result snap(JunctionTemplate template, RoadGraph graph, int x, int y, int z, int arm) {
-        RoadGraph.Port target = null;
-        double nearest = Double.POSITIVE_INFINITY;
-        for (RoadGraph.Port port : graph.portsNear(x, z, RADIUS)) {
-            double distance = StrictMath.hypot(port.x() - x, port.z() - z);
-            if (port.y() == y && !graph.taken(port.road(), port.index()) && distance < nearest) {
-                target = port;
-                nearest = distance;
-            }
-        }
-        if (target == null) {
+        Optional<RoadGraph.Port> free = nearestFreeEnd(graph, x, y, z);
+        if (free.isEmpty()) {
             return new Refused(NO_ROAD_END);
         }
+        RoadGraph.Port target = free.get();
         Optional<String> refusal = refusal(template, graph, target, template.arms().get(arm));
         if (refusal.isPresent()) {
             return new Refused(refusal.get());
@@ -79,6 +72,20 @@ public final class JunctionSnap {
             joined.add(i == arm ? Optional.of(target) : lined(placed, i, graph));
         }
         return new Placed(placed, placed.params(joined));
+    }
+
+    /** The free road end within {@link #RADIUS} of {@code (x, z)} at height {@code y} that a junction snaps onto: the nearest. */
+    public static Optional<RoadGraph.Port> nearestFreeEnd(RoadGraph graph, int x, int y, int z) {
+        RoadGraph.Port target = null;
+        double nearest = Double.POSITIVE_INFINITY;
+        for (RoadGraph.Port port : graph.portsNear(x, z, RADIUS)) {
+            double distance = StrictMath.hypot(port.x() - x, port.z() - z);
+            if (port.y() == y && !graph.taken(port.road(), port.index()) && distance < nearest) {
+                target = port;
+                nearest = distance;
+            }
+        }
+        return Optional.ofNullable(target);
     }
 
     /**

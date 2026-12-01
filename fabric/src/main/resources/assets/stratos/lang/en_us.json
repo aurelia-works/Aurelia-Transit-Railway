@@ -424,6 +424,7 @@
   "stratos.road.reject.side_mismatch": "That road keeps to the other side of the road (it was built before the world's driving side changed), so this one can't join it.",
   "stratos.road.reject.profile_mismatch": "These roads have different layouts: %s can't join %s, as their lanes don't line up.",
   "stratos.road.reject.unknown_palette": "There's no palette called %s here. Choose another one in the hub.",
+  "stratos.road.reject.slip_junction": "A slip road joins a junction only on a T-junction's stem: aim the T-junction at a slip road's free end.",
   "stratos.road.reject.unknown_junction": "There is no junction of this kind and size for this road layout. Junctions need one lane each way; pick another layout or size.",
   "stratos.road.reject.grade_on_mixed_piece": "This bend climbs unevenly (lanes %s blocks apart in height) and can't be split into a straight and a bend. Climb on a straight road, then join the bend to it.",
   "stratos.palette.stratos_uk": "Stratos UK",
