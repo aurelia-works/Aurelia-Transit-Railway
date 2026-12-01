@@ -49,6 +49,7 @@ public final class AureliaSettings {
 	public static final String WRENCH = "wrench";
 	public static final String SOUND_PROFILES = "sound_profiles";
 	public static final String RIDE_BOX = "ride_box";
+	public static final String RAIL_DRAW = "rail_draw";
 
 	private static final String FILE = "settings.json";
 	private static final String VERSION_KEY = "version";

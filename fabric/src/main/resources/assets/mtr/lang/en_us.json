@@ -546,6 +546,7 @@
 	"options.mtr.cheap_shadows": "Cheaper shader shadows (skip window glass, displays and text)",
 	"options.mtr.faster_door_checks": "Faster door checks (remember platform search for 0.5 s)",
 	"options.mtr.rail_lod": "Simplify distant 3D rails",
+	"options.mtr.rail_draw_per_frame": "Draw rails piece by piece every frame (old way, slower)",
 	"options.mtr.rail_simple_chunks": "Flat rails beyond (chunks, 0 = off)",
 	"options.mtr.rail_far_chunks": "Sparse rails beyond (chunks, 0 = off)",
 	"options.mtr.perf_on_f3": "Show MTR draw calls and time on F3",

@@ -19,9 +19,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Car lists that differ from the siding template, so a reload can put them back. The core save stores a vehicle's
@@ -34,8 +39,15 @@ final class CouplingFile {
 
 	private final Path path;
 	private final Map<Long, JsonArray> consists = new ConcurrentHashMap<>();
-	private boolean loadFailed;
-	private boolean dirty;
+	/**
+	 * The dimension each consist's train was last seen in. The file doesn't say, and each dimension prunes on its own,
+	 * so a dimension forgets only consists it has seen: another dimension's stay until that one restores them.
+	 */
+	private final Map<Long, String> dimensions = new ConcurrentHashMap<>();
+	/** Set on the server thread, read on the simulation threads. */
+	private volatile boolean loadFailed;
+	/** Set on the simulation threads, cleared by {@link #save} on the server thread before it reads the consists. */
+	private final AtomicBoolean dirty = new AtomicBoolean();
 
 	CouplingFile(Path path) {
 		this.path = path;
@@ -43,7 +55,8 @@ final class CouplingFile {
 
 	void load() {
 		consists.clear();
-		dirty = false;
+		dimensions.clear();
+		dirty.set(false);
 		loadFailed = false;
 		if (!Files.isRegularFile(path)) {
 			return;
@@ -70,11 +83,11 @@ final class CouplingFile {
 			final List<VehicleCar> cars = new ArrayList<>(vehicle.vehicleExtraData.immutableVehicleCars);
 			if (ids(cars).equals(template)) {
 				if (consists.remove(vehicle.getId()) != null) {
-					dirty = true;
+					dirty.set(true);
 				}
 			} else {
 				consists.put(vehicle.getId(), ConsistEdit.carsToJson(cars));
-				dirty = true;
+				dirty.set(true);
 			}
 		}
 	}
@@ -89,8 +102,25 @@ final class CouplingFile {
 				}
 			}
 		});
-		if (consists.keySet().retainAll(live)) {
-			dirty = true;
+		prune(simulator.dimension, live);
+	}
+
+	/** Forgets the consists of trains that were in {@code dimension} and are gone; other dimensions' are kept. */
+	void prune(String dimension, Collection<Long> live) {
+		final Set<Long> liveIds = new HashSet<>(live);
+		for (final Long id : liveIds) {
+			if (consists.containsKey(id)) {
+				dimensions.put(id, dimension);
+			}
+		}
+		for (final Iterator<Map.Entry<Long, String>> iterator = dimensions.entrySet().iterator(); iterator.hasNext(); ) {
+			final Map.Entry<Long, String> entry = iterator.next();
+			if (dimension.equals(entry.getValue()) && !liveIds.contains(entry.getKey())) {
+				iterator.remove();
+				if (consists.remove(entry.getKey()) != null) {
+					dirty.set(true);
+				}
+			}
 		}
 	}
 
@@ -104,7 +134,8 @@ final class CouplingFile {
 	}
 
 	void save() {
-		if (loadFailed || !dirty) {
+		// Cleared before the consists are read: a change made while writing marks it again for the next save
+		if (loadFailed || !dirty.getAndSet(false)) {
 			return;
 		}
 		final JsonObject consistsJson = new JsonObject();
@@ -125,8 +156,8 @@ final class CouplingFile {
 			} catch (AtomicMoveNotSupportedException e) {
 				Files.move(temporary, path, StandardCopyOption.REPLACE_EXISTING);
 			}
-			dirty = false;
 		} catch (IOException e) {
+			dirty.set(true);
 			LOGGER.error("Could not write {}", path, e);
 		}
 	}

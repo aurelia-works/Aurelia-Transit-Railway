@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -29,7 +30,8 @@ public final class CouplingService {
 	private static Field simulatorsField;
 	private static Main main;
 	private static CouplingFile file;
-	private static boolean restore = true;
+	/** Dimensions whose saved consists were put back since the file was loaded: each dimension restores its own once. */
+	private static final Set<String> RESTORED = ConcurrentHashMap.newKeySet();
 
 	private CouplingService() {
 	}
@@ -38,7 +40,7 @@ public final class CouplingService {
 		main = attached;
 		file = new CouplingFile(mtrDirectory.resolve("atr-coupling.json"));
 		file.load();
-		restore = true;
+		RESTORED.clear();
 		CouplingActions.clearVisits();
 	}
 
@@ -78,7 +80,7 @@ public final class CouplingService {
 			return;
 		}
 		final List<Watch> watches = fresh(dimension);
-		if (watches.isEmpty() && !restore) {
+		if (watches.isEmpty() && RESTORED.contains(dimension)) {
 			return;
 		}
 		final Simulator simulator = find(current, dimension);
@@ -87,9 +89,8 @@ public final class CouplingService {
 		}
 		simulator.run(() -> {
 			try {
-				if (restore) {
+				if (RESTORED.add(dimension)) {
 					currentFile.restore(simulator);
-					restore = false;
 				}
 				apply(simulator, watches, currentFile);
 				currentFile.prune(simulator);

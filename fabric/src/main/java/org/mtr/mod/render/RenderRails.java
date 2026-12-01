@@ -2,6 +2,8 @@ package org.mtr.mod.render;
 
 import com.logisticscraft.occlusionculling.OcclusionCullingInstance;
 import com.logisticscraft.occlusionculling.util.Vec3d;
+import org.mtr.aurelia.render.rail.RailCellSkip;
+import org.mtr.aurelia.render.rail.RailDrawCache;
 import org.mtr.core.data.Rail;
 import org.mtr.core.data.TransportMode;
 import org.mtr.core.tool.Angle;
@@ -68,6 +70,12 @@ public class RenderRails implements IGui {
 	 */
 	@Nullable
 	private static Vector railLodStart;
+	/**
+	 * Cells of the rail style being drawn that {@link RailDrawCache} already drew from vertex buffers, null when none. Set around
+	 * MTR's rail lambdas (render thread) so they capture nothing new.
+	 */
+	@Nullable
+	private static RailCellSkip railDrawSkip;
 
 	public static void render() {
 		final MinecraftClient minecraftClient = MinecraftClient.getInstance();
@@ -77,6 +85,8 @@ public class RenderRails implements IGui {
 		if (clientWorld == null || clientPlayerEntity == null) {
 			return;
 		}
+
+		RailDrawCache.beginPass(clientWorld);
 
 		final ObjectArrayList<Function<OcclusionCullingInstance, Runnable>> cullingTasks = new ObjectArrayList<>();
 		final Vector3d cameraPosition = minecraftClient.getGameRendererMapped().getCamera().getPos();
@@ -274,24 +284,35 @@ public class RenderRails implements IGui {
 				final boolean flip = newStyle.endsWith("_2");
 				// Cheap shadows simplify rails in the shadow pass even with rail LOD off
 				railLodStart = Config.getClient().getRailLod() || Config.getClient().getCheapShadows() && MainRenderer.renderingShadows() ? rail.railMath.getPosition(0, false) : null;
-				CustomResourceLoader.getRailById(RailResource.getIdWithoutDirection(newStyle), railResource -> renderWithinRenderDistance(rail, (blockPos, x1, z1, x2, z2, x3, z3, x4, z4, y1, y2) -> {
-					if (railLodStart != null && renderRailLodPiece(clientWorld, railResource, flip, renderType, blockPos, x1, z1, x3, z3, y1, y2)) {
-						return;
-					}
-					final int light = LightmapTextureManager.pack(clientWorld.getLightLevel(LightType.getBlockMapped(), blockPos), clientWorld.getLightLevel(LightType.getSkyMapped(), blockPos));
-					final double differenceX = x3 - x1;
-					final double differenceZ = z3 - z1;
-					final double yaw = Math.atan2(differenceZ, differenceX);
-					final double pitch = Math.atan2(y2 - y1, Math.sqrt(differenceX * differenceX + differenceZ * differenceZ));
-					final StoredMatrixTransformations storedMatrixTransformations = new StoredMatrixTransformations((x1 + x3) / 2, (y1 + y2) / 2 + railResource.getModelYOffset(), (z1 + z3) / 2);
-					storedMatrixTransformations.add(graphicsHolder -> {
-						graphicsHolder.rotateYRadians((float) (Math.PI / 2 - yaw + (flip ? Math.PI : 0)));
-						graphicsHolder.rotateXRadians((float) (Math.PI - pitch * (flip ? -1 : 1)));
-						graphicsHolder.rotateZDegrees((float) ((x1 * z1) % 10) / 100);
-					});
-					railResource.render(storedMatrixTransformations, light);
+				// Cells already built into vertex buffers are drawn from there; the per-frame path below draws the rest
+				railDrawSkip = renderState == RenderState.FLASHING ? null : RailDrawCache.drawModel(clientWorld, rail, newStyle, flip);
+				if (railDrawSkip != null && RailDrawCache.drewModel()) {
 					renderType[1] = true;
-				}, railResource.getRepeatInterval(), 0, 0));
+				}
+				try {
+					if (railDrawSkip != RailCellSkip.ALL) {
+						CustomResourceLoader.getRailById(RailResource.getIdWithoutDirection(newStyle), railResource -> renderWithinRenderDistance(rail, (blockPos, x1, z1, x2, z2, x3, z3, x4, z4, y1, y2) -> {
+							if (railLodStart != null && renderRailLodPiece(clientWorld, railResource, flip, renderType, blockPos, x1, z1, x3, z3, y1, y2)) {
+								return;
+							}
+							final int light = LightmapTextureManager.pack(clientWorld.getLightLevel(LightType.getBlockMapped(), blockPos), clientWorld.getLightLevel(LightType.getSkyMapped(), blockPos));
+							final double differenceX = x3 - x1;
+							final double differenceZ = z3 - z1;
+							final double yaw = Math.atan2(differenceZ, differenceX);
+							final double pitch = Math.atan2(y2 - y1, Math.sqrt(differenceX * differenceX + differenceZ * differenceZ));
+							final StoredMatrixTransformations storedMatrixTransformations = new StoredMatrixTransformations((x1 + x3) / 2, (y1 + y2) / 2 + railResource.getModelYOffset(), (z1 + z3) / 2);
+							storedMatrixTransformations.add(graphicsHolder -> {
+								graphicsHolder.rotateYRadians((float) (Math.PI / 2 - yaw + (flip ? Math.PI : 0)));
+								graphicsHolder.rotateXRadians((float) (Math.PI - pitch * (flip ? -1 : 1)));
+								graphicsHolder.rotateZDegrees((float) ((x1 * z1) % 10) / 100);
+							});
+							railResource.render(storedMatrixTransformations, light);
+							renderType[1] = true;
+						}, railResource.getRepeatInterval(), 0, 0));
+					}
+				} finally {
+					railDrawSkip = null;
+				}
 			}
 		}
 
@@ -345,6 +366,9 @@ public class RenderRails implements IGui {
 		// The setting can shorten the normal pass too, so a low value also saves the near rail cost
 		final int renderDistance = railViewChunks > 0 ? Math.min(minecraftRenderDistance, railViewChunks * 16) : minecraftRenderDistance;
 
+		// Leaves out the pieces RailDrawCache drew from vertex buffers (same type, so MTR's lambda below keeps its signature)
+		final RenderRailWithBlockPos pieceCallback = railDrawSkip == null ? callback : new SkipCachedCells(callback, railDrawSkip);
+
 		rail.railMath.render((x1, z1, x2, z2, x3, z3, x4, z4, y1, y2) -> {
 			final BlockPos blockPos = Init.newBlockPos(x1, y1 + LIGHT_REFERENCE_OFFSET, z1);
 			// Minecraft does not have vertical render distance, no need to compare the Y-axis. Direct maths: this runs for
@@ -354,11 +378,11 @@ public class RenderRails implements IGui {
 			final double distanceToCamera = Math.sqrt(differenceX * differenceX + differenceZ * differenceZ);
 			if (distanceToCamera <= renderDistance) {
 				if (distanceToCamera < 32) {
-					callback.renderRail(blockPos, x1, z1, x2, z2, x3, z3, x4, z4, y1, y2);
+					pieceCallback.renderRail(blockPos, x1, z1, x2, z2, x3, z3, x4, z4, y1, y2);
 				} else {
 					final Vector3d rotatedVector = new Vector3d(x1, y1, z1).subtract(cameraPosition).rotateY((float) Math.toRadians(camera.getYaw())).rotateX((float) Math.toRadians(camera.getPitch()));
 					if (rotatedVector.getZMapped() > 0) {
-						callback.renderRail(blockPos, x1, z1, x2, z2, x3, z3, x4, z4, y1, y2);
+						pieceCallback.renderRail(blockPos, x1, z1, x2, z2, x3, z3, x4, z4, y1, y2);
 					}
 				}
 			}
@@ -553,6 +577,25 @@ public class RenderRails implements IGui {
 	@FunctionalInterface
 	private interface RenderRailWithBlockPos {
 		void renderRail(BlockPos blockPos, double x1, double z1, double x2, double z2, double x3, double z3, double x4, double z4, double y1, double y2);
+	}
+
+	/** A rail piece callback that leaves out the cells {@link RailDrawCache} drew. A class, not a lambda, so MTR's lambdas keep their numbers. */
+	private static final class SkipCachedCells implements RenderRailWithBlockPos {
+
+		private final RenderRailWithBlockPos callback;
+		private final RailCellSkip skip;
+
+		private SkipCachedCells(RenderRailWithBlockPos callback, RailCellSkip skip) {
+			this.callback = callback;
+			this.skip = skip;
+		}
+
+		@Override
+		public void renderRail(BlockPos blockPos, double x1, double z1, double x2, double z2, double x3, double z3, double x4, double z4, double y1, double y2) {
+			if (!skip.skips(x1, z1)) {
+				callback.renderRail(blockPos, x1, z1, x2, z2, x3, z3, x4, z4, y1, y2);
+			}
+		}
 	}
 
 	/**

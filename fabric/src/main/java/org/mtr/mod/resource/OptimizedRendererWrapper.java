@@ -3,6 +3,7 @@ package org.mtr.mod.resource;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
 import org.mtr.mapping.mapper.GraphicsHolder;
+import org.mtr.mapping.mapper.OptimizedModel;
 import org.mtr.mapping.mapper.OptimizedRenderer;
 import org.mtr.mapping.render.tool.GlStateTracker;
 import org.mtr.mod.data.IGui;
@@ -47,6 +48,13 @@ public final class OptimizedRendererWrapper implements IGui {
 	public void queue(OptimizedModelWrapper optimizedModel, GraphicsHolder graphicsHolder, int light) {
 		if (optimizedRenderer != null && optimizedModel.optimizedModel != null) {
 			optimizedRenderer.queue(optimizedModel.optimizedModel, graphicsHolder, ARGB_WHITE, light);
+		}
+	}
+
+	/** Queues a model built outside the resource loader ({@code RailDrawCache}'s rail buffers). */
+	public void queue(OptimizedModel optimizedModel, GraphicsHolder graphicsHolder, int light) {
+		if (optimizedRenderer != null) {
+			optimizedRenderer.queue(optimizedModel, graphicsHolder, ARGB_WHITE, light);
 		}
 	}
 

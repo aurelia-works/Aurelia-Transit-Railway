@@ -32,6 +32,9 @@ public final class OptimizedModelWrapper {
 	 * Vertical extent of the OBJ model in blocks, NaN when unknown (used by rail LOD)
 	 */
 	private float height = Float.NaN;
+	/** A rail model's parts, kept so {@code RailDrawCache} can bake many pieces into one buffer; null for other models. */
+	@Nullable
+	private List<ObjModelWrapper> railObjModels;
 
 	private static boolean mergeFailed;
 
@@ -106,6 +109,15 @@ public final class OptimizedModelWrapper {
 
 	public float getHeight() {
 		return height;
+	}
+
+	@Nullable
+	public List<ObjModelWrapper> getRailObjModels() {
+		return railObjModels;
+	}
+
+	public void setRailObjModels(@Nullable List<ObjModelWrapper> railObjModels) {
+		this.railObjModels = railObjModels;
 	}
 
 	private OptimizedModelWrapper(@Nullable OptimizedModel optimizedModel) {
