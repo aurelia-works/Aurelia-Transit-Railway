@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -55,6 +56,9 @@ public final class DepotSchedulesSync {
 	/** The day type last written into each depot, so a plan is only written when the day type changes. */
 	private static final Map<Long, DepotSchedules.DayType> APPLIED = new ConcurrentHashMap<>();
 	private static int ticks;
+	/** The world day and real date the clients' "today" was last worked out for, so a new day sends it to everyone. */
+	private static long sentWorldDay = Long.MIN_VALUE;
+	private static LocalDate sentDate;
 
 	private DepotSchedulesSync() {
 	}
@@ -65,7 +69,11 @@ public final class DepotSchedulesSync {
 
 	public static void registerServer() {
 		ServerTickEvents.END_SERVER_TICK.register(DepotSchedulesSync::tick);
-		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> server.execute(() -> sendAll(server)));
+		// Only the player joining needs everything: the others were sent each change, and each new day (see tick)
+		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+			final UUID joining = handler.getPlayer().getUuid();
+			server.execute(() -> sendAll(server, joining));
+		});
 		ServerPlayNetworking.registerGlobalReceiver(ACTION, (server, player, handler, buf, response) -> {
 			final long depotId = buf.readLong();
 			final int action = buf.readVarInt();
@@ -107,12 +115,18 @@ public final class DepotSchedulesSync {
 		}
 		final State state = state(server);
 		current = state.schedules;
-		if (state.schedules.expire(System.currentTimeMillis())) {
-			state.markDirty();
-			sendAll(server);
-		}
 		final long worldDay = server.getOverworld().getTimeOfDay() / 24000;
 		final LocalDate today = LocalDate.now();
+		final boolean newDay = worldDay != sentWorldDay || !today.equals(sentDate);
+		sentWorldDay = worldDay;
+		sentDate = today;
+		if (state.schedules.expire(System.currentTimeMillis())) {
+			state.markDirty();
+			sendAll(server, null);
+		} else if (newDay) {
+			// The panel's "today" changes with the day; joins no longer refresh it for everyone
+			sendAll(server, null);
+		}
 		final Map<Long, DepotSchedules.Schedule> schedules = new HashMap<>(state.schedules.all());
 		final ObjectImmutableList<Simulator> simulators = MtrSimulators.get();
 		if (simulators == null || schedules.isEmpty()) {
@@ -172,7 +186,7 @@ public final class DepotSchedulesSync {
 				}
 				server.execute(() -> {
 					state.markDirty();
-					sendAll(server);
+					sendAll(server, null);
 				});
 			});
 		}
@@ -245,8 +259,12 @@ public final class DepotSchedulesSync {
 		depot.generatePlatformDirectionsAndWriteDeparturesToSidings();
 	}
 
-	/** Each simulator (dimension) collects its depots on its own thread; the server thread then sends them. */
-	private static void sendAll(MinecraftServer server) {
+	/**
+	 * Each simulator (dimension) collects its depots on its own thread; the server thread then sends them.
+	 *
+	 * @param only the one player to send to, or null for every player
+	 */
+	private static void sendAll(MinecraftServer server, @Nullable UUID only) {
 		final ObjectImmutableList<Simulator> simulators = MtrSimulators.get();
 		if (simulators == null) {
 			return;
@@ -262,12 +280,12 @@ public final class DepotSchedulesSync {
 					sidingsByDepot.put(depot.getId(), ids);
 					realTimeByDepot.put(depot.getId(), depot.getUseRealTime());
 				});
-				server.execute(() -> send(server, sidingsByDepot, realTimeByDepot, worldDay));
+				server.execute(() -> send(server, sidingsByDepot, realTimeByDepot, worldDay, only));
 			});
 		}
 	}
 
-	private static void send(MinecraftServer server, Map<Long, List<Long>> sidingsByDepot, Map<Long, Boolean> realTimeByDepot, long worldDay) {
+	private static void send(MinecraftServer server, Map<Long, List<Long>> sidingsByDepot, Map<Long, Boolean> realTimeByDepot, long worldDay, @Nullable UUID only) {
 		final State state = state(server);
 		final long now = System.currentTimeMillis();
 		final PacketByteBuf buf = PacketByteBufs.create();
@@ -281,7 +299,15 @@ public final class DepotSchedulesSync {
 			buf.writeVarInt(state.schedules.cancelledCount(sidingIds, now));
 			buf.writeString(DepotSchedules.dayType(realTimeByDepot.getOrDefault(depotId, false), LocalDate.now(), worldDay).name(), 16);
 		});
-		server.getPlayerManager().getPlayerList().forEach(player -> ServerPlayNetworking.send(player, SYNC, PacketByteBufs.copy(buf)));
+		if (only == null) {
+			server.getPlayerManager().getPlayerList().forEach(player -> ServerPlayNetworking.send(player, SYNC, PacketByteBufs.copy(buf)));
+		} else {
+			// Looked up now: the player may have left, or respawned as a new entity, since joining
+			final ServerPlayerEntity player = server.getPlayerManager().getPlayer(only);
+			if (player != null) {
+				ServerPlayNetworking.send(player, SYNC, buf);
+			}
+		}
 	}
 
 	private static State state(MinecraftServer server) {

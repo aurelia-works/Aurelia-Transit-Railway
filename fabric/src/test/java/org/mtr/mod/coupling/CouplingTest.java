@@ -91,6 +91,29 @@ public final class CouplingTest {
 		Assertions.assertFalse(Files.isRegularFile(directory.resolve("atr-coupling.json")));
 	}
 
+	/** One dimension's prune used to drop every other dimension's saved consists before those dimensions restored them. */
+	@Test
+	public void aDimensionPrunesOnlyItsOwnConsists() throws Exception {
+		final Path directory = Files.createTempDirectory("atr-coupling-dimensions");
+		final Path path = directory.resolve("atr-coupling.json");
+		final JsonObject consists = new JsonObject();
+		consists.add(Utilities.numberToPaddedHexString(1), ConsistEdit.carsToJson(cars("a", "b")));
+		consists.add(Utilities.numberToPaddedHexString(2), ConsistEdit.carsToJson(cars("c", "d")));
+		final JsonObject root = new JsonObject();
+		root.addProperty("version", 1);
+		root.add("consists", consists);
+		Files.writeString(path, root.toString());
+		final CouplingFile file = new CouplingFile(path);
+		file.load();
+
+		file.prune("minecraft:overworld", List.of(1L));
+		Assertions.assertTrue(file.consists().containsKey(2L), "the other dimension's consist waits for its own restore");
+		file.prune("minecraft:the_nether", List.of(2L));
+		file.prune("minecraft:overworld", List.of());
+		Assertions.assertFalse(file.consists().containsKey(1L), "a train gone from its own dimension is forgotten");
+		Assertions.assertTrue(file.consists().containsKey(2L));
+	}
+
 	private static void restoreWithoutSimulator(CouplingFile file, Siding siding) {
 		for (final java.util.Map.Entry<Long, JsonArray> entry : file.consists().entrySet()) {
 			final ObjectArraySet<Vehicle> fleet = SidingFleet.vehicles(siding);
