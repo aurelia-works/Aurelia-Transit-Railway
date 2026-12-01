@@ -19,8 +19,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -34,6 +38,11 @@ final class CouplingFile {
 
 	private final Path path;
 	private final Map<Long, JsonArray> consists = new ConcurrentHashMap<>();
+	/**
+	 * The dimension each consist's train was last seen in. The file doesn't say, and each dimension prunes on its own,
+	 * so a dimension forgets only consists it has seen: another dimension's stay until that one restores them.
+	 */
+	private final Map<Long, String> dimensions = new ConcurrentHashMap<>();
 	private boolean loadFailed;
 	private boolean dirty;
 
@@ -43,6 +52,7 @@ final class CouplingFile {
 
 	void load() {
 		consists.clear();
+		dimensions.clear();
 		dirty = false;
 		loadFailed = false;
 		if (!Files.isRegularFile(path)) {
@@ -89,8 +99,25 @@ final class CouplingFile {
 				}
 			}
 		});
-		if (consists.keySet().retainAll(live)) {
-			dirty = true;
+		prune(simulator.dimension, live);
+	}
+
+	/** Forgets the consists of trains that were in {@code dimension} and are gone; other dimensions' are kept. */
+	void prune(String dimension, Collection<Long> live) {
+		final Set<Long> liveIds = new HashSet<>(live);
+		for (final Long id : liveIds) {
+			if (consists.containsKey(id)) {
+				dimensions.put(id, dimension);
+			}
+		}
+		for (final Iterator<Map.Entry<Long, String>> iterator = dimensions.entrySet().iterator(); iterator.hasNext(); ) {
+			final Map.Entry<Long, String> entry = iterator.next();
+			if (dimension.equals(entry.getValue()) && !liveIds.contains(entry.getKey())) {
+				iterator.remove();
+				if (consists.remove(entry.getKey()) != null) {
+					dirty = true;
+				}
+			}
 		}
 	}
 
