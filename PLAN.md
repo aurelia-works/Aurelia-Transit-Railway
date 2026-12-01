@@ -27,7 +27,7 @@ Phase statuses are as of 2026-11-26. Jah's scope decisions of 2026-11-24 are app
 ## Order after 1.2.0 (Jah, 2026-11-30)
 1. Rail drawing rebuild: draw rails once and reuse them, instead of rebuilding every frame.
 2. ATR's side of the simulation tick and network speed-ups (the engine side is in the Transport Simulation Core fork).
-3. Rebuild MTR's menus and screens.
+3. Menus and screens: Jah's in-game agent does them, not the cloud sessions (Jah, 2026-12-01). The cloud attempt, #240, is closed; its branch `claude/atr-ui-frame` is kept.
 4. Move `aureliamap/` to its own repo.
 5. Ship the 1.20.4 build.
 
