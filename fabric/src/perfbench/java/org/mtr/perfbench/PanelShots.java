@@ -59,7 +59,10 @@ public final class PanelShots implements ClientModInitializer {
 	private static final int START_TICKS = 30 * 20;
 	private static final int SCREEN_TICKS = 2 * 20;
 
-	private record Shot(String name, Function<Screen, Screen> open) {
+	private record Shot(String name, Function<Screen, Screen> open, @org.jetbrains.annotations.Nullable String size) {
+		private Shot(String name, Function<Screen, Screen> open) {
+			this(name, open, null);
+		}
 	}
 
 	private final List<Shot> shots = new ArrayList<>();
@@ -81,6 +84,9 @@ public final class PanelShots implements ClientModInitializer {
 			return screen;
 		}));
 		shots.add(new Shot("01-mtr-options", parent -> new ConfigScreen(null)));
+		shots.add(new Shot("02a-panel-home", parent -> new AureliaPanelScreen(null)));
+		shots.add(new Shot("02b-panel-timetable", parent -> new AureliaPanelScreen(null, AureliaPanelScreen.Tab.TIMETABLE)));
+		shots.add(new Shot("02c-panel-passengers", parent -> new AureliaPanelScreen(null, AureliaPanelScreen.Tab.PASSENGERS)));
 		shots.add(new Shot("02-panel-rendering", parent -> new AureliaPanelScreen(null, AureliaPanelScreen.Tab.RENDERING)));
 		shots.add(new Shot("03-panel-sound", parent -> new AureliaPanelScreen(null, AureliaPanelScreen.Tab.SOUND)));
 		shots.add(new Shot("04-panel-tools", parent -> panel = new AureliaPanelScreen(null, AureliaPanelScreen.Tab.TOOLS)));
@@ -142,7 +148,8 @@ public final class PanelShots implements ClientModInitializer {
 			return new EditDepotScreen(depot, TransportMode.TRAIN, null);
 		}));
 		final RideInfo sampleRide = new RideInfo("Knobslobbers Central", "Route 1", 0xE2231A, 75, "", "Peckerington",
-				List.of("Haverford Junction", "Marlow Docks", "Knobslobbers Central"), true);
+				List.of("Haverford Junction", "Marlow Docks", "Knobslobbers Central"), true, 180,
+				List.of(new RideInfo.Change("Route 4", 0x1D6FE0), new RideInfo.Change("Harbour Line", 0x2AA35A)));
 		shots.add(new Shot("27-ride-box-stops", parent -> {
 			RideInfoBox.previewForScreenshots(sampleRide, true);
 			return null;
@@ -155,6 +162,19 @@ public final class PanelShots implements ClientModInitializer {
 		final String only = System.getProperty("atr.panelshots.only", "");
 		if (!only.isEmpty()) {
 			shots.removeIf(shot -> !shot.name().contains(only));
+		}
+		// -Datr.panelshots.sizes=1280x800,1920x1080/2 shoots every shot at each window size in pixels, "/n" for GUI scale n
+		// (none: automatic); the names get "@1280x800" or "@1920x1080-gui2"
+		final String sizes = System.getProperty("atr.panelshots.sizes", "");
+		if (!sizes.isEmpty()) {
+			final List<Shot> each = new ArrayList<>(shots);
+			shots.clear();
+			for (final String size : sizes.split(",")) {
+				final String tag = size.strip().replace("/", "-gui");
+				for (final Shot shot : each) {
+					shots.add(new Shot(shot.name() + "@" + tag, shot.open(), size.strip()));
+				}
+			}
 		}
 		ClientTickEvents.END_CLIENT_TICK.register(this::tick);
 	}
@@ -234,6 +254,9 @@ public final class PanelShots implements ClientModInitializer {
 	private void open(MinecraftClient client) {
 		screenTicks = 0;
 		final Shot shot = shots.get(index);
+		if (shot.size() != null) {
+			resize(client, shot.size());
+		}
 		try {
 			client.setScreen(shot.open().apply(panel));
 		} catch (RuntimeException e) {
@@ -247,6 +270,23 @@ public final class PanelShots implements ClientModInitializer {
 				open(client);
 			}
 		}
+	}
+
+	/** "1280x800" or "1280x800/2": the window to that many pixels (GLFW takes points, so divide by the display scale), then the GUI scale. */
+	private static void resize(MinecraftClient client, String size) {
+		final String[] parts = size.split("/");
+		final String[] wh = parts[0].split("x");
+		final float[] xScale = new float[1];
+		final float[] yScale = new float[1];
+		org.lwjgl.glfw.GLFW.glfwGetWindowContentScale(client.getWindow().getHandle(), xScale, yScale);
+		final int w = Math.round(Integer.parseInt(wh[0]) / Math.max(1, xScale[0]));
+		final int h = Math.round(Integer.parseInt(wh[1]) / Math.max(1, yScale[0]));
+		org.lwjgl.glfw.GLFW.glfwSetWindowSize(client.getWindow().getHandle(), w, h);
+		final int gui = parts.length > 1 ? Integer.parseInt(parts[1]) : 0;
+		if (client.options.getGuiScale().getValue() != gui) {
+			client.options.getGuiScale().setValue(gui);
+		}
+		client.onResolutionChanged();
 	}
 
 	private void finish(MinecraftClient client) {

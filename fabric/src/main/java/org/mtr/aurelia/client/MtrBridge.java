@@ -487,7 +487,20 @@ public final class MtrBridge {
 		final boolean standing = speed < AnnouncerLogic.STOPPED_SPEED && ride.doorValue() > 0;
 		return new RideInfo(StationName.of(extra.getThisRouteDestination()).english(), StationName.routeName(extra.getThisRouteName()), extra.getThisRouteColor() & 0xFFFFFF,
 				kilometresPerHour(vehicle.getSpeed()), standing ? StationName.of(extra.getThisStationName()).english() : "", StationName.of(extra.getNextStationName()).english(),
-				laterStops(data.simplifiedRouteIdMap.get(extra.getThisRouteId()), extra.getNextPlatformId()), arriving);
+				laterStops(data.simplifiedRouteIdMap.get(extra.getThisRouteId()), extra.getNextPlatformId()), arriving, ride.distanceToNextStop(), changes(ride));
+	}
+
+	/** The routes MTR lists as interchanges at the next stop, each once, without the route being ridden. */
+	private static List<RideInfo.Change> changes(RideSnapshot ride) {
+		final String thisRoute = StationName.routeName(ride.route());
+		final java.util.LinkedHashMap<String, RideInfo.Change> byName = new java.util.LinkedHashMap<>();
+		for (final RideSnapshot.Interchange interchange : ride.interchanges()) {
+			final String name = StationName.routeName(interchange.routeName());
+			if (!name.isEmpty() && !name.equals(thisRoute)) {
+				byName.putIfAbsent(name, new RideInfo.Change(name, interchange.color() & 0xFFFFFF));
+			}
+		}
+		return new ArrayList<>(byName.values());
 	}
 
 	/**

@@ -73,7 +73,7 @@ public final class AureliaClient implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			while (openPanel.wasPressed()) {
 				if (client.currentScreen == null) {
-					client.setScreen(new AureliaPanelScreen(null, AureliaPanelScreen.Tab.RENDERING));
+					client.setScreen(new AureliaPanelScreen(null));
 				}
 			}
 		});

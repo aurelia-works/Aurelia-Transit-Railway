@@ -242,6 +242,6 @@ public class ConfigScreen extends MTRScreenBase implements IGui {
 	// Last in the class: add-ons hook MTR 4.0.5's numbered lambdas (lambda$new$4 and so on), so ATR's rows are made here.
 	// ATR's own switches live on the Aurelia panel; this screen keeps MTR's rows plus one button to the panel.
 	private void createAtrWidgets() {
-		buttonAureliaPanel = new ButtonWidgetExtension(0, 0, 0, BUTTON_HEIGHT, TextHelper.literal(""), button -> MinecraftClient.getInstance().setScreen(new AureliaPanelScreen(this, AureliaPanelScreen.Tab.RENDERING)));
+		buttonAureliaPanel = new ButtonWidgetExtension(0, 0, 0, BUTTON_HEIGHT, TextHelper.literal(""), button -> MinecraftClient.getInstance().setScreen(new AureliaPanelScreen(this)));
 	}
 }

@@ -221,7 +221,8 @@ public final class Announcer {
 		}
 		// local chat only (nothing is sent to the server), like MTR's own announcement
 		lines.forEach(line -> client.player.sendMessage(Text.literal(line), false));
-		if (actionBar) {
+		// the ride card already shows the next stop; the line above the hotbar would say it twice
+		if (actionBar && !RideInfoBox.showing()) {
 			final String bar = wording.actionBar(announcement);
 			if (!bar.isEmpty()) {
 				client.player.sendMessage(Text.literal(bar), true);

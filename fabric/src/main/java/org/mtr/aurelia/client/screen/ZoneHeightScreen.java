@@ -2,6 +2,7 @@ package org.mtr.aurelia.client.screen;
 
 import org.mtr.atr.compat.ClientCompat;
 import org.mtr.aurelia.client.MtrBridge;
+import org.mtr.aurelia.client.ui.AureliaChrome;
 import org.mtr.aurelia.client.ui.AureliaPalette;
 import org.mtr.aurelia.overlap.HeightRange;
 import org.mtr.aurelia.overlap.Zones;
@@ -195,7 +196,7 @@ public final class ZoneHeightScreen extends Screen {
 		final int rightX = MARGIN * 2 + half;
 		final int fieldWidth = (half - 8) / 2;
 		if (selectedArea == null) {
-			context.drawTextWithShadow(textRenderer, Text.translatable("gui.aurelia.height.pick"), rightX, TOP + 2, COLOR_DIM);
+			AureliaChrome.wrapped(context, textRenderer, Text.translatable("gui.aurelia.height.pick"), rightX, TOP + 2, width - rightX - MARGIN, false, COLOR_DIM);
 		} else {
 			context.drawTextWithShadow(textRenderer, Text.literal(MtrBridge.displayName(selectedArea.getName())), rightX, TOP + 2, COLOR_TEXT);
 			context.drawTextWithShadow(textRenderer, Text.translatable("gui.aurelia.height.bottom"), rightX, TOP + 24, COLOR_DIM);

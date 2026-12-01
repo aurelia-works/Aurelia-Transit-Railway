@@ -25,6 +25,12 @@ public final class AureliaMotion {
 		return 1 - u * u * u;
 	}
 
+	/** A strong ease-out (quint) for things that enter: most of the move happens at once, then it settles. */
+	public static float easeOutStrong(float t) {
+		final float u = 1 - Math.max(0, Math.min(1, t));
+		return 1 - u * u * u * u * u;
+	}
+
 	public static float easeInOut(float t) {
 		return t < 0.5F ? 4 * t * t * t : 1 - (float) Math.pow(-2 * t + 2, 3) / 2;
 	}

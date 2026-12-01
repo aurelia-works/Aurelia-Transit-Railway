@@ -87,17 +87,20 @@ public final class AureliaChrome {
 		}
 	}
 
-	/** Panel slider: the label is drawn by the widget, centred, after this returns. */
+	/**
+	 * Panel slider: the label is drawn by the widget, centred, after this returns. The value is a thin bar along the
+	 * bottom edge with a small knob on it, so nothing crosses the label.
+	 */
 	public static void slider(DrawContext context, int x, int y, int w, int h, double value, boolean hovered, boolean focused) {
 		context.fill(x, y, x + w, y + h, AureliaPalette.FIELD);
 		frame(context, x, y, w, h, hovered ? AureliaPalette.TEXT_DIM : AureliaPalette.CONTROL_BORDER);
-		final int span = Math.max(1, w - HANDLE);
-		final int centre = x + (int) (clamp01(value) * span) + HANDLE / 2;
-		// A tinted fill up to the value, marked only at the top and bottom edges so it never crosses the label
-		context.fill(x + 1, y + 1, centre, y + h - 1, fade(AureliaPalette.ACCENT, 0.55F));
-		final int marker = hovered || focused ? AureliaPalette.ACCENT_LIGHT : AureliaPalette.TEXT;
-		context.fill(centre - 1, y, centre + 1, y + 4, marker);
-		context.fill(centre - 1, y + h - 4, centre + 1, y + h, marker);
+		final int barLeft = x + 4;
+		final int barRight = x + w - 4;
+		final int barY = y + h - 4;
+		final int knob = barLeft + (int) Math.round(clamp01(value) * (barRight - barLeft));
+		context.fill(barLeft, barY, barRight, barY + 2, AureliaPalette.OUTLINE);
+		context.fill(barLeft, barY, knob, barY + 2, AureliaPalette.ACCENT_LIGHT);
+		rounded(context, knob - 3, barY - 2, 6, 6, 3, hovered || focused ? AureliaPalette.ACCENT_LIGHT : AureliaPalette.TEXT);
 		if (focused) {
 			frame(context, x, y, w, h, AureliaPalette.FOCUS);
 		}
@@ -202,5 +205,28 @@ public final class AureliaChrome {
 			out |= Math.round(a + (b - a) * u) << shift;
 		}
 		return out;
+	}
+
+	/** A wrapped line that had more after it, with "…" at its end so it reads as cut, within {@code maxWidth}. */
+	public static net.minecraft.text.OrderedText ellipsis(net.minecraft.client.font.TextRenderer textRenderer, net.minecraft.text.OrderedText line, int maxWidth) {
+		final StringBuilder text = new StringBuilder();
+		line.accept((index, style, codePoint) -> {
+			text.appendCodePoint(codePoint);
+			return true;
+		});
+		final String trimmed = textRenderer.trimToWidth(text.toString().stripTrailing(), maxWidth - textRenderer.getWidth("…")).stripTrailing();
+		return net.minecraft.text.Text.literal(trimmed + "…").asOrderedText();
+	}
+
+	/**
+	 * {@code text} wrapped to {@code maxWidth}, one line every 10 pixels from {@code y}, centred on {@code x} or starting
+	 * there. Returns the y under the last line. For messages that would otherwise run past their box or the screen.
+	 */
+	public static int wrapped(net.minecraft.client.gui.DrawContext context, net.minecraft.client.font.TextRenderer textRenderer, net.minecraft.text.Text text, int x, int y, int maxWidth, boolean centred, int color) {
+		for (final net.minecraft.text.OrderedText line : textRenderer.wrapLines(text, Math.max(20, maxWidth))) {
+			context.drawTextWithShadow(textRenderer, line, centred ? x - textRenderer.getWidth(line) / 2 : x, y, color);
+			y += 10;
+		}
+		return y;
 	}
 }

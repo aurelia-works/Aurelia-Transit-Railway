@@ -25,7 +25,7 @@ public final class AureliaPalette {
 	/** A raised thing under the pointer. */
 	public static final int RAISED_HOVER = 0xFF272C33;
 	/** What sits behind a screen while the world is loaded: dark enough that text on it reads, light enough to keep the place in view. */
-	public static final int SCRIM = 0xD80D0F12;
+	public static final int SCRIM = 0xEC0D0F12;
 
 	// Lines
 

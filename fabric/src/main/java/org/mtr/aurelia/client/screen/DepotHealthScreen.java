@@ -2,6 +2,7 @@ package org.mtr.aurelia.client.screen;
 
 import org.mtr.atr.compat.ClientCompat;
 import org.mtr.aurelia.client.MtrBridge;
+import org.mtr.aurelia.client.ui.AureliaChrome;
 import org.mtr.aurelia.client.ui.AureliaPalette;
 import org.mtr.aurelia.depot.DepotHealth;
 import net.minecraft.client.gui.DrawContext;
@@ -70,7 +71,9 @@ public final class DepotHealthScreen extends Screen {
 		final int third = (half - 8) / 3;
 		weeklyButton = addDrawableChild(ButtonWidget.builder(Text.empty(), button -> scheduleAction(DepotSchedulesSync.Action.ENABLE, true)).dimensions(rightX, listBottom - 140, third, 20).build());
 		saveWeekdayButton = addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.depots.save_weekday"), button -> scheduleAction(DepotSchedulesSync.Action.SAVE_WEEKDAY, false)).dimensions(rightX + third + 4, listBottom - 140, third, 20).build());
+		saveWeekdayButton.setTooltip(net.minecraft.client.gui.tooltip.Tooltip.of(Text.translatable("gui.aurelia.depots.save_weekday.tooltip")));
 		saveWeekendButton = addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.depots.save_weekend"), button -> scheduleAction(DepotSchedulesSync.Action.SAVE_WEEKEND, false)).dimensions(rightX + (third + 4) * 2, listBottom - 140, third, 20).build());
+		saveWeekendButton.setTooltip(net.minecraft.client.gui.tooltip.Tooltip.of(Text.translatable("gui.aurelia.depots.save_weekend.tooltip")));
 		cancelRunButton = addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.depots.cancel_next"), button -> scheduleAction(DepotSchedulesSync.Action.CANCEL_NEXT, false)).dimensions(rightX, listBottom - 116, quarter, 20).build());
 		restoreRunsButton = addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.depots.restore_runs"), button -> scheduleAction(DepotSchedulesSync.Action.RESTORE, false)).dimensions(rightX + quarter + 4, listBottom - 116, quarter, 20).build());
 		deployButton = addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.depots.instant_deploy"), button -> withSelectedDepot(MtrBridge::instantDeploy, "gui.aurelia.depots.deployed")).dimensions(rightX, listBottom - 92, quarter, 20).build());
@@ -228,7 +231,7 @@ public final class DepotHealthScreen extends Screen {
 			context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.depots.none"), MARGIN + half / 2, height / 2, COLOR_DIM);
 		}
 		if (selected == null) {
-			context.drawTextWithShadow(textRenderer, Text.translatable("gui.aurelia.depots.summary", problems.size(), errorDepots), rightX, TOP + 2, COLOR_DIM);
+			AureliaChrome.wrapped(context, textRenderer, Text.translatable("gui.aurelia.depots.summary", problems.size(), errorDepots), rightX, TOP + 2, width - rightX - MARGIN, false, COLOR_DIM);
 		} else {
 			context.drawTextWithShadow(textRenderer, Text.literal(selected.name()), rightX, TOP + 2, COLOR_TEXT);
 			context.drawTextWithShadow(textRenderer, Text.translatable("gui.aurelia.depots.counts", selected.routeCount(), selected.sidingCount()), rightX, TOP + 14, COLOR_DIM);

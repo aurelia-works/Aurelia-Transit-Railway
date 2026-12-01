@@ -14,9 +14,15 @@ import java.util.List;
  * @param nextStop      the next stop, empty when there is none
  * @param laterStops    the stops after {@code nextStop}, in order
  * @param arriving      the next stop is close: within {@code AnnouncerLogic}'s "arriving" distance
+ * @param metresToNext  straight-line distance from the train's head to the middle of the next platform, NaN when unknown
+ * @param changes       other lines that call at the next stop, one per route, without this route
  */
 public record RideInfo(String destination, String routeName, int routeColor, long speedKmh, String currentStop, String nextStop,
-					   List<String> laterStops, boolean arriving) {
+					   List<String> laterStops, boolean arriving, double metresToNext, List<Change> changes) {
+
+	/** A line the passenger can change to: its name and colour (RGB). */
+	public record Change(String routeName, int color) {
+	}
 
 	public boolean onRoute() {
 		return !routeName.isEmpty();
