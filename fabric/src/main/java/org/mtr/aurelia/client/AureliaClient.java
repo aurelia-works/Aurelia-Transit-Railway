@@ -102,6 +102,7 @@ public final class AureliaClient implements ClientModInitializer {
 		org.mtr.aurelia.client.ui.AureliaUiSettings.load(FabricLoader.getInstance().getConfigDir());
 		// settings.json is written a second after the last change, so a dragged slider writes it once; and again as the game stops
 		ClientTickEvents.END_CLIENT_TICK.register(client -> org.mtr.aurelia.config.AureliaSettings.saveIfDue(System.currentTimeMillis()));
+		org.mtr.aurelia.render.rail.RailDrawCache.register();
 		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(client -> org.mtr.aurelia.config.AureliaSettings.flush());
 		TapToast.register();
 		org.mtr.aurelia.dashboard.DashboardSettings.load(FabricLoader.getInstance().getConfigDir());

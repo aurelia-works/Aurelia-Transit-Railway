@@ -40,6 +40,7 @@ import org.mtr.aurelia.client.RideInfoBox;
 import org.mtr.aurelia.client.ScriptingHandshake;
 import org.mtr.aurelia.client.TrainView;
 import org.mtr.aurelia.pack.AureliaPacks;
+import org.mtr.aurelia.render.rail.RailDrawSettings;
 import org.mtr.aurelia.pack.LoadedPack;
 import org.mtr.aurelia.pack.PackDiagnostic;
 import org.mtr.aurelia.client.map.MapClient;
@@ -190,6 +191,7 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 			new Toggle("options.mtr.faster_door_checks", config::getFasterDoorChecks, config::toggleFasterDoorChecks),
 			new Toggle("options.mtr.cheap_shadows", config::getCheapShadows, config::toggleCheapShadows),
 			new Toggle("options.mtr.rail_lod", config::getRailLod, config::toggleRailLod),
+			new Toggle("options.mtr.rail_draw_per_frame", RailDrawSettings::perFrame, RailDrawSettings::togglePerFrame),
 			new Distance("options.mtr.rail_simple_chunks", Client.RAIL_SIMPLE_CHUNKS_MAX, config::getRailSimpleChunks, config::setRailSimpleChunks),
 			new Distance("options.mtr.rail_far_chunks", Client.RAIL_FAR_CHUNKS_MAX, config::getRailFarChunks, config::setRailFarChunks),
 			new Toggle("options.mtr.shader_pack_fast_path", config::getShaderPackFastPath, config::toggleShaderPackFastPath),
