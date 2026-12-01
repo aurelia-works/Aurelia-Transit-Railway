@@ -400,7 +400,7 @@ public final class DepartureEditorScreen extends AureliaFrameScreen {
 		final int rightWidth = width - x - MARGIN;
 		final int listBottom = height - 52;
 		// Above the frame's footer strip, where the other tool screens put their status line
-		context.drawCenteredTextWithShadow(textRenderer, status, width / 2, height - 40, statusColor);
+		context.drawCenteredTextWithShadow(textRenderer, status, width / 2, statusY(height), statusColor);
 		if (selected == null) {
 			context.drawTextWithShadow(textRenderer, Text.translatable("gui.aurelia.departures.pick"), x, TOP, COLOR_DIM);
 			return;

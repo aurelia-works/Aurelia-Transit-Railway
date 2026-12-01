@@ -226,7 +226,7 @@ public final class ReturnRouteScreen extends AureliaFrameScreen {
 			context.drawTextWithShadow(textRenderer, line, rightX + rightWidth - BUTTON_WIDTH, y, COLOR_DIM);
 			y += 10;
 		}
-		context.drawCenteredTextWithShadow(textRenderer, status, width / 2, height - 40, statusColor);
+		context.drawCenteredTextWithShadow(textRenderer, status, width / 2, statusY(height), statusColor);
 	}
 
 	@Override

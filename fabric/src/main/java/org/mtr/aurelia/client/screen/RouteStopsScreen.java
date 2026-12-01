@@ -224,7 +224,7 @@ public final class RouteStopsScreen extends AureliaFrameScreen {
 		if (MtrBridge.dashboardData().routes.isEmpty()) {
 			context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.stops.no_routes"), MARGIN + leftWidth / 2, height / 2, COLOR_DIM);
 		}
-		context.drawCenteredTextWithShadow(textRenderer, status, width / 2, height - 40, statusColor);
+		context.drawCenteredTextWithShadow(textRenderer, status, width / 2, statusY(height), statusColor);
 	}
 
 	@Override

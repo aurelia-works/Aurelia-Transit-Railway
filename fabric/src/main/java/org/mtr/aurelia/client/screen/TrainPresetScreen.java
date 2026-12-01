@@ -302,7 +302,7 @@ public final class TrainPresetScreen extends AureliaFrameScreen {
 		if (MtrBridge.dashboardData().sidings.isEmpty()) {
 			context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.presets.no_sidings"), MARGIN + half / 2, height / 2, COLOR_DIM);
 		}
-		context.drawCenteredTextWithShadow(textRenderer, status, width / 2, height - 40, statusColor);
+		context.drawCenteredTextWithShadow(textRenderer, status, width / 2, statusY(height), statusColor);
 	}
 
 	@Override

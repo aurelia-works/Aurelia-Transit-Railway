@@ -243,9 +243,9 @@ public final class StationOverlapScreen extends AureliaFrameScreen {
 			context.drawText(textRenderer, textRenderer.trimToWidth(planLines.get(i), half).getString(), rightX, y, planColors.get(i), true);
 		}
 		if (mismatches > 0) {
-			context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.overlap.mismatch", mismatches), width / 2, height - 50, COLOR_ERROR);
+			context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.overlap.mismatch", mismatches), width / 2, statusY(height) - 10, COLOR_ERROR);
 		}
-		context.drawCenteredTextWithShadow(textRenderer, status, width / 2, height - 40, statusColor);
+		context.drawCenteredTextWithShadow(textRenderer, status, width / 2, statusY(height), statusColor);
 	}
 
 	@Override

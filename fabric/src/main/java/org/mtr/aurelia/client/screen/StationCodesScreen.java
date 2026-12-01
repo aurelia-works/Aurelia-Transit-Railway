@@ -204,7 +204,7 @@ public final class StationCodesScreen extends AureliaFrameScreen {
 				context.drawText(textRenderer, textRenderer.trimToWidth(Text.literal(line), rightWidth).getString(), rightX, y, same ? COLOR_DIM : COLOR_TEXT, true);
 			}
 		}
-		context.drawCenteredTextWithShadow(textRenderer, status, width / 2, height - 40, statusColor);
+		context.drawCenteredTextWithShadow(textRenderer, status, width / 2, statusY(height), statusColor);
 	}
 
 	@Override

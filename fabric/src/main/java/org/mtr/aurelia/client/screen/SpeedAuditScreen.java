@@ -116,7 +116,7 @@ public final class SpeedAuditScreen extends AureliaFrameScreen {
 			paragraph(context, Text.translatable("gui.aurelia.speed.help"), rightX, y, half, COLOR_DIM);
 		}
 		if (!canTeleport()) {
-			context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.jump.no_permission"), width / 2, height - 40, COLOR_DIM);
+			context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.jump.no_permission"), width / 2, statusY(height), COLOR_DIM);
 		}
 	}
 

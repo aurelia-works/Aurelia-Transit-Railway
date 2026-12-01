@@ -201,10 +201,10 @@ public final class ZoneHeightScreen extends AureliaFrameScreen {
 			context.drawTextWithShadow(textRenderer, Text.translatable("gui.aurelia.height.top"), rightX + fieldWidth + 8, TOP + 24, COLOR_DIM);
 		}
 		int y = TOP + 108;
-		for (int i = 0; i < previewLines.size() && y < height - 50; i++, y += 10) {
+		for (int i = 0; i < previewLines.size() && y < statusY(height) - 10; i++, y += 10) {
 			context.drawText(textRenderer, textRenderer.trimToWidth(previewLines.get(i), half).getString(), rightX, y, previewColors.get(i), true);
 		}
-		context.drawCenteredTextWithShadow(textRenderer, status, width / 2, height - 40, statusColor);
+		context.drawCenteredTextWithShadow(textRenderer, status, width / 2, statusY(height), statusColor);
 	}
 
 	@Override

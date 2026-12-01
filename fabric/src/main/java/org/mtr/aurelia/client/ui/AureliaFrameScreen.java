@@ -118,6 +118,11 @@ public abstract class AureliaFrameScreen extends CompatBackgroundScreen {
 		return height - AureliaTokens.FOOTER_HEIGHT;
 	}
 
+	/** The top of a one-line status message just above the footer strip, clear of its hairline. */
+	public static int statusY(int height) {
+		return footerTop(height) - AureliaTokens.SPACE_XS - AureliaTokens.TYPE_GLYPH;
+	}
+
 	/** Done's top: centred in the footer strip. */
 	public static int doneY(int height) {
 		return footerTop(height) + (AureliaTokens.FOOTER_HEIGHT - AureliaTokens.CONTROL_HEIGHT) / 2;

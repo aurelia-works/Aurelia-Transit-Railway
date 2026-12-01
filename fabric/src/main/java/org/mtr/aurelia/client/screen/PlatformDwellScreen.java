@@ -226,7 +226,7 @@ public final class PlatformDwellScreen extends AureliaFrameScreen {
 		context.drawTextWithShadow(textRenderer, selectedScope == null
 				? Text.translatable("gui.aurelia.dwell.pick_scope")
 				: Text.translatable("gui.aurelia.dwell.ticked", ticked.size(), scopePlatforms.size()), rightX, TOP + 2, COLOR_DIM);
-		context.drawCenteredTextWithShadow(textRenderer, status, width / 2, height - 40, statusColor);
+		context.drawCenteredTextWithShadow(textRenderer, status, width / 2, statusY(height), statusColor);
 	}
 
 	@Override

@@ -255,7 +255,7 @@ public final class DepotHealthScreen extends AureliaFrameScreen {
 				y += 3;
 			}
 		}
-		context.drawCenteredTextWithShadow(textRenderer, status, width / 2, height - 40, statusColor);
+		context.drawCenteredTextWithShadow(textRenderer, status, width / 2, statusY(height), statusColor);
 	}
 
 	@Override
