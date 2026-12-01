@@ -1,0 +1,4 @@
+curve: 126 pieces in 7 cells, largest gap 0.000009 blocks
+bend to 45 degrees: 126 pieces in 7 cells, largest gap 0.000009 blocks
+slope: 120 pieces in 5 cells, largest gap 0.000009 blocks
+all: 372 pieces in 17 cells, 72 model vertices each, largest gap 0.000009 blocks (0.0085 mm)
