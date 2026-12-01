@@ -62,7 +62,7 @@ public final class JunctionSnap {
         if (target == null) {
             return new Refused(NO_ROAD_END);
         }
-        Optional<String> refusal = refusal(template, graph, target, template.arms().get(arm).profileId());
+        Optional<String> refusal = refusal(template, graph, target, template.arms().get(arm));
         if (refusal.isPresent()) {
             return new Refused(refusal.get());
         }
@@ -112,7 +112,7 @@ public final class JunctionSnap {
             if (graph.taken(road, port.index())) {
                 return Optional.of(Protocol.NOT_AVAILABLE_YET);
             }
-            Optional<String> refusal = refusal(placed.template(), graph, port, placed.template().arms().get(i).profileId());
+            Optional<String> refusal = refusal(placed.template(), graph, port, placed.template().arms().get(i));
             if (refusal.isPresent()) {
                 return refusal;
             }
@@ -120,13 +120,16 @@ public final class JunctionSnap {
         return Optional.empty();
     }
 
-    /** Why arm layout {@code profileId} can't take the road end {@code port}, or empty. */
-    private static Optional<String> refusal(JunctionTemplate template, RoadGraph graph, RoadGraph.Port port, String profileId) {
+    /** Why {@code arm} can't take the road end {@code port}, or empty. */
+    private static Optional<String> refusal(JunctionTemplate template, RoadGraph graph, RoadGraph.Port port, JunctionTemplate.Arm arm) {
         if (!port.outgoing().isCardinal()) {
             return Optional.of(RoadJoins.PORT_MISMATCH); // arms turn in quarter turns only
         }
-        if (!RoadJoins.sameLanes(RoadProfiles.byId(profileId).orElseThrow(), RoadProfiles.byId(port.profileId()).orElseThrow())) {
+        if (!RoadJoins.sameLanes(RoadProfiles.byId(arm.profileId()).orElseThrow(), RoadProfiles.byId(port.profileId()).orElseThrow())) {
             return Optional.of(RoadJoins.PROFILE_MISMATCH);
+        }
+        if (!RoadJoins.flowsWith(arm.flow(), port.index() == 0)) {
+            return Optional.of(RoadJoins.ONE_WAY_ARM_AGAINST);
         }
         if (graph.roads().get(port.road()).drivingSide() != template.side()) {
             return Optional.of(RoadJoins.SIDE_MISMATCH);
@@ -139,7 +142,7 @@ public final class JunctionSnap {
         RoadPlanParams.End at = placed.arm(arm);
         for (RoadGraph.Port port : graph.portsNear(at.x(), at.z(), 0)) {
             if (port.y() == at.y() && port.outgoing() == at.heading().opposite() && !graph.taken(port.road(), port.index())
-                    && refusal(placed.template(), graph, port, placed.template().arms().get(arm).profileId()).isEmpty()) {
+                    && refusal(placed.template(), graph, port, placed.template().arms().get(arm)).isEmpty()) {
                 return Optional.of(port);
             }
         }

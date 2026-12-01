@@ -28,8 +28,9 @@ import org.mtr.aurelia.road.road.raster.Crossing;
  * overlay, junction? (templateId, size, armProfiles), targetRoadId?, manualEdits?, dashes? (phase, anchor; R-5, present
  * only when it isn't {@link Dashes#FROM_START}), crossings (each at, width; #193), then a trailer: barrier, stripLights,
  * stop? (presence flag, then at, length; brief 4) and signs with speed (signs as a bool, speed in km/h, 0 for the road
- * group's; {@code RoadSigns}). The trailer is written only up to its last field that is set, so a request from before
- * any of them reads the same.
+ * group's; {@code RoadSigns}) and the junction's arm flows (a count, then each flow; present only when an arm is one
+ * way). The trailer is written only up to its last field that is set, so a request from before any of them reads the
+ * same.
  */
 public record RoadPlanParams(Tool tool, String profileId, Presets.Preset preset, String paletteId, DrivingSide drivingSide, List<End> ends,
         Vertical vertical, NodeAids nodeAids, boolean overlay, Optional<Junction> junction, Optional<UUID> targetRoadId,
@@ -162,8 +163,18 @@ public record RoadPlanParams(Tool tool, String profileId, Presets.Preset preset,
         }
     }
 
-    /** A junction piece's template, size and arm profiles (roads-v1 §11). */
-    public record Junction(String templateId, int size, List<String> armProfiles) {
+    /**
+     * A junction piece's template, size and arm profiles (roads-v1 §11), and which way traffic runs at each arm
+     * ({@code armFlows}, one per arm; empty when every arm is two-way, as every junction from before slip roads is).
+     */
+    public record Junction(String templateId, int size, List<String> armProfiles, List<Flow> armFlows) {
+        /** Which way traffic runs at an arm: both ways, only into the junction, or only out of it (a slip road's arm). */
+        public enum Flow {
+            BOTH,
+            IN,
+            OUT
+        }
+
         public Junction {
             checkId(templateId, "templateId");
             if (size < 0) {
@@ -174,6 +185,20 @@ public record RoadPlanParams(Tool tool, String profileId, Presets.Preset preset,
             }
             armProfiles.forEach(id -> checkId(id, "armProfile"));
             armProfiles = List.copyOf(armProfiles);
+            armFlows = armFlows.stream().allMatch(flow -> flow == Flow.BOTH) ? List.of() : List.copyOf(armFlows);
+            if (!armFlows.isEmpty() && armFlows.size() != armProfiles.size()) {
+                throw new IllegalArgumentException("A junction has one flow per arm");
+            }
+        }
+
+        /** A junction whose arms are all two-way. */
+        public Junction(String templateId, int size, List<String> armProfiles) {
+            this(templateId, size, armProfiles, List.of());
+        }
+
+        /** Which way traffic runs at arm {@code arm}. */
+        public Flow flow(int arm) {
+            return this.armFlows.isEmpty() ? Flow.BOTH : this.armFlows.get(arm);
         }
     }
 
@@ -332,14 +357,14 @@ public record RoadPlanParams(Tool tool, String profileId, Presets.Preset preset,
     }
 
     /**
-     * The same junction with {@code armProfiles}, one layout per arm in its template's arm order (P9: a converted junction's
+     * The same junction with {@code armProfiles} and {@code armFlows}, one per arm in its template's arm order (P9: a converted junction's
      * arms come in the other side's order). The request's own layout stays the first arm's when it was.
      */
-    public RoadPlanParams withArmProfiles(List<String> armProfiles) {
+    public RoadPlanParams withArms(List<String> armProfiles, List<Junction.Flow> armFlows) {
         Junction piece = this.junction.orElseThrow();
         String profile = this.profileId.equals(piece.armProfiles().get(0)) ? armProfiles.get(0) : this.profileId;
         return new RoadPlanParams(this.tool, profile, this.preset, this.paletteId, this.drivingSide, this.ends, this.vertical, this.nodeAids,
-                this.overlay, Optional.of(new Junction(piece.templateId(), piece.size(), armProfiles)), this.targetRoadId, this.manualEdits, this.dashes,
+                this.overlay, Optional.of(new Junction(piece.templateId(), piece.size(), armProfiles, armFlows)), this.targetRoadId, this.manualEdits, this.dashes,
                 this.crossings, this.barrier, this.stripLights, this.stop, this.signs, this.speed);
     }
 
@@ -473,7 +498,8 @@ public record RoadPlanParams(Tool tool, String profileId, Presets.Preset preset,
             out.doubleValue(crossing.at()).nonNegative(crossing.width());
         }
         // Each of these is written only when it, or one after it, is set, so a request from before them reads the same.
-        boolean signed = this.signs || this.speed != 0;
+        List<Junction.Flow> flows = this.junction.map(Junction::armFlows).orElse(List.of());
+        boolean signed = this.signs || this.speed != 0 || !flows.isEmpty();
         boolean stopOrLater = this.stop.isPresent() || signed;
         if (this.barrier || stopOrLater) {
             out.bool(this.barrier);
@@ -484,6 +510,10 @@ public record RoadPlanParams(Tool tool, String profileId, Presets.Preset preset,
                     this.stop.ifPresent(stop -> out.doubleValue(stop.at()).nonNegative(stop.length()));
                     if (signed) {
                         out.bool(this.signs).nonNegative(this.speed);
+                        if (!flows.isEmpty()) {
+                            out.count(flows, MAX_ARMS);
+                            flows.forEach(out::enumValue);
+                        }
                     }
                 }
             }
@@ -553,7 +583,21 @@ public record RoadPlanParams(Tool tool, String profileId, Presets.Preset preset,
                         if (!in.atEnd()) {
                             signs = in.bool();
                             speed = in.varInt(0, MAX_SPEED, "speed");
-                            if (!signs && speed == 0) {
+                            if (!in.atEnd()) {
+                                if (junction.isEmpty()) {
+                                    throw new MalformedMessage("road parameters: arm flows belong to a junction");
+                                }
+                                int flowCount = in.count(MAX_ARMS, "armFlows");
+                                List<Junction.Flow> flows = new ArrayList<>(flowCount);
+                                for (int i = 0; i < flowCount; i++) {
+                                    flows.add(in.enumValue(Junction.Flow.values(), "armFlow"));
+                                }
+                                if (flows.stream().allMatch(flow -> flow == Junction.Flow.BOTH)) {
+                                    throw new MalformedMessage("road parameters: arm flows are written only when an arm is one way");
+                                }
+                                Junction piece = junction.get();
+                                junction = Optional.of(new Junction(piece.templateId(), piece.size(), piece.armProfiles(), flows));
+                            } else if (!signs && speed == 0) {
                                 throw new MalformedMessage("road parameters: signs and speed are written only when either is set");
                             }
                         } else if (stop.isEmpty()) {

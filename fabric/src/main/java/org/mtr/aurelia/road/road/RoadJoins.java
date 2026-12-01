@@ -63,6 +63,11 @@ public final class RoadJoins {
      */
     public static final String ONE_WAY_AGAINST = "ONE_WAY_AGAINST";
     /**
+     * A one-way road (a slip road) on a junction's one-way arm the wrong way round: an arm that takes traffic in takes
+     * only a slip road's end, and an arm that lets traffic out only a slip road's start.
+     */
+    public static final String ONE_WAY_ARM_AGAINST = "ONE_WAY_ARM_AGAINST";
+    /**
      * P9: the roads keep to different sides (one placed before the world's driving side changed), so their one-way lanes
      * would meet head-on at the joint. Roads with only shared lanes (the alley) join whatever their side.
      */
@@ -426,10 +431,26 @@ public final class RoadJoins {
             args.put("joins", other.id());
             return refused(PROFILE_MISMATCH, args);
         }
+        if (!flowsWith(placedJunction.junction().orElseThrow().flow(arm), i == 0)) {
+            return refused(ONE_WAY_ARM_AGAINST, Map.of());
+        }
         if (placedJunction.drivingSide() != params.drivingSide() && !shared(profile)) {
             return refused(SIDE_MISMATCH, Map.of());
         }
         return Optional.empty();
+    }
+
+    /**
+     * Whether a road's start ({@code start}) or end can join a junction arm of {@code flow}: traffic runs from a road's
+     * start to its end, so a start leaves an arm that lets traffic out and an end arrives at one that takes it in. A
+     * two-way arm takes either.
+     */
+    public static boolean flowsWith(RoadPlanParams.Junction.Flow flow, boolean start) {
+        return switch (flow) {
+            case BOTH -> true;
+            case IN -> !start;
+            case OUT -> start;
+        };
     }
 
     /**

@@ -404,6 +404,7 @@
   "stratos.road.reject.parallel_beside": "The end is beside the start, so MTR can't make this bend. Move the end further along.",
   "stratos.road.reject.reverse_heading": "This would turn the road back on itself.",
   "stratos.road.reject.one_way_against": "A slip road is one way: join its start to another slip road's end, or its end to another's start.",
+  "stratos.road.reject.one_way_arm_against": "This junction arm is one way: a slip road joins an arm that takes traffic in at its end, and an arm that lets traffic out at its start.",
   "stratos.road.reject.lane_solve_failed": "Lane %s can't follow this curve with MTR. Try a gentler curve.",
   "stratos.road.reject.track_solve_failed": "Track %s in the median can't follow this curve with MTR. Try a gentler curve.",
   "stratos.road.reject.s_curve_too_sharp": "This S-bend turns %s° (max 22.5°). Make it at least %s blocks long.",

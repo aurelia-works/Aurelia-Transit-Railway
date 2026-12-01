@@ -7,8 +7,8 @@ only end to end, and there was no one-way layout. Each phase is one branch and o
 
 | Phase | What works after it | Agent time | State |
 |---|---|---|---|
-| 1 | A "Slip road" layout: 13 wide, one lane, one way the way it is drawn, its hidden MTR track one way on both driving sides. Slip roads join each other end to start only. | 1 h | Built on `feat/stratos-slip-roads`, not committed |
-| 2 | A junction arm can be one way (arm model change, no visible change; existing junction tests untouched). | 2-3 h | Not started |
+| 1 | A "Slip road" layout: 13 wide, one lane, one way the way it is drawn, its hidden MTR track one way on both driving sides. Slip roads join each other end to start only. | 1 h | Done (a9008dd5e) |
+| 2 | A junction arm can be one way (arm model change, no visible change; existing junction tests untouched). | 2-3 h | Done: arms carry a flow (both, in, out), saved under the new `armFlows` key; wrong-way joins refused (`ONE_WAY_ARM_AGAINST`) |
 | 3 | A slip road meets a city road at a T-junction: it turns in or out, one way. | 2 h | Not started |
 | 4 | A slip road leaves and joins the side of a highway with a taper (diverge and merge lane). | 3-4 h | Not started |
 | 5 | A diamond interchange template: four slip roads, the highway and a crossing road placed in one go. | 2-3 h | Not started |

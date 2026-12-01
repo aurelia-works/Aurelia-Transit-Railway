@@ -195,6 +195,65 @@ class JunctionTemplatesTest {
         assertEquals(Optional.of(org.mtr.aurelia.road.road.RoadJoins.ROAD_END_GONE), RoadPlanner.plan(placed.params(), WorldLimits.OVERWORLD).code());
     }
 
+    /**
+     * Slip roads (2026-12-01): a T whose stem is a one-way arm only takes traffic in, or only lets it out, on both driving
+     * sides, MTR lays every lane, and a slip road joined to the arm the wrong way round is refused. The arm's flow
+     * survives a save and a reload, so a reloaded junction doesn't send traffic the wrong way; a junction with two-way arms
+     * saves no flows, as before.
+     */
+    @Test
+    void oneWayArmsCarryTrafficOnlyTheLegalWay() throws Exception {
+        for (RoadPlanParams.DrivingSide side : SIDES) {
+            for (RoadPlanParams.Junction.Flow flow : List.of(RoadPlanParams.Junction.Flow.IN, RoadPlanParams.Junction.Flow.OUT)) {
+                List<RoadPlanParams.Junction.Flow> flows = List.of(RoadPlanParams.Junction.Flow.BOTH, RoadPlanParams.Junction.Flow.BOTH, flow);
+                for (int size : JunctionTemplates.CORNER_RADII) {
+                    String what = flow + " " + size + " " + side;
+                    JunctionTemplate t = JunctionTemplates.of(JunctionTemplates.T_JUNCTION, size, List.of("city-17", "city-17", "slip-13"), flows, side)
+                            .orElseThrow(() -> new AssertionError(what));
+                    assertEquals(List.of(), t.unlaidLinks(), what);
+                    assertEquals(flows, t.armFlows(), what);
+                    assertEquals(4, t.movements().size(), what + ": along the major road both ways, and the stem to or from each side");
+                    for (JunctionTemplate.Movement movement : t.movements()) {
+                        assertTrue(movement.fromArm() != 2 || flow == RoadPlanParams.Junction.Flow.IN, what + ": traffic out of an in-only arm");
+                        assertTrue(movement.toArm() != 2 || flow == RoadPlanParams.Junction.Flow.OUT, what + ": traffic into an out-only arm");
+                    }
+                    // Two-way layouts on a one-way arm, and the other way round, have no piece.
+                    assertEquals(Optional.empty(), JunctionTemplates.of(JunctionTemplates.T_JUNCTION, size, profiles(JunctionTemplates.T_JUNCTION, RoadProfiles.CITY_17), flows, side));
+                    assertEquals(Optional.empty(), JunctionTemplates.of(JunctionTemplates.T_JUNCTION, size, List.of("city-17", "city-17", "slip-13"), side));
+                }
+                JunctionTemplate t = JunctionTemplates.of(JunctionTemplates.T_JUNCTION, 10, List.of("city-17", "city-17", "slip-13"), flows, side).orElseThrow();
+                for (int index = 0; index < 2; index++) {
+                    // A slip road heading north whose end (index 1) or start (index 0) is at the stem's port.
+                    RoadPlanParams slip = index == 1
+                            ? RoadPlanParams.straight("slip-13", RoadPlanParams.End.at(0, 64, 40, Heading.N), RoadPlanParams.End.at(0, 64, 20, Heading.N))
+                            : RoadPlanParams.straight("slip-13", RoadPlanParams.End.at(0, 64, 20, Heading.S), RoadPlanParams.End.at(0, 64, 40, Heading.S));
+                    Map<UUID, RoadPlanParams> roads = new LinkedHashMap<>();
+                    roads.put(UUID.randomUUID(), slip.withDrivingSide(side));
+                    JunctionSnap.Result result = JunctionSnap.snap(t, RoadGraph.of(roads), 0, 64, 20, 2);
+                    boolean legal = (index == 1) == (flow == RoadPlanParams.Junction.Flow.IN);
+                    String what = flow + " slip " + (index == 1 ? "end" : "start") + " " + side;
+                    if (!legal) {
+                        assertEquals(new JunctionSnap.Refused(org.mtr.aurelia.road.road.RoadJoins.ONE_WAY_ARM_AGAINST), result, what);
+                        continue;
+                    }
+                    RoadPlanParams placed = assertInstanceOf(JunctionSnap.Placed.class, result, what).params();
+                    assertTrue(RoadPlanner.plan(placed, WorldLimits.OVERWORLD, roads).isPlanned(), what);
+                    assertEquals(flows, placed.junction().orElseThrow().armFlows(), what);
+                    assertEquals(placed, RoadPlanParams.decode(placed.encode()), what);
+                    assertEquals(placed, org.mtr.aurelia.road.road.RoadParamsJson.fromJson(org.mtr.aurelia.road.road.RoadParamsJson.toJson(placed)), what);
+                }
+            }
+        }
+        RoadPlanParams.Junction twoWay = new RoadPlanParams.Junction(JunctionTemplates.T_JUNCTION, 10, profiles(JunctionTemplates.T_JUNCTION, RoadProfiles.CITY_17),
+                java.util.Collections.nCopies(3, RoadPlanParams.Junction.Flow.BOTH));
+        assertEquals(List.of(), twoWay.armFlows());
+        RoadPlanParams old = RoadPlanParams.straight("city-17", end(0, Heading.E), end(20, Heading.E));
+        JunctionSnap.Placed placed = assertInstanceOf(JunctionSnap.Placed.class, JunctionSnap.snap(
+                JunctionTemplates.of(JunctionTemplates.T_JUNCTION, 10, twoWay.armProfiles(), RoadPlanParams.DrivingSide.LHT).orElseThrow(),
+                RoadGraph.of(Map.of(UUID.randomUUID(), old)), 20, 64, 0, 0));
+        assertTrue(!org.mtr.aurelia.road.road.RoadParamsJson.toJson(placed.params()).getAsJsonObject("junction").has("armFlows"));
+    }
+
     private static RoadPlanParams.End end(int x, Heading heading) {
         return RoadPlanParams.End.at(x, 64, 0, heading);
     }

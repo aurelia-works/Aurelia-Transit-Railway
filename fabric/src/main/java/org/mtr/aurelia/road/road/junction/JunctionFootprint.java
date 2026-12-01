@@ -238,7 +238,8 @@ public final class JunctionFootprint {
             double ux = arm.x() / length;
             double uz = arm.z() / length;
             boolean minor = roundabout || minor(template.templateId(), i);
-            JunctionTemplate.Node entry = template.nodes().get(arm.entry());
+            // A one-way arm's one lane is on its reference line, so its side is 0 whichever node it has.
+            JunctionTemplate.Node entry = template.nodes().get(arm.entry() != JunctionTemplate.Arm.NO_NODE ? arm.entry() : arm.exit());
             int lane = (int) StrictMath.round(entry.x() * -uz + entry.z() * ux); // the entry lane's side: + right, − left
             arms.add(new Arm(ux, uz, length, carriageway(profile) / 2.0, outer(profile), minor, lane));
         }

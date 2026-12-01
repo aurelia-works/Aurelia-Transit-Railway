@@ -69,6 +69,11 @@ public final class RoadParamsJson {
             JsonArray arms = new JsonArray();
             junction.armProfiles().forEach(arms::add);
             j.add("armProfiles", arms);
+            if (!junction.armFlows().isEmpty()) { // left out when every arm is two-way, so junctions from before read back the same
+                JsonArray flows = new JsonArray();
+                junction.armFlows().forEach(flow -> flows.add(flow.name()));
+                j.add("armFlows", flows);
+            }
             json.add("junction", j);
         });
         params.targetRoadId().ifPresent(id -> json.addProperty("targetRoadId", id.toString()));
@@ -149,9 +154,19 @@ public final class RoadParamsJson {
             String templateId = reader.string("templateId");
             int size = reader.integer("size");
             List<String> arms = reader.strings("armProfiles");
+            List<RoadPlanParams.Junction.Flow> flows = new ArrayList<>();
+            if (reader.has("armFlows")) {
+                for (String flow : reader.strings("armFlows")) {
+                    try {
+                        flows.add(RoadPlanParams.Junction.Flow.valueOf(flow));
+                    } catch (IllegalArgumentException ex) {
+                        throw new JsonFormatException("params.junction.armFlows can't hold " + flow);
+                    }
+                }
+            }
             reader.done();
             try {
-                junction = Optional.of(new RoadPlanParams.Junction(templateId, size, arms));
+                junction = Optional.of(new RoadPlanParams.Junction(templateId, size, arms, flows));
             } catch (IllegalArgumentException ex) {
                 throw new JsonFormatException("params.junction: " + ex.getMessage());
             }
