@@ -80,7 +80,7 @@ public final class JunctionSnap {
         double nearest = Double.POSITIVE_INFINITY;
         for (RoadGraph.Port port : graph.portsNear(x, z, RADIUS)) {
             double distance = StrictMath.hypot(port.x() - x, port.z() - z);
-            if (port.y() == y && !graph.taken(port.road(), port.index()) && distance < nearest) {
+            if (port.y() == y && port.index() <= 1 && !graph.taken(port.road(), port.index()) && distance < nearest) { // not a ramp's port
                 target = port;
                 nearest = distance;
             }

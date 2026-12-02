@@ -317,7 +317,10 @@ public final class StratosTools {
                                 Text.translatable("stratos.hub.settings.strip_lights_tip"), ROAD_SETTINGS::stripLights, ROAD_SETTINGS::setStripLights),
                         // brief 4: a highway with a rail median gets a station stop, whose tracks are MTR platform rails
                         new HubSettings.Toggle("stationStop", Text.translatable("stratos.hub.settings.station_stop"),
-                                Text.translatable("stratos.hub.settings.station_stop_tip"), ROAD_SETTINGS::stationStop, ROAD_SETTINGS::setStationStop)),
+                                Text.translatable("stratos.hub.settings.station_stop_tip"), ROAD_SETTINGS::stationStop, ROAD_SETTINGS::setStationStop),
+                        // 2026-12-01: slip road exits and entries on a new highway
+                        new HubSettings.Toggle("slipRamps", Text.translatable("stratos.hub.settings.slip_ramps"),
+                                Text.translatable("stratos.hub.settings.slip_ramps_tip"), ROAD_SETTINGS::slipRamps, ROAD_SETTINGS::setSlipRamps)),
                 Optional.empty()));
         session = new ToolSession(StratosPreview.preview(), new Environment());
         // R-5: both road tools may join the ends of the roads the node aids know (yours you can still undo, and this visit's).

@@ -112,6 +112,17 @@ public final class RoadParamsJson {
         if (params.speed() != 0) { // left out at the group's speed, as before
             json.addProperty("speed", params.speed());
         }
+        if (!params.ramps().isEmpty()) { // slip road ramps: left out without any, so records from before read back the same
+            JsonArray ramps = new JsonArray();
+            for (RoadPlanParams.Ramp ramp : params.ramps()) {
+                JsonObject r = new JsonObject();
+                r.addProperty("at", ramp.at());
+                r.addProperty("kind", ramp.kind().name());
+                r.addProperty("withReference", ramp.withReference());
+                ramps.add(r);
+            }
+            json.add("ramps", ramps);
+        }
         return json;
     }
 
@@ -226,11 +237,26 @@ public final class RoadParamsJson {
         }
         boolean signs = params.has("signs") && params.bool("signs");
         int speed = params.optionalInteger("speed").orElse(0);
+        List<RoadPlanParams.Ramp> ramps = new ArrayList<>();
+        if (params.has("ramps")) {
+            for (JsonObject r : params.objects("ramps")) {
+                StrictJson.Reader reader = StrictJson.read(r, "params.ramps");
+                double at = reader.number("at");
+                String kind = reader.string("kind");
+                boolean withReference = reader.bool("withReference");
+                reader.done();
+                try {
+                    ramps.add(new RoadPlanParams.Ramp(at, RoadPlanParams.Ramp.Kind.valueOf(kind), withReference));
+                } catch (IllegalArgumentException ex) {
+                    throw new JsonFormatException("params.ramps: " + ex.getMessage());
+                }
+            }
+        }
         params.done();
         try {
             return new RoadPlanParams(tool, profileId, preset, paletteId, drivingSide, ends,
                     new RoadPlanParams.Vertical(shape, radius.map(OptionalDouble::of).orElse(OptionalDouble.empty())), nodeAids, overlay, junction,
-                    targetRoadId, manualEdits, dashes, crossings, barrier, stripLights, stop, signs, speed);
+                    targetRoadId, manualEdits, dashes, crossings, barrier, stripLights, stop, signs, speed, ramps);
         } catch (IllegalArgumentException ex) {
             throw new JsonFormatException("params: " + ex.getMessage());
         }

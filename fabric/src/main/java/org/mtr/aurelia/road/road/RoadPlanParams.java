@@ -28,14 +28,16 @@ import org.mtr.aurelia.road.road.raster.Crossing;
  * overlay, junction? (templateId, size, armProfiles), targetRoadId?, manualEdits?, dashes? (phase, anchor; R-5, present
  * only when it isn't {@link Dashes#FROM_START}), crossings (each at, width; #193), then a trailer: barrier, stripLights,
  * stop? (presence flag, then at, length; brief 4) and signs with speed (signs as a bool, speed in km/h, 0 for the road
- * group's; {@code RoadSigns}) and the junction's arm flows (a count, then each flow; present only when an arm is one
- * way). The trailer is written only up to its last field that is set, so a request from before any of them reads the
+ * group's; {@code RoadSigns}), the junction's arm flows (a count, then each flow; present only when an arm is one
+ * way) and a highway's ramps (a count, then each at, kind, carriageway; present only when it has one). The trailer is written only up to its last field that is set, so a request from before any of them reads the
  * same.
  */
 public record RoadPlanParams(Tool tool, String profileId, Presets.Preset preset, String paletteId, DrivingSide drivingSide, List<End> ends,
         Vertical vertical, NodeAids nodeAids, boolean overlay, Optional<Junction> junction, Optional<UUID> targetRoadId,
         Optional<ManualEdits> manualEdits, Dashes dashes, List<Crossing> crossings, boolean barrier, boolean stripLights, Optional<Stop> stop,
-        boolean signs, int speed) {
+        boolean signs, int speed, List<Ramp> ramps) {
+    /** A highway has at most this many slip road ramps. */
+    public static final int MAX_RAMPS = 8;
     /** Profile, palette and template ids: at most 64 bytes of UTF-8. */
     public static final int MAX_ID_BYTES = 64;
     /** At most 16 ends. */
@@ -232,6 +234,39 @@ public record RoadPlanParams(Tool tool, String profileId, Presets.Preset preset,
             throw new IllegalArgumentException("The strip's lights stand on its barrier, and the road has none");
         }
         Objects.requireNonNull(stop, "stop");
+        if (ramps.size() > MAX_RAMPS) {
+            throw new IllegalArgumentException("A road has at most " + MAX_RAMPS + " ramps");
+        }
+        ramps = List.copyOf(ramps);
+    }
+
+    /** As the canonical constructor, without slip road ramps: a road as it was placed before them. */
+    public RoadPlanParams(Tool tool, String profileId, Presets.Preset preset, String paletteId, DrivingSide drivingSide, List<End> ends,
+            Vertical vertical, NodeAids nodeAids, boolean overlay, Optional<Junction> junction, Optional<UUID> targetRoadId,
+            Optional<ManualEdits> manualEdits, Dashes dashes, List<Crossing> crossings, boolean barrier, boolean stripLights, Optional<Stop> stop,
+            boolean signs, int speed) {
+        this(tool, profileId, preset, paletteId, drivingSide, ends, vertical, nodeAids, overlay, junction, targetRoadId, manualEdits, dashes, crossings,
+                barrier, stripLights, stop, signs, speed, List.of());
+    }
+
+    /**
+     * A slip road ramp on the side of a highway (2026-12-01): an exit, where a lane leaves the outside lane of one
+     * carriageway for a slip road's start, or an entry, where a slip road's end joins it. {@code at} is how far along the
+     * road's centre line from its first end the ramp's port is: the gore of an exit, the start of an entry's merge.
+     * {@code withReference} names the carriageway whose traffic runs from the road's first end to its last.
+     */
+    public record Ramp(double at, Kind kind, boolean withReference) {
+        public enum Kind {
+            EXIT,
+            ENTRY
+        }
+
+        public Ramp {
+            if (!Double.isFinite(at) || at <= 0) {
+                throw new IllegalArgumentException("A ramp is a positive distance along the road, not " + at);
+            }
+            Objects.requireNonNull(kind, "kind");
+        }
     }
 
     /** As the canonical constructor, without road signs, at the road group's speed: a road as it was placed before them. */
@@ -335,25 +370,25 @@ public record RoadPlanParams(Tool tool, String profileId, Presets.Preset preset,
     /** The same parameters with the node aid {@code nodeAids} (R-6). */
     public RoadPlanParams withNodeAids(NodeAids nodeAids) {
         return new RoadPlanParams(this.tool, this.profileId, this.preset, this.paletteId, this.drivingSide, this.ends, this.vertical, nodeAids,
-                this.overlay, this.junction, this.targetRoadId, this.manualEdits, this.dashes, this.crossings, this.barrier, this.stripLights, this.stop, this.signs, this.speed);
+                this.overlay, this.junction, this.targetRoadId, this.manualEdits, this.dashes, this.crossings, this.barrier, this.stripLights, this.stop, this.signs, this.speed, this.ramps);
     }
 
     /** The same parameters with the ends {@code ends} (R-5: a tool joining a road). */
     public RoadPlanParams withEnds(List<End> ends) {
         return new RoadPlanParams(this.tool, this.profileId, this.preset, this.paletteId, this.drivingSide, ends, this.vertical, this.nodeAids,
-                this.overlay, this.junction, this.targetRoadId, this.manualEdits, this.dashes, this.crossings, this.barrier, this.stripLights, this.stop, this.signs, this.speed);
+                this.overlay, this.junction, this.targetRoadId, this.manualEdits, this.dashes, this.crossings, this.barrier, this.stripLights, this.stop, this.signs, this.speed, this.ramps);
     }
 
     /** The same parameters with the palette {@code paletteId} (R-9: the tools' palette; a rebuild in another palette). */
     public RoadPlanParams withPalette(String paletteId) {
         return new RoadPlanParams(this.tool, this.profileId, this.preset, paletteId, this.drivingSide, this.ends, this.vertical, this.nodeAids,
-                this.overlay, this.junction, this.targetRoadId, this.manualEdits, this.dashes, this.crossings, this.barrier, this.stripLights, this.stop, this.signs, this.speed);
+                this.overlay, this.junction, this.targetRoadId, this.manualEdits, this.dashes, this.crossings, this.barrier, this.stripLights, this.stop, this.signs, this.speed, this.ramps);
     }
 
     /** The same parameters with the driving side {@code drivingSide} (P9: the world's, for a new road). */
     public RoadPlanParams withDrivingSide(DrivingSide drivingSide) {
         return new RoadPlanParams(this.tool, this.profileId, this.preset, this.paletteId, drivingSide, this.ends, this.vertical, this.nodeAids,
-                this.overlay, this.junction, this.targetRoadId, this.manualEdits, this.dashes, this.crossings, this.barrier, this.stripLights, this.stop, this.signs, this.speed);
+                this.overlay, this.junction, this.targetRoadId, this.manualEdits, this.dashes, this.crossings, this.barrier, this.stripLights, this.stop, this.signs, this.speed, this.ramps);
     }
 
     /**
@@ -365,7 +400,7 @@ public record RoadPlanParams(Tool tool, String profileId, Presets.Preset preset,
         String profile = this.profileId.equals(piece.armProfiles().get(0)) ? armProfiles.get(0) : this.profileId;
         return new RoadPlanParams(this.tool, profile, this.preset, this.paletteId, this.drivingSide, this.ends, this.vertical, this.nodeAids,
                 this.overlay, Optional.of(new Junction(piece.templateId(), piece.size(), armProfiles, armFlows)), this.targetRoadId, this.manualEdits, this.dashes,
-                this.crossings, this.barrier, this.stripLights, this.stop, this.signs, this.speed);
+                this.crossings, this.barrier, this.stripLights, this.stop, this.signs, this.speed, this.ramps);
     }
 
     /**
@@ -374,31 +409,31 @@ public record RoadPlanParams(Tool tool, String profileId, Presets.Preset preset,
      */
     public RoadPlanParams asJunction() {
         return new RoadPlanParams(Tool.JUNCTION, this.profileId, this.preset, this.paletteId, this.drivingSide, this.ends, this.vertical, this.nodeAids,
-                this.overlay, this.junction, Optional.empty(), Optional.empty(), this.dashes, this.crossings, this.barrier, this.stripLights, this.stop, this.signs, this.speed);
+                this.overlay, this.junction, Optional.empty(), Optional.empty(), this.dashes, this.crossings, this.barrier, this.stripLights, this.stop, this.signs, this.speed, this.ramps);
     }
 
     /** The same parameters with the dash pattern {@code dashes} (R-5). */
     public RoadPlanParams withDashes(Dashes dashes) {
         return new RoadPlanParams(this.tool, this.profileId, this.preset, this.paletteId, this.drivingSide, this.ends, this.vertical, this.nodeAids,
-                this.overlay, this.junction, this.targetRoadId, this.manualEdits, dashes, this.crossings, this.barrier, this.stripLights, this.stop, this.signs, this.speed);
+                this.overlay, this.junction, this.targetRoadId, this.manualEdits, dashes, this.crossings, this.barrier, this.stripLights, this.stop, this.signs, this.speed, this.ramps);
     }
 
     /** The same parameters with lights on the highway's barrier ({@code stripLights}; the road tools' Strip lights option), only where it has one. */
     public RoadPlanParams withStripLights(boolean stripLights) {
         return new RoadPlanParams(this.tool, this.profileId, this.preset, this.paletteId, this.drivingSide, this.ends, this.vertical, this.nodeAids,
-                this.overlay, this.junction, this.targetRoadId, this.manualEdits, this.dashes, this.crossings, this.barrier, this.barrier && stripLights, this.stop, this.signs, this.speed);
+                this.overlay, this.junction, this.targetRoadId, this.manualEdits, this.dashes, this.crossings, this.barrier, this.barrier && stripLights, this.stop, this.signs, this.speed, this.ramps);
     }
 
     /** The same parameters with a highway's central strip a barrier ({@code barrier}) or flat (the road tools' Barrier option). */
     public RoadPlanParams withBarrier(boolean barrier) {
         return new RoadPlanParams(this.tool, this.profileId, this.preset, this.paletteId, this.drivingSide, this.ends, this.vertical, this.nodeAids,
-                this.overlay, this.junction, this.targetRoadId, this.manualEdits, this.dashes, this.crossings, barrier, barrier && this.stripLights, this.stop, this.signs, this.speed);
+                this.overlay, this.junction, this.targetRoadId, this.manualEdits, this.dashes, this.crossings, barrier, barrier && this.stripLights, this.stop, this.signs, this.speed, this.ramps);
     }
 
     /** The same parameters with the station stop {@code stop} (brief 4: the road tools' Station stop option). */
     public RoadPlanParams withStop(Optional<Stop> stop) {
         return new RoadPlanParams(this.tool, this.profileId, this.preset, this.paletteId, this.drivingSide, this.ends, this.vertical, this.nodeAids,
-                this.overlay, this.junction, this.targetRoadId, this.manualEdits, this.dashes, this.crossings, this.barrier, this.stripLights, stop, this.signs, this.speed);
+                this.overlay, this.junction, this.targetRoadId, this.manualEdits, this.dashes, this.crossings, this.barrier, this.stripLights, stop, this.signs, this.speed, this.ramps);
     }
 
     /** The same parameters with road signs at the road's open ends, or none ({@code RoadSigns}). */
@@ -408,9 +443,15 @@ public record RoadPlanParams(Tool tool, String profileId, Presets.Preset preset,
     }
 
     /** The same parameters at {@code speed} km/h, 0 for the road group's: its hidden MTR track's speed, and its signs'. */
+    public RoadPlanParams withRamps(List<Ramp> ramps) {
+        return new RoadPlanParams(this.tool, this.profileId, this.preset, this.paletteId, this.drivingSide, this.ends, this.vertical, this.nodeAids,
+                this.overlay, this.junction, this.targetRoadId, this.manualEdits, this.dashes, this.crossings, this.barrier, this.stripLights, this.stop,
+                this.signs, this.speed, ramps);
+    }
+
     public RoadPlanParams withSpeed(int speed) {
         return new RoadPlanParams(this.tool, this.profileId, this.preset, this.paletteId, this.drivingSide, this.ends, this.vertical, this.nodeAids,
-                this.overlay, this.junction, this.targetRoadId, this.manualEdits, this.dashes, this.crossings, this.barrier, this.stripLights, this.stop, this.signs, speed);
+                this.overlay, this.junction, this.targetRoadId, this.manualEdits, this.dashes, this.crossings, this.barrier, this.stripLights, this.stop, this.signs, speed, this.ramps);
     }
 
     /** The speed of the road's hidden MTR track and on its signs, in km/h: its own, or its group's ({@link RoadGroup#trackSpeed}). */
@@ -421,7 +462,7 @@ public record RoadPlanParams(Tool tool, String profileId, Presets.Preset preset,
     /** The same parameters with the pedestrian crossings {@code crossings} (#193: the road tools' Crossing option). */
     public RoadPlanParams withCrossings(List<Crossing> crossings) {
         return new RoadPlanParams(this.tool, this.profileId, this.preset, this.paletteId, this.drivingSide, this.ends, this.vertical, this.nodeAids,
-                this.overlay, this.junction, this.targetRoadId, this.manualEdits, this.dashes, crossings, this.barrier, this.stripLights, this.stop, this.signs, this.speed);
+                this.overlay, this.junction, this.targetRoadId, this.manualEdits, this.dashes, crossings, this.barrier, this.stripLights, this.stop, this.signs, this.speed, this.ramps);
     }
 
     /**
@@ -441,7 +482,7 @@ public record RoadPlanParams(Tool tool, String profileId, Presets.Preset preset,
      */
     public RoadPlanParams road() {
         return new RoadPlanParams(Tool.CURVE, this.profileId, this.preset, this.paletteId, this.drivingSide, this.ends, this.vertical, this.nodeAids,
-                this.overlay, this.junction, Optional.empty(), Optional.empty(), this.dashes, this.crossings, this.barrier, this.stripLights, this.stop, this.signs, this.speed);
+                this.overlay, this.junction, Optional.empty(), Optional.empty(), this.dashes, this.crossings, this.barrier, this.stripLights, this.stop, this.signs, this.speed, this.ramps);
     }
 
     /**
@@ -499,7 +540,7 @@ public record RoadPlanParams(Tool tool, String profileId, Presets.Preset preset,
         }
         // Each of these is written only when it, or one after it, is set, so a request from before them reads the same.
         List<Junction.Flow> flows = this.junction.map(Junction::armFlows).orElse(List.of());
-        boolean signed = this.signs || this.speed != 0 || !flows.isEmpty();
+        boolean signed = this.signs || this.speed != 0 || !flows.isEmpty() || !this.ramps.isEmpty();
         boolean stopOrLater = this.stop.isPresent() || signed;
         if (this.barrier || stopOrLater) {
             out.bool(this.barrier);
@@ -510,9 +551,15 @@ public record RoadPlanParams(Tool tool, String profileId, Presets.Preset preset,
                     this.stop.ifPresent(stop -> out.doubleValue(stop.at()).nonNegative(stop.length()));
                     if (signed) {
                         out.bool(this.signs).nonNegative(this.speed);
-                        if (!flows.isEmpty()) {
+                        if (!flows.isEmpty() || !this.ramps.isEmpty()) {
                             out.count(flows, MAX_ARMS);
                             flows.forEach(out::enumValue);
+                            if (!this.ramps.isEmpty()) {
+                                out.count(this.ramps, MAX_RAMPS);
+                                for (Ramp ramp : this.ramps) {
+                                    out.doubleValue(ramp.at()).enumValue(ramp.kind()).bool(ramp.withReference());
+                                }
+                            }
                         }
                     }
                 }
@@ -572,6 +619,7 @@ public record RoadPlanParams(Tool tool, String profileId, Presets.Preset preset,
             Optional<Stop> stop = Optional.empty();
             boolean signs = false;
             int speed = 0;
+            List<Ramp> ramps = new ArrayList<>();
             if (!in.atEnd()) {
                 barrier = in.bool();
                 if (!in.atEnd()) {
@@ -584,19 +632,30 @@ public record RoadPlanParams(Tool tool, String profileId, Presets.Preset preset,
                             signs = in.bool();
                             speed = in.varInt(0, MAX_SPEED, "speed");
                             if (!in.atEnd()) {
-                                if (junction.isEmpty()) {
-                                    throw new MalformedMessage("road parameters: arm flows belong to a junction");
-                                }
                                 int flowCount = in.count(MAX_ARMS, "armFlows");
                                 List<Junction.Flow> flows = new ArrayList<>(flowCount);
                                 for (int i = 0; i < flowCount; i++) {
                                     flows.add(in.enumValue(Junction.Flow.values(), "armFlow"));
                                 }
-                                if (flows.stream().allMatch(flow -> flow == Junction.Flow.BOTH)) {
-                                    throw new MalformedMessage("road parameters: arm flows are written only when an arm is one way");
+                                if (flowCount > 0) {
+                                    if (junction.isEmpty()) {
+                                        throw new MalformedMessage("road parameters: arm flows belong to a junction");
+                                    }
+                                    if (flows.stream().allMatch(flow -> flow == Junction.Flow.BOTH)) {
+                                        throw new MalformedMessage("road parameters: arm flows are written only when an arm is one way");
+                                    }
+                                    Junction piece = junction.get();
+                                    junction = Optional.of(new Junction(piece.templateId(), piece.size(), piece.armProfiles(), flows));
                                 }
-                                Junction piece = junction.get();
-                                junction = Optional.of(new Junction(piece.templateId(), piece.size(), piece.armProfiles(), flows));
+                                if (!in.atEnd()) {
+                                    int rampCount = in.count(MAX_RAMPS, "ramps");
+                                    for (int i = 0; i < rampCount; i++) {
+                                        ramps.add(new Ramp(in.finiteDouble("ramp at"), in.enumValue(Ramp.Kind.values(), "ramp kind"), in.bool()));
+                                    }
+                                }
+                                if (flowCount == 0 && ramps.isEmpty()) {
+                                    throw new MalformedMessage("road parameters: arm flows and ramps are written only when either is set");
+                                }
                             } else if (!signs && speed == 0) {
                                 throw new MalformedMessage("road parameters: signs and speed are written only when either is set");
                             }
@@ -612,7 +671,7 @@ public record RoadPlanParams(Tool tool, String profileId, Presets.Preset preset,
             }
             in.end();
             return new RoadPlanParams(tool, profileId, preset, paletteId, drivingSide, ends, new Vertical(shape, radius), nodeAids, overlay,
-                    junction, targetRoadId, manualEdits, dashes, crossings, barrier, stripLights, stop, signs, speed);
+                    junction, targetRoadId, manualEdits, dashes, crossings, barrier, stripLights, stop, signs, speed, ramps);
         } catch (IllegalArgumentException e) {
             // A rule across fields, such as a straight road without exactly 2 ends, or a non-positive radius.
             throw new MalformedMessage("road parameters: " + e.getMessage());

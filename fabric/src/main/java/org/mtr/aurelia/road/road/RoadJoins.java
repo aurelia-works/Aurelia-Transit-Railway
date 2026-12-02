@@ -122,7 +122,7 @@ public final class RoadJoins {
         return arms;
     }
 
-    /** The two ends of the straight, curved or (R-7) rebuilt road {@code params} describe, or empty if it doesn't plan. */
+    /** The two ends of the straight, curved or (R-7) rebuilt road {@code params} describe, then its ramps' ports, or empty if it doesn't plan. */
     public static Optional<List<Port>> ports(RoadPlanParams params) {
         if (!params.isRoad() || params.ends().size() != 2) {
             return Optional.empty();
@@ -140,9 +140,11 @@ public final class RoadJoins {
         double endPhase = params.dashes().at() == RoadPlanParams.Dashes.Anchor.END ? params.dashes().phase() : pieces.get(pieces.size() - 1).phaseAfter();
         RoadPlanParams.End start = params.ends().get(0);
         RoadPlanParams.End end = params.ends().get(1);
-        return Optional.of(List.of(
+        List<Port> ports = new ArrayList<>(List.of(
                 new Port(0, start.x(), start.y(), start.z(), start.heading().opposite(), params.profileId(), startPhase),
                 new Port(1, end.x(), end.y(), end.z(), end.heading(), params.profileId(), endPhase)));
+        ports.addAll(Ramps.ports(params)); // slip road ramps, from port 2
+        return Optional.of(List.copyOf(ports));
     }
 
     /**
@@ -354,7 +356,8 @@ public final class RoadJoins {
                 return refused(PORT_MISMATCH, Map.of());
             }
             int index = end.snapPortIndex().getAsInt();
-            if (index >= ARM_PORTS) { // G-11: a junction's arm
+            RoadPlanParams target = placed.get(road);
+            if (index >= ARM_PORTS && (target == null || target.tool() == RoadPlanParams.Tool.JUNCTION)) { // G-11: a junction's arm
                 Optional<RoadPlanner.Outcome> arm = armRefusal(params, profile, placed, graph, i, road, index - ARM_PORTS);
                 if (arm.isPresent()) {
                     return arm;
@@ -364,6 +367,9 @@ public final class RoadJoins {
             Optional<List<Port>> found = portsOf.apply(road);
             if (found.isEmpty()) {
                 return refused(ROAD_END_GONE, Map.of());
+            }
+            if (index >= found.get().size()) {
+                return refused(ROAD_END_GONE, Map.of()); // a ramp that is gone
             }
             Port port = found.get().get(index);
             if (!port.at(end)) {
@@ -387,7 +393,9 @@ public final class RoadJoins {
                 args.put("joins", other.id());
                 return refused(PROFILE_MISMATCH, args);
             }
-            if (profile.group().oneWay() && index == i) {
+            // A road's start (port 0) and an entry ramp's port take a one-way road's end; its end (1) and an exit's, its start.
+            boolean takesEnd = index == 0 || index >= Ramps.FIRST_PORT && Ramps.placed(target).map(r -> r.get(index - Ramps.FIRST_PORT).takesEnd()).orElse(false);
+            if (profile.group().oneWay() && (i == 1) != takesEnd) {
                 return refused(ONE_WAY_AGAINST, Map.of());
             }
             if (placed.get(road).drivingSide() != params.drivingSide() && !shared(profile)) {
