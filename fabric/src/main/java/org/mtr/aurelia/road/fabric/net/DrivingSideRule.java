@@ -15,9 +15,9 @@ import org.mtr.aurelia.road.road.RoadPlanParams;
  *
  * <p>A placed road keeps the side its saved parameters name, so rebuilding, undoing or baking it never flips it. The side
  * changes with the world's: the hub's Driving side button ({@code DRIVE_LEFT} and {@code DRIVE_RIGHT}) sets this rule and
- * converts the roads and junctions of the player who pressed it ({@code SideSwitch}). Setting the rule by command doesn't
- * convert anything: the server then refuses roads for the other side ({@code DRIVING_SIDE_MISMATCH}) until the hub's button is
- * pressed for the same side, which carries on converting what is left.
+ * converts the roads and junctions of the player who pressed it ({@code SideSwitch}). Setting the rule by command or on the
+ * Edit Game Rules screen re-lays every player's roads and junctions for the new side (add-on fix 02). Loading a world sets
+ * nothing, so its roads load as they were saved.
  */
 public final class DrivingSideRule {
     public static final String NAME = "stratosDrivingSide";
@@ -30,7 +30,7 @@ public final class DrivingSideRule {
     /** Registers the rule. Called once, from the mod initialiser (client and server). */
     static void register() {
         key = GameRuleRegistry.register(NAME, GameRules.Category.MISC,
-                GameRuleFactory.createEnumRule(RoadPlanParams.DrivingSide.LHT, (server, rule) -> EditorNetworking.trafficSide(rule.get())));
+                GameRuleFactory.createEnumRule(RoadPlanParams.DrivingSide.LHT, (server, rule) -> EditorNetworking.sideChanged(rule.get())));
     }
 
     /** The world's driving side now. */

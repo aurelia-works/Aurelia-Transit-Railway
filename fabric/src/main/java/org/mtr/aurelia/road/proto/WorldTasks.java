@@ -84,6 +84,10 @@ final class WorldTasks {
     /** P9: where a switch of driving side sets the world's side ({@code true} for right-hand). */
     private final Consumer<Boolean> setSide;
     private final Map<UUID, Task> tasks = new LinkedHashMap<>();
+    /** The task key of a switch the server runs itself ({@link #sideSet}): no player's. */
+    static final UUID SERVER = new UUID(0, 0);
+    /** A switch is being set up, so the world's side it sets is not a change from outside ({@link #sideSet}). */
+    private boolean switching;
 
     WorldTasks(Supplier<List<EditWorld>> worlds, BlockFinder finder, Executor planners, LongSupplier clock, Supplier<UUID> operationIds,
             String coreVersion, int dataVersion, Consumer<String> log, LongSupplier placements, Runnable noneLeft, Consumer<Boolean> setSide) {
@@ -115,7 +119,7 @@ final class WorldTasks {
             case Protocol.TASK_BAKE_ROAD -> bakeRoad(player, channel, requestId, roadId.orElseThrow(), here);
             case Protocol.TASK_REDRAW_MARKINGS -> new RedrawTask(player, channel, requestId, this.worlds.get());
             case Protocol.TASK_DRIVE_LEFT, Protocol.TASK_DRIVE_RIGHT, Protocol.TASK_DRIVE_LEFT_ALL, Protocol.TASK_DRIVE_RIGHT_ALL ->
-                    new SwitchSideTask(player, channel, requestId, this.worlds.get(), Protocol.drivesRight(task), Protocol.isDriveAllTask(task));
+                    switchSide(player, channel, requestId, Protocol.drivesRight(task), Protocol.isDriveAllTask(task));
             default -> throw new IllegalArgumentException("No world task " + task);
         };
         if (started != null) {
@@ -241,6 +245,35 @@ final class WorldTasks {
             throw new ExecutionException(e);
         } catch (CancellationException e) {
             throw new ExecutionException(e);
+        }
+    }
+
+    /**
+     * The world's side was set from outside a switch: its game rule, by command or on the Edit Game Rules screen (add-on fix
+     * 02). The side is a world setting, so every player's roads and junctions are re-laid for it, each as an operation of the
+     * player who drew it, as the operator's override does; the log has the result. A switch the server is still running
+     * for an earlier change stops after its current road, and this one carries on from what is left.
+     */
+    void sideSet(boolean rightHand) {
+        if (this.switching) {
+            return;
+        }
+        Task earlier = this.tasks.remove(SERVER);
+        if (earlier != null) {
+            earlier.stop();
+        }
+        Task started = switchSide(SERVER, message -> {
+        }, 0, rightHand, true);
+        this.tasks.put(SERVER, started);
+    }
+
+    /** A switch of side; while it sets the world's side, that setting is not taken for a change from outside. */
+    private Task switchSide(UUID player, MessageChannel channel, int requestId, boolean rightHand, boolean everyone) {
+        this.switching = true;
+        try {
+            return new SwitchSideTask(player, channel, requestId, this.worlds.get(), rightHand, everyone);
+        } finally {
+            this.switching = false;
         }
     }
 

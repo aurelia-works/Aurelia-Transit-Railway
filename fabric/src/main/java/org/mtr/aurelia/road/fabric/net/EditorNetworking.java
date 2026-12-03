@@ -172,10 +172,17 @@ public final class EditorNetworking {
         trafficSide(DrivingSideRule.get(minecraft));
     }
 
-    /** The world's driving side changed, or the server started (P9): players who can edit hear it. Server thread. */
+    /** The server started (P9): players who can edit hear the world's driving side. Server thread. */
     static void trafficSide(RoadPlanParams.DrivingSide side) {
         if (server != null) {
             server.trafficSide(side == RoadPlanParams.DrivingSide.RHT);
+        }
+    }
+
+    /** The world's driving side was set, by its game rule's callback: roads already placed are re-laid for it. Server thread. */
+    static void sideChanged(RoadPlanParams.DrivingSide side) {
+        if (server != null) {
+            server.sideChanged(side == RoadPlanParams.DrivingSide.RHT);
         }
     }
 
