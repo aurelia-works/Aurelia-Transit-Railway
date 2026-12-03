@@ -70,8 +70,13 @@ loom {
 			name = "ATR perf bench"
 			source sourceSets.perfbench
 			runDir = "run/perf"
-			// -Patr.world names another save in run/perf/saves
-			programArgs "--quickPlaySingleplayer", (project.findProperty("atr.world") ?: "ATU Test").toString()
+			// -Patr.world names another save in run/perf/saves; -Patr.server=<host:port> joins that server instead, as the
+			// player Builder (a dedicated dev server's player who isn't the host, for permission checks)
+			if (project.findProperty("atr.server")) {
+				programArgs "--quickPlayMultiplayer", project.property("atr.server").toString(), "--username", "Builder"
+			} else {
+				programArgs "--quickPlaySingleplayer", (project.findProperty("atr.world") ?: "ATU Test").toString()
+			}
 			vmArg "-Dsodium.checks.issue2561=false"
 		}
 		passengerDemo {
