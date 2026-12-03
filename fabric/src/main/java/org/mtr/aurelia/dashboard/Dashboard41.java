@@ -57,7 +57,7 @@ public final class Dashboard41 {
 	}
 
 	public static boolean active() {
-		return AureliaUiSettings.enabled(AureliaUiSettings.ScreenId.DASHBOARD_LAYOUT) && !AureliaClient.isMagicLoaded();
+		return AureliaUiSettings.enabled(AureliaUiSettings.ScreenId.DASHBOARD_LAYOUT);
 	}
 
 	public static void register() {
@@ -65,6 +65,8 @@ public final class Dashboard41 {
 			if (!(screen instanceof DashboardScreen) || !(screen instanceof Dashboard41Access access) || !active()) {
 				return;
 			}
+			// a re-init makes new buttons and MAGIC puts its button back on the map, so the bottom bar is placed again
+			placedScreen = null;
 			final ButtonWidget homes = pinTab(access, PINS_HOMES, "gui.aurelia.dashboard41.homes", 0);
 			final ButtonWidget landmarks = pinTab(access, PINS_LANDMARKS, "gui.aurelia.dashboard41.landmarks", 0);
 			Screens.getButtons(screen).add(homes);
@@ -96,7 +98,10 @@ public final class Dashboard41 {
 				.build();
 	}
 
-	/** The mode tabs, then the panel and architecture icons, from the left of the bottom bar up to MTR's buttons. */
+	/**
+	 * The mode tabs, then the panel and architecture icons and MAGIC's menu button, from the left of the bottom bar up to
+	 * MTR's buttons. MAGIC opens its menu above its button.
+	 */
 	private static void placeBottomLeft(Screen screen, int limit) {
 		final List<ClickableWidget> buttons = Screens.getButtons(screen);
 		final String language = MinecraftClient.getInstance().getLanguageManager().getLanguage();
@@ -112,6 +117,10 @@ public final class Dashboard41 {
 			} else if (hasKey(widget, PANEL_BUTTON_KEY) || hasKey(widget, ARCHITECTURE_BUTTON_KEY)) {
 				icons.add(widget);
 			}
+		}
+		final ClickableWidget magic = AureliaClient.magicMenuButton(screen);
+		if (magic != null) {
+			icons.add(magic);
 		}
 		final int y = screen.height - BAR;
 		final int[] ideal = new int[modes.size()];
