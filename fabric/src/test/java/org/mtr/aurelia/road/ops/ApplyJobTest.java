@@ -295,6 +295,27 @@ public class ApplyJobTest {
         }
     }
 
+    /**
+     * Add-on fix 03: the world gives a node's state with its properties sorted by name, as Minecraft prints it, not in the
+     * order {@code MtrNodes.state} wrote it; undo still knows it for the road's node, joined in MTR or not.
+     */
+    @Test
+    void aNodeReadBackInMinecraftsPropertyOrderIsStillTheRoads() {
+        String placed = org.mtr.aurelia.road.road.nodes.MtrNodes.state(2, false);
+        BlockPlan plan = BlockPlan.builder(3465).set(5, 64, 0, "minecraft:air").build();
+        BlockPlan expected = BlockPlan.builder(3465).set(5, 64, 0, placed).build();
+        for (boolean joined : new boolean[]{false, true}) {
+            FakeWorld world = new FakeWorld();
+            world.setBlockState(5, 64, 0, "mtr:rail[facing=true,is_11_25=false,is_22_5=false,is_45=true,is_connected=" + joined + ",waterlogged=false]", null);
+            ApplyJob job = new ApplyJob(plan, expected, ApplyJob.Guard.SKIP_CHANGED);
+            finish(job, world);
+            assertSame(Status.DONE, job.status(), job.failure().orElse(""));
+            assertEquals("minecraft:air", world.blockState(5, 64, 0), "joined " + joined + ": the node is gone");
+            assertEquals(0, job.skippedBlocks(), "joined " + joined + ": none skipped");
+            assertEquals(joined ? 1 : 0, job.joinedNodesRemoved(), "joined " + joined + ": the player's track was cut there");
+        }
+    }
+
     @Test
     void dataThatChangedSinceCountsAsAChange() {
         FakeWorld world = new FakeWorld();
