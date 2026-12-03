@@ -316,6 +316,23 @@ public class ApplyJobTest {
         }
     }
 
+    /** A rebuild that puts the same node back leaves one the player's MTR rail joined as it is, so their track stays joined. */
+    @Test
+    void aRebuildKeepsANodeThePlayerJoined() {
+        String placed = org.mtr.aurelia.road.road.nodes.MtrNodes.state(2, false);
+        String joined = "mtr:rail[facing=true,is_11_25=false,is_22_5=false,is_45=true,is_connected=true,waterlogged=false]";
+        BlockPlan plan = BlockPlan.builder(3465).set(5, 64, 0, placed).build();
+        BlockPlan expected = BlockPlan.builder(3465).set(5, 64, 0, placed).build();
+        FakeWorld world = new FakeWorld();
+        world.modBlocks.add(org.mtr.aurelia.road.road.nodes.MtrNodes.BLOCK);
+        world.setBlockState(5, 64, 0, joined, null);
+        ApplyJob job = new ApplyJob(plan, expected, ApplyJob.Guard.SKIP_CHANGED);
+        finish(job, world);
+        assertSame(Status.DONE, job.status(), job.failure().orElse(""));
+        assertEquals(joined, world.blockState(5, 64, 0), "still joined");
+        assertEquals(0, job.joinedNodesRemoved());
+    }
+
     @Test
     void dataThatChangedSinceCountsAsAChange() {
         FakeWorld world = new FakeWorld();

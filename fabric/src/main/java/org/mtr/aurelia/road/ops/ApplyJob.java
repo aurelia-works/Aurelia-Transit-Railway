@@ -403,6 +403,8 @@ public final class ApplyJob {
                                     return this.status;
                                 }
                                 this.skipped.add(new BlockChange(block.x(), block.y(), block.z(), old, block.state()));
+                            } else if (block.data() == null && MtrNodes.sameNode(old, block.state())) {
+                                // The same node goes back: one the player's MTR rail joined stays joined (add-on fix 03).
                             } else if (!old.equals(block.state()) || block.data() != null) {
                                 boolean newState = !old.equals(block.state());
                                 if (want != null && newState && MtrNodes.joinedSince(old, want.state()) && !MtrNodes.isNode(block.state())) {
