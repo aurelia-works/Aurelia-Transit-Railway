@@ -818,12 +818,12 @@ public final class ApplyJob {
         return this.manualEdits;
     }
 
-    /** How many blocks {@link Guard#SKIP_CHANGED} has left alone so far ({@link #skipped}). */
     /** How many road nodes this job took away that an MTR rail had joined since they were placed (add-on fix 03). */
     public int joinedNodesRemoved() {
         return this.joinedNodesRemoved;
     }
 
+    /** How many blocks {@link Guard#SKIP_CHANGED} has left alone so far ({@link #skipped}). */
     public int skippedBlocks() {
         return this.skipped.size();
     }
