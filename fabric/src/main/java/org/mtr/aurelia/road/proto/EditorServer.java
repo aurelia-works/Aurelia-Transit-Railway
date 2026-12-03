@@ -114,7 +114,7 @@ import org.mtr.aurelia.road.undo.SideEffect;
  * <p>Server thread only: the platform calls {@link #receive}, {@link #tick} and {@link #finished} there.
  */
 public final class EditorServer {
-    /** B-3: baking the world to vanilla and redrawing every road's markings, and switching the driving side. */
+    /** B-3: baking the world to vanilla and redrawing every road's markings (operator level 4 without a permissions mod). */
     public static final String NODE_ADMIN = "stratos.admin";
     /** B-3: the module a bake's operation record names (its tool is the task). */
     public static final String WORLD_MODULE = "world";

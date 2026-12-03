@@ -69,7 +69,7 @@
   "stratos.hub.world.drive_right_confirm": "The world will keep right. Each of your roads and junctions is rebuilt for right-hand traffic, junctions first, each as its own undo step; a road that changes no block has nothing to undo. Roads of other players stay on the left until they do the same.",
   "stratos.hub.world.drive_left_confirm": "The world will keep left. Each of your roads and junctions is rebuilt for left-hand traffic, junctions first, each as its own undo step; a road that changes no block has nothing to undo. Roads of other players stay on the right until they do the same.",
   "stratos.hub.world.drive_all": "Everyone's roads",
-  "stratos.hub.world.drive_all_tip": "Rebuilds every player's roads and junctions for the new side, not only yours, a road at a time. Each rebuild is an undo step of the player who drew the road.",
+  "stratos.hub.world.drive_all_tip": "Operators only. Rebuilds every player's roads and junctions for the new side, not only yours, a road at a time. Each rebuild is an undo step of the player who drew the road.",
   "stratos.hub.world.drive_right_go": "Keep right",
   "stratos.hub.world.drive_left_go": "Keep left",
   "stratos.hub.world.cancel": "Cancel",

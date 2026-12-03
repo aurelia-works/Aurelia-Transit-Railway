@@ -8,8 +8,9 @@ import java.util.UUID;
 
 /**
  * Whether a player holds a Stratos permission node, such as {@code stratos.roads.apply} (editor-protocol §7). Asked on
- * the server for every request. ATR's check ({@code StratosPermissions}) gives every player every node but
- * {@code stratos.limits.bypass}, which needs operator level 4 (add-on fix 04). The singleplayer world's owner holds every node.
+ * the server for every request. ATR's check ({@code StratosPermissions}) gives the nodes to the singleplayer world's
+ * host and to operators only, by level (2, or 4 for {@code stratos.limits.bypass} and {@code stratos.admin}); creative
+ * mode and permissions mods play no part.
  */
 @FunctionalInterface
 public interface PermissionCheck {
