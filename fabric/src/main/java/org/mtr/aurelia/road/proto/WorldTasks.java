@@ -251,24 +251,25 @@ final class WorldTasks {
     /**
      * The world's side was set from outside a switch: its game rule, by command or on the Edit Game Rules screen (add-on fix
      * 02). The side is a world setting, so every player's roads and junctions are re-laid for it, each as an operation of the
-     * player who drew it, as the operator's override does; the log has the result. A switch the server is still running
-     * for an earlier change stops after its current road, and this one carries on from what is left.
+     * player who drew it, as the operator's override does; the log has the result.
      */
     void sideSet(boolean rightHand) {
         if (this.switching) {
             return;
         }
+        this.tasks.put(SERVER, switchSide(SERVER, message -> {
+        }, 0, rightHand, true));
+    }
+
+    /**
+     * A switch of side. A switch the server is running for an earlier setting stops first, so it can't carry on to the old
+     * side; while this one sets the world's side, that setting is not taken for a change from outside.
+     */
+    private Task switchSide(UUID player, MessageChannel channel, int requestId, boolean rightHand, boolean everyone) {
         Task earlier = this.tasks.remove(SERVER);
         if (earlier != null) {
             earlier.stop();
         }
-        Task started = switchSide(SERVER, message -> {
-        }, 0, rightHand, true);
-        this.tasks.put(SERVER, started);
-    }
-
-    /** A switch of side; while it sets the world's side, that setting is not taken for a change from outside. */
-    private Task switchSide(UUID player, MessageChannel channel, int requestId, boolean rightHand, boolean everyone) {
         this.switching = true;
         try {
             return new SwitchSideTask(player, channel, requestId, this.worlds.get(), rightHand, everyone);
