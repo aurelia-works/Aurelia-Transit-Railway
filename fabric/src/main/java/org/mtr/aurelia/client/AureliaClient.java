@@ -10,6 +10,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.text.Text;
@@ -21,6 +22,8 @@ import org.mtr.mod.screen.DashboardScreen;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import javax.annotation.Nullable;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
 /** The Aurelia panel and tools (formerly Aurelia Transit Utilities), folded into ATR. */
@@ -124,9 +127,29 @@ public final class AureliaClient implements ClientModInitializer {
 
 	private static Method magicMenuOpenMethod;
 	private static boolean magicMenuOpenLookedUp;
+	private static Field magicMenuButtonField;
+	private static boolean magicMenuButtonLookedUp;
 
 	public static boolean isMagicLoaded() {
 		return MAGIC_LOADED;
+	}
+
+	/** MAGIC's menu button on MTR's dashboard (its {@code jme$magicMenuButton} field), or null without MAGIC. */
+	@Nullable
+	public static ClickableWidget magicMenuButton(Screen screen) {
+		if (!MAGIC_LOADED || !(screen instanceof DashboardScreen)) {
+			return null;
+		}
+		try {
+			if (!magicMenuButtonLookedUp) {
+				magicMenuButtonLookedUp = true;
+				magicMenuButtonField = DashboardScreen.class.getDeclaredField("jme$magicMenuButton");
+				magicMenuButtonField.setAccessible(true);
+			}
+			return magicMenuButtonField != null && magicMenuButtonField.get(screen) instanceof ClickableWidget button ? button : null;
+		} catch (ReflectiveOperationException | RuntimeException e) {
+			return null;
+		}
 	}
 
 	/** MAGIC adds a public {@code jme$isOverlayMenuOpen()} to MTR's dashboard; its dropdown opens where the button is. */
