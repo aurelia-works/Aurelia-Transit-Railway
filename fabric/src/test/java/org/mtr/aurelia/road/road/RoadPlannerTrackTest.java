@@ -204,4 +204,14 @@ class RoadPlannerTrackTest {
             }
         }
     }
+
+    @Test
+    void aSlipRoadsTrackRunsTheWayItWasDrawnOnEitherSide() {
+        RoadPlanParams params = track("slip-13", End.at(0, 64, 0, Heading.E), End.at(40, 64, 0, Heading.E));
+        for (RoadPlanParams.DrivingSide side : RoadPlanParams.DrivingSide.values()) {
+            List<TrackRail> rails = rails(plan(withSide(params, side)));
+            assertEquals(1, rails.size(), "one lane, one rail on " + side);
+            assertEquals(List.of(List.of(60, 0)), speeds(rails), "start to end only, at the slip road's 60, on " + side);
+        }
+    }
 }

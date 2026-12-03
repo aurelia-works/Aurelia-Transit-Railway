@@ -13,6 +13,7 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
+import org.mtr.aurelia.road.road.Ramps;
 import org.mtr.aurelia.road.road.RoadGroup;
 import org.mtr.aurelia.road.road.RoadPlanParams;
 import org.mtr.aurelia.road.road.RoadProfile;
@@ -85,6 +86,8 @@ public final class RoadSettings {
     private boolean stripLights = true;
     /** Whether a new highway with a rail median gets a station stop across its middle (brief 4); off to start. */
     private boolean stationStop;
+    /** Slip road ramps (2026-12-01): off to start; while on, a new highway gets an exit and an entry on each carriageway. */
+    private boolean slipRamps;
     /** The platform length a station stop gets, in blocks. */
     private int stopLength = DEFAULT_STOP_LENGTH;
 
@@ -336,6 +339,14 @@ public final class RoadSettings {
     }
 
     /** The Station stop option on or off. */
+    public boolean slipRamps() {
+        return this.slipRamps;
+    }
+
+    public void setSlipRamps(boolean slipRamps) {
+        this.slipRamps = slipRamps;
+    }
+
     public void setStationStop(boolean stationStop) {
         this.stationStop = stationStop;
     }
@@ -359,7 +370,30 @@ public final class RoadSettings {
      */
     public RoadPlanParams options(RoadPlanParams road) {
         RoadPlanParams crossed = crossed(road);
-        return stopped(crossed.withBarrier(this.barrier && strip(road)).withStripLights(this.stripLights));
+        return ramped(stopped(crossed.withBarrier(this.barrier && strip(road)).withStripLights(this.stripLights)));
+    }
+
+    /** How far each ramp's port is from a highway's middle, in blocks: room for the slip roads to meet a crossing road. */
+    public static final int RAMP_GAP = 30;
+
+    /**
+     * {@code road} with the Slip road ramps option's ramps: while it is on, a highway (dual carriageway) gets, on each
+     * carriageway, an exit {@link #RAMP_GAP} blocks before its middle and an entry as far after it, as a diamond
+     * interchange has them. The planner refuses a road too short for their tapers ({@link Ramps#RAMP_NOT_HERE}).
+     */
+    public RoadPlanParams ramped(RoadPlanParams road) {
+        boolean highway = RoadProfiles.byId(road.profileId()).map(p -> p.group() == RoadGroup.DUAL_CARRIAGEWAY).orElse(false);
+        if (!this.slipRamps || !highway || road.ends().size() != 2) {
+            return road;
+        }
+        return PieceSolver.centreLine(road.ends().get(0), road.ends().get(1)).map(centre -> {
+            double middle = StrictMath.rint(centre.getLength() / 2);
+            return road.withRamps(List.of(
+                    new RoadPlanParams.Ramp(StrictMath.max(1, middle - RAMP_GAP), RoadPlanParams.Ramp.Kind.EXIT, true),
+                    new RoadPlanParams.Ramp(middle + RAMP_GAP, RoadPlanParams.Ramp.Kind.ENTRY, true),
+                    new RoadPlanParams.Ramp(middle + RAMP_GAP, RoadPlanParams.Ramp.Kind.EXIT, false),
+                    new RoadPlanParams.Ramp(StrictMath.max(1, middle - RAMP_GAP), RoadPlanParams.Ramp.Kind.ENTRY, false)));
+        }).orElse(road);
     }
 
     /**

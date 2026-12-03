@@ -69,6 +69,11 @@ public final class RoadParamsJson {
             JsonArray arms = new JsonArray();
             junction.armProfiles().forEach(arms::add);
             j.add("armProfiles", arms);
+            if (!junction.armFlows().isEmpty()) { // left out when every arm is two-way, so junctions from before read back the same
+                JsonArray flows = new JsonArray();
+                junction.armFlows().forEach(flow -> flows.add(flow.name()));
+                j.add("armFlows", flows);
+            }
             json.add("junction", j);
         });
         params.targetRoadId().ifPresent(id -> json.addProperty("targetRoadId", id.toString()));
@@ -106,6 +111,17 @@ public final class RoadParamsJson {
         }
         if (params.speed() != 0) { // left out at the group's speed, as before
             json.addProperty("speed", params.speed());
+        }
+        if (!params.ramps().isEmpty()) { // slip road ramps: left out without any, so records from before read back the same
+            JsonArray ramps = new JsonArray();
+            for (RoadPlanParams.Ramp ramp : params.ramps()) {
+                JsonObject r = new JsonObject();
+                r.addProperty("at", ramp.at());
+                r.addProperty("kind", ramp.kind().name());
+                r.addProperty("withReference", ramp.withReference());
+                ramps.add(r);
+            }
+            json.add("ramps", ramps);
         }
         return json;
     }
@@ -149,9 +165,19 @@ public final class RoadParamsJson {
             String templateId = reader.string("templateId");
             int size = reader.integer("size");
             List<String> arms = reader.strings("armProfiles");
+            List<RoadPlanParams.Junction.Flow> flows = new ArrayList<>();
+            if (reader.has("armFlows")) {
+                for (String flow : reader.strings("armFlows")) {
+                    try {
+                        flows.add(RoadPlanParams.Junction.Flow.valueOf(flow));
+                    } catch (IllegalArgumentException ex) {
+                        throw new JsonFormatException("params.junction.armFlows can't hold " + flow);
+                    }
+                }
+            }
             reader.done();
             try {
-                junction = Optional.of(new RoadPlanParams.Junction(templateId, size, arms));
+                junction = Optional.of(new RoadPlanParams.Junction(templateId, size, arms, flows));
             } catch (IllegalArgumentException ex) {
                 throw new JsonFormatException("params.junction: " + ex.getMessage());
             }
@@ -211,11 +237,26 @@ public final class RoadParamsJson {
         }
         boolean signs = params.has("signs") && params.bool("signs");
         int speed = params.optionalInteger("speed").orElse(0);
+        List<RoadPlanParams.Ramp> ramps = new ArrayList<>();
+        if (params.has("ramps")) {
+            for (JsonObject r : params.objects("ramps")) {
+                StrictJson.Reader reader = StrictJson.read(r, "params.ramps");
+                double at = reader.number("at");
+                String kind = reader.string("kind");
+                boolean withReference = reader.bool("withReference");
+                reader.done();
+                try {
+                    ramps.add(new RoadPlanParams.Ramp(at, RoadPlanParams.Ramp.Kind.valueOf(kind), withReference));
+                } catch (IllegalArgumentException ex) {
+                    throw new JsonFormatException("params.ramps: " + ex.getMessage());
+                }
+            }
+        }
         params.done();
         try {
             return new RoadPlanParams(tool, profileId, preset, paletteId, drivingSide, ends,
                     new RoadPlanParams.Vertical(shape, radius.map(OptionalDouble::of).orElse(OptionalDouble.empty())), nodeAids, overlay, junction,
-                    targetRoadId, manualEdits, dashes, crossings, barrier, stripLights, stop, signs, speed);
+                    targetRoadId, manualEdits, dashes, crossings, barrier, stripLights, stop, signs, speed, ramps);
         } catch (IllegalArgumentException ex) {
             throw new JsonFormatException("params: " + ex.getMessage());
         }

@@ -50,19 +50,12 @@ public final class JunctionSnap {
      * that road.
      */
     public static Result snap(JunctionTemplate template, RoadGraph graph, int x, int y, int z, int arm) {
-        RoadGraph.Port target = null;
-        double nearest = Double.POSITIVE_INFINITY;
-        for (RoadGraph.Port port : graph.portsNear(x, z, RADIUS)) {
-            double distance = StrictMath.hypot(port.x() - x, port.z() - z);
-            if (port.y() == y && !graph.taken(port.road(), port.index()) && distance < nearest) {
-                target = port;
-                nearest = distance;
-            }
-        }
-        if (target == null) {
+        Optional<RoadGraph.Port> free = nearestFreeEnd(graph, x, y, z);
+        if (free.isEmpty()) {
             return new Refused(NO_ROAD_END);
         }
-        Optional<String> refusal = refusal(template, graph, target, template.arms().get(arm).profileId());
+        RoadGraph.Port target = free.get();
+        Optional<String> refusal = refusal(template, graph, target, template.arms().get(arm));
         if (refusal.isPresent()) {
             return new Refused(refusal.get());
         }
@@ -79,6 +72,20 @@ public final class JunctionSnap {
             joined.add(i == arm ? Optional.of(target) : lined(placed, i, graph));
         }
         return new Placed(placed, placed.params(joined));
+    }
+
+    /** The free road end within {@link #RADIUS} of {@code (x, z)} at height {@code y} that a junction snaps onto: the nearest. */
+    public static Optional<RoadGraph.Port> nearestFreeEnd(RoadGraph graph, int x, int y, int z) {
+        RoadGraph.Port target = null;
+        double nearest = Double.POSITIVE_INFINITY;
+        for (RoadGraph.Port port : graph.portsNear(x, z, RADIUS)) {
+            double distance = StrictMath.hypot(port.x() - x, port.z() - z);
+            if (port.y() == y && port.index() <= 1 && !graph.taken(port.road(), port.index()) && distance < nearest) { // not a ramp's port
+                target = port;
+                nearest = distance;
+            }
+        }
+        return Optional.ofNullable(target);
     }
 
     /**
@@ -112,7 +119,7 @@ public final class JunctionSnap {
             if (graph.taken(road, port.index())) {
                 return Optional.of(Protocol.NOT_AVAILABLE_YET);
             }
-            Optional<String> refusal = refusal(placed.template(), graph, port, placed.template().arms().get(i).profileId());
+            Optional<String> refusal = refusal(placed.template(), graph, port, placed.template().arms().get(i));
             if (refusal.isPresent()) {
                 return refusal;
             }
@@ -120,13 +127,16 @@ public final class JunctionSnap {
         return Optional.empty();
     }
 
-    /** Why arm layout {@code profileId} can't take the road end {@code port}, or empty. */
-    private static Optional<String> refusal(JunctionTemplate template, RoadGraph graph, RoadGraph.Port port, String profileId) {
+    /** Why {@code arm} can't take the road end {@code port}, or empty. */
+    private static Optional<String> refusal(JunctionTemplate template, RoadGraph graph, RoadGraph.Port port, JunctionTemplate.Arm arm) {
         if (!port.outgoing().isCardinal()) {
             return Optional.of(RoadJoins.PORT_MISMATCH); // arms turn in quarter turns only
         }
-        if (!RoadJoins.sameLanes(RoadProfiles.byId(profileId).orElseThrow(), RoadProfiles.byId(port.profileId()).orElseThrow())) {
+        if (!RoadJoins.sameLanes(RoadProfiles.byId(arm.profileId()).orElseThrow(), RoadProfiles.byId(port.profileId()).orElseThrow())) {
             return Optional.of(RoadJoins.PROFILE_MISMATCH);
+        }
+        if (!RoadJoins.flowsWith(arm.flow(), port.index() == 0)) {
+            return Optional.of(RoadJoins.ONE_WAY_ARM_AGAINST);
         }
         if (graph.roads().get(port.road()).drivingSide() != template.side()) {
             return Optional.of(RoadJoins.SIDE_MISMATCH);
@@ -139,7 +149,7 @@ public final class JunctionSnap {
         RoadPlanParams.End at = placed.arm(arm);
         for (RoadGraph.Port port : graph.portsNear(at.x(), at.z(), 0)) {
             if (port.y() == at.y() && port.outgoing() == at.heading().opposite() && !graph.taken(port.road(), port.index())
-                    && refusal(placed.template(), graph, port, placed.template().arms().get(arm).profileId()).isEmpty()) {
+                    && refusal(placed.template(), graph, port, placed.template().arms().get(arm)).isEmpty()) {
                 return Optional.of(port);
             }
         }
