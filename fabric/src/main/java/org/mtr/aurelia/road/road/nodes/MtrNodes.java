@@ -58,8 +58,27 @@ public final class MtrNodes {
         return isNode(a) && isNode(b) && withoutConnected(a).equals(withoutConnected(b));
     }
 
-    private static String withoutConnected(String state) {
-        return state.replace("is_connected=true", "is_connected=false");
+    /** Whether node {@code now} is node {@code placed} joined since by an MTR rail: the same node, now connected and placed not. */
+    public static boolean joinedSince(String now, String placed) {
+        return sameNode(now, placed) && now.contains("is_connected=true") && !placed.contains("is_connected=true");
+    }
+
+    /**
+     * The node's properties but {@code is_connected}, in any order: the world gives a state with its properties sorted by
+     * name, as Minecraft prints it, which isn't the order {@link #state} writes them (add-on fix 03).
+     */
+    private static java.util.Map<String, String> withoutConnected(String state) {
+        java.util.Map<String, String> properties = new java.util.TreeMap<>();
+        int open = state.indexOf('[');
+        if (open >= 0 && state.endsWith("]")) {
+            for (String property : state.substring(open + 1, state.length() - 1).split(",")) {
+                int equals = property.indexOf('=');
+                if (equals > 0 && !property.startsWith("is_connected=")) {
+                    properties.put(property.substring(0, equals), property.substring(equals + 1));
+                }
+            }
+        }
+        return properties;
     }
 
     /** Whether {@code state} is an MTR node, whatever its properties. */

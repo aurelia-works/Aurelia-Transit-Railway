@@ -69,6 +69,8 @@ public final class Protocol {
      * lanes) and {@code total}. The road is placed anyway. The details go to the server's log.
      */
     public static final String TRACK_NOT_BUILT = "TRACK_NOT_BUILT";
+    /** Notice (add-on fix 03): an undo or delete took away road nodes the player's own MTR track had joined, which cut it. */
+    public static final String TRACK_CUT = "TRACK_CUT";
     /**
      * A {@code Notice} (T-2): some of a road's track couldn't be removed when it was undone, so it is still there; args
      * {@code count} and {@code total}. The road is undone anyway (G-9; owner, 2026-10-08).

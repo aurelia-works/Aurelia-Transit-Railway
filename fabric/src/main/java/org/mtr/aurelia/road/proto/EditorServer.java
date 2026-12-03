@@ -1000,6 +1000,11 @@ public final class EditorServer {
                 notices.add(new Notice(i == 0 ? Protocol.TRACK_NOT_REMOVED : Protocol.TRACK_NOT_BUILT, args));
             }
         }
+        // Add-on fix 03: road nodes taken away that the player's own MTR track had joined; MTR cut that track there.
+        int cut = result.job().map(ApplyJob::joinedNodesRemoved).orElse(0);
+        if (cut > 0) {
+            notices.add(new Notice(Protocol.TRACK_CUT, Map.of("count", Integer.toString(cut))));
+        }
         return notices;
     }
 
