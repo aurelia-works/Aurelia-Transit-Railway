@@ -150,6 +150,20 @@ class WorldTasksSwitchTest {
         assertEquals(false, this.sides.get(this.sides.size() - 1), "the world keeps the hub's side");
     }
 
+    /** The same, with the game rule's rebuild of the road sent but not yet applied when the hub's switch comes. */
+    @Test
+    void aHubSwitchWaitsForTheGameRulesRebuildInFlight() {
+        EditorServer server = server(node -> true);
+        server.sideChanged(true);
+        server.tick();
+        server.tick();
+        this.sent.clear();
+        server.receive(OPERATOR, Messages.encode(new Message.TaskRequest(5, Protocol.TASK_DRIVE_LEFT_ALL, Optional.empty())));
+        tickUntil(server, () -> this.sent.stream().anyMatch(Message.TaskResult.class::isInstance), 4000);
+        tickUntil(server, () -> false, 200);
+        assertEquals(DrivingSide.LHT, RoadsModule.roads(this.operations.records()).get(this.road).drivingSide());
+    }
+
     private void tickUntil(EditorServer server, java.util.function.BooleanSupplier done, int ticks) {
         for (int tick = 0; tick < ticks && !done.getAsBoolean(); tick++) {
             server.tick();
