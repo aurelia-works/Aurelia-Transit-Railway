@@ -84,6 +84,12 @@ final class WorldTasks {
     /** P9: where a switch of driving side sets the world's side ({@code true} for right-hand). */
     private final Consumer<Boolean> setSide;
     private final Map<UUID, Task> tasks = new LinkedHashMap<>();
+    /** The task key of a switch the server runs itself ({@link #sideSet}): no player's. */
+    static final UUID SERVER = new UUID(0, 0);
+    /** A switch is being set up, so the world's side it sets is not a change from outside ({@link #sideSet}). */
+    private boolean switching;
+    /** The rebuild a stopped switch had in flight: a new switch reads the roads once it has landed. */
+    private Operations.Handle draining;
 
     WorldTasks(Supplier<List<EditWorld>> worlds, BlockFinder finder, Executor planners, LongSupplier clock, Supplier<UUID> operationIds,
             String coreVersion, int dataVersion, Consumer<String> log, LongSupplier placements, Runnable noneLeft, Consumer<Boolean> setSide) {
@@ -115,7 +121,7 @@ final class WorldTasks {
             case Protocol.TASK_BAKE_ROAD -> bakeRoad(player, channel, requestId, roadId.orElseThrow(), here);
             case Protocol.TASK_REDRAW_MARKINGS -> new RedrawTask(player, channel, requestId, this.worlds.get());
             case Protocol.TASK_DRIVE_LEFT, Protocol.TASK_DRIVE_RIGHT, Protocol.TASK_DRIVE_LEFT_ALL, Protocol.TASK_DRIVE_RIGHT_ALL ->
-                    new SwitchSideTask(player, channel, requestId, this.worlds.get(), Protocol.drivesRight(task), Protocol.isDriveAllTask(task));
+                    switchSide(player, channel, requestId, Protocol.drivesRight(task), Protocol.isDriveAllTask(task));
             default -> throw new IllegalArgumentException("No world task " + task);
         };
         if (started != null) {
@@ -192,6 +198,10 @@ final class WorldTasks {
 
     /** An operation finished: the player whose task it was, which then carries on; empty if it was no task's. */
     Optional<UUID> finished(Operations.Result result) {
+        if (this.draining != null && this.draining == result.handle()) {
+            this.draining = null;
+            return Optional.empty();
+        }
         for (Task task : this.tasks.values()) {
             if (task.running == result.handle()) {
                 task.running = null;
@@ -217,6 +227,7 @@ final class WorldTasks {
     void stop() {
         this.tasks.values().forEach(Task::stop);
         this.tasks.clear();
+        this.draining = null;
     }
 
     private boolean submit(FutureTask<?> work) {
@@ -241,6 +252,40 @@ final class WorldTasks {
             throw new ExecutionException(e);
         } catch (CancellationException e) {
             throw new ExecutionException(e);
+        }
+    }
+
+    /**
+     * The world's side was set from outside a switch: its game rule, by command or on the Edit Game Rules screen (add-on fix
+     * 02). The side is a world setting, so every player's roads and junctions are re-laid for it, each as an operation of the
+     * player who drew it, as the operator's override does; the log has the result.
+     */
+    void sideSet(boolean rightHand) {
+        if (this.switching) {
+            return;
+        }
+        this.tasks.put(SERVER, switchSide(SERVER, message -> {
+        }, 0, rightHand, true));
+    }
+
+    /**
+     * A switch of side. A switch the server is running for an earlier setting stops first, so it can't carry on to the old
+     * side, and the new one reads the roads after that switch's rebuild in flight has landed; while this one sets the world's
+     * side, that setting is not taken for a change from outside.
+     */
+    private Task switchSide(UUID player, MessageChannel channel, int requestId, boolean rightHand, boolean everyone) {
+        Task earlier = this.tasks.remove(SERVER);
+        if (earlier != null) {
+            earlier.stop();
+            if (earlier.running != null) {
+                this.draining = earlier.running;
+            }
+        }
+        this.switching = true;
+        try {
+            return new SwitchSideTask(player, channel, requestId, this.worlds.get(), rightHand, everyone);
+        } finally {
+            this.switching = false;
         }
     }
 
@@ -635,13 +680,32 @@ final class WorldTasks {
         /** Roads whose switch changed no block, so undo has nothing of theirs to take back. */
         private int noUndo;
         private final boolean everyone;
+        private final List<EditWorld> worlds;
+        private boolean read;
 
         SwitchSideTask(UUID player, MessageChannel channel, int requestId, List<EditWorld> worlds, boolean rightHand, boolean everyone) {
             super(player, channel, requestId, Protocol.STAGE_SWITCHING);
             this.everyone = everyone;
+            this.worlds = worlds;
             this.side = rightHand ? RoadPlanParams.DrivingSide.RHT : RoadPlanParams.DrivingSide.LHT;
             WorldTasks.this.setSide.accept(rightHand);
-            for (EditWorld world : worlds) {
+        }
+
+        @Override
+        void tick(long now) {
+            if (!this.read) {
+                if (WorldTasks.this.draining != null) {
+                    return; // a stopped switch's rebuild is still landing
+                }
+                this.read = true;
+                readRoads();
+            }
+            super.tick(now);
+        }
+
+        /** The roads and junctions that keep the other side, each with who rebuilds it, junctions first. */
+        private void readRoads() {
+            for (EditWorld world : this.worlds) {
                 Map<UUID, RoadHistory.Road> standing = RoadsModule.standing(EditorServer.applied(world.operations(), RoadsModule.ID));
                 for (UUID id : SideSwitch.pending(RoadHistory.params(standing), this.side)) {
                     RoadHistory.Road road = standing.get(id);

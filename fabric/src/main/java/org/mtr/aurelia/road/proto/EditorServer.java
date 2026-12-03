@@ -293,6 +293,17 @@ public final class EditorServer {
         }
     }
 
+    /**
+     * The world's game rule for its driving side was set (P9), not at the server's start: players hear the side, and the
+     * roads already placed are re-laid for it ({@link WorldTasks#sideSet}) unless a switch of side set it.
+     */
+    public void sideChanged(boolean rightHand) {
+        trafficSide(rightHand);
+        if (this.tasks != null) {
+            this.tasks.sideSet(rightHand);
+        }
+    }
+
     /** Whether the world has Stratos blocks, by the mark (UI-1c). */
     public boolean stratosBlocks() {
         return this.stratosBlocks;
