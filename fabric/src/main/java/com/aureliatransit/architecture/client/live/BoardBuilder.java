@@ -12,9 +12,11 @@ import com.aureliatransit.architecture.live.display.DepartureText;
 import com.aureliatransit.architecture.live.display.Marquee;
 import com.aureliatransit.architecture.live.display.Pagination;
 import com.aureliatransit.architecture.text.Tr;
+import com.aureliatransit.architecture.transit.PlatformReference;
 import com.aureliatransit.architecture.transit.ServiceSnapshot;
 import com.aureliatransit.architecture.transit.StationSnapshot;
 import com.aureliatransit.architecture.wayfinding.MessageRotation;
+import com.aureliatransit.architecture.wayfinding.MessageSeverity;
 import com.aureliatransit.architecture.wayfinding.ServiceMessage;
 import com.aureliatransit.architecture.wayfinding.SuffixContext;
 import net.minecraft.client.font.TextRenderer;
@@ -23,7 +25,10 @@ import java.time.Instant;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Lays a display out into a {@link BoardModel}. Called at most about once a second per visible display (faster only
@@ -302,7 +307,7 @@ final class BoardBuilder {
 		final int c = b.style.text();
 		b.put(DisplayStyle.ordinal(n), Font.LED, left, y, 1, c);
 		b.put(hhmm(scheduled(s)), Font.LED, timeX, y, 1, c);
-		final String status = ukStatus(s);
+		final String status = b.approaching(s) ? Tr.t("board_approaching") : ukStatus(s);
 		final float statusW = b.w(status, Font.LED, 1);
 		b.put(status, Font.LED, right - statusW, y, 1, c);
 		b.put(b.trim(b.place(s.destination()), Font.LED, 1, right - statusW - 6 - destX), Font.LED, destX, y, 1, c);
@@ -756,8 +761,9 @@ final class BoardBuilder {
 		final float textY = y + (h - 7 * k) / 2;
 		// minutes: the number large, "min" small
 		final DepartureText.Phase phase = DepartureText.phase(s, b.now);
+		final boolean approaching = b.approaching(s);
 		float statusLeft;
-		if (phase == DepartureText.Phase.MINUTES) {
+		if (phase == DepartureText.Phase.MINUTES && !approaching) {
 			final int minutes = Math.min(99, DepartureText.minutesUntil(s, b.now));
 			final String unit = Tr.t("board_min");
 			final float uw = b.w(unit, Font.SANS, 0.7F * k);
@@ -767,7 +773,7 @@ final class BoardBuilder {
 			b.put(number, Font.SANS_BOLD, right - uw - 2 - nw, textY, k, st.accent());
 			statusLeft = right - uw - 2 - b.w("00", Font.SANS_BOLD, k);
 		} else {
-			final String status = DepartureText.status(s, b.now);
+			final String status = approaching ? Tr.t("board_approaching") : DepartureText.status(s, b.now);
 			final float sw = b.w(status, Font.SANS_BOLD, k);
 			b.put(status, Font.SANS_BOLD, right - sw, textY, k, st.accent());
 			statusLeft = right - sw;
@@ -989,6 +995,8 @@ final class BoardBuilder {
 		final boolean concourse;
 		final boolean arrivals;
 		final List<ServiceSnapshot> services;
+		/** Services whose train is about to arrive, by the trains' own positions: shown as "Approaching". */
+		private final Set<ServiceSnapshot> approaching;
 		final float boardW;
 		final float boardH;
 		float vw;
@@ -1009,10 +1017,72 @@ final class BoardBuilder {
 			this.boardH = boardH;
 			final String plain = snapshot.station() == null ? "" : snapshot.station().displayName();
 			this.station = snapshot.station() == null ? "" : ClientStationSuffixes.apply(plain, SuffixContext.DISPLAYS);
-			this.messages = ClientServiceMessages.applicable(config.message(), plain);
 			this.concourse = kind == DisplayKind.CONCOURSE;
 			this.arrivals = concourse && config.arrivals();
 			this.services = arrivals ? arrivals(snapshot, plain, now) : visible(kind, snapshot, here, now);
+			final List<Long> platforms = here.isEmpty() || kind.stationWide() ? ids(snapshot.platforms()) : here;
+			this.approaching = approaching(services, platforms, now);
+			this.messages = withTrainNotices(ClientServiceMessages.applicable(config.message(), plain), platforms);
+		}
+
+		boolean approaching(ServiceSnapshot s) {
+			return approaching.contains(s);
+		}
+
+		/**
+		 * A platform board warns of a train about to pass without stopping, ahead of every other message. Styles that
+		 * have no status cell for "Approaching" (the timetable boards) say it in the message band instead.
+		 */
+		private List<ServiceMessage> withTrainNotices(List<ServiceMessage> messages, List<Long> platforms) {
+			if (concourse) {
+				return messages;
+			}
+			final boolean passing = PlatformApproaches.fastTrain(platforms) != null;
+			final boolean statusCell = style == DisplayStyle.UK_DOT_MATRIX || style == DisplayStyle.METRO_COUNTDOWN;
+			final boolean arriving = !approaching.isEmpty() && !statusCell;
+			if (!passing && !arriving) {
+				return messages;
+			}
+			final List<ServiceMessage> out = new ArrayList<>(messages.size() + 2);
+			if (passing) {
+				out.add(new ServiceMessage(Tr.t("board_fast_train"), MessageSeverity.SEVERE));
+			}
+			if (arriving) {
+				out.add(new ServiceMessage(Tr.t("board_train_approaching"), MessageSeverity.INFO));
+			}
+			out.addAll(messages);
+			return out;
+		}
+
+		/** For each platform with a stopping train about to arrive, its first service that has not arrived yet. */
+		private static Set<ServiceSnapshot> approaching(List<ServiceSnapshot> services, List<Long> platforms, long now) {
+			Set<ServiceSnapshot> out = Set.of();
+			for (final long platform : platforms) {
+				if (!PlatformApproaches.stoppingTrain(platform)) {
+					continue;
+				}
+				ServiceSnapshot first = null;
+				for (final ServiceSnapshot s : services) {
+					if (s.platformId() == platform && s.arrivalMillis() > now && (first == null || s.arrivalMillis() < first.arrivalMillis())) {
+						first = s;
+					}
+				}
+				if (first != null) {
+					if (out.isEmpty()) {
+						out = Collections.newSetFromMap(new IdentityHashMap<>());
+					}
+					out.add(first);
+				}
+			}
+			return out;
+		}
+
+		private static List<Long> ids(List<PlatformReference> platforms) {
+			final List<Long> out = new ArrayList<>(platforms.size());
+			for (final PlatformReference platform : platforms) {
+				out.add(platform.id());
+			}
+			return out;
 		}
 
 		/**

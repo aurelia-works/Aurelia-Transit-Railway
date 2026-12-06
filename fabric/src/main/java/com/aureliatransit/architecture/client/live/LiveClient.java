@@ -86,11 +86,13 @@ public final class LiveClient {
 				SPEAKERS.remove(speaker);
 			}
 		});
+		ClientTickEvents.END_CLIENT_TICK.register(PlatformApproaches::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(ENGINE::onTick);
 		ClientTickEvents.END_CLIENT_TICK.register(client -> ONBOARD.tick(client, System.currentTimeMillis()));
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			SPEAKERS.clear();
 			ENGINE.reset();
+			PlatformApproaches.clear();
 			ONBOARD.stop();
 			if (provider != null) {
 				provider.clear();
@@ -146,6 +148,7 @@ public final class LiveClient {
 									for (final AnnouncementCategory category : AnnouncementCategory.values()) {
 										builder.suggest(category.id());
 									}
+									builder.suggest(FAST_TRAIN_TEST);
 									return builder.buildFuture();
 								})
 								.executes(context -> playTest(context, AnnouncementStyle.STANDARD))
@@ -185,8 +188,16 @@ public final class LiveClient {
 		ONBOARD.stop();
 	}
 
+	/** {@code /aurelia_live test fast_train}: the warning for a train passing without stopping. */
+	private static final String FAST_TRAIN_TEST = "fast_train";
+
 	private static int playTest(com.mojang.brigadier.context.CommandContext<net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> context, AnnouncementStyle style) {
-		final AnnouncementCategory category = AnnouncementCategory.byId(StringArgumentType.getString(context, "category"));
+		final String id = StringArgumentType.getString(context, "category");
+		if (FAST_TRAIN_TEST.equals(id)) {
+			ENGINE.playTestPassing(MinecraftClient.getInstance(), style);
+			return 1;
+		}
+		final AnnouncementCategory category = AnnouncementCategory.byId(id);
 		if (category == null) {
 			context.getSource().sendFeedback(Text.literal("Unknown category"));
 			return 0;
