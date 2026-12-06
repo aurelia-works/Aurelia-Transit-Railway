@@ -496,6 +496,9 @@
 		"stratos:concrete_barrier",
 		"stratos:lighting_column",
 		"stratos:lighting_column_bracket",
-		"stratos:lighting_lantern"
+		"stratos:lighting_lantern",
+		"stratos:bollard",
+		"stratos:litter_bin",
+		"stratos:bus_stop_flag"
 	]
 }

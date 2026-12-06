@@ -1,0 +1,124 @@
+{
+  "variants": {
+    "facing=north,half=lower,region=uk,sunk=false": {
+      "model": "stratos:block/bus_stop_flag_lower"
+    },
+    "facing=north,half=lower,region=uk,sunk=true": {
+      "model": "stratos:block/bus_stop_flag_lower_sunk"
+    },
+    "facing=north,half=upper,region=uk,sunk=false": {
+      "model": "stratos:block/bus_stop_flag_uk"
+    },
+    "facing=north,half=upper,region=uk,sunk=true": {
+      "model": "stratos:block/bus_stop_flag_uk_sunk"
+    },
+    "facing=north,half=lower,region=us,sunk=false": {
+      "model": "stratos:block/bus_stop_flag_lower"
+    },
+    "facing=north,half=lower,region=us,sunk=true": {
+      "model": "stratos:block/bus_stop_flag_lower_sunk"
+    },
+    "facing=north,half=upper,region=us,sunk=false": {
+      "model": "stratos:block/bus_stop_flag_us"
+    },
+    "facing=north,half=upper,region=us,sunk=true": {
+      "model": "stratos:block/bus_stop_flag_us_sunk"
+    },
+    "facing=east,half=lower,region=uk,sunk=false": {
+      "model": "stratos:block/bus_stop_flag_lower",
+      "y": 90
+    },
+    "facing=east,half=lower,region=uk,sunk=true": {
+      "model": "stratos:block/bus_stop_flag_lower_sunk",
+      "y": 90
+    },
+    "facing=east,half=upper,region=uk,sunk=false": {
+      "model": "stratos:block/bus_stop_flag_uk",
+      "y": 90
+    },
+    "facing=east,half=upper,region=uk,sunk=true": {
+      "model": "stratos:block/bus_stop_flag_uk_sunk",
+      "y": 90
+    },
+    "facing=east,half=lower,region=us,sunk=false": {
+      "model": "stratos:block/bus_stop_flag_lower",
+      "y": 90
+    },
+    "facing=east,half=lower,region=us,sunk=true": {
+      "model": "stratos:block/bus_stop_flag_lower_sunk",
+      "y": 90
+    },
+    "facing=east,half=upper,region=us,sunk=false": {
+      "model": "stratos:block/bus_stop_flag_us",
+      "y": 90
+    },
+    "facing=east,half=upper,region=us,sunk=true": {
+      "model": "stratos:block/bus_stop_flag_us_sunk",
+      "y": 90
+    },
+    "facing=south,half=lower,region=uk,sunk=false": {
+      "model": "stratos:block/bus_stop_flag_lower",
+      "y": 180
+    },
+    "facing=south,half=lower,region=uk,sunk=true": {
+      "model": "stratos:block/bus_stop_flag_lower_sunk",
+      "y": 180
+    },
+    "facing=south,half=upper,region=uk,sunk=false": {
+      "model": "stratos:block/bus_stop_flag_uk",
+      "y": 180
+    },
+    "facing=south,half=upper,region=uk,sunk=true": {
+      "model": "stratos:block/bus_stop_flag_uk_sunk",
+      "y": 180
+    },
+    "facing=south,half=lower,region=us,sunk=false": {
+      "model": "stratos:block/bus_stop_flag_lower",
+      "y": 180
+    },
+    "facing=south,half=lower,region=us,sunk=true": {
+      "model": "stratos:block/bus_stop_flag_lower_sunk",
+      "y": 180
+    },
+    "facing=south,half=upper,region=us,sunk=false": {
+      "model": "stratos:block/bus_stop_flag_us",
+      "y": 180
+    },
+    "facing=south,half=upper,region=us,sunk=true": {
+      "model": "stratos:block/bus_stop_flag_us_sunk",
+      "y": 180
+    },
+    "facing=west,half=lower,region=uk,sunk=false": {
+      "model": "stratos:block/bus_stop_flag_lower",
+      "y": 270
+    },
+    "facing=west,half=lower,region=uk,sunk=true": {
+      "model": "stratos:block/bus_stop_flag_lower_sunk",
+      "y": 270
+    },
+    "facing=west,half=upper,region=uk,sunk=false": {
+      "model": "stratos:block/bus_stop_flag_uk",
+      "y": 270
+    },
+    "facing=west,half=upper,region=uk,sunk=true": {
+      "model": "stratos:block/bus_stop_flag_uk_sunk",
+      "y": 270
+    },
+    "facing=west,half=lower,region=us,sunk=false": {
+      "model": "stratos:block/bus_stop_flag_lower",
+      "y": 270
+    },
+    "facing=west,half=lower,region=us,sunk=true": {
+      "model": "stratos:block/bus_stop_flag_lower_sunk",
+      "y": 270
+    },
+    "facing=west,half=upper,region=us,sunk=false": {
+      "model": "stratos:block/bus_stop_flag_us",
+      "y": 270
+    },
+    "facing=west,half=upper,region=us,sunk=true": {
+      "model": "stratos:block/bus_stop_flag_us_sunk",
+      "y": 270
+    }
+  }
+}
