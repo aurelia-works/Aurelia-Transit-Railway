@@ -96,7 +96,7 @@ public final class FabricWorldWriter implements WorldWriter {
 
     @Override
     public boolean isValidState(String state) {
-        return PaintLines.parse(state) != null || parse(state) != null;
+        return PaintLines.paint(state) != null || parse(state) != null;
     }
 
     /** The dimension's road paint ({@link PaintLines}): a painted column is asphalt here, its line kept there. */
@@ -132,8 +132,8 @@ public final class FabricWorldWriter implements WorldWriter {
         this.lastZ = z;
         if (this.lastState.isOf(StratosBlocks.ASPHALT)) {
             int value = paint().get(BlockPos.asLong(x, y, z));
-            if (value != 0) {
-                return new PaintLines.Line(PaintLines.kind(value), PaintLines.chord(value), this.lastState.get(LayeredBlock.LAYERS)).state();
+            if (value != 0 && PaintLines.valid(value)) {
+                return new PaintLines.Paint(value, this.lastState.get(LayeredBlock.LAYERS)).state();
             }
         }
         // Block states are shared objects, so each one's text is worked out once (no new string per read).
@@ -177,7 +177,7 @@ public final class FabricWorldWriter implements WorldWriter {
 
     @Override
     public String setBlockState(int x, int y, int z, String state, String data) {
-        PaintLines.Line line = PaintLines.parse(state);
+        PaintLines.Paint line = PaintLines.paint(state);
         BlockState blockState = parse(line == null ? state : line.surface());
         if (blockState == null) {
             throw new IllegalArgumentException("'" + state + "' is not a block state");

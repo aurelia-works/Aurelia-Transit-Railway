@@ -488,6 +488,7 @@ block mtr:train_schedule_sensor
 block mtr:train_sensor
 block mtr:zip_pole
 block stratos:asphalt
+block stratos:belisha_beacon
 block stratos:concrete_barrier
 block stratos:dropped_kerb
 block stratos:footway_asphalt
@@ -3668,6 +3669,10 @@ block_state stratos:asphalt layers=5
 block_state stratos:asphalt layers=6
 block_state stratos:asphalt layers=7
 block_state stratos:asphalt layers=8
+block_state stratos:belisha_beacon half=lower,sunk=false
+block_state stratos:belisha_beacon half=lower,sunk=true
+block_state stratos:belisha_beacon half=upper,sunk=false
+block_state stratos:belisha_beacon half=upper,sunk=true
 block_state stratos:concrete_barrier east=false
 block_state stratos:concrete_barrier east=true
 block_state stratos:concrete_barrier north=false
@@ -4374,6 +4379,7 @@ item mtr:zip_handle
 item mtr:zip_pole
 item mtr:zip_seat
 item stratos:asphalt
+item stratos:belisha_beacon
 item stratos:concrete_barrier
 item stratos:dropped_kerb
 item stratos:footway_asphalt

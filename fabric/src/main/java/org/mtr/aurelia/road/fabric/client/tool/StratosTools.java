@@ -556,11 +556,18 @@ public final class StratosTools {
         }
     }
 
-    /** The hub's Roads page: the Road signs switch, then a speed for each road type, in the palette's signs' unit. */
+    /** The hub's Roads page: the Road signs switch, a switch for each kind of road marking, then a speed for each road type. */
     private static java.util.List<org.mtr.aurelia.road.fabric.client.hub.HubSettings.Row> roadsRows() {
         java.util.List<org.mtr.aurelia.road.fabric.client.hub.HubSettings.Row> rows = new java.util.ArrayList<>();
         rows.add(new org.mtr.aurelia.road.fabric.client.hub.HubSettings.Toggle("roadSigns", Text.translatable("stratos.hub.settings.road_signs"),
                 Text.translatable("stratos.hub.settings.road_signs_tip"), ROAD_SETTINGS::signs, ROAD_SETTINGS::setSigns));
+        // Road markings brief: a switch for each kind, off to start.
+        for (org.mtr.aurelia.road.road.Marking kind : org.mtr.aurelia.road.road.Marking.values()) {
+            String slug = kind.name().toLowerCase(java.util.Locale.ROOT);
+            rows.add(new org.mtr.aurelia.road.fabric.client.hub.HubSettings.Toggle("marking." + slug, Text.translatable("stratos.hub.settings.marking." + slug),
+                    Text.translatable("stratos.hub.settings.marking." + slug + "_tip"), () -> ROAD_SETTINGS.marking(kind),
+                    on -> ROAD_SETTINGS.setMarking(kind, on)));
+        }
         rows.add(new org.mtr.aurelia.road.fabric.client.hub.HubSettings.Note("speedsNote", Text.translatable("stratos.hub.settings.speeds_note")));
         for (org.mtr.aurelia.road.road.RoadGroup group : org.mtr.aurelia.road.road.RoadGroup.values()) {
             rows.add(new org.mtr.aurelia.road.fabric.client.hub.HubSettings.Stepper("speed." + group.slug(),

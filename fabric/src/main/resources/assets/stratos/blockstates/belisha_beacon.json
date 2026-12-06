@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "half=lower,sunk=false": {
+      "model": "stratos:block/belisha_beacon_lower"
+    },
+    "half=lower,sunk=true": {
+      "model": "stratos:block/belisha_beacon_lower_sunk"
+    },
+    "half=upper,sunk=false": {
+      "model": "stratos:block/belisha_beacon_upper"
+    },
+    "half=upper,sunk=true": {
+      "model": "stratos:block/belisha_beacon_upper_sunk"
+    }
+  }
+}

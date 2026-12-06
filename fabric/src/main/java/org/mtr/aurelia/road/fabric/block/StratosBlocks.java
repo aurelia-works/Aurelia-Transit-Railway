@@ -30,7 +30,7 @@ import org.mtr.aurelia.road.fabric.StratosMod;
  *
  * <p>Map colours (which the preview draws with too) match the textures' average colours: asphalt and gullies dark grey,
  * flags, kerbs and the concrete barrier light grey, tactile paving buff (white terracotta's) or red. A lighting column's
- * parts are iron grey, its lantern lit.
+ * parts are iron grey, its lantern lit; a Belisha beacon's globe is lit too.
  */
 public final class StratosBlocks {
     public static final LayeredBlock ASPHALT = new LayeredBlock(stone(MapColor.GRAY));
@@ -47,6 +47,7 @@ public final class StratosBlocks {
     public static final LightingColumnBlock LIGHTING_COLUMN = new LightingColumnBlock(steel(0));
     public static final LightingBracketBlock LIGHTING_COLUMN_BRACKET = new LightingBracketBlock(steel(0));
     public static final LightingLanternBlock LIGHTING_LANTERN = new LightingLanternBlock(steel(15));
+    public static final BelishaBeaconBlock BELISHA_BEACON = new BelishaBeaconBlock(steel(0).luminance(BelishaBeaconBlock::light));
 
     /** The blocks by name, in the creative tab's order. */
     private static final List<Named> BLOCKS = List.of(
@@ -61,7 +62,8 @@ public final class StratosBlocks {
             new Named("concrete_barrier", CONCRETE_BARRIER),
             new Named("lighting_column", LIGHTING_COLUMN),
             new Named("lighting_column_bracket", LIGHTING_COLUMN_BRACKET),
-            new Named("lighting_lantern", LIGHTING_LANTERN));
+            new Named("lighting_lantern", LIGHTING_LANTERN),
+            new Named("belisha_beacon", BELISHA_BEACON));
 
     private record Named(String name, Block block) {
     }

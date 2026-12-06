@@ -9,6 +9,7 @@ import org.jetbrains.annotations.Nullable;
 import org.mtr.aurelia.road.fabric.StratosMod;
 import org.mtr.aurelia.road.road.line.LineChords;
 import org.mtr.aurelia.road.road.line.LineKind;
+import org.mtr.aurelia.road.road.line.RoadGlyph;
 
 /**
  * Road paint in ATR (owner, 2026-11-24: "drawn like rails"). Stratos painted its lines as blocks, {@code stratos:white_line}
@@ -18,7 +19,9 @@ import org.mtr.aurelia.road.road.line.LineKind;
  * line and chord in {@link PaintStore}, and reads it back as the same state. Clients draw the paint over the asphalt
  * ({@code PaintRenderer}), as MTR draws its rails.
  *
- * <p>A painted cell's value is {@code (kind + 1) << 16 | chord}: never 0, which stands for no paint.
+ * <p>A painted cell's value is {@code (kind + 1) << 16 | chord}: never 0, which stands for no paint. Road markings that
+ * aren't lines (zebra stripes, box junctions, words: {@link RoadGlyph}) are kept the same way, with values that have
+ * {@link RoadGlyph#FLAG} set; {@link #paint(String)} and {@link #paint(int, int)} read either kind.
  */
 public final class PaintLines {
     /** The block a painted column is in the world. */
@@ -44,6 +47,45 @@ public final class PaintLines {
         }
     }
 
+    /** Any painted column, a line's or a marking's: its paint value and the asphalt's layers. */
+    public record Paint(int value, int layers) {
+        /** The state the core knows it by. */
+        public String state() {
+            LineKind kind = kind(this.value);
+            if (kind != null) {
+                return new Line(kind, chord(this.value), this.layers).state();
+            }
+            return RoadGlyph.of(this.value, this.layers).orElseThrow().state();
+        }
+
+        /** The asphalt it is in the world. */
+        public String surface() {
+            return SURFACE + "[layers=" + this.layers + "]";
+        }
+
+        /** Its paint colour: {@code white}, {@code yellow} or {@code red}. */
+        public String colour() {
+            LineKind kind = kind(this.value);
+            return kind != null ? kind.paint() : RoadGlyph.of(this.value, this.layers).orElseThrow().glyph().colour();
+        }
+    }
+
+    /** The painted column {@code state} names, a line's or a marking's; null if it names something else. */
+    @Nullable
+    public static Paint paint(String state) {
+        Line line = parse(state);
+        if (line != null) {
+            return new Paint(line.value(), line.layers());
+        }
+        return RoadGlyph.parse(state).map(glyph -> new Paint(glyph.value(), glyph.layers())).orElse(null);
+    }
+
+    /** Whether {@code block} is a painted column's id, a line's or a marking's. */
+    public static boolean paints(String block) {
+        String prefix = StratosMod.MOD_ID + ":";
+        return kindOf(block) != null || block.startsWith(prefix) && RoadGlyph.byId(block.substring(prefix.length())).isPresent();
+    }
+
     public static int value(LineKind kind, int chord) {
         return (kind.ordinal() + 1) << 16 | chord;
     }
@@ -59,8 +101,11 @@ public final class PaintLines {
         return value & 0xFFFF;
     }
 
-    /** Whether {@code value} is a painted cell's. */
+    /** Whether {@code value} is a painted cell's, a line's or a marking's. */
     public static boolean valid(int value) {
+        if (RoadGlyph.isGlyph(value)) {
+            return RoadGlyph.of(value, 8).isPresent();
+        }
         return kind(value) != null && chord(value) < LineChords.COUNT;
     }
 
