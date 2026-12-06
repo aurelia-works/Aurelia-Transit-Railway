@@ -19,6 +19,7 @@ import org.mtr.mod.block.BlockStationNameTallBase;
 import org.mtr.mod.block.BlockStationNameTallStanding;
 import org.mtr.mod.block.BlockTactileMap;
 import org.mtr.mod.block.BlockTrainAnnouncer;
+import org.mtr.aurelia.render.FarView;
 import org.mtr.mod.client.CustomResourceLoader;
 import org.mtr.mod.client.DynamicTextureCache;
 import org.mtr.mod.client.IDrawing;
@@ -436,7 +437,7 @@ public final class InitClient {
 			if (clientPlayerEntity != null && lastUpdatePacketMillis > 0 && getGameMillis() > lastUpdatePacketMillis) {
 				// The far view settings need data past Minecraft's render distance too. The server uses this radius for
 				// rails and for its per-client vehicle updates (Vehicle.writeVehiclePositions checks Client.getUpdateRadius).
-				final DataRequest dataRequest = new DataRequest(clientPlayerEntity.getUuid(), Init.blockPosToPosition(MinecraftClient.getInstance().getGameRendererMapped().getCamera().getBlockPos()), Math.max(MinecraftClientHelper.getRenderDistance(), Math.max(Config.getClient().getRailViewChunks(), Config.getClient().getTrainViewChunks())) * 16L);
+				final DataRequest dataRequest = new DataRequest(clientPlayerEntity.getUuid(), Init.blockPosToPosition(MinecraftClient.getInstance().getGameRendererMapped().getCamera().getBlockPos()), Math.max(MinecraftClientHelper.getRenderDistance(), Math.max(FarView.railViewChunks(), Config.getClient().getTrainViewChunks())) * 16L);
 				dataRequest.writeExistingIds(MinecraftClientData.getInstance());
 				InitClient.REGISTRY_CLIENT.sendPacketToServer(new PacketRequestData(dataRequest));
 				lastUpdatePacketMillis = 0;

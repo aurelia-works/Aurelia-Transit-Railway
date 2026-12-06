@@ -190,6 +190,10 @@
 		"cullHiddenTrains": {
 			"type": "boolean",
 			"default": true
+		},
+		"farTracksAuto": {
+			"type": "boolean",
+			"default": true
 		}
 	}
 }

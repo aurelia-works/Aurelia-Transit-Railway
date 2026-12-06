@@ -423,4 +423,13 @@ public final class Client extends ClientSchema {
 	public void toggleCullHiddenTrains() {
 		cullHiddenTrains = !cullHiddenTrains;
 	}
+
+	/** With a far land mod reporting its far view distance, far tracks reach it ({@code FarView}); else the rail view slider rules. */
+	public boolean getFarTracksAuto() {
+		return farTracksAuto;
+	}
+
+	public void toggleFarTracksAuto() {
+		farTracksAuto = !farTracksAuto;
+	}
 }
