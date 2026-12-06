@@ -496,6 +496,7 @@
 		"stratos:concrete_barrier",
 		"stratos:lighting_column",
 		"stratos:lighting_column_bracket",
-		"stratos:lighting_lantern"
+		"stratos:lighting_lantern",
+		"aurelia_transit_architecture:station_letter"
 	]
 }
