@@ -67,6 +67,27 @@ public final class LineChords {
         return new double[] {p[0], p[1], q[0], q[1]};
     }
 
+    /**
+     * {@code chord} turned {@code turns} quarter turns clockwise about the block's centre (x east, z south): a junction
+     * template's chord as the junction is placed turned ({@code PlacedJunction}).
+     */
+    public static int rotateQuarterClockwise(int chord, int turns) {
+        checkChord(chord);
+        int pair = chord / (PER_EDGE * PER_EDGE);
+        int a = PAIRS[pair][0];
+        int b = PAIRS[pair][1];
+        int ka = chord % (PER_EDGE * PER_EDGE) / PER_EDGE;
+        int kb = chord % PER_EDGE;
+        for (int i = 0; i < StrictMath.floorMod(turns, 4); i++) {
+            // North's points go to east in the same order, east's to south reversed, south's to west, west's to north reversed.
+            ka = a == EAST || a == WEST ? PER_EDGE - 1 - ka : ka;
+            kb = b == EAST || b == WEST ? PER_EDGE - 1 - kb : kb;
+            a = (a + 1) % 4;
+            b = (b + 1) % 4;
+        }
+        return index(a, ka, b, kb);
+    }
+
     /** The edges a chord joins: {a, b}, a < b. */
     public static int[] edges(int chord) {
         checkChord(chord);

@@ -13,6 +13,8 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
+import org.mtr.aurelia.road.road.Marking;
+import org.mtr.aurelia.road.road.RoadMarkings;
 import org.mtr.aurelia.road.road.RoadGroup;
 import org.mtr.aurelia.road.road.RoadPlanParams;
 import org.mtr.aurelia.road.road.RoadProfile;
@@ -48,6 +50,9 @@ import org.mtr.aurelia.road.tool.HudModel.Text;
  *       highway's central strip is a concrete barrier, where the palette has one ({@link #options}).</li>
  *   <li><b>The Station stop option</b> (brief 4): off to start; the hub's Roads settings switch it. While it is on, a new
  *       highway with a rail median gets a station stop across its middle ({@link #stopped}).</li>
+ *   <li><b>Road markings</b> (road markings brief): each kind off to start, switched on the hub's Roads settings. A new
+ *       road gets the kinds that apply to it (zebras and SLOW where it has a crossing, red bus lanes where it has bus
+ *       lanes); a new junction gets its kinds ({@link #marked}).</li>
  *   <li><b>The driving side</b> (P9) isn't the player's to choose: it is the world's, as the server says, left-hand until it
  *       does.</li>
  * </ul>
@@ -77,6 +82,8 @@ public final class RoadSettings {
     private boolean crossings;
     /** Whether new roads get the palette's road signs at their open ends ({@code RoadSigns}); off to start, as crossings. */
     private boolean signs;
+    /** The road markings new roads and junctions get, as {@link Marking} bits; none to start. */
+    private int markings;
     /** Each road group's speed for new roads in km/h, where it isn't the group's own: their hidden MTR track's and signs'. */
     private final Map<RoadGroup, Integer> speeds = new EnumMap<>(RoadGroup.class);
     /** Whether a new highway's central strip is a barrier; on to start. */
@@ -266,6 +273,37 @@ public final class RoadSettings {
         return road.withSigns(this.signs).withSpeed(group == null ? 0 : this.speeds.getOrDefault(group, 0));
     }
 
+    /** Whether new roads and junctions get {@code kind} of road marking. */
+    public boolean marking(Marking kind) {
+        return (this.markings & kind.bit()) != 0;
+    }
+
+    /** {@code kind} of road marking on or off for new roads and junctions. */
+    public void setMarking(Marking kind, boolean on) {
+        this.markings = on ? this.markings | kind.bit() : this.markings & ~kind.bit();
+    }
+
+    /** The marking kinds a junction can have: its mouths' lines, a box, and arrows (lettering). */
+    static final int JUNCTION_MARKINGS = Marking.JUNCTION_LINES.bit() | Marking.BOX_JUNCTIONS.bit() | Marking.LETTERING.bit();
+
+    /**
+     * {@code params} with the road markings that apply to it: a junction its kinds; a road zebras and SLOW only where it has
+     * a crossing and red bus lanes only where it has bus lanes, so a road with none reads as it did.
+     */
+    public RoadPlanParams marked(RoadPlanParams params) {
+        if (params.junction().isPresent()) {
+            return params.withMarkings(this.markings & JUNCTION_MARKINGS);
+        }
+        int applies = 0;
+        if (!params.crossings().isEmpty()) {
+            applies |= Marking.ZEBRA_CROSSINGS.bit() | Marking.LETTERING.bit();
+        }
+        if (RoadMarkings.hasBusLanes(params.profileId())) {
+            applies |= Marking.BUS_LANES.bit();
+        }
+        return params.withMarkings(this.markings & applies);
+    }
+
     /** The speed new roads of {@code group} get, in km/h: the one chosen, or the group's own. */
     public int speed(RoadGroup group) {
         return this.speeds.getOrDefault(group, group.trackSpeed());
@@ -359,7 +397,7 @@ public final class RoadSettings {
      */
     public RoadPlanParams options(RoadPlanParams road) {
         RoadPlanParams crossed = crossed(road);
-        return stopped(crossed.withBarrier(this.barrier && strip(road)).withStripLights(this.stripLights));
+        return marked(stopped(crossed.withBarrier(this.barrier && strip(road)).withStripLights(this.stripLights)));
     }
 
     /**
@@ -460,6 +498,10 @@ public final class RoadSettings {
             this.stationStop = road.stop().isPresent();
             road.stop().ifPresent(stop -> this.stopLength = stop.length());
         }
+        int keptMarkings = road.junction().isPresent() ? JUNCTION_MARKINGS
+                : (road.crossings().isEmpty() ? 0 : Marking.ZEBRA_CROSSINGS.bit() | Marking.LETTERING.bit())
+                        | (RoadMarkings.hasBusLanes(road.profileId()) ? Marking.BUS_LANES.bit() : 0);
+        this.markings = (this.markings & ~keptMarkings) | road.markings(); // an edited road keeps the markings it has
         this.shape = road.vertical().shape();
         road.vertical().radius().ifPresent(r -> this.radius = r);
     }

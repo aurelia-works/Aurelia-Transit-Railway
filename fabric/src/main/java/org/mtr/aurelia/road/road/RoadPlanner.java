@@ -13,6 +13,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
 import org.mtr.aurelia.road.geom.BlockStep;
@@ -32,6 +33,7 @@ import org.mtr.aurelia.road.road.junction.JunctionSnap;
 import org.mtr.aurelia.road.road.junction.JunctionTemplate;
 import org.mtr.aurelia.road.road.junction.JunctionTemplates;
 import org.mtr.aurelia.road.road.junction.PlacedJunction;
+import org.mtr.aurelia.road.road.line.LineChords;
 import org.mtr.aurelia.road.road.nodes.MtrNodes;
 import org.mtr.aurelia.road.road.palette.Palette;
 import org.mtr.aurelia.road.road.raster.Column;
@@ -523,9 +525,14 @@ public final class RoadPlanner {
             return refused(WORLD_LIMIT, Map.of());
         }
         Map<BlockXZ, Column> columns = new LinkedHashMap<>();
+        int turns = at.get().quarterTurns();
         JunctionFootprint.columns(template.get()).forEach((local, column) -> {
             BlockStep world = at.get().world(local.dx(), local.dz());
-            columns.put(new BlockXZ(world.dx(), world.dz()), column);
+            // A give-way line's chord is in the template's frame: turned with the junction, it stays across its arm.
+            Column turned = column.chord().isPresent() && turns != 0
+                    ? column.painted(column.paint(), OptionalInt.of(LineChords.rotateQuarterClockwise(column.chord().getAsInt(), turns)))
+                    : column;
+            columns.put(new BlockXZ(world.dx(), world.dz()), turned);
         });
         Set<BlockXZ> crossings = new HashSet<>();
         JunctionFootprint.crossings(template.get()).forEach(local -> {
@@ -539,6 +546,7 @@ public final class RoadPlanner {
             nodes.add(new LaneNode(1, node.x(), node.y(), node.z(), node.heading()));
         }
         plan = withNodeAids(plan, nodes, palette.get(), params.nodeAids());
+        plan = RoadMarkings.junction(plan, params, at.get(), palette.get());
         for (BlockPlan.Block block : plan.blocks()) {
             if (!limits.contains(block.x(), block.y(), block.z())) {
                 return new Outcome(PlanResult.refused(WORLD_LIMIT), wantShape ? Optional.of(plan) : Optional.empty());
@@ -627,12 +635,14 @@ public final class RoadPlanner {
         try {
             RoadProfile drawn = params.barrier() && palette.barriers() ? profile.withCentralBarrier() : profile;
             RoadProfile painted = drawn.forCountry(palette.centreLine(), palette.dash());
-            plan = Rasteriser.plan(rasterPieces(painted, pieces, params.dashes()), palette, limits.minY(), limits.maxY(), params.crossings());
+            List<RoadPiece> raster = rasterPieces(painted, pieces, params.dashes());
+            plan = Rasteriser.plan(raster, palette, limits.minY(), limits.maxY(), params.crossings());
             plan = BarrierJoins.join(plan);
             if (params.stripLights()) {
                 plan = StripLights.add(plan);
             }
             plan = RoadSigns.add(plan, params, profile, palette);
+            plan = RoadMarkings.road(plan, params, profile, raster, palette);
         } catch (Rasteriser.StaggeredLaneEnds staggered) {
             return refused(LANE_ENDS_STAGGERED, Map.of()); // upstream BUG-2
         }
