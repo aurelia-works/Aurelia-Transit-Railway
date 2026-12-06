@@ -116,19 +116,24 @@ public class RenderVehicles implements IGui {
 
 			// Iterate all cars of a vehicle
 			iterateWithIndex(vehiclePropertiesList, (carNumber, vehicleCarDetails) -> {
-				cullingTasks.add(occlusionCullingInstance -> {
-					final double longestDimension = vehicle.persistentVehicleData.longestDimensions[carNumber];
-					final boolean shouldRender = Config.getClient().getCullHiddenTrains() ? fittedCarVisible(occlusionCullingInstance, vehicle, carNumber, vehicleCarDetails.right().right(), camera) : occlusionCullingInstance.isAABBVisible(new Vec3d(
-							vehicleCarDetails.right().right().position.x - longestDimension,
-							vehicleCarDetails.right().right().position.y - 8,
-							vehicleCarDetails.right().right().position.z - longestDimension
-					), new Vec3d(
-							vehicleCarDetails.right().right().position.x + longestDimension,
-							vehicleCarDetails.right().right().position.y + 8,
-							vehicleCarDetails.right().right().position.z + longestDimension
-					), camera);
-					return () -> vehicle.persistentVehicleData.rayTracing[carNumber] = shouldRender;
-				});
+				// "Skip trains hidden behind blocks" queues its own task (a new method, so MTR's culling lambda below keeps its code)
+				if (Config.getClient().getCullHiddenTrains()) {
+					queueFittedCulling(cullingTasks, vehicle, carNumber, vehicleCarDetails.right().right(), camera);
+				} else {
+					cullingTasks.add(occlusionCullingInstance -> {
+						final double longestDimension = vehicle.persistentVehicleData.longestDimensions[carNumber];
+						final boolean shouldRender = occlusionCullingInstance.isAABBVisible(new Vec3d(
+								vehicleCarDetails.right().right().position.x - longestDimension,
+								vehicleCarDetails.right().right().position.y - 8,
+								vehicleCarDetails.right().right().position.z - longestDimension
+						), new Vec3d(
+								vehicleCarDetails.right().right().position.x + longestDimension,
+								vehicleCarDetails.right().right().position.y + 8,
+								vehicleCarDetails.right().right().position.z + longestDimension
+						), camera);
+						return () -> vehicle.persistentVehicleData.rayTracing[carNumber] = shouldRender;
+					});
+				}
 
 				// Train LOD: far cars skip their interior, farther ones are a plain box and their model is never requested.
 				// Past Minecraft's render distance a box is drawn even when occlusion culling did not reach that far.
@@ -715,6 +720,14 @@ public class RenderVehicles implements IGui {
 	/** The motor sound an off-screen car still makes; its model is never asked for. */
 	private static void playOffScreenMotorSound(VehicleExtension vehicle, VehicleCar vehicleCar, int carNumber, PositionAndRotation carPosition) {
 		CustomResourceLoader.getVehicleById(vehicle.getTransportMode(), vehicleCar.getVehicleId(), vehicleResourceDetails -> vehicle.playMotorSound(vehicleResourceDetails.left(), carNumber, carPosition.position));
+	}
+
+	/** Queues the fitted-box occlusion test of one car; its result goes where MTR's own test puts it. */
+	private static void queueFittedCulling(ObjectArrayList<Function<OcclusionCullingInstance, Runnable>> cullingTasks, VehicleExtension vehicle, int carNumber, PositionAndRotation carPosition, Vec3d camera) {
+		cullingTasks.add(occlusionCullingInstance -> {
+			final boolean shouldRender = fittedCarVisible(occlusionCullingInstance, vehicle, carNumber, carPosition, camera);
+			return () -> vehicle.persistentVehicleData.rayTracing[carNumber] = shouldRender;
+		});
 	}
 
 	/**

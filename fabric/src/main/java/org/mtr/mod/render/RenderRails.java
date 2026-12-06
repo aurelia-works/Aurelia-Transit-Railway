@@ -103,10 +103,12 @@ public class RenderRails implements IGui {
 				final boolean shouldRender = occlusionCullingInstance.isAABBVisible(railWrapper.startVector, railWrapper.endVector, camera);
 				return () -> railWrapper.shouldRender = shouldRender;
 			});
-			if (railWrapper.shouldRender && !railOffScreen(railWrapper)) {
+			if (railWrapper.shouldRender) {
 				railsToRender.add(railWrapper.getRail());
 			}
 		});
+		// "Skip off-screen trains and tracks" (a new method, so MTR's lambda above keeps its code)
+		dropOffScreenRails(railsToRender);
 
 		// Ghost rails (when holding brush)
 		final ObjectArraySet<Rail> hoverRails = new ObjectArraySet<>();
@@ -602,6 +604,19 @@ public class RenderRails implements IGui {
 	/** A whole rail outside the view ("Skip off-screen trains and tracks"); false whenever that culling does not apply. */
 	private static boolean railOffScreen(MinecraftClientData.RailWrapper railWrapper) {
 		return ViewCulling.railOffScreen(railWrapper.startVector.x, railWrapper.startVector.y, railWrapper.startVector.z, railWrapper.endVector.x, railWrapper.endVector.y, railWrapper.endVector.z);
+	}
+
+	/** Takes the rails wholly outside the view out of the list; does nothing when that culling does not apply. */
+	private static void dropOffScreenRails(ObjectArrayList<Rail> rails) {
+		if (!ViewCulling.active()) {
+			return;
+		}
+		for (int i = rails.size() - 1; i >= 0; i--) {
+			final Rail rail = rails.get(i);
+			if (ViewCulling.railOffScreen(rail.railMath.minX, rail.railMath.minY, rail.railMath.minZ, rail.railMath.maxX, rail.railMath.maxY, rail.railMath.maxZ)) {
+				rails.remove(i);
+			}
+		}
 	}
 
 	/**
