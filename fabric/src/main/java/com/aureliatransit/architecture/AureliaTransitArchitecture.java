@@ -74,6 +74,7 @@ public final class AureliaTransitArchitecture implements ModInitializer {
 		WayfindingSystems.init();
 		org.mtr.mod.data.DepotSuspension.init();
 		org.mtr.mod.data.DepotOptionsSync.registerServer();
+		org.mtr.aurelia.line.LineStylesSync.registerServer();
 		org.mtr.mod.data.DepotSchedulesSync.registerServer();
 		org.mtr.mod.data.RouteControlSync.registerServer();
 		org.mtr.aurelia.dashboard.DashboardPackets.registerServer();

@@ -43,6 +43,7 @@ import org.mtr.aurelia.client.PassengerRenderer;
 import org.mtr.aurelia.client.RailToolSettings;
 import org.mtr.aurelia.client.RideClient;
 import org.mtr.aurelia.client.RideInfoBox;
+import org.mtr.aurelia.client.TrainScreens;
 import org.mtr.aurelia.client.ScriptingHandshake;
 import org.mtr.aurelia.client.TrainView;
 import org.mtr.aurelia.pack.AureliaPacks;
@@ -598,6 +599,14 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 			RideInfoBox.setImperial(!RideInfoBox.imperial());
 			b.setMessage(unitsLabel());
 		}).dimensions(left, top + ROW * 6, BUTTON_WIDTH, 20).build()).setTooltip(Tooltip.of(Text.translatable("gui.aurelia.riding.units.tooltip")));
+		addDrawableChild(ButtonWidget.builder(trainScreensLabel(), b -> {
+			TrainScreens.setEnabled(!TrainScreens.enabled());
+			b.setMessage(trainScreensLabel());
+		}).dimensions(left, top + ROW * 7, BUTTON_WIDTH, 20).build()).setTooltip(Tooltip.of(Text.translatable("gui.aurelia.riding.train_screens.tooltip")));
+	}
+
+	private static Text trainScreensLabel() {
+		return Text.translatable("gui.aurelia.riding.train_screens", ScreenTexts.onOrOff(TrainScreens.enabled()));
 	}
 
 	private static Text unitsLabel() {
