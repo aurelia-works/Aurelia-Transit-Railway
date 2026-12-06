@@ -405,4 +405,22 @@ public final class Client extends ClientSchema {
 	public void setDrivingHudScale(double drivingHudScale) {
 		this.drivingHudScale = Utilities.clamp(drivingHudScale, DRIVING_HUD_SCALE_MIN, DRIVING_HUD_SCALE_MAX);
 	}
+
+	/** Off-screen trains and rails are skipped before their models are fetched (main pass only, never in a shadow pass). */
+	public boolean getCullOffScreen() {
+		return cullOffScreen;
+	}
+
+	public void toggleCullOffScreen() {
+		cullOffScreen = !cullOffScreen;
+	}
+
+	/** Occlusion culling with a box fitted to each train car, no check for cars close by, and a worker woken once a frame. */
+	public boolean getCullHiddenTrains() {
+		return cullHiddenTrains;
+	}
+
+	public void toggleCullHiddenTrains() {
+		cullHiddenTrains = !cullHiddenTrains;
+	}
 }

@@ -2,6 +2,8 @@ package org.mtr.mod.render;
 
 import com.logisticscraft.occlusionculling.OcclusionCullingInstance;
 import com.logisticscraft.occlusionculling.util.Vec3d;
+import org.mtr.aurelia.render.ViewCulling;
+import org.mtr.core.data.TransportMode;
 import org.mtr.core.data.VehicleCar;
 import org.mtr.core.tool.Utilities;
 import org.mtr.core.tool.Vector;
@@ -37,6 +39,11 @@ import java.util.stream.Collectors;
 public class RenderVehicles implements IGui {
 
 	public static final ObjectArrayList<RidingPlayerInterpolation> RIDING_PLAYER_INTERPOLATIONS = new ObjectArrayList<>();
+	/** Room around an off-screen test sphere and a fitted occlusion box, in blocks. */
+	private static final double CAR_SPHERE_MARGIN = 4;
+	private static final double CAR_BOX_MARGIN = 1;
+	/** A train car's height above its track for the fitted occlusion box: double-deckers and roof equipment included. */
+	private static final double TRAIN_HEIGHT = 6;
 
 	public static void render(long millisElapsed, Vector3d cameraShakeOffset) {
 		final MinecraftClient minecraftClient = MinecraftClient.getInstance();
@@ -111,7 +118,7 @@ public class RenderVehicles implements IGui {
 			iterateWithIndex(vehiclePropertiesList, (carNumber, vehicleCarDetails) -> {
 				cullingTasks.add(occlusionCullingInstance -> {
 					final double longestDimension = vehicle.persistentVehicleData.longestDimensions[carNumber];
-					final boolean shouldRender = occlusionCullingInstance.isAABBVisible(new Vec3d(
+					final boolean shouldRender = Config.getClient().getCullHiddenTrains() ? fittedCarVisible(occlusionCullingInstance, vehicle, carNumber, vehicleCarDetails.right().right(), camera) : occlusionCullingInstance.isAABBVisible(new Vec3d(
 							vehicleCarDetails.right().right().position.x - longestDimension,
 							vehicleCarDetails.right().right().position.y - 8,
 							vehicleCarDetails.right().right().position.z - longestDimension
@@ -129,14 +136,16 @@ public class RenderVehicles implements IGui {
 				if (tier == TrainLod.Tier.HIDDEN) {
 					return;
 				}
+				// Off-screen cars are skipped before their model is fetched (never the car being ridden, a car close by, or in a shadow pass)
+				final boolean offScreen = carOffScreen(vehicle, carNumber, vehicleCarDetails.right().right());
 				if (tier == TrainLod.Tier.BOX || tier == TrainLod.Tier.BOX_FAR) {
 					// A far box has no occlusion result, so a cheap behind-camera check keeps the queued boxes down
-					if (tier == TrainLod.Tier.BOX_FAR ? farBoxInFront(vehicleCarDetails.right().right()) : vehicle.persistentVehicleData.rayTracing[carNumber] || VehicleRidingMovement.isRiding(vehicle.getId())) {
+					if (!offScreen && (tier == TrainLod.Tier.BOX_FAR ? farBoxInFront(vehicleCarDetails.right().right()) : vehicle.persistentVehicleData.rayTracing[carNumber] || VehicleRidingMovement.isRiding(vehicle.getId()))) {
 						queueTrainBox(vehicle, vehicleCarDetails.left(), vehicleCarDetails.right().right());
 					}
 					return;
 				}
-				if (vehicle.persistentVehicleData.rayTracing[carNumber] || VehicleRidingMovement.isRiding(vehicle.getId())) {
+				if (!offScreen && (vehicle.persistentVehicleData.rayTracing[carNumber] || VehicleRidingMovement.isRiding(vehicle.getId()))) {
 					MtrFrameStats.INSTANCE.car();
 					CustomResourceLoader.getVehicleById(vehicle.getTransportMode(), vehicleCarDetails.left().getVehicleId(), vehicleResourceDetails -> {
 						final VehicleResource vehicleResource = vehicleResourceDetails.left();
@@ -378,6 +387,11 @@ public class RenderVehicles implements IGui {
 
 						previousGangwayMovementPositions.gangwayMovementPositions = gangwayMovementPositions2;
 					});
+				} else if (offScreen) {
+					// The motor keeps sounding, and the next car drawn does not join a gangway or barrier to a car before this one
+					playOffScreenMotorSound(vehicle, vehicleCarDetails.left(), carNumber, vehicleCarDetails.right().right());
+					previousGangwayPositionsList.clear();
+					previousBarrierPositionsList.clear();
 				}
 			});
 		});
@@ -677,6 +691,71 @@ public class RenderVehicles implements IGui {
 		final double dx = carPosition.position.x - cameraPosition.getXMapped();
 		final double dz = carPosition.position.z - cameraPosition.getZMapped();
 		return dx * -Math.sin(yawRadians) + dz * Math.cos(yawRadians) > -8;
+	}
+
+	/**
+	 * An off-screen car ("Skip off-screen trains and tracks"): its sphere, as wide as its longest side, is outside the view.
+	 * Never the vehicle being ridden, a car within {@link ViewCulling#NEAR_BLOCKS}, or a shadow pass.
+	 */
+	private static boolean carOffScreen(VehicleExtension vehicle, int carNumber, PositionAndRotation carPosition) {
+		if (!ViewCulling.active() || VehicleRidingMovement.isRiding(vehicle.getId())) {
+			return false;
+		}
+		final Vector3d camera = MinecraftClient.getInstance().getGameRendererMapped().getCamera().getPos();
+		final double dx = carPosition.position.x - camera.getXMapped();
+		final double dy = carPosition.position.y - camera.getYMapped();
+		final double dz = carPosition.position.z - camera.getZMapped();
+		if (dx * dx + dy * dy + dz * dz < ViewCulling.NEAR_BLOCKS * ViewCulling.NEAR_BLOCKS) {
+			return false;
+		}
+		final double longestDimension = vehicle.persistentVehicleData.longestDimensions[carNumber];
+		return ViewCulling.sphereOffScreen(carPosition.position.x, carPosition.position.y, carPosition.position.z, longestDimension + CAR_SPHERE_MARGIN);
+	}
+
+	/** The motor sound an off-screen car still makes; its model is never asked for. */
+	private static void playOffScreenMotorSound(VehicleExtension vehicle, VehicleCar vehicleCar, int carNumber, PositionAndRotation carPosition) {
+		CustomResourceLoader.getVehicleById(vehicle.getTransportMode(), vehicleCar.getVehicleId(), vehicleResourceDetails -> vehicle.playMotorSound(vehicleResourceDetails.left(), carNumber, carPosition.position));
+	}
+
+	/**
+	 * Occlusion culling with a box fitted to the car ("Skip trains hidden behind blocks"): yaw-aligned to its length and width,
+	 * as tall as a train plus a margin. A car within {@link ViewCulling#NEAR_BLOCKS} is always visible. Other transport modes
+	 * keep MTR's box (cable cars hang below their cable, planes are tall). Worker thread.
+	 */
+	private static boolean fittedCarVisible(OcclusionCullingInstance occlusionCullingInstance, VehicleExtension vehicle, int carNumber, PositionAndRotation carPosition, Vec3d camera) {
+		final double x = carPosition.position.x;
+		final double y = carPosition.position.y;
+		final double z = carPosition.position.z;
+		final double dx = x - camera.x;
+		final double dy = y - camera.y;
+		final double dz = z - camera.z;
+		if (dx * dx + dy * dy + dz * dz < ViewCulling.NEAR_BLOCKS * ViewCulling.NEAR_BLOCKS) {
+			return true;
+		}
+		final double halfX;
+		final double halfZ;
+		final double below;
+		final double above;
+		if (vehicle.getTransportMode() == TransportMode.TRAIN && carNumber < vehicle.vehicleExtraData.immutableVehicleCars.size()) {
+			final VehicleCar vehicleCar = vehicle.vehicleExtraData.immutableVehicleCars.get(carNumber);
+			final double halfLength = vehicleCar.getLength() / 2;
+			final double halfWidth = vehicleCar.getWidth() / 2;
+			// MTR turns a car's length axis (local z) to (sin yaw, 0, cos yaw)
+			final double sin = Math.abs(Math.sin(carPosition.yaw));
+			final double cos = Math.abs(Math.cos(carPosition.yaw));
+			final double climb = Math.abs(Math.sin(carPosition.pitch)) * halfLength;
+			halfX = sin * halfLength + cos * halfWidth + CAR_BOX_MARGIN;
+			halfZ = cos * halfLength + sin * halfWidth + CAR_BOX_MARGIN;
+			below = CAR_BOX_MARGIN + climb;
+			above = TRAIN_HEIGHT + CAR_BOX_MARGIN + climb;
+		} else {
+			final double longestDimension = vehicle.persistentVehicleData.longestDimensions[carNumber];
+			halfX = longestDimension;
+			halfZ = longestDimension;
+			below = 8;
+			above = 8;
+		}
+		return occlusionCullingInstance.isAABBVisible(new Vec3d(x - halfX, y - below, z - halfZ), new Vec3d(x + halfX, y + above, z + halfZ), camera);
 	}
 
 	public static class RidingPlayerInterpolation {

@@ -558,6 +558,8 @@
 	"options.mtr.rail_view_chunks": "How far you see rails (chunks, 0 = same as Minecraft)",
 	"options.mtr.train_view_chunks": "How far you see trains (chunks, 0 = no limit)",
 	"options.mtr.far_detail": "Simple shapes for far rails and trains",
+	"options.mtr.cull_off_screen": "Skip off-screen trains and tracks",
+	"options.mtr.cull_hidden_trains": "Skip trains hidden behind blocks",
 	"options.mtr.block_entity_warn": "Warn when this many blocks are drawn (0 = off)",
 	"options.mtr.disable_shadows_for_shaders": "Disable shadows when using shaders",
 	"options.mtr.dynamic_texture_resolution": "Dynamic texture resolution (higher values might crash!)",
