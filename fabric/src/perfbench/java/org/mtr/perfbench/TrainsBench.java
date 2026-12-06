@@ -5,10 +5,13 @@ import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.WorldSavePath;
+import org.mtr.core.data.TransportMode;
 import org.mtr.core.data.VehicleCar;
 import org.mtr.core.tool.Vector;
+import org.mtr.mod.client.CustomResourceLoader;
 import org.mtr.mod.client.MinecraftClientData;
 import org.mtr.mod.data.VehicleExtension;
+import org.mtr.mod.resource.VehicleResource;
 import org.mtr.mod.render.MtrFrameStats;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -214,7 +217,11 @@ final class TrainsBench {
 		next(Phase.BUILD);
 	}
 
-	/** One car type for the scene: -Datr.perfbench.car names one, else the first car of the first train in view. */
+	/**
+	 * One car type for the scene: -Datr.perfbench.car names one, else the first car of the first train in view. A world with
+	 * no train in view (a fresh copy of ATU Test) takes the car from the loaded resources instead: the named one, else the
+	 * first train type.
+	 */
 	@Nullable
 	private static VehicleCar template() {
 		final String wanted = System.getProperty("atr.perfbench.car");
@@ -225,7 +232,19 @@ final class TrainsBench {
 				}
 			}
 		}
-		return null;
+		final VehicleResource[] found = new VehicleResource[1];
+		if (wanted != null) {
+			CustomResourceLoader.getVehicleById(TransportMode.TRAIN, wanted, pair -> found[0] = pair.left());
+		} else {
+			CustomResourceLoader.iterateVehicles(TransportMode.TRAIN, resource -> {
+				if (found[0] == null) {
+					found[0] = resource;
+				}
+			});
+		}
+		final VehicleResource resource = found[0];
+		return resource == null ? null : new VehicleCar(resource.getId(), resource.getLength(), resource.getWidth(), resource.getBogie1Position(),
+				resource.getBogie2Position(), resource.getCouplingPadding1(), resource.getCouplingPadding2());
 	}
 
 	/** Waits until the ten trains stand at their platforms, checked once a second. */
