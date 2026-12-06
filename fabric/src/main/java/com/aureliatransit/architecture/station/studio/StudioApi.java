@@ -420,6 +420,9 @@ public final class StudioApi {
 		if (!features.doorMarkers()) {
 			text = (text.isEmpty() ? "" : text + ", ") + "no door markers";
 		}
+		if (!features.nameLetters()) {
+			text = (text.isEmpty() ? "" : text + ", ") + "no name letters";
+		}
 		if ("1".equals(q.get("busstation"))) {
 			text = (text.isEmpty() ? "" : text + ", ") + "bus station";
 		}
@@ -455,6 +458,7 @@ public final class StudioApi {
 		features = features.withFence(!"0".equals(q.get("fence")));
 		features = features.withSquare(!"0".equals(q.get("square")));
 		features = features.withDoorMarkers(!"0".equals(q.get("doormarkers")));
+		features = features.withNameLetters(!"0".equals(q.get("nameletters")));
 		return features.withHeight(StationFeatures.PlatformHeight.of(q.get("height")));
 	}
 
