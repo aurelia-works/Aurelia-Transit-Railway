@@ -256,4 +256,9 @@ public abstract class Dashboard41Mixin implements Dashboard41Access {
 		final WidgetMapCameraAccess camera = (WidgetMapCameraAccess) (Object) widgetMap;
 		camera.atr$setView(x, z, camera.atr$scale());
 	}
+
+	@Override
+	public DashboardList atr$dashboardList() {
+		return dashboardList;
+	}
 }
