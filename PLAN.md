@@ -30,6 +30,7 @@ Phase statuses are as of 2026-11-26. Jah's scope decisions of 2026-11-24 are app
 3. Menus and screens: Jah's in-game agent does them, not the cloud sessions (Jah, 2026-12-01). The cloud attempt, #240, is closed; its branch `claude/atr-ui-frame` is kept.
 4. Move `aureliamap/` to its own repo: now `aurelia-works/aureliamap`.
 5. Ship the 1.20.4 build.
+6. The rest of the MTR 4.1 port (`PLAN-mtr41-port.md`, phases 4 to 8): tilting rails and trains, advanced signals, passengers drawn in trains, the remaining screens in one dark kit, faster text and model drawing. Jah kept these on 2026-12-06.
 
 The reasoning for each is in the deep scope of 2026-11-30 (Jah's project files, `atr-audit/deep-scope.md`, not in the repo).
 
