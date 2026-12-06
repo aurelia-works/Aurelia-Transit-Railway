@@ -114,9 +114,6 @@ public class RenderVehicles implements IGui {
 				offsetRotation = tempOffsetRotation == null ? null : tempOffsetRotation + (Math.abs(Utilities.circularDifference(Math.round(EntityHelper.getYaw(new Entity(clientPlayerEntity.data))), Math.round(minecraftClient.getGameRendererMapped().getCamera().getYaw()), 360)) > 90 ? Math.PI : 0);
 			}
 
-			// At night a train too far to draw still shows its head and tail lights
-			queueNightLights(vehicle, vehiclePropertiesList);
-
 			// Iterate all cars of a vehicle
 			iterateWithIndex(vehiclePropertiesList, (carNumber, vehicleCarDetails) -> {
 				// "Skip trains hidden behind blocks" queues its own task (a new method, so MTR's culling lambda below keeps its code)
@@ -137,6 +134,9 @@ public class RenderVehicles implements IGui {
 						return () -> vehicle.persistentVehicleData.rayTracing[carNumber] = shouldRender;
 					});
 				}
+
+				// At night a train too far to draw still shows its head and tail lights (the end cars only)
+				queueNightLights(vehicle, carNumber, vehicleCarDetails.left(), vehicleCarDetails.right().right());
 
 				// Train LOD: far cars skip their interior, farther ones are a plain box and their model is never requested.
 				// Past Minecraft's render distance a box is drawn even when occlusion culling did not reach that far.
@@ -696,70 +696,61 @@ public class RenderVehicles implements IGui {
 	}
 
 	/**
-	 * Night lights: at night, the head and tail of a train whose end car is too far to draw ({@link TrainLod#tooFarToDraw})
-	 * get a light, out to the night lights distance. The head is the end nearest the train's head position. Main pass only,
+	 * Night lights: at night, the head and tail of a train get a light when the end car is too far to draw
+	 * ({@link TrainLod#tooFarToDraw}), out to the night lights distance. Called for every car; only the first and last
+	 * cars do anything. Of an end car, the end nearest the train's head position is the head when it is at the head (closer
+	 * to it than half a car), else the farthest end is the tail; a one-car train has both. Main pass only, trains only,
 	 * never the train being ridden.
 	 */
-	private static void queueNightLights(VehicleExtension vehicle, ObjectArrayList<ObjectObjectImmutablePair<VehicleCar, ObjectObjectImmutablePair<ObjectArrayList<PositionAndRotation>, PositionAndRotation>>> cars) {
-		if (cars.isEmpty() || vehicle.getTransportMode() != TransportMode.TRAIN || MainRenderer.renderingShadows() || VehicleRidingMovement.isRiding(vehicle.getId()) || !TrainLights.active()) {
+	private static void queueNightLights(VehicleExtension vehicle, int carNumber, VehicleCar vehicleCar, PositionAndRotation carPosition) {
+		final int carCount = vehicle.vehicleExtraData.immutableVehicleCars.size();
+		if (carNumber != 0 && carNumber != carCount - 1 || vehicle.getTransportMode() != TransportMode.TRAIN || MainRenderer.renderingShadows() || VehicleRidingMovement.isRiding(vehicle.getId()) || !TrainLights.active()) {
 			return;
 		}
 		final Vector head = vehicle.getHeadPosition();
 		if (head == null) {
 			return;
 		}
-		final double maxDistance = Config.getClient().getTrainNightLightsChunks() * 16.0;
 		final Vector3d camera = MinecraftClient.getInstance().getGameRendererMapped().getCamera().getPos();
-		final int minecraftChunks = MinecraftClientHelper.getRenderDistance();
-		// The four ends of the first and last cars; the one nearest the head is the head light, the farthest the tail light
-		double headX = 0, headY = 0, headZ = 0, tailX = 0, tailY = 0, tailZ = 0;
-		double nearest = Double.MAX_VALUE;
-		double farthest = -1;
-		PositionAndRotation headCar = null;
-		PositionAndRotation tailCar = null;
-		for (int i = 0; i < 2; i++) {
-			final ObjectObjectImmutablePair<VehicleCar, ObjectObjectImmutablePair<ObjectArrayList<PositionAndRotation>, PositionAndRotation>> car = cars.get(i == 0 ? 0 : cars.size() - 1);
-			final PositionAndRotation carPosition = car.right().right();
-			final double halfLength = car.left().getLength() / 2;
-			for (int side = -1; side <= 1; side += 2) {
-				// MTR turns a car's length axis (local z) to (sin yaw, 0, cos yaw)
-				final double x = carPosition.position.x + Math.sin(carPosition.yaw) * halfLength * side;
-				final double y = carPosition.position.y + TrainLights.HEIGHT;
-				final double z = carPosition.position.z + Math.cos(carPosition.yaw) * halfLength * side;
-				final double toHead = (x - head.x) * (x - head.x) + (z - head.z) * (z - head.z);
-				if (toHead < nearest) {
-					nearest = toHead;
-					headX = x;
-					headY = y;
-					headZ = z;
-					headCar = carPosition;
-				}
-				if (toHead > farthest) {
-					farthest = toHead;
-					tailX = x;
-					tailY = y;
-					tailZ = z;
-					tailCar = carPosition;
-				}
-			}
-		}
-		queueNightLight(vehicle, headCar, headX, headY, headZ, true, camera, minecraftChunks, maxDistance);
-		queueNightLight(vehicle, tailCar, tailX, tailY, tailZ, false, camera, minecraftChunks, maxDistance);
-	}
-
-	private static void queueNightLight(VehicleExtension vehicle, @Nullable PositionAndRotation carPosition, double x, double y, double z, boolean head, Vector3d camera, int minecraftChunks, double maxDistance) {
-		if (carPosition == null) {
+		final double carX = carPosition.position.x - camera.getXMapped();
+		final double carY = carPosition.position.y - camera.getYMapped();
+		final double carZ = carPosition.position.z - camera.getZMapped();
+		// Whether the car is drawn goes by its centre, as for the car itself
+		if (!TrainLod.tooFarToDraw(trainLodTier(vehicle, carPosition), Math.sqrt(carX * carX + carY * carY + carZ * carZ), MinecraftClientHelper.getRenderDistance())) {
 			return;
 		}
+		// MTR turns a car's length axis (local z) to (sin yaw, 0, cos yaw)
+		final double halfLength = vehicleCar.getLength() / 2;
+		final double alongX = Math.sin(carPosition.yaw) * halfLength;
+		final double alongZ = Math.cos(carPosition.yaw) * halfLength;
+		final double y = carPosition.position.y + TrainLights.HEIGHT;
+		final double plusX = carPosition.position.x + alongX;
+		final double plusZ = carPosition.position.z + alongZ;
+		final double minusX = carPosition.position.x - alongX;
+		final double minusZ = carPosition.position.z - alongZ;
+		final double plusToHead = Math.hypot(plusX - head.x, plusZ - head.z);
+		final double minusToHead = Math.hypot(minusX - head.x, minusZ - head.z);
+		final boolean plusNearer = plusToHead <= minusToHead;
+		final double nearX = plusNearer ? plusX : minusX;
+		final double nearZ = plusNearer ? plusZ : minusZ;
+		final double farX = plusNearer ? minusX : plusX;
+		final double farZ = plusNearer ? minusZ : plusZ;
+		final boolean atHead = Math.min(plusToHead, minusToHead) < halfLength;
+		final double maxDistance = Config.getClient().getTrainNightLightsChunks() * 16.0;
+		if (carCount == 1 || atHead) {
+			queueNightLight(nearX, y, nearZ, true, camera, maxDistance);
+		}
+		if (carCount == 1 || !atHead) {
+			queueNightLight(farX, y, farZ, false, camera, maxDistance);
+		}
+	}
+
+	private static void queueNightLight(double x, double y, double z, boolean head, Vector3d camera, double maxDistance) {
 		final double dx = x - camera.getXMapped();
 		final double dy = y - camera.getYMapped();
 		final double dz = z - camera.getZMapped();
 		final double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
-		// Whether the car is drawn goes by its centre, as for the car itself
-		final double carX = carPosition.position.x - camera.getXMapped();
-		final double carY = carPosition.position.y - camera.getYMapped();
-		final double carZ = carPosition.position.z - camera.getZMapped();
-		if (distance <= maxDistance && TrainLod.tooFarToDraw(trainLodTier(vehicle, carPosition), Math.sqrt(carX * carX + carY * carY + carZ * carZ), minecraftChunks)) {
+		if (distance <= maxDistance) {
 			TrainLights.queue(x, y, z, distance, head);
 		}
 	}
