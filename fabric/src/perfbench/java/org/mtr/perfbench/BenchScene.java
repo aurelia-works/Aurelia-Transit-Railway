@@ -121,9 +121,11 @@ final class BenchScene {
 			rails.addRail(speeds(Rail.newSidingRail(position(sidingWest, z), Angle.E, position(sidingEast, z), Angle.W, Rail.Shape.QUADRATIC, 0, styles(), TransportMode.TRAIN), false));
 			rails.addRail(Rail.newRail(position(sidingEast, z), Angle.E, position(platformStart, z), Angle.W, Rail.Shape.QUADRATIC, 0, styles(), SPEED, SPEED, false, false, true, false, true, TransportMode.TRAIN));
 			rails.addRail(speeds(Rail.newPlatformRail(position(platformStart, z), Angle.E, position(platformEnd, z), Angle.W, Rail.Shape.QUADRATIC, 0, styles(), TransportMode.TRAIN), false));
-			rails.addRail(speeds(Rail.newTurnBackRail(position(platformEnd, z), Angle.E, position(platformEnd + TURN_BACK_LENGTH, z), Angle.W, Rail.Shape.QUADRATIC, 0, styles(), TransportMode.TRAIN), true));
+			// A second platform past the first: MTR generates a path only between two different platforms
+			rails.addRail(speeds(Rail.newPlatformRail(position(platformEnd, z), Angle.E, position(platformEnd + length, z), Angle.W, Rail.Shape.QUADRATIC, 0, styles(), TransportMode.TRAIN), false));
+			rails.addRail(speeds(Rail.newTurnBackRail(position(platformEnd + length, z), Angle.E, position(platformEnd + length + TURN_BACK_LENGTH, z), Angle.W, Rail.Shape.QUADRATIC, 0, styles(), TransportMode.TRAIN), true));
 		}
-		LOGGER.info("Bench scene: sending {} rails, {} m trains", LINES * 4, trainLength);
+		LOGGER.info("Bench scene: sending {} rails, {} m trains", LINES * 5, trainLength);
 		Init.sendMessageC2S("update_data", server, mtrWorld, rails, (UpdateDataResponse response) -> {
 			PacketUpdateData.sendDirectlyToClientDepotUpdate(serverWorld, response);
 			final List<Siding> sidings = list(response, "sidings");
@@ -133,9 +135,11 @@ final class BenchScene {
 			for (int line = 0; line < LINES; line++) {
 				final long z = anchorZ + lineZ(line);
 				final Siding siding = onLine(sidings, z);
-				final Platform platform = onLine(platforms, z);
-				if (siding == null || platform == null) {
-					done.accept("line " + line + ": siding " + (siding != null) + ", platform " + (platform != null));
+				final long platformEnd = anchorX + platformWest + length;
+				final Platform platform = onLine(platforms, z, Long.MIN_VALUE, platformEnd);
+				final Platform beyond = onLine(platforms, z, platformEnd, Long.MAX_VALUE);
+				if (siding == null || platform == null || beyond == null) {
+					done.accept("line " + line + ": siding " + (siding != null) + ", platforms " + (platform != null) + " " + (beyond != null));
 					return;
 				}
 				siding.setVehicleCars(cars);
@@ -146,9 +150,9 @@ final class BenchScene {
 				final Route route = new Route(TransportMode.TRAIN, new MinecraftClientData());
 				route.setName("Bench line " + line);
 				route.setColor(0x3366CC + line * 0x101010);
-				// MTR generates a path only for two or more stops: the platform, the turn-back, the platform again
+				// The trains stand at the first platform for an hour; the second is only there so MTR generates the path
 				route.getRoutePlatforms().add(new RoutePlatformData(platform.getId()));
-				route.getRoutePlatforms().add(new RoutePlatformData(platform.getId()));
+				route.getRoutePlatforms().add(new RoutePlatformData(beyond.getId()));
 				final Depot depot = new Depot(TransportMode.TRAIN, new MinecraftClientData());
 				depot.setName("Bench depot " + line);
 				depot.setCorners(new Position(anchorX + SIDING_WEST - 8, -64, z - 2), new Position(anchorX + SIDING_WEST + length + 8, 320, z + 2));
@@ -176,8 +180,14 @@ final class BenchScene {
 
 	/** The saved rail (siding or platform) whose middle lies on the track at {@code z}. */
 	private static <T extends SavedRailBase<?, ?>> T onLine(List<T> savedRails, long z) {
+		return onLine(savedRails, z, Long.MIN_VALUE, Long.MAX_VALUE);
+	}
+
+	/** The saved rail whose middle lies on the track at {@code z}, between {@code minX} and {@code maxX}. */
+	private static <T extends SavedRailBase<?, ?>> T onLine(List<T> savedRails, long z, long minX, long maxX) {
 		for (final T savedRail : savedRails) {
-			if (Math.abs(savedRail.getMidPosition().getZ() - z) <= 1) {
+			final double x = savedRail.getMidPosition().getX();
+			if (Math.abs(savedRail.getMidPosition().getZ() - z) <= 1 && x >= minX && x <= maxX) {
 				return savedRail;
 			}
 		}
