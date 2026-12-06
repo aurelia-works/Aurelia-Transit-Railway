@@ -556,11 +556,18 @@ public final class StratosTools {
         }
     }
 
-    /** The hub's Roads page: the Road signs switch, then a speed for each road type, in the palette's signs' unit. */
+    /** The hub's Roads page: the Road signs and street furniture switches, then a speed for each road type, in the palette's signs' unit. */
     private static java.util.List<org.mtr.aurelia.road.fabric.client.hub.HubSettings.Row> roadsRows() {
         java.util.List<org.mtr.aurelia.road.fabric.client.hub.HubSettings.Row> rows = new java.util.ArrayList<>();
         rows.add(new org.mtr.aurelia.road.fabric.client.hub.HubSettings.Toggle("roadSigns", Text.translatable("stratos.hub.settings.road_signs"),
                 Text.translatable("stratos.hub.settings.road_signs_tip"), ROAD_SETTINGS::signs, ROAD_SETTINGS::setSigns));
+        // Road furniture brief: each kind the road tools place has its own switch.
+        rows.add(new org.mtr.aurelia.road.fabric.client.hub.HubSettings.Toggle("crossingBollards", Text.translatable("stratos.hub.settings.crossing_bollards"),
+                Text.translatable("stratos.hub.settings.crossing_bollards_tip"), () -> ROAD_SETTINGS.furniture(org.mtr.aurelia.road.road.Furniture.CROSSING_BOLLARDS),
+                on -> ROAD_SETTINGS.setFurniture(org.mtr.aurelia.road.road.Furniture.CROSSING_BOLLARDS, on)));
+        rows.add(new org.mtr.aurelia.road.fabric.client.hub.HubSettings.Toggle("litBollards", Text.translatable("stratos.hub.settings.lit_bollards"),
+                Text.translatable("stratos.hub.settings.lit_bollards_tip"), () -> ROAD_SETTINGS.furniture(org.mtr.aurelia.road.road.Furniture.LIT_BOLLARDS),
+                on -> ROAD_SETTINGS.setFurniture(org.mtr.aurelia.road.road.Furniture.LIT_BOLLARDS, on)));
         rows.add(new org.mtr.aurelia.road.fabric.client.hub.HubSettings.Note("speedsNote", Text.translatable("stratos.hub.settings.speeds_note")));
         for (org.mtr.aurelia.road.road.RoadGroup group : org.mtr.aurelia.road.road.RoadGroup.values()) {
             rows.add(new org.mtr.aurelia.road.fabric.client.hub.HubSettings.Stepper("speed." + group.slug(),

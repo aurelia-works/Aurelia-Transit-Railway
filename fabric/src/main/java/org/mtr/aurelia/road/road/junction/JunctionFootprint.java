@@ -246,7 +246,7 @@ public final class JunctionFootprint {
     }
 
     /** The arms that give way: a T-junction's stem (its third arm), and a crossroads' north and south arms. */
-    static boolean minor(String templateId, int arm) {
+    public static boolean minor(String templateId, int arm) {
         return switch (templateId) {
             case JunctionTemplates.T_JUNCTION -> arm == 2;
             case JunctionTemplates.CROSSROADS -> arm == 1 || arm == 3;

@@ -107,6 +107,15 @@ public final class RoadParamsJson {
         if (params.speed() != 0) { // left out at the group's speed, as before
             json.addProperty("speed", params.speed());
         }
+        if (params.furniture() != 0) { // left out when none is on, so older records read back the same
+            JsonArray furniture = new JsonArray();
+            for (Furniture kind : Furniture.values()) {
+                if (params.has(kind)) {
+                    furniture.add(kind.name().toLowerCase(java.util.Locale.ROOT));
+                }
+            }
+            json.add("furniture", furniture);
+        }
         return json;
     }
 
@@ -211,11 +220,21 @@ public final class RoadParamsJson {
         }
         boolean signs = params.has("signs") && params.bool("signs");
         int speed = params.optionalInteger("speed").orElse(0);
+        int furniture = 0;
+        if (params.has("furniture")) {
+            for (String name : params.strings("furniture")) {
+                try {
+                    furniture |= Furniture.valueOf(name.toUpperCase(java.util.Locale.ROOT)).bit();
+                } catch (IllegalArgumentException ex) {
+                    throw new JsonFormatException("params.furniture: no street furniture called " + name);
+                }
+            }
+        }
         params.done();
         try {
             return new RoadPlanParams(tool, profileId, preset, paletteId, drivingSide, ends,
                     new RoadPlanParams.Vertical(shape, radius.map(OptionalDouble::of).orElse(OptionalDouble.empty())), nodeAids, overlay, junction,
-                    targetRoadId, manualEdits, dashes, crossings, barrier, stripLights, stop, signs, speed);
+                    targetRoadId, manualEdits, dashes, crossings, barrier, stripLights, stop, signs, speed, furniture);
         } catch (IllegalArgumentException ex) {
             throw new JsonFormatException("params: " + ex.getMessage());
         }

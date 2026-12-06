@@ -13,6 +13,7 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
+import org.mtr.aurelia.road.road.Furniture;
 import org.mtr.aurelia.road.road.RoadGroup;
 import org.mtr.aurelia.road.road.RoadPlanParams;
 import org.mtr.aurelia.road.road.RoadProfile;
@@ -48,6 +49,9 @@ import org.mtr.aurelia.road.tool.HudModel.Text;
  *       highway's central strip is a concrete barrier, where the palette has one ({@link #options}).</li>
  *   <li><b>The Station stop option</b> (brief 4): off to start; the hub's Roads settings switch it. While it is on, a new
  *       highway with a rail median gets a station stop across its middle ({@link #stopped}).</li>
+ *   <li><b>Street furniture</b> (road furniture brief): each kind off to start, switched on the hub's Roads settings.
+ *       A new road's crossings get the crossing bollards while they are on; a new junction gets both kinds
+ *       ({@link #furnished}).</li>
  *   <li><b>The driving side</b> (P9) isn't the player's to choose: it is the world's, as the server says, left-hand until it
  *       does.</li>
  * </ul>
@@ -77,6 +81,8 @@ public final class RoadSettings {
     private boolean crossings;
     /** Whether new roads get the palette's road signs at their open ends ({@code RoadSigns}); off to start, as crossings. */
     private boolean signs;
+    /** The street furniture new roads and junctions get, as {@link Furniture} bits; none to start. */
+    private int furniture;
     /** Each road group's speed for new roads in km/h, where it isn't the group's own: their hidden MTR track's and signs'. */
     private final Map<RoadGroup, Integer> speeds = new EnumMap<>(RoadGroup.class);
     /** Whether a new highway's central strip is a barrier; on to start. */
@@ -266,6 +272,27 @@ public final class RoadSettings {
         return road.withSigns(this.signs).withSpeed(group == null ? 0 : this.speeds.getOrDefault(group, 0));
     }
 
+    /** Whether new roads and junctions get {@code kind} of street furniture. */
+    public boolean furniture(Furniture kind) {
+        return (this.furniture & kind.bit()) != 0;
+    }
+
+    /** {@code kind} of street furniture on or off for new roads and junctions. */
+    public void setFurniture(Furniture kind, boolean on) {
+        this.furniture = on ? this.furniture | kind.bit() : this.furniture & ~kind.bit();
+    }
+
+    /**
+     * {@code params} with the street furniture that applies to it: a junction takes every kind that is on; a road only the
+     * crossing bollards, and only where it has a crossing, so a road without one reads as it did.
+     */
+    public RoadPlanParams furnished(RoadPlanParams params) {
+        if (params.junction().isPresent()) {
+            return params.withFurniture(this.furniture);
+        }
+        return params.withFurniture(params.crossings().isEmpty() ? 0 : this.furniture & Furniture.CROSSING_BOLLARDS.bit());
+    }
+
     /** The speed new roads of {@code group} get, in km/h: the one chosen, or the group's own. */
     public int speed(RoadGroup group) {
         return this.speeds.getOrDefault(group, group.trackSpeed());
@@ -359,7 +386,7 @@ public final class RoadSettings {
      */
     public RoadPlanParams options(RoadPlanParams road) {
         RoadPlanParams crossed = crossed(road);
-        return stopped(crossed.withBarrier(this.barrier && strip(road)).withStripLights(this.stripLights));
+        return furnished(stopped(crossed.withBarrier(this.barrier && strip(road)).withStripLights(this.stripLights)));
     }
 
     /**
@@ -459,6 +486,10 @@ public final class RoadSettings {
         if (RoadProfiles.byId(road.profileId()).map(RoadProfile::railMedian).orElse(false)) { // brief 4: an edited median keeps its stop
             this.stationStop = road.stop().isPresent();
             road.stop().ifPresent(stop -> this.stopLength = stop.length());
+        }
+        if (!road.crossings().isEmpty() || road.junction().isPresent()) { // an edited road keeps its furniture where it has any to keep
+            int kept = road.junction().isPresent() ? Furniture.ALL : Furniture.CROSSING_BOLLARDS.bit();
+            this.furniture = (this.furniture & ~kept) | road.furniture();
         }
         this.shape = road.vertical().shape();
         road.vertical().radius().ifPresent(r -> this.radius = r);

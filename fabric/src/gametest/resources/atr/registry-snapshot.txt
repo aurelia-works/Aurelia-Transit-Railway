@@ -488,6 +488,8 @@ block mtr:train_schedule_sensor
 block mtr:train_sensor
 block mtr:zip_pole
 block stratos:asphalt
+block stratos:bollard
+block stratos:bus_stop_flag
 block stratos:concrete_barrier
 block stratos:dropped_kerb
 block stratos:footway_asphalt
@@ -497,6 +499,9 @@ block stratos:kerb
 block stratos:lighting_column
 block stratos:lighting_column_bracket
 block stratos:lighting_lantern
+block stratos:lit_bollard
+block stratos:litter_bin
+block stratos:traffic_cone
 block stratos:us_sign_post
 block stratos:us_speed_limit
 block_entity_type aurelia_transit_architecture:bridge_member
@@ -3668,6 +3673,18 @@ block_state stratos:asphalt layers=5
 block_state stratos:asphalt layers=6
 block_state stratos:asphalt layers=7
 block_state stratos:asphalt layers=8
+block_state stratos:bollard sunk=false
+block_state stratos:bollard sunk=true
+block_state stratos:bus_stop_flag facing=east
+block_state stratos:bus_stop_flag facing=north
+block_state stratos:bus_stop_flag facing=south
+block_state stratos:bus_stop_flag facing=west
+block_state stratos:bus_stop_flag half=lower
+block_state stratos:bus_stop_flag half=upper
+block_state stratos:bus_stop_flag region=uk
+block_state stratos:bus_stop_flag region=us
+block_state stratos:bus_stop_flag sunk=false
+block_state stratos:bus_stop_flag sunk=true
 block_state stratos:concrete_barrier east=false
 block_state stratos:concrete_barrier east=true
 block_state stratos:concrete_barrier north=false
@@ -3754,6 +3771,22 @@ block_state stratos:lighting_lantern facing=east
 block_state stratos:lighting_lantern facing=north
 block_state stratos:lighting_lantern facing=south
 block_state stratos:lighting_lantern facing=west
+block_state stratos:lit_bollard facing=east
+block_state stratos:lit_bollard facing=north
+block_state stratos:lit_bollard facing=south
+block_state stratos:lit_bollard facing=west
+block_state stratos:lit_bollard keep=left
+block_state stratos:lit_bollard keep=right
+block_state stratos:lit_bollard sunk=false
+block_state stratos:lit_bollard sunk=true
+block_state stratos:litter_bin facing=east
+block_state stratos:litter_bin facing=north
+block_state stratos:litter_bin facing=south
+block_state stratos:litter_bin facing=west
+block_state stratos:litter_bin sunk=false
+block_state stratos:litter_bin sunk=true
+block_state stratos:traffic_cone sunk=false
+block_state stratos:traffic_cone sunk=true
 block_state stratos:us_speed_limit facing=east
 block_state stratos:us_speed_limit facing=north
 block_state stratos:us_speed_limit facing=south
@@ -4374,6 +4407,8 @@ item mtr:zip_handle
 item mtr:zip_pole
 item mtr:zip_seat
 item stratos:asphalt
+item stratos:bollard
+item stratos:bus_stop_flag
 item stratos:concrete_barrier
 item stratos:dropped_kerb
 item stratos:footway_asphalt
@@ -4383,5 +4418,8 @@ item stratos:kerb
 item stratos:lighting_column
 item stratos:lighting_column_bracket
 item stratos:lighting_lantern
+item stratos:lit_bollard
+item stratos:litter_bin
+item stratos:traffic_cone
 item stratos:us_sign_post
 item stratos:us_speed_limit
