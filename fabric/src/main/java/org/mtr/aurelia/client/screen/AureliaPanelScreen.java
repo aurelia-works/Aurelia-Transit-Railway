@@ -598,6 +598,22 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 			RideInfoBox.setImperial(!RideInfoBox.imperial());
 			b.setMessage(unitsLabel());
 		}).dimensions(left, top + ROW * 6, BUTTON_WIDTH, 20).build()).setTooltip(Tooltip.of(Text.translatable("gui.aurelia.riding.units.tooltip")));
+		addDrawableChild(ButtonWidget.builder(seatsLabel(), b -> {
+			RideClient.setSitInSeats(!RideClient.sitInSeats());
+			b.setMessage(seatsLabel());
+		}).dimensions(left, top + ROW * 7, BUTTON_WIDTH, 20).build()).setTooltip(Tooltip.of(Text.translatable("gui.aurelia.riding.seats.tooltip")));
+		addDrawableChild(ButtonWidget.builder(seatHighlightLabel(), b -> {
+			RideClient.setSeatHighlight(!RideClient.seatHighlight());
+			b.setMessage(seatHighlightLabel());
+		}).dimensions(left, top + ROW * 8, BUTTON_WIDTH, 20).build()).setTooltip(Tooltip.of(Text.translatable("gui.aurelia.riding.seat_highlight.tooltip")));
+	}
+
+	private static Text seatsLabel() {
+		return Text.translatable("gui.aurelia.riding.seats", ScreenTexts.onOrOff(RideClient.sitInSeats()));
+	}
+
+	private static Text seatHighlightLabel() {
+		return Text.translatable("gui.aurelia.riding.seat_highlight", ScreenTexts.onOrOff(RideClient.seatHighlight()));
 	}
 
 	private static Text unitsLabel() {

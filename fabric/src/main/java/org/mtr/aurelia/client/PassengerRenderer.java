@@ -551,12 +551,12 @@ public final class PassengerRenderer {
 			final PassengerFigures.Detail detail = PassengerFigures.detail(distance, settings.drawDistance(), settings.detailDistance());
 			final int figures = PassengerFigures.toDraw(people, settings.maxPerPlace(), distance, settings.drawDistance(), settings.detailDistance());
 			if (figures > 0) {
-				drawInCars(cars, figures, detail, settings, camera, matrices, vehicle.getId());
+				drawInCars(cars, figures, detail, settings, camera, matrices, vehicle.getId(), RideSeats.heldSeatsInWorld(vehicle, cars));
 			}
 		}
 	}
 
-	private void drawInCars(ObjectArrayList<ObjectObjectImmutablePair<org.mtr.core.data.VehicleCar, ObjectArrayList<ObjectObjectImmutablePair<Vector, Vector>>>> cars, int figures, PassengerFigures.Detail detail, PassengerDrawSettings.Values settings, Vec3d camera, MatrixStack matrices, long vehicleId) {
+	private void drawInCars(ObjectArrayList<ObjectObjectImmutablePair<org.mtr.core.data.VehicleCar, ObjectArrayList<ObjectObjectImmutablePair<Vector, Vector>>>> cars, int figures, PassengerFigures.Detail detail, PassengerDrawSettings.Values settings, Vec3d camera, MatrixStack matrices, long vehicleId, double[] heldSeats) {
 		int remaining = figures;
 		for (int car = 0; car < cars.size() && remaining > 0 && drawn < FRAME_CAP; car++) {
 			final int share = (int) Math.ceil(remaining / (double) (cars.size() - car));
@@ -573,6 +573,10 @@ public final class PassengerRenderer {
 			}
 			for (int i = 0; i < share && drawn < FRAME_CAP; i++) {
 				PassengerFigures.place(start.x, start.y, start.z, end.x, end.y, end.z, i, share, 0, point);
+				if (RideSeats.nearHeldSeat(heldSeats, point[0], point[2])) {
+					// A player sits there
+					continue;
+				}
 				figure(matrices, camera, settings, point[0], point[1] + CAR_FLOOR, point[2], i, settings.ridingHue(), vehicleId + car, PassengerLook.yawToward(end.x - start.x, end.z - start.z) + (i % 2) * 180, detail);
 			}
 		}

@@ -1,0 +1,52 @@
+package org.mtr.aurelia.ride;
+
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Which player holds which seat, on the server: one rider per seat. A seated rider's client repeats its claim with the ride
+ * pose every few seconds, so a claim older than {@link RidePose.Others#EXPIRE_MILLIS} is let go (the player left, or logged
+ * out seated).
+ */
+public final class SeatClaims {
+
+	/** No seat: sitting anywhere, or standing. */
+	public static final int NONE = -1;
+	/** Sent back to a rider whose seat someone else holds. */
+	public static final int DENIED = -2;
+	public static final SeatClaims SERVER = new SeatClaims();
+
+	private final Map<UUID, Claim> claims = new HashMap<>();
+
+	/**
+	 * @return {@code false} when another player holds that seat; the player's earlier seat is let go either way
+	 */
+	public synchronized boolean claim(UUID uuid, long vehicleId, int car, int seat, long nowMillis) {
+		final Iterator<Map.Entry<UUID, Claim>> iterator = claims.entrySet().iterator();
+		boolean taken = false;
+		while (iterator.hasNext()) {
+			final Map.Entry<UUID, Claim> entry = iterator.next();
+			final Claim claim = entry.getValue();
+			if (nowMillis - claim.millis > RidePose.Others.EXPIRE_MILLIS) {
+				iterator.remove();
+			} else if (!entry.getKey().equals(uuid) && claim.vehicleId == vehicleId && claim.car == car && claim.seat == seat) {
+				taken = true;
+			}
+		}
+		if (taken) {
+			claims.remove(uuid);
+			return false;
+		}
+		claims.put(uuid, new Claim(vehicleId, car, seat, nowMillis));
+		return true;
+	}
+
+	public synchronized void release(UUID uuid) {
+		claims.remove(uuid);
+	}
+
+	private record Claim(long vehicleId, int car, int seat, long millis) {
+	}
+}
