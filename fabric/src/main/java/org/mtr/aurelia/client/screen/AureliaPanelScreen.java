@@ -218,7 +218,9 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 			new Distance("options.mtr.train_view_chunks", Client.TRAIN_VIEW_CHUNKS_MAX, config::getTrainViewChunks, config::setTrainViewChunks),
 			new Toggle("options.mtr.far_detail", config::getFarDetail, config::toggleFarDetail),
 			new Distance("options.mtr.block_entity_warn", Client.BLOCK_ENTITY_WARN_MAX, config::getBlockEntityWarn, config::setBlockEntityWarn),
-			new Toggle("options.mtr.aurelia_block_look", org.mtr.aurelia.client.AureliaLookPack::enabled, org.mtr.aurelia.client.AureliaLookPack::toggle)
+			new Toggle("options.mtr.aurelia_block_look", org.mtr.aurelia.client.AureliaLookPack::enabled, org.mtr.aurelia.client.AureliaLookPack::toggle),
+			new Toggle("options.mtr.train_lamps", org.mtr.aurelia.client.TrainLamps::lamps, org.mtr.aurelia.client.TrainLamps::toggleLamps),
+			new Toggle("options.mtr.cabin_glow", org.mtr.aurelia.client.TrainLamps::cabin, org.mtr.aurelia.client.TrainLamps::toggleCabin)
 	);
 
 	private Tab tab;
