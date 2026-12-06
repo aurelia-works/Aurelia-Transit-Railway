@@ -146,6 +146,8 @@ final class BenchScene {
 				final Route route = new Route(TransportMode.TRAIN, new MinecraftClientData());
 				route.setName("Bench line " + line);
 				route.setColor(0x3366CC + line * 0x101010);
+				// MTR generates a path only for two or more stops: the platform, the turn-back, the platform again
+				route.getRoutePlatforms().add(new RoutePlatformData(platform.getId()));
 				route.getRoutePlatforms().add(new RoutePlatformData(platform.getId()));
 				final Depot depot = new Depot(TransportMode.TRAIN, new MinecraftClientData());
 				depot.setName("Bench depot " + line);
