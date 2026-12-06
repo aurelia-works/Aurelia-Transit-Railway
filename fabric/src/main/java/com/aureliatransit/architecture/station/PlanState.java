@@ -88,6 +88,9 @@ abstract class PlanState {
 	/** Terrain to clear besides the platforms' headroom: an underpass's corridor and stair wells. */
 	final List<Box> extraHeadroom = new ArrayList<>();
 
+	/** Underpass corridors: walkways only, so no board goes on their walls (the build digs them clear). */
+	final List<Box> passages = new ArrayList<>();
+
 	/** Support-layer cells an underpass's stair wells pass through; the platform's support is not asked for there. */
 	final Set<Cell> holes = new HashSet<>();
 

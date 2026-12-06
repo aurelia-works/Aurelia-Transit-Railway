@@ -60,8 +60,12 @@ abstract class PlanLineSigns extends PlanAirport {
 					if (y < 0) {
 						continue;
 					}
+					// joined as the blocks join in the world, so the rods over the ends are shaped from the strip they hang over
+					final int right = ConcourseFit.dv(clockwise(front));
 					for (int v = start; v < start + length; v++) {
-						put(Role.FIXTURE, u, y, v, front, LINE_DIAGRAM_ID);
+						final boolean joinsRight = v + right >= start && v + right < start + length;
+						final boolean joinsLeft = v - right >= start && v - right < start + length;
+						put(Role.FIXTURE, u, y, v, front, LINE_DIAGRAM_ID, "left=" + joinsLeft + ",right=" + joinsRight);
 					}
 					// a rod down to each end where the roof is a cell above, landing on the stub on the strip's outer side
 					dropRod(u, y, start);
@@ -131,8 +135,9 @@ abstract class PlanLineSigns extends PlanAirport {
 
 	/**
 	 * One network map board, three blocks wide, at eye height on a solid wall of the station's hall, concourse or ticket hall
-	 * (never a platform's), the one nearest the fare gates where there are gates. A wall is solid where it stands three cells
-	 * high from the walking level, as the poster cases want it; the cells in front of it must be free and under a roof.
+	 * (never a platform's or an underpass corridor's), the one nearest the fare gates where there are gates. A wall is solid
+	 * where it stands three cells high from the walking level, as the poster cases want it; the cells in front of it must be
+	 * free and under a roof.
 	 */
 	void networkMap() {
 		if (!spec.features().networkMap()) {
@@ -184,7 +189,7 @@ abstract class PlanLineSigns extends PlanAirport {
 			}
 			final PlannedBlock floor = at(u, walk - 1, v);
 			if (floor == null || !floor.role().flatFloor() || floor.role().platformFloor() || taken(u, walk, v) || taken(u, y, v)
-					|| cleared(u, walk, v) || cleared(u, y, v) || !covered(u, y, v)) {
+					|| cleared(u, walk, v) || cleared(u, y, v) || !covered(u, y, v) || inPassage(u, y, v)) {
 				return null;
 			}
 		}
@@ -200,7 +205,17 @@ abstract class PlanLineSigns extends PlanAirport {
 		return new Spot(distance, wall.u() + ConcourseFit.du(out), y, wall.v() + ConcourseFit.dv(out), out);
 	}
 
-	/** True when a roof, deck or slab is over (u, y, v) within a storey. */
+	/** True inside an underpass corridor, which stays a clear walkway. */
+	private boolean inPassage(int u, int y, int v) {
+		for (final Box passage : passages) {
+			if (passage.contains(u, y, v)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+		/** True when a roof, deck or slab is over (u, y, v) within a storey. */
 	private boolean covered(int u, int y, int v) {
 		for (int h = y + 1; h <= y + StationGeometry.UPPER_FLOOR_Y; h++) {
 			final PlannedBlock block = at(u, h, v);
