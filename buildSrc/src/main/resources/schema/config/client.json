@@ -69,7 +69,7 @@
 		},
 		"trainBoxChunks": {
 			"type": "integer",
-			"default": 10
+			"default": 16
 		},
 		"railViewChunks": {
 			"type": "integer",
@@ -194,6 +194,18 @@
 		"farTracksAuto": {
 			"type": "boolean",
 			"default": true
+		},
+		"trainGoneChunks": {
+			"type": "integer",
+			"default": 32
+		},
+		"trainNightLights": {
+			"type": "boolean",
+			"default": true
+		},
+		"trainNightLightsChunks": {
+			"type": "integer",
+			"default": 64
 		}
 	}
 }

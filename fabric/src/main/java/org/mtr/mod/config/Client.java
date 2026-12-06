@@ -16,6 +16,8 @@ public final class Client extends ClientSchema {
 	public static final int TRAIN_BOX_CHUNKS_MAX = 32;
 	public static final int RAIL_VIEW_CHUNKS_MAX = 64;
 	public static final int TRAIN_VIEW_CHUNKS_MAX = 64;
+	public static final int TRAIN_GONE_CHUNKS_MAX = 64;
+	public static final int TRAIN_NIGHT_LIGHTS_CHUNKS_MAX = 64;
 	public static final int BLOCK_ENTITY_WARN_MAX = 1000;
 	public static final double PANTOGRAPH_RAISE_SECONDS_MAX = 10;
 	public static final double PANTOGRAPH_STAY_UP_KILOMETERS_PER_HOUR_MAX = 200;
@@ -431,5 +433,31 @@ public final class Client extends ClientSchema {
 
 	public void toggleFarTracksAuto() {
 		farTracksAuto = !farTracksAuto;
+	}
+
+	/** With "Simpler trains far away" on, a car past this distance is not drawn at all (0 = never). */
+	public int getTrainGoneChunks() {
+		return (int) trainGoneChunks;
+	}
+
+	public void setTrainGoneChunks(int trainGoneChunks) {
+		this.trainGoneChunks = Utilities.clamp(trainGoneChunks, 0, TRAIN_GONE_CHUNKS_MAX);
+	}
+
+	/** At night, a train too far to draw still shows its head and tail lights, out to {@link #getTrainNightLightsChunks()}. */
+	public boolean getTrainNightLights() {
+		return trainNightLights;
+	}
+
+	public void toggleTrainNightLights() {
+		trainNightLights = !trainNightLights;
+	}
+
+	public int getTrainNightLightsChunks() {
+		return (int) trainNightLightsChunks;
+	}
+
+	public void setTrainNightLightsChunks(int trainNightLightsChunks) {
+		this.trainNightLightsChunks = Utilities.clamp(trainNightLightsChunks, 0, TRAIN_NIGHT_LIGHTS_CHUNKS_MAX);
 	}
 }
