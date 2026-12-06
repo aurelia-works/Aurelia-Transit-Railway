@@ -149,6 +149,9 @@ class RoadParamsJsonTest {
         }
         assertEquals(plain, RoadsModule.INSTANCE.paramsFromJson("STRAIGHT", RoadsModule.INSTANCE.paramsToJson(plain)));
         assertEquals(false, RoadPlanParams.decode(plain.withSigns(true).encode()).signals(), "a request from before signals");
+    }
+
+    /**
      * Road furniture: a furnished road or junction keeps its furniture through its operation record (undo, redo, rebuild)
      * and its request, and one saved before furniture reads back with none.
      */

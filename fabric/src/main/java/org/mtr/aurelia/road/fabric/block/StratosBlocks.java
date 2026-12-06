@@ -91,7 +91,7 @@ public final class StratosBlocks {
             new Named("traffic_signal", TRAFFIC_SIGNAL),
             new Named("pedestrian_signal", PEDESTRIAN_SIGNAL),
             new Named("push_button", PUSH_BUTTON),
-            new Named("signal_controller", SIGNAL_CONTROLLER));
+            new Named("signal_controller", SIGNAL_CONTROLLER),
             new Named("traffic_cone", TRAFFIC_CONE),
             new Named("bollard", BOLLARD),
             new Named("lit_bollard", LIT_BOLLARD),
