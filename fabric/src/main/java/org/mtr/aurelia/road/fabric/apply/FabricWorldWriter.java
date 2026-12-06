@@ -25,6 +25,7 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.ChunkSectionPos;
+import org.mtr.aurelia.road.fabric.StratosMod;
 import org.mtr.aurelia.road.fabric.block.LayeredBlock;
 import org.mtr.aurelia.road.fabric.block.StratosBlocks;
 import org.mtr.aurelia.road.fabric.compat.dh.DhCompat;
@@ -44,8 +45,8 @@ import org.mtr.aurelia.road.spi.WorldWriter;
  *       block entity of a block put back, which is then sent to players;</li>
  *   <li>a block entity being replaced is emptied first ({@code Clearable.clear}, as {@code /setblock} does): Minecraft
  *       drops a container's items when its block goes, whatever the flags, and undo would then bring them back twice;</li>
- *   <li>only Minecraft's own block entities may be replaced (owner, 2026-10-08): other mods' may keep data elsewhere, or
- *       not empty cleanly;</li>
+ *   <li>only Minecraft's own block entities may be replaced (owner, 2026-10-08), and Stratos's own (a traffic signal
+ *       controller, all of whose state is its NBT): other mods' may keep data elsewhere, or not empty cleanly;</li>
  *   <li>the outer shell's neighbour updates are Minecraft's {@code updateNeighbor}, without shape updates (owner).</li>
  * </ul>
  */
@@ -172,7 +173,12 @@ public final class FabricWorldWriter implements WorldWriter {
         }
         Identifier type = BlockEntityType.getId(entity.getType());
         Identifier block = Registries.BLOCK.getId(entity.getCachedState().getBlock());
-        return type != null && MINECRAFT.equals(type.getNamespace()) && MINECRAFT.equals(block.getNamespace());
+        if (type == null) {
+            return false;
+        }
+        // Stratos's own (a traffic signal controller) keeps all it has in its NBT, so it can be put back too.
+        return MINECRAFT.equals(type.getNamespace()) && MINECRAFT.equals(block.getNamespace())
+                || StratosMod.MOD_ID.equals(type.getNamespace()) && StratosMod.MOD_ID.equals(block.getNamespace());
     }
 
     @Override

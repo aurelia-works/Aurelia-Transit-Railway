@@ -11,6 +11,7 @@ import net.minecraft.block.AbstractBlock;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.MapColor;
+import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.block.enums.Instrument;
 import net.minecraft.item.BlockItem;
 import net.minecraft.item.Item;
@@ -30,7 +31,8 @@ import org.mtr.aurelia.road.fabric.StratosMod;
  *
  * <p>Map colours (which the preview draws with too) match the textures' average colours: asphalt and gullies dark grey,
  * flags, kerbs and the concrete barrier light grey, tactile paving buff (white terracotta's) or red. A lighting column's
- * parts are iron grey, its lantern lit.
+ * parts are iron grey, its lantern lit. Traffic signals are iron grey too; a vehicle head is always lit, a pedestrian head
+ * while it shows a man, a push button's WAIT panel while lit.
  */
 public final class StratosBlocks {
     public static final LayeredBlock ASPHALT = new LayeredBlock(stone(MapColor.GRAY));
@@ -47,6 +49,15 @@ public final class StratosBlocks {
     public static final LightingColumnBlock LIGHTING_COLUMN = new LightingColumnBlock(steel(0));
     public static final LightingBracketBlock LIGHTING_COLUMN_BRACKET = new LightingBracketBlock(steel(0));
     public static final LightingLanternBlock LIGHTING_LANTERN = new LightingLanternBlock(steel(15));
+    /** Traffic signals (traffic lights brief): a pole, the heads and push buttons on it, and the controller's cabinet. */
+    public static final SignalPoleBlock SIGNAL_POLE = new SignalPoleBlock(steel(0));
+    public static final TrafficSignalBlock TRAFFIC_SIGNAL = new TrafficSignalBlock(steel(0).luminance(state -> 7));
+    public static final PedestrianSignalBlock PEDESTRIAN_SIGNAL = new PedestrianSignalBlock(
+            steel(0).luminance(state -> state.get(SignalParts.WALK_ASPECT) == SignalParts.WalkAspect.OFF ? 0 : 5));
+    public static final PushButtonBlock PUSH_BUTTON = new PushButtonBlock(steel(0).luminance(state -> state.get(PushButtonBlock.WAIT) ? 3 : 0));
+    public static final SignalControllerBlock SIGNAL_CONTROLLER = new SignalControllerBlock(steel(0));
+    /** The controller's block entity type, registered with the blocks. */
+    public static BlockEntityType<SignalControllerBlockEntity> SIGNAL_CONTROLLER_ENTITY;
 
     /** The blocks by name, in the creative tab's order. */
     private static final List<Named> BLOCKS = List.of(
@@ -61,7 +72,12 @@ public final class StratosBlocks {
             new Named("concrete_barrier", CONCRETE_BARRIER),
             new Named("lighting_column", LIGHTING_COLUMN),
             new Named("lighting_column_bracket", LIGHTING_COLUMN_BRACKET),
-            new Named("lighting_lantern", LIGHTING_LANTERN));
+            new Named("lighting_lantern", LIGHTING_LANTERN),
+            new Named("signal_pole", SIGNAL_POLE),
+            new Named("traffic_signal", TRAFFIC_SIGNAL),
+            new Named("pedestrian_signal", PEDESTRIAN_SIGNAL),
+            new Named("push_button", PUSH_BUTTON),
+            new Named("signal_controller", SIGNAL_CONTROLLER));
 
     private record Named(String name, Block block) {
     }
@@ -77,6 +93,8 @@ public final class StratosBlocks {
             Item item = named.block() == DROPPED_KERB ? new DroppedKerbItem(DROPPED_KERB, new Item.Settings()) : new BlockItem(named.block(), new Item.Settings());
             Registry.register(Registries.ITEM, id, item);
         }
+        SIGNAL_CONTROLLER_ENTITY = Registry.register(Registries.BLOCK_ENTITY_TYPE, new Identifier(StratosMod.MOD_ID, "signal_controller"),
+                BlockEntityType.Builder.create(SignalControllerBlockEntity::new, SIGNAL_CONTROLLER).build(null));
         ItemGroup tab = FabricItemGroup.builder()
                 .displayName(Text.translatable("itemGroup.stratos.road_blocks"))
                 .icon(() -> new ItemStack(ASPHALT))

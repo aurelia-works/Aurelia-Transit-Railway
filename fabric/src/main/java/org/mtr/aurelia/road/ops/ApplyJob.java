@@ -17,6 +17,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.LongSupplier;
 import org.mtr.aurelia.road.road.nodes.MtrNodes;
+import org.mtr.aurelia.road.road.signal.TrafficSignals;
 import org.mtr.aurelia.road.spi.ChunkXZ;
 import org.mtr.aurelia.road.spi.WorldWriter;
 
@@ -403,8 +404,9 @@ public final class ApplyJob {
                                     return this.status;
                                 }
                                 this.skipped.add(new BlockChange(block.x(), block.y(), block.z(), old, block.state()));
-                            } else if (block.data() == null && MtrNodes.sameNode(old, block.state())) {
-                                // The same node goes back: one the player's MTR rail joined stays joined (add-on fix 03).
+                            } else if (block.data() == null && (MtrNodes.sameNode(old, block.state()) || TrafficSignals.sameSignal(old, block.state()))) {
+                                // The same node goes back: one the player's MTR rail joined stays joined (add-on fix 03). A signal head
+                                // keeps what its controller shows.
                             } else if (!old.equals(block.state()) || block.data() != null) {
                                 boolean newState = !old.equals(block.state());
                                 if (want != null && newState && MtrNodes.joinedSince(old, want.state()) && !MtrNodes.isNode(block.state())) {
@@ -531,7 +533,7 @@ public final class ApplyJob {
         }
         if (this.expected != null) {
             BlockPlan.Block want = this.expected.get(this.checkIndex);
-            if (!want.state().equals(ANY) && (!current.equals(want.state()) || (want.data() != null && !want.data().equals(data)))) {
+            if (!want.state().equals(ANY) && (!(current.equals(want.state()) || TrafficSignals.sameSignal(current, want.state())) || (want.data() != null && !want.data().equals(data)))) {
                 return; // it won't be written unless it changes back; then it is noted late
             }
         }
@@ -617,10 +619,16 @@ public final class ApplyJob {
     /**
      * Whether the block at {@code want}'s position, now {@code current}, is in {@code want}'s state and data; {@link #ANY} always is.
      * An MTR node that differs only in {@code is_connected} still is: a rail the player ran from a road's node doesn't make the
-     * node theirs, so undo and delete remove it (and MTR cuts the rails at it).
+     * node theirs, so undo and delete remove it (and MTR cuts the rails at it). So is a traffic signal head showing another
+     * aspect: its controller changes that.
      */
     private static boolean asExpected(WorldWriter world, BlockPlan.Block want, String current) {
-        return want.state().equals(ANY) || (current.equals(want.state()) || MtrNodes.sameNode(current, want.state())) && dataAsExpected(world, want);
+        return want.state().equals(ANY) || sameState(current, want.state()) && dataAsExpected(world, want);
+    }
+
+    /** Whether {@code current} is {@code want} as a road leaves it: the same state, node or signal ({@link #asExpected}). */
+    private static boolean sameState(String current, String want) {
+        return current.equals(want) || MtrNodes.sameNode(current, want) || TrafficSignals.sameSignal(current, want);
     }
 
     /** Whether writing {@code block} would change the world, where the block is now {@code current} (R-7). */

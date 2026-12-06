@@ -38,6 +38,7 @@ import org.mtr.aurelia.road.road.raster.Column;
 import org.mtr.aurelia.road.road.raster.Rasteriser;
 import org.mtr.aurelia.road.road.raster.RoadPiece;
 import org.mtr.aurelia.road.road.raster.SurfaceFit;
+import org.mtr.aurelia.road.road.signal.TrafficSignals;
 import org.mtr.aurelia.road.road.solve.LaneNode;
 import org.mtr.aurelia.road.road.solve.LaneNodes;
 import org.mtr.aurelia.road.road.solve.LaneRail;
@@ -539,6 +540,7 @@ public final class RoadPlanner {
             nodes.add(new LaneNode(1, node.x(), node.y(), node.z(), node.heading()));
         }
         plan = withNodeAids(plan, nodes, palette.get(), params.nodeAids());
+        plan = TrafficSignals.junction(plan, params, at.get(), palette.get());
         for (BlockPlan.Block block : plan.blocks()) {
             if (!limits.contains(block.x(), block.y(), block.z())) {
                 return new Outcome(PlanResult.refused(WORLD_LIMIT), wantShape ? Optional.of(plan) : Optional.empty());
@@ -633,6 +635,7 @@ public final class RoadPlanner {
                 plan = StripLights.add(plan);
             }
             plan = RoadSigns.add(plan, params, profile, palette);
+            plan = TrafficSignals.road(plan, params, palette);
         } catch (Rasteriser.StaggeredLaneEnds staggered) {
             return refused(LANE_ENDS_STAGGERED, Map.of()); // upstream BUG-2
         }
