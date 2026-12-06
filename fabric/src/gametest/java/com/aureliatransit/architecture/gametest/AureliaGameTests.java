@@ -110,6 +110,9 @@ public class AureliaGameTests implements FabricGameTest {
 			Map.entry("wall_wayfinding_sign", "WayfindingSignBlock"), Map.entry("hanging_wayfinding_sign", "WayfindingSignBlock"),
 			Map.entry("exit_sign", "WayfindingSignBlock"), Map.entry("station_info_board", "WayfindingSignBlock"),
 			Map.entry("bus_epaper_board", "WayfindingSignBlock"), Map.entry("passenger_info_terminal", "WayfindingSignBlock"),
+			// line and network signs ported from StationSticker: they draw MTR's routes from the sign's position
+			Map.entry("line_diagram", "WayfindingSignBlock"), Map.entry("network_map_board", "WayfindingSignBlock"),
+			Map.entry("next_stations_sign", "WayfindingSignBlock"), Map.entry("next_train_display", "WayfindingSignBlock"),
 			Map.entry("entrance_pylon", "EntrancePylonBlock"), Map.entry("passenger_info_kiosk", "EntrancePylonBlock"),
 			// PidsBlock: live departure boards; SpeakerBlock: announcement speakers; ClockBlock; InfoDisplayBlock: hand-typed notice cases
 			Map.entry("platform_cis", "PidsBlock"), Map.entry("hanging_platform_cis", "PidsBlock"),

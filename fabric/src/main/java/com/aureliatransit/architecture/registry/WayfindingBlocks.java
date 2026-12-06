@@ -41,6 +41,11 @@ public final class WayfindingBlocks {
 	private static final String TIP_TERMINAL = TIP + "wf_terminal";
 	private static final String TIP_TERMINAL_EDIT = TIP + "wf_terminal_edit";
 	private static final String TIP_FACES_YOU = TIP + "faces_you";
+	private static final String TIP_LINE_SIGNS = TIP + "line_signs";
+	private static final String TIP_LINE_DIAGRAM = TIP + "line_diagram";
+	private static final String TIP_NETWORK_MAP = TIP + "network_map_board";
+	private static final String TIP_NEXT_STATIONS = TIP + "next_stations_sign";
+	private static final String TIP_NEXT_TRAIN = TIP + "next_train_display";
 
 	private static final int WHITE = 0xFFFFFFFF;
 	private static final int CHARCOAL = 0xFF2C2F33;
@@ -61,6 +66,11 @@ public final class WayfindingBlocks {
 	private static final int DARK = 0xFF16191D;
 	private static final WayfindingPanelSpec BOARD_SPEC = new WayfindingPanelSpec(WayfindingPanelKind.BOARD, 8, 8, 16, 12.5F, 13, -1, true, WHITE, CHARCOAL, Pictogram.NONE);
 	private static final WayfindingPanelSpec TERMINAL_SPEC = new WayfindingPanelSpec(WayfindingPanelKind.TERMINAL, 8, 8, 16, 12, 11.9F, -1, true, WHITE, DARK, Pictogram.NONE);
+	// Line and network signs, ported from StationSticker (MIT, Copyright (c) 2026 Tr1nity) and restyled to the wayfinding family.
+	private static final WayfindingPanelSpec LINE_DIAGRAM_SPEC = new WayfindingPanelSpec(WayfindingPanelKind.LINE_DIAGRAM, 8, 8, 16, 9, 7, 9, true, WHITE, CHARCOAL, Pictogram.NONE);
+	private static final WayfindingPanelSpec NEXT_STATIONS_SPEC = new WayfindingPanelSpec(WayfindingPanelKind.NEXT_STATIONS, 8, 8, 16, 8, 7, 9, true, WHITE, CHARCOAL, Pictogram.NONE);
+	private static final WayfindingPanelSpec NEXT_TRAIN_SPEC = new WayfindingPanelSpec(WayfindingPanelKind.NEXT_TRAIN, 8, 9, 16, 6, 7, 9, true, WHITE, DARK, Pictogram.NONE);
+	private static final WayfindingPanelSpec NETWORK_MAP_SPEC = new WayfindingPanelSpec(WayfindingPanelKind.NETWORK_MAP, 8, 8, 16, 14, 12.5F, -1, true, WHITE, CHARCOAL, Pictogram.NONE);
 	private static final WayfindingPanelSpec KIOSK_SPEC = new WayfindingPanelSpec(WayfindingPanelKind.TERMINAL, 8, 23, 9, 12, 5.9F, -1, false, WHITE, DARK, Pictogram.NONE);
 
 	// ---- Wayfinding (creative tab: Wayfinding) ---------------------------------------------------------------------
@@ -82,6 +92,22 @@ public final class WayfindingBlocks {
 			new WayfindingSignBlock(ModBlocks.metal().luminance(state -> 7),
 					union(box(0, 6, 7, 16, 12, 9), box(3, 12, 7.5, 5, 16, 8.5), box(11, 12, 7.5, 13, 16, 8.5)), EXIT_SPEC),
 			TIP_CONFIGURE, TIP_JOINS, TIP_HANGING);
+
+	public static final Block LINE_DIAGRAM = ModBlocks.register("line_diagram", BlockFamily.WAYFINDING, RenderKind.CUTOUT,
+			new WayfindingSignBlock(ModBlocks.metal().luminance(state -> 5),
+					union(box(0, 3.5, 7, 16, 12.5, 9), box(3, 12.5, 7.5, 5, 16, 8.5), box(11, 12.5, 7.5, 13, 16, 8.5)), LINE_DIAGRAM_SPEC),
+			TIP_LINE_DIAGRAM, TIP_LINE_SIGNS, TIP_JOINS, TIP_HANGING);
+	public static final Block NETWORK_MAP_BOARD = ModBlocks.register("network_map_board", BlockFamily.WAYFINDING, RenderKind.CUTOUT,
+			new WayfindingSignBlock(ModBlocks.metal().luminance(state -> 7), box(0, 1, 12.75, 16, 15, 16), NETWORK_MAP_SPEC),
+			TIP_NETWORK_MAP, TIP_LINE_SIGNS, TIP_JOINS);
+	public static final Block NEXT_STATIONS_SIGN = ModBlocks.register("next_stations_sign", BlockFamily.WAYFINDING, RenderKind.CUTOUT,
+			new WayfindingSignBlock(ModBlocks.metal().luminance(state -> 5),
+					union(box(0, 4, 7, 16, 12, 9), box(3, 12, 7.5, 5, 16, 8.5), box(11, 12, 7.5, 13, 16, 8.5)), NEXT_STATIONS_SPEC),
+			TIP_NEXT_STATIONS, TIP_LINE_SIGNS, TIP_JOINS, TIP_HANGING);
+	public static final Block NEXT_TRAIN_DISPLAY = ModBlocks.register("next_train_display", BlockFamily.WAYFINDING, RenderKind.CUTOUT,
+			new WayfindingSignBlock(ModBlocks.metal().luminance(state -> 7),
+					union(box(0, 6, 7, 16, 12, 9), box(3, 12, 7.5, 5, 16, 8.5), box(11, 12, 7.5, 13, 16, 8.5)), NEXT_TRAIN_SPEC),
+			TIP_NEXT_TRAIN, TIP_LINE_SIGNS, TIP_JOINS, TIP_HANGING);
 
 	// ---- Street (creative tab: Bus / Street) -----------------------------------------------------------------------
 
@@ -123,7 +149,7 @@ public final class WayfindingBlocks {
 			Registries.BLOCK_ENTITY_TYPE,
 			AureliaTransitArchitecture.id("wayfinding_sign"),
 			BlockEntityType.Builder.create(WayfindingSignBlockEntity::new, ENTRANCE_PYLON, WALL_WAYFINDING_SIGN, STATION_INFO_BOARD, HANGING_WAYFINDING_SIGN, EXIT_SIGN, STREET_SIGN,
-					PICTOGRAM_SIGN, BUS_EPAPER_BOARD, PASSENGER_INFO_TERMINAL, PASSENGER_INFO_KIOSK).build(null)
+					PICTOGRAM_SIGN, BUS_EPAPER_BOARD, PASSENGER_INFO_TERMINAL, PASSENGER_INFO_KIOSK, LINE_DIAGRAM, NETWORK_MAP_BOARD, NEXT_STATIONS_SIGN, NEXT_TRAIN_DISPLAY).build(null)
 	);
 
 	private WayfindingBlocks() {
