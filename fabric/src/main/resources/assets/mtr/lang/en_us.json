@@ -547,6 +547,7 @@
 	"options.mtr.faster_door_checks": "Check train doors less often",
 	"options.mtr.rail_lod": "Simpler rails far away",
 	"options.mtr.rail_draw_per_frame": "Draw rails the old, slower way",
+	"options.mtr.brush_hover_info": "Track info next to the crosshair while holding the brush",
 	"options.mtr.rail_simple_chunks": "Rails go flat beyond (chunks, 0 = never)",
 	"options.mtr.rail_far_chunks": "Rails get thinner beyond (chunks, 0 = never)",
 	"options.mtr.perf_on_f3": "Show train and rail drawing time on F3",

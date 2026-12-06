@@ -203,6 +203,7 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 			new Toggle("options.mtr.cheap_shadows", config::getCheapShadows, config::toggleCheapShadows),
 			new Toggle("options.mtr.rail_lod", config::getRailLod, config::toggleRailLod),
 			new Toggle("options.mtr.rail_draw_per_frame", RailDrawSettings::perFrame, RailDrawSettings::togglePerFrame),
+			new Toggle("options.mtr.brush_hover_info", org.mtr.aurelia.track.client.BrushToolsClient::hoverInfo, org.mtr.aurelia.track.client.BrushToolsClient::toggleHoverInfo),
 			new Distance("options.mtr.rail_simple_chunks", Client.RAIL_SIMPLE_CHUNKS_MAX, config::getRailSimpleChunks, config::setRailSimpleChunks),
 			new Distance("options.mtr.rail_far_chunks", Client.RAIL_FAR_CHUNKS_MAX, config::getRailFarChunks, config::setRailFarChunks),
 			new Toggle("options.mtr.shader_pack_fast_path", config::getShaderPackFastPath, config::toggleShaderPackFastPath),
