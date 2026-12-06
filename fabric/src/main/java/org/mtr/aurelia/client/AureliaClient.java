@@ -121,6 +121,8 @@ public final class AureliaClient implements ClientModInitializer {
 		org.mtr.aurelia.sound.SoundProfileReloadListener.register();
 		PassengerRenderer.register();
 		TrainScreens.register();
+		DoorWarnings.register();
+		DoorLights.register();
 		ClientOperators.register();
 		ZipClient.register();
 		org.mtr.aurelia.client.map.MapClient.register();

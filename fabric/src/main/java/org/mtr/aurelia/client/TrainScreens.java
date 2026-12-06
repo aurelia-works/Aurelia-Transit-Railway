@@ -24,35 +24,27 @@ import org.mtr.aurelia.ride.RideInfo;
 import org.mtr.core.data.TransportMode;
 import org.mtr.core.data.VehicleCar;
 import org.mtr.core.tool.Vector;
-import org.mtr.libraries.it.unimi.dsi.fastutil.doubles.DoubleArrayList;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectObjectImmutablePair;
-import org.mtr.mapping.holder.Box;
-import org.mtr.mod.client.CustomResourceLoader;
 import org.mtr.mod.client.MinecraftClientData;
 import org.mtr.mod.data.VehicleExtension;
 import org.mtr.mod.render.PositionAndRotation;
-import org.mtr.mod.resource.VehicleResourceCache;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
 /**
  * Screens inside a train, one above each door: the line's colour, the next stop, the lines to change to there and where
  * the train terminates, laid out in the line's {@link LineStyle}. What a train's screens say is built when its next stop
- * changes, not every frame; where its doors are is read from the train's model at most every {@link #DOOR_REFRESH_MILLIS}.
+ * changes, not every frame; where its doors are comes from {@link TrainDoorPlaces}.
  * Only trains near the camera are drawn. Switched by "Train screens" in the panel's Riding page.
  */
 public final class TrainScreens {
 
 	/** Trains farther than this from the camera get no screens. */
 	private static final double DRAW_DISTANCE = 32;
-	private static final long DOOR_REFRESH_MILLIS = 2000;
-	/** Doorways closer than this along the car are the leaves of one door. */
-	private static final double SAME_DOOR_GAP = 0.6;
 	/** The bottom of a screen above the car floor, and how far in from the doorway's inner face it hangs. */
 	private static final double ABOVE_FLOOR = 2.05;
 	private static final double INSET = 0.06;
@@ -73,7 +65,7 @@ public final class TrainScreens {
 	private static boolean enabled = true;
 
 	private final Map<Long, Content> contents = new HashMap<>();
-	private final Map<Long, Doors> doors = new HashMap<>();
+	private final TrainDoorPlaces doors = new TrainDoorPlaces();
 	private final Matrix4f basis = new Matrix4f();
 	private final Matrix4f matrix = new Matrix4f();
 	private final Matrix4f text = new Matrix4f();
@@ -81,13 +73,6 @@ public final class TrainScreens {
 	/** What one train's screens say, and what it was built from. */
 	private record Content(String key, int background, int band, int text, int dim, OrderedText top, OrderedText main, float mainSqueeze,
 						   OrderedText bottom) {
-	}
-
-	/**
-	 * Where the screens of each car hang, in the car's own coordinates: x across (the doorway's inner face, signed by
-	 * side), y the floor, z along the car; three numbers a screen.
-	 */
-	private record Doors(double[][] cars, int carCount, long millis) {
 	}
 
 	private TrainScreens() {
@@ -169,23 +154,23 @@ public final class TrainScreens {
 				continue;
 			}
 			seen.add(vehicle.getId());
-			final Doors trainDoors = doors(vehicle, cars, now);
-			for (int car = 0; car < cars.size() && car < trainDoors.cars().length; car++) {
-				final double[] screens = trainDoors.cars()[car];
+			final double[][] trainDoors = doors.doors(vehicle, cars, now);
+			for (int car = 0; car < cars.size() && car < trainDoors.length; car++) {
+				final double[] screens = trainDoors[car];
 				if (screens.length == 0) {
 					continue;
 				}
-				final PositionAndRotation pose = pose(cars.get(car));
+				final PositionAndRotation pose = TrainDoorPlaces.pose(cars.get(car));
 				if (pose == null || pose.position.distanceTo(new Vector(camera.x, camera.y, camera.z)) > DRAW_DISTANCE) {
 					continue;
 				}
-				for (int i = 0; i < screens.length; i += 3) {
-					drawScreen(content, pose, screens[i], screens[i + 1], screens[i + 2], camera, view, consumers, textRenderer);
+				for (int i = 0; i < screens.length; i += TrainDoorPlaces.STRIDE) {
+					drawScreen(content, pose, screens[i], screens[i + 2], screens[i + 4], camera, view, consumers, textRenderer);
 				}
 			}
 		}
 		contents.keySet().retainAll(seen);
-		doors.keySet().retainAll(seen);
+		doors.retain(seen);
 		if (consumers instanceof VertexConsumerProvider.Immediate immediate) {
 			immediate.draw();
 		}
@@ -254,32 +239,17 @@ public final class TrainScreens {
 		return Text.literal(cut.stripTrailing() + ellipsis).setStyle(style).asOrderedText();
 	}
 
-	private static PositionAndRotation pose(ObjectObjectImmutablePair<VehicleCar, ObjectArrayList<ObjectObjectImmutablePair<Vector, Vector>>> car) {
-		final ObjectArrayList<ObjectObjectImmutablePair<Vector, Vector>> bogies = car.right();
-		if (bogies == null || bogies.isEmpty() || bogies.size() > 2) {
-			return null;
-		}
-		final ObjectArrayList<PositionAndRotation> bogiePoses = new ObjectArrayList<>(bogies.size());
-		for (final ObjectObjectImmutablePair<Vector, Vector> bogie : bogies) {
-			if (bogie.left() == null || bogie.right() == null) {
-				return null;
-			}
-			bogiePoses.add(new PositionAndRotation(bogie.left(), bogie.right(), true));
-		}
-		return new PositionAndRotation(bogiePoses, car.left(), true);
-	}
-
 	/** One screen: the car's door at x (signed by side), floor y and z along the car, in the car's coordinates. */
 	private void drawScreen(Content content, PositionAndRotation pose, double doorX, double floorY, double doorZ, Vec3d camera, Matrix4f view,
 							VertexConsumerProvider consumers, TextRenderer textRenderer) {
 		final double side = Math.signum(doorX);
 		final double centreY = floorY + ABOVE_FLOOR + HEIGHT * UNIT / 2;
-		final Vector centre = world(pose, doorX - side * INSET, centreY, doorZ);
+		final Vector centre = TrainDoorPlaces.world(pose, doorX - side * INSET, centreY, doorZ);
 		// the screen faces into the car: its normal points from the wall to the car's middle
-		final Vector normal = direction(pose, -side, 0, 0);
-		final Vector up = direction(pose, 0, 1, 0);
+		final Vector normal = TrainDoorPlaces.direction(pose, -side, 0, 0);
+		final Vector up = TrainDoorPlaces.direction(pose, 0, 1, 0);
 		// a viewer looking at the screen (along -normal) has this on the right
-		final Vector right = cross(new Vector(-normal.x, -normal.y, -normal.z), up);
+		final Vector right = TrainDoorPlaces.cross(new Vector(-normal.x, -normal.y, -normal.z), up);
 		final double halfWidth = WIDTH * UNIT / 2;
 		final double halfHeight = HEIGHT * UNIT / 2;
 		final double originX = centre.x - right.x * halfWidth + up.x * halfHeight - camera.x;
@@ -316,89 +286,5 @@ public final class TrainScreens {
 		quads.vertex(matrix, x1, y2, z).color(r, g, b, a).light(LIGHT).next();
 		quads.vertex(matrix, x2, y2, z).color(r, g, b, a).light(LIGHT).next();
 		quads.vertex(matrix, x2, y1, z).color(r, g, b, a).light(LIGHT).next();
-	}
-
-	/** A point in the car's coordinates, in the world: MTR's own car transform (pitch, then yaw, then the car's position). */
-	private static Vector world(PositionAndRotation pose, double x, double y, double z) {
-		return new Vector(x, y, z).rotateX(pose.pitch).rotateY(pose.yaw).add(pose.position);
-	}
-
-	private static Vector direction(PositionAndRotation pose, double x, double y, double z) {
-		return new Vector(x, y, z).rotateX(pose.pitch).rotateY(pose.yaw);
-	}
-
-	private static Vector cross(Vector a, Vector b) {
-		return new Vector(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x).normalize();
-	}
-
-	/** Where the train's screens hang, read again every {@link #DOOR_REFRESH_MILLIS} or when it gains or loses cars. */
-	private Doors doors(VehicleExtension vehicle, ObjectArrayList<ObjectObjectImmutablePair<VehicleCar, ObjectArrayList<ObjectObjectImmutablePair<Vector, Vector>>>> cars,
-						long now) {
-		final Doors cached = doors.get(vehicle.getId());
-		if (cached != null && cached.carCount() == cars.size() && now - cached.millis() <= DOOR_REFRESH_MILLIS) {
-			return cached;
-		}
-		final double[][] perCar = new double[cars.size()][];
-		final List<double[]> boxes = new ArrayList<>();
-		for (int car = 0; car < cars.size(); car++) {
-			boxes.clear();
-			final int carNumber = car;
-			final int total = cars.size();
-			CustomResourceLoader.getVehicleById(vehicle.getTransportMode(), cars.get(car).left().getVehicleId(), details -> {
-				final VehicleResourceCache cache = details.left().getCachedVehicleResource(carNumber, total, false);
-				if (cache != null) {
-					for (final Box doorway : cache.doorways) {
-						boxes.add(new double[]{doorway.getMinXMapped(), doorway.getMaxXMapped(), doorway.getMinYMapped(), doorway.getMinZMapped(), doorway.getMaxZMapped()});
-					}
-				}
-			});
-			perCar[car] = screens(boxes);
-		}
-		final Doors read = new Doors(perCar, cars.size(), now);
-		doors.put(vehicle.getId(), read);
-		return read;
-	}
-
-	/**
-	 * One screen per door: doorways on the same side that touch along the car are the leaves of one door; a car with no
-	 * doors of its own (MTR then makes every block a doorway) is one long run, which gets one screen a side.
-	 *
-	 * @param boxes min x, max x, floor y, min z, max z of each doorway
-	 * @return x (the doorway's inner face, signed by side), floor y, z of each screen
-	 */
-	static double[] screens(List<double[]> boxes) {
-		final DoubleArrayList out = new DoubleArrayList();
-		for (final int side : new int[]{-1, 1}) {
-			final List<double[]> onSide = new ArrayList<>();
-			for (final double[] box : boxes) {
-				if (Math.signum(box[0] + box[1]) == side) {
-					onSide.add(box);
-				}
-			}
-			onSide.sort((a, b) -> Double.compare(a[3], b[3]));
-			final Iterator<double[]> iterator = onSide.iterator();
-			double[] run = null;
-			while (true) {
-				final double[] box = iterator.hasNext() ? iterator.next() : null;
-				if (run != null && (box == null || box[3] > run[4] + SAME_DOOR_GAP)) {
-					out.add(side * run[0]);
-					out.add(run[2]);
-					out.add((run[3] + run[4]) / 2);
-					run = null;
-				}
-				if (box == null) {
-					break;
-				}
-				final double inner = Math.min(Math.abs(box[0]), Math.abs(box[1]));
-				if (run == null) {
-					run = new double[]{inner, 0, box[2], box[3], box[4]};
-				} else {
-					run[0] = Math.min(run[0], inner);
-					run[2] = Math.min(run[2], box[2]);
-					run[4] = Math.max(run[4], box[4]);
-				}
-			}
-		}
-		return out.toDoubleArray();
 	}
 }

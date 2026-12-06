@@ -44,6 +44,7 @@ import org.mtr.aurelia.client.RailToolSettings;
 import org.mtr.aurelia.client.RideClient;
 import org.mtr.aurelia.client.RideInfoBox;
 import org.mtr.aurelia.client.TrainScreens;
+import org.mtr.aurelia.client.DoorWarnings;
 import org.mtr.aurelia.client.ScriptingHandshake;
 import org.mtr.aurelia.client.TrainView;
 import org.mtr.aurelia.pack.AureliaPacks;
@@ -238,7 +239,7 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 	@Nullable
 	private org.mtr.aurelia.client.voice.VoiceInstaller.Status voiceShownStatus;
 	private int voiceShownPercent = -1;
-	private static final int TRAIN_SOUND_ROWS = 15;
+	private static final int TRAIN_SOUND_ROWS = 17;
 	/** The Architecture tab's rows: studio, the four wrench modes, give wrench, action bar, hologram switches and build pace (operators). */
 	private int architectureFirst;
 	private static final int ARCHITECTURE_ROWS = 12;
@@ -702,6 +703,26 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 			addDrawableChild(new RangeSlider(left, trainSoundY(14), 0, 1, 0.05, config::getFlangeVolume, config::setFlangeVolume,
 					volume -> volume == 0 ? Text.translatable("gui.aurelia.train_sound.flange_volume.off") : Text.translatable("gui.aurelia.train_sound.flange_volume", Math.round(volume * 100))));
 		}
+		if (trainSoundRow(15)) {
+			addDrawableChild(ButtonWidget.builder(doorsClosingBeepsLabel(), b -> {
+				DoorWarnings.setBeeps(!DoorWarnings.beeps());
+				b.setMessage(doorsClosingBeepsLabel());
+			}).dimensions(left, trainSoundY(15), BUTTON_WIDTH, 20).build()).setTooltip(Tooltip.of(Text.translatable("gui.aurelia.train_sound.doors_closing_beeps.tooltip")));
+		}
+		if (trainSoundRow(16)) {
+			addDrawableChild(ButtonWidget.builder(doorLightsLabel(), b -> {
+				DoorWarnings.setLights(!DoorWarnings.lights());
+				b.setMessage(doorLightsLabel());
+			}).dimensions(left, trainSoundY(16), BUTTON_WIDTH, 20).build()).setTooltip(Tooltip.of(Text.translatable("gui.aurelia.train_sound.door_lights.tooltip")));
+		}
+	}
+
+	private static Text doorsClosingBeepsLabel() {
+		return Text.translatable("gui.aurelia.train_sound.doors_closing_beeps", ScreenTexts.onOrOff(DoorWarnings.beeps()));
+	}
+
+	private static Text doorLightsLabel() {
+		return Text.translatable("gui.aurelia.train_sound.door_lights", ScreenTexts.onOrOff(DoorWarnings.lights()));
 	}
 
 	private boolean trainSoundRow(int row) {

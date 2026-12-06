@@ -52,6 +52,7 @@ public final class AureliaSettings {
 	public static final String RAIL_DRAW = "rail_draw";
 	public static final String PANEL = "panel";
 	public static final String TRAIN_SCREENS = "train_screens";
+	public static final String DOORS_CLOSING = "doors_closing";
 
 	private static final String FILE = "settings.json";
 	private static final String VERSION_KEY = "version";
