@@ -1,0 +1,94 @@
+{
+  "variants": {
+    "aspect=stop,facing=north,region=uk": {
+      "model": "stratos:block/pedestrian_signal_uk_stop"
+    },
+    "aspect=walk,facing=north,region=uk": {
+      "model": "stratos:block/pedestrian_signal_uk_walk"
+    },
+    "aspect=off,facing=north,region=uk": {
+      "model": "stratos:block/pedestrian_signal_uk"
+    },
+    "aspect=stop,facing=north,region=us": {
+      "model": "stratos:block/pedestrian_signal_us_stop"
+    },
+    "aspect=walk,facing=north,region=us": {
+      "model": "stratos:block/pedestrian_signal_us_walk"
+    },
+    "aspect=off,facing=north,region=us": {
+      "model": "stratos:block/pedestrian_signal_us"
+    },
+    "aspect=stop,facing=east,region=uk": {
+      "model": "stratos:block/pedestrian_signal_uk_stop",
+      "y": 90
+    },
+    "aspect=walk,facing=east,region=uk": {
+      "model": "stratos:block/pedestrian_signal_uk_walk",
+      "y": 90
+    },
+    "aspect=off,facing=east,region=uk": {
+      "model": "stratos:block/pedestrian_signal_uk",
+      "y": 90
+    },
+    "aspect=stop,facing=east,region=us": {
+      "model": "stratos:block/pedestrian_signal_us_stop",
+      "y": 90
+    },
+    "aspect=walk,facing=east,region=us": {
+      "model": "stratos:block/pedestrian_signal_us_walk",
+      "y": 90
+    },
+    "aspect=off,facing=east,region=us": {
+      "model": "stratos:block/pedestrian_signal_us",
+      "y": 90
+    },
+    "aspect=stop,facing=south,region=uk": {
+      "model": "stratos:block/pedestrian_signal_uk_stop",
+      "y": 180
+    },
+    "aspect=walk,facing=south,region=uk": {
+      "model": "stratos:block/pedestrian_signal_uk_walk",
+      "y": 180
+    },
+    "aspect=off,facing=south,region=uk": {
+      "model": "stratos:block/pedestrian_signal_uk",
+      "y": 180
+    },
+    "aspect=stop,facing=south,region=us": {
+      "model": "stratos:block/pedestrian_signal_us_stop",
+      "y": 180
+    },
+    "aspect=walk,facing=south,region=us": {
+      "model": "stratos:block/pedestrian_signal_us_walk",
+      "y": 180
+    },
+    "aspect=off,facing=south,region=us": {
+      "model": "stratos:block/pedestrian_signal_us",
+      "y": 180
+    },
+    "aspect=stop,facing=west,region=uk": {
+      "model": "stratos:block/pedestrian_signal_uk_stop",
+      "y": 270
+    },
+    "aspect=walk,facing=west,region=uk": {
+      "model": "stratos:block/pedestrian_signal_uk_walk",
+      "y": 270
+    },
+    "aspect=off,facing=west,region=uk": {
+      "model": "stratos:block/pedestrian_signal_uk",
+      "y": 270
+    },
+    "aspect=stop,facing=west,region=us": {
+      "model": "stratos:block/pedestrian_signal_us_stop",
+      "y": 270
+    },
+    "aspect=walk,facing=west,region=us": {
+      "model": "stratos:block/pedestrian_signal_us_walk",
+      "y": 270
+    },
+    "aspect=off,facing=west,region=us": {
+      "model": "stratos:block/pedestrian_signal_us",
+      "y": 270
+    }
+  }
+}

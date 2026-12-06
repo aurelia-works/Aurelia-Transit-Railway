@@ -1,0 +1,64 @@
+{
+  "variants": {
+    "facing=north,region=uk,wait=false": {
+      "model": "stratos:block/push_button_uk"
+    },
+    "facing=north,region=uk,wait=true": {
+      "model": "stratos:block/push_button_uk_wait"
+    },
+    "facing=north,region=us,wait=false": {
+      "model": "stratos:block/push_button_us"
+    },
+    "facing=north,region=us,wait=true": {
+      "model": "stratos:block/push_button_us_wait"
+    },
+    "facing=east,region=uk,wait=false": {
+      "model": "stratos:block/push_button_uk",
+      "y": 90
+    },
+    "facing=east,region=uk,wait=true": {
+      "model": "stratos:block/push_button_uk_wait",
+      "y": 90
+    },
+    "facing=east,region=us,wait=false": {
+      "model": "stratos:block/push_button_us",
+      "y": 90
+    },
+    "facing=east,region=us,wait=true": {
+      "model": "stratos:block/push_button_us_wait",
+      "y": 90
+    },
+    "facing=south,region=uk,wait=false": {
+      "model": "stratos:block/push_button_uk",
+      "y": 180
+    },
+    "facing=south,region=uk,wait=true": {
+      "model": "stratos:block/push_button_uk_wait",
+      "y": 180
+    },
+    "facing=south,region=us,wait=false": {
+      "model": "stratos:block/push_button_us",
+      "y": 180
+    },
+    "facing=south,region=us,wait=true": {
+      "model": "stratos:block/push_button_us_wait",
+      "y": 180
+    },
+    "facing=west,region=uk,wait=false": {
+      "model": "stratos:block/push_button_uk",
+      "y": 270
+    },
+    "facing=west,region=uk,wait=true": {
+      "model": "stratos:block/push_button_uk_wait",
+      "y": 270
+    },
+    "facing=west,region=us,wait=false": {
+      "model": "stratos:block/push_button_us",
+      "y": 270
+    },
+    "facing=west,region=us,wait=true": {
+      "model": "stratos:block/push_button_us_wait",
+      "y": 270
+    }
+  }
+}

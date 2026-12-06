@@ -1,0 +1,124 @@
+{
+  "variants": {
+    "aspect=red,facing=north,region=uk": {
+      "model": "stratos:block/traffic_signal_uk_red"
+    },
+    "aspect=red_amber,facing=north,region=uk": {
+      "model": "stratos:block/traffic_signal_uk_red_amber"
+    },
+    "aspect=green,facing=north,region=uk": {
+      "model": "stratos:block/traffic_signal_uk_green"
+    },
+    "aspect=amber,facing=north,region=uk": {
+      "model": "stratos:block/traffic_signal_uk_amber"
+    },
+    "aspect=red,facing=north,region=us": {
+      "model": "stratos:block/traffic_signal_us_red"
+    },
+    "aspect=red_amber,facing=north,region=us": {
+      "model": "stratos:block/traffic_signal_us_red"
+    },
+    "aspect=green,facing=north,region=us": {
+      "model": "stratos:block/traffic_signal_us_green"
+    },
+    "aspect=amber,facing=north,region=us": {
+      "model": "stratos:block/traffic_signal_us_amber"
+    },
+    "aspect=red,facing=east,region=uk": {
+      "model": "stratos:block/traffic_signal_uk_red",
+      "y": 90
+    },
+    "aspect=red_amber,facing=east,region=uk": {
+      "model": "stratos:block/traffic_signal_uk_red_amber",
+      "y": 90
+    },
+    "aspect=green,facing=east,region=uk": {
+      "model": "stratos:block/traffic_signal_uk_green",
+      "y": 90
+    },
+    "aspect=amber,facing=east,region=uk": {
+      "model": "stratos:block/traffic_signal_uk_amber",
+      "y": 90
+    },
+    "aspect=red,facing=east,region=us": {
+      "model": "stratos:block/traffic_signal_us_red",
+      "y": 90
+    },
+    "aspect=red_amber,facing=east,region=us": {
+      "model": "stratos:block/traffic_signal_us_red",
+      "y": 90
+    },
+    "aspect=green,facing=east,region=us": {
+      "model": "stratos:block/traffic_signal_us_green",
+      "y": 90
+    },
+    "aspect=amber,facing=east,region=us": {
+      "model": "stratos:block/traffic_signal_us_amber",
+      "y": 90
+    },
+    "aspect=red,facing=south,region=uk": {
+      "model": "stratos:block/traffic_signal_uk_red",
+      "y": 180
+    },
+    "aspect=red_amber,facing=south,region=uk": {
+      "model": "stratos:block/traffic_signal_uk_red_amber",
+      "y": 180
+    },
+    "aspect=green,facing=south,region=uk": {
+      "model": "stratos:block/traffic_signal_uk_green",
+      "y": 180
+    },
+    "aspect=amber,facing=south,region=uk": {
+      "model": "stratos:block/traffic_signal_uk_amber",
+      "y": 180
+    },
+    "aspect=red,facing=south,region=us": {
+      "model": "stratos:block/traffic_signal_us_red",
+      "y": 180
+    },
+    "aspect=red_amber,facing=south,region=us": {
+      "model": "stratos:block/traffic_signal_us_red",
+      "y": 180
+    },
+    "aspect=green,facing=south,region=us": {
+      "model": "stratos:block/traffic_signal_us_green",
+      "y": 180
+    },
+    "aspect=amber,facing=south,region=us": {
+      "model": "stratos:block/traffic_signal_us_amber",
+      "y": 180
+    },
+    "aspect=red,facing=west,region=uk": {
+      "model": "stratos:block/traffic_signal_uk_red",
+      "y": 270
+    },
+    "aspect=red_amber,facing=west,region=uk": {
+      "model": "stratos:block/traffic_signal_uk_red_amber",
+      "y": 270
+    },
+    "aspect=green,facing=west,region=uk": {
+      "model": "stratos:block/traffic_signal_uk_green",
+      "y": 270
+    },
+    "aspect=amber,facing=west,region=uk": {
+      "model": "stratos:block/traffic_signal_uk_amber",
+      "y": 270
+    },
+    "aspect=red,facing=west,region=us": {
+      "model": "stratos:block/traffic_signal_us_red",
+      "y": 270
+    },
+    "aspect=red_amber,facing=west,region=us": {
+      "model": "stratos:block/traffic_signal_us_red",
+      "y": 270
+    },
+    "aspect=green,facing=west,region=us": {
+      "model": "stratos:block/traffic_signal_us_green",
+      "y": 270
+    },
+    "aspect=amber,facing=west,region=us": {
+      "model": "stratos:block/traffic_signal_us_amber",
+      "y": 270
+    }
+  }
+}
