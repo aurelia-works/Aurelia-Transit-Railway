@@ -82,7 +82,7 @@ abstract class PlanConcourse extends PlanHead {
 		// the main departure board hung from the lintel over the platform ends, facing the concourse, and the clock over it; two
 		// high, as one row read as a coloured band from the hall (Jah 10-26: "no PIDS in the central")
 		final int boardHalf = Math.min((inner - 1) / 2, scale == StationScale.GRAND ? 4 : scale == StationScale.CITY ? 3 : 1);
-		for (int u = door - boardHalf; u <= door + boardHalf; u++) {
+		for (int u = door - boardHalf; u <= door + boardHalf && spec.features().departureBoards(); u++) {
 			for (int y = StationGeometry.UPPER_FLOOR_Y - 1; y <= StationGeometry.UPPER_FLOOR_Y; y++) {
 				put(Role.FIXTURE, u, y, vL + 1, LocalDir.PLUS_V, "aurelia_transit_architecture:concourse_board");
 			}
@@ -196,6 +196,9 @@ abstract class PlanConcourse extends PlanHead {
 	 * round a pier (Mumbai's tower walls stand in the gaps).
 	 */
 	void hallBoards(List<Integer> centres, int gateV) {
+		if (!spec.features().departureBoards()) {
+			return;
+		}
 		final int low = StationGeometry.WALK_Y + 3;
 		for (final int centre : centres) {
 			int from = Integer.MIN_VALUE;

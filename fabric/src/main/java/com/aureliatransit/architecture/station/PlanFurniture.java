@@ -384,7 +384,7 @@ abstract class PlanFurniture extends PlanRoofs {
 			fence(uGate, StationGeometry.WALK_Y, v, LocalDir.PLUS_U);
 		}
 		// departure boards hung from the ceiling over the gates, facing the way in
-		for (int v = vEntr - 1; v <= vEntr + 1; v++) {
+		for (int v = vEntr - 1; v <= vEntr + 1 && spec.features().departureBoards(); v++) {
 			if (taken(uGate, StationGeometry.UPPER_FLOOR_Y, v)) {
 				for (int y = StationGeometry.UPPER_FLOOR_Y - 2; y < StationGeometry.UPPER_FLOOR_Y; y++) {
 					put(Role.FIXTURE, uGate, y, v, LocalDir.MINUS_U, "aurelia_transit_architecture:concourse_board");
@@ -442,8 +442,10 @@ abstract class PlanFurniture extends PlanRoofs {
 		put(Role.FIXTURE, uS + 1, 4, vEntr, LocalDir.PLUS_U, "aurelia_transit_architecture:wall_digital_clock");
 		// no MTR name board over the door (the entrance's own lettering names it) and no MTR tactile map, which plays music
 		// to anyone near it (Jah, 10-22)
-		put(Role.FIXTURE, (uS + uP) / 2, StationGeometry.UPPER_WALK_Y + 1, vS + 1, LocalDir.PLUS_V,
-				"aurelia_transit_architecture:concourse_board");
+		if (spec.features().departureBoards()) {
+			put(Role.FIXTURE, (uS + uP) / 2, StationGeometry.UPPER_WALK_Y + 1, vS + 1, LocalDir.PLUS_V,
+					"aurelia_transit_architecture:concourse_board");
+		}
 	}
 
 	/** Cells between Utrecht Centraal's white tree columns in its hall. */
@@ -594,7 +596,7 @@ abstract class PlanFurniture extends PlanRoofs {
 		final int open = Math.min(uS + HALL_OPEN_DEPTH, uGate - 2);
 		final int mid = (uS + uGate) / 2;
 		final int boardU = mid > open ? mid : (open + uGate) / 2;
-		boolean hung = boardU > uS + 1;
+		boolean hung = boardU > uS + 1 && spec.features().departureBoards();
 		for (int v = vEntr - 1; v <= vEntr + 1 && hung; v++) {
 			hung = taken(boardU, sign + 1, v) && !taken(boardU, sign, v) && !taken(boardU, sign - 1, v);
 		}
@@ -787,7 +789,9 @@ abstract class PlanFurniture extends PlanRoofs {
 			put(corner ? Role.BIN : Role.BENCH, uS + 1, y, v, LocalDir.PLUS_U, corner ? palette.blockId(Role.BIN) : b.bench());
 			put(corner ? Role.BIN : Role.BENCH, uP - 1, y, v, LocalDir.MINUS_U, corner ? palette.blockId(Role.BIN) : b.bench());
 		}
-		put(Role.FIXTURE, door, y + 1, endWall, towardDoor, "aurelia_transit_architecture:concourse_board");
+		if (spec.features().departureBoards()) {
+			put(Role.FIXTURE, door, y + 1, endWall, towardDoor, "aurelia_transit_architecture:concourse_board");
+		}
 		put(Role.FIXTURE, door, StationGeometry.BUILDING_ROOF_Y - 1, (lo + hi) / 2, towardDoor,
 				"aurelia_transit_architecture:hanging_digital_clock");
 		return new int[]{from, to};

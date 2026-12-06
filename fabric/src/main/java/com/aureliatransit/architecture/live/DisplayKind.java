@@ -16,7 +16,7 @@ public enum DisplayKind {
 	/**
 	 * Large concourse departure board with paging.
 	 */
-	CONCOURSE(4, 10, 8, 1.0F, true);
+	CONCOURSE(4, 10, 10, 1.0F, true);
 
 	private final int minRows;
 	private final int maxRows;
