@@ -28,6 +28,8 @@ import java.util.concurrent.CompletableFuture;
  * fabric/run/perf/saves/ATU Test (ATU's bench world: NS Civity, Complementary on Iris), parks the camera 40, 100 and
  * 170 m from the trains with every ATR fix off and on, shaders off and on, and writes perfbench.txt in the run folder.
  * Same views and numbers as ATU 1.4.0's PerfBench, so the two can be compared. Closes the game when done.
+ * With {@code -Datr.perfbench.scene=trains} (the Gradle default) {@link TrainsBench} runs instead: ten 12-car trains on
+ * long tracks, the same camera path every run.
  */
 public final class PerfBench implements ClientModInitializer {
 
@@ -67,6 +69,10 @@ public final class PerfBench implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		if (PanelShots.ACTIVE || PassengerShots.ACTIVE || PassengerDemoClient.ACTIVE || VisualShots.ACTIVE || DevScreenshots.ACTIVE) {
+			return;
+		}
+		if ("trains".equals(System.getProperty("atr.perfbench.scene"))) {
+			new TrainsBench().register();
 			return;
 		}
 		for (final boolean shaders : new boolean[]{false, true}) {
@@ -218,7 +224,7 @@ public final class PerfBench implements ClientModInitializer {
 	}
 
 	/** Iris API by reflection: the bench does not compile against Iris. */
-	private static void shaders(boolean on) {
+	static void shaders(boolean on) {
 		try {
 			final Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
 			final Object config = api.getMethod("getConfig").invoke(api.getMethod("getInstance").invoke(null));

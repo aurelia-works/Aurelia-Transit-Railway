@@ -19,11 +19,17 @@ public final class MtrFrameStats {
 
 	private long draws;
 	private long mtrNanos;
+	private long cars;
+	private long railPieces;
 	private int frames;
 	private long windowStart = -1;
+	/** False while a shader pack's shadow pass runs: the counts below are for the frame the player sees. */
+	private boolean mainPass = true;
 
 	private double drawsPerFrame;
 	private double mtrMillisPerFrame;
+	private double carsPerFrame;
+	private double railPiecesPerFrame;
 	private boolean hasResult;
 
 	/** One draw call of MTR's batched renderer. */
@@ -36,21 +42,46 @@ public final class MtrFrameStats {
 		mtrNanos += nanos;
 	}
 
+	/** Start of one {@code MainRenderer.render}; the car and rail piece counts skip a shader pack's shadow pass. */
+	public void beginPass(boolean shadowPass) {
+		mainPass = !shadowPass;
+	}
+
+	/** One train car queued for drawing (a full model or a far box), main pass only. */
+	public void car() {
+		if (mainPass) {
+			cars++;
+		}
+	}
+
+	/** One rail piece queued for drawing (near pass or far pass), main pass only. */
+	public void railPiece() {
+		if (mainPass) {
+			railPieces++;
+		}
+	}
+
 	/** Called once per rendered frame with the current time. */
 	public void frame(long now) {
 		if (windowStart < 0) {
 			windowStart = now;
 			draws = 0;
 			mtrNanos = 0;
+			cars = 0;
+			railPieces = 0;
 			return;
 		}
 		frames++;
 		if (now - windowStart >= WINDOW_NANOS) {
 			drawsPerFrame = (double) draws / frames;
 			mtrMillisPerFrame = mtrNanos / 1e6 / frames;
+			carsPerFrame = (double) cars / frames;
+			railPiecesPerFrame = (double) railPieces / frames;
 			hasResult = true;
 			draws = 0;
 			mtrNanos = 0;
+			cars = 0;
+			railPieces = 0;
 			frames = 0;
 			windowStart = now;
 		}
@@ -68,6 +99,14 @@ public final class MtrFrameStats {
 		return mtrMillisPerFrame;
 	}
 
+	public double carsPerFrame() {
+		return carsPerFrame;
+	}
+
+	public double railPiecesPerFrame() {
+		return railPiecesPerFrame;
+	}
+
 	/** Lines for the right side of the F3 screen. */
 	public void addLines(List<String> lines) {
 		final Client client = Config.getClient();
@@ -77,6 +116,7 @@ public final class MtrFrameStats {
 		lines.add("");
 		if (hasResult) {
 			lines.add(String.format(Locale.ROOT, "[ATR] MTR draws/frame: %.0f, MTR CPU: %.2f ms/frame", drawsPerFrame, mtrMillisPerFrame));
+			lines.add(String.format(Locale.ROOT, "[ATR] cars/frame: %.0f, rail pieces/frame: %.0f", carsPerFrame, railPiecesPerFrame));
 		}
 		lines.add(String.format(Locale.ROOT, "[ATR] merge %s, shader-pack path %s (%s), train LOD %s, rail LOD %s", onOff(client.getMergeTrainParts()), onOff(client.getShaderPackFastPath()), Utilities.canUseCustomShader() ? "no shader pack" : "shader pack", onOff(client.getTrainLod()), onOff(client.getRailLod())));
 	}
