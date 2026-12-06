@@ -440,6 +440,7 @@
   "screen.aurelia_transit_architecture.board_col_train": "Train",
   "screen.aurelia_transit_architecture.board_col_via": "Via",
   "screen.aurelia_transit_architecture.board_configure": "Right-click to configure",
+  "screen.aurelia_transit_architecture.board_delayed": "Delayed",
   "screen.aurelia_transit_architecture.board_delayed_many": "Delayed by %s minutes",
   "screen.aurelia_transit_architecture.board_delayed_one": "Delayed by %s minute",
   "screen.aurelia_transit_architecture.board_departures": "Departures",
