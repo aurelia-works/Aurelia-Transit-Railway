@@ -17,6 +17,8 @@ public final class SeatClaims {
 	/** Sent back to a rider whose seat someone else holds. */
 	public static final int DENIED = -2;
 	public static final SeatClaims SERVER = new SeatClaims();
+	/** Seats a player may not take: booked by someone else who is on the train (seat booking sets this). Never null. */
+	public static volatile Reserved reserved = (uuid, vehicleId, car, seat) -> false;
 
 	private final Map<UUID, Claim> claims = new HashMap<>();
 
@@ -24,6 +26,10 @@ public final class SeatClaims {
 	 * @return {@code false} when another player holds that seat; the player's earlier seat is let go either way
 	 */
 	public synchronized boolean claim(UUID uuid, long vehicleId, int car, int seat, long nowMillis) {
+		if (reserved.against(uuid, vehicleId, car, seat)) {
+			claims.remove(uuid);
+			return false;
+		}
 		final Iterator<Map.Entry<UUID, Claim>> iterator = claims.entrySet().iterator();
 		boolean taken = false;
 		while (iterator.hasNext()) {
@@ -45,6 +51,24 @@ public final class SeatClaims {
 
 	public synchronized void release(UUID uuid) {
 		claims.remove(uuid);
+	}
+
+	/**
+	 * Who sits in that seat, or {@code null}.
+	 */
+	public synchronized UUID holder(long vehicleId, int car, int seat, long nowMillis) {
+		for (final Map.Entry<UUID, Claim> entry : claims.entrySet()) {
+			final Claim claim = entry.getValue();
+			if (claim.vehicleId == vehicleId && claim.car == car && claim.seat == seat && nowMillis - claim.millis <= RidePose.Others.EXPIRE_MILLIS) {
+				return entry.getKey();
+			}
+		}
+		return null;
+	}
+
+	@FunctionalInterface
+	public interface Reserved {
+		boolean against(UUID uuid, long vehicleId, int car, int seat);
 	}
 
 	private record Claim(long vehicleId, int car, int seat, long millis) {

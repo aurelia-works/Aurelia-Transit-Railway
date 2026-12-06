@@ -98,6 +98,7 @@ public final class AureliaClient implements ClientModInitializer {
 			});
 		});
 		RideClient.register();
+		SeatBookingClient.register();
 		RideInfoBox.register();
 		PassengerClient.register();
 		EngineClient.register();

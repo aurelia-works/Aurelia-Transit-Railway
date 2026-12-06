@@ -95,6 +95,28 @@ public final class MtrFareContract {
 		return amount;
 	}
 
+	/** Whether fees are charged at all: MTR fares are on and barriers are not free. */
+	public static boolean feesApply() {
+		return AVAILABLE && !MtrFares.freePassage();
+	}
+
+	/**
+	 * Charges a fee (seat booking) through MTR's own balance. Free when fares are unavailable or the server lets everyone through
+	 * barriers for free.
+	 *
+	 * @return what was charged, or -1 when the balance does not cover it (nothing is charged then)
+	 */
+	public static int chargeFee(World world, PlayerEntity player, int amount) {
+		if (!feesApply() || amount <= 0) {
+			return 0;
+		}
+		if (balance(world, player) < amount) {
+			return -1;
+		}
+		MtrFares.addBalance(world, player, -amount);
+		return amount;
+	}
+
 	private static boolean detect() {
 		try {
 			final Class<?> tickets = Class.forName(TICKET_SYSTEM, false, MtrFareContract.class.getClassLoader());
