@@ -43,8 +43,9 @@ final class MtrFares {
 		return TicketSystem.freePassage();
 	}
 
-	/** What MTR's own ticket machine does on use ({@code BlockTicketMachine.onUse2}): its screen, with the player's balance. */
+	/** What MTR's own ticket machine does on use ({@code BlockTicketMachine.onUse2}): its screen, with the player's balance, and the fares in chat. */
 	static void openTicketMachine(World world, ServerPlayerEntity player) {
 		Init.REGISTRY.sendPacketToClient(new org.mtr.mapping.holder.ServerPlayerEntity(player), new PacketOpenTicketMachineScreen(balance(world, player)));
+		org.mtr.aurelia.fare.AtrFares.describe(player);
 	}
 }

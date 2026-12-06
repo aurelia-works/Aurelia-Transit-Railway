@@ -108,6 +108,7 @@ public final class AureliaClient implements ClientModInitializer {
 		org.mtr.aurelia.render.rail.RailDrawCache.register();
 		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(client -> org.mtr.aurelia.config.AureliaSettings.flush());
 		TapToast.register();
+		FareQuoteClient.register();
 		org.mtr.aurelia.dashboard.DashboardSettings.load(FabricLoader.getInstance().getConfigDir());
 		org.mtr.aurelia.dashboard.UnifiedDashboardClient.register();
 		org.mtr.aurelia.dashboard.Dashboard41.register();

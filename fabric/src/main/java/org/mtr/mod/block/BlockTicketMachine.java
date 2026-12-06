@@ -20,6 +20,7 @@ public class BlockTicketMachine extends BlockDirectionalDoubleBlockBase {
 	public ActionResult onUse2(BlockState state, World world, BlockPos pos, PlayerEntity player, Hand hand, BlockHitResult hit) {
 		if (!world.isClient()) {
 			Init.REGISTRY.sendPacketToClient(ServerPlayerEntity.cast(player), new PacketOpenTicketMachineScreen(TicketSystem.getBalance(world, player)));
+			org.mtr.aurelia.fare.AtrFares.describe(player);
 		}
 		return ActionResult.SUCCESS;
 	}
