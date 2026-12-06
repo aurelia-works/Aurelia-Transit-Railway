@@ -1,6 +1,6 @@
 package org.mtr.aurelia.client;
 
-import com.google.gson.JsonObject;
+import org.mtr.libraries.com.google.gson.JsonObject;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.client.MinecraftClient;
