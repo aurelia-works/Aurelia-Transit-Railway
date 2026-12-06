@@ -4385,3 +4385,4 @@ item stratos:lighting_column_bracket
 item stratos:lighting_lantern
 item stratos:us_sign_post
 item stratos:us_speed_limit
+item aurelia_transit_architecture:track_rotator

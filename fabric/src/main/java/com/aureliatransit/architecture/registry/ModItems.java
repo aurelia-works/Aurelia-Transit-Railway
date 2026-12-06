@@ -28,6 +28,9 @@ public final class ModItems {
 	/** Old airport wrench id: kept registered so old worlds load; it is the same wrench, opening in Airport mode. */
 	public static final Item AIRPORT_WRENCH = Registry.register(Registries.ITEM, AureliaTransitArchitecture.id("airport_wrench"),
 			new AirportWrenchItem(new Item.Settings().maxCount(1)));
+	/** Turns a track node 11.25 degrees with its rails (brief: track rotator). */
+	public static final Item TRACK_ROTATOR = Registry.register(Registries.ITEM, AureliaTransitArchitecture.id("track_rotator"),
+			new org.mtr.aurelia.track.TrackRotatorItem(new Item.Settings().maxCount(1)));
 	/** The retired Station Codex: kept registered so old worlds load; it does nothing. */
 	public static final Item STATION_CODEX = Registry.register(Registries.ITEM, AureliaTransitArchitecture.id("station_codex"),
 			new StationCodexItem(new Item.Settings().maxCount(1)));
