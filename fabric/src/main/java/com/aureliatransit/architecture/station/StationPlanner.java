@@ -135,6 +135,9 @@ public final class StationPlanner {
 		planning.linesideFence();
 		planning.stairRails();
 		planning.edgeRailings();
+		// the line and network signs: after everything else, so they only take cells the station left free
+		planning.lineDiagrams();
+		planning.networkMap();
 		// drawn in the station editor: last, into the cells the station left free
 		PlanFreehand.plan(planning);
 		return planning.finish();

@@ -1131,7 +1131,7 @@ abstract class PlanFurniture extends PlanRoofs {
 	 * platform is not (on St Pancras's and West Kowloon's 15-wide side platforms a screen stood 13-14 from its track and showed
 	 * nothing).
 	 */
-	private boolean inScreenReach(int u) {
+	boolean inScreenReach(int u) {
 		for (final TrackLayout.Track track : layout.tracks()) {
 			if (Math.abs(u - track.u()) <= NearestPlatformProvider.SEARCH_RADIUS) {
 				return true;

@@ -43,7 +43,8 @@ public final class Connections {
 			ATA + "dutch_station_sign", ATA + "exit_sign", ATA + "german_station_sign", ATA + "hanging_station_sign",
 			ATA + "hanging_wayfinding_sign", ATA + "passenger_info_terminal", ATA + "psd_text_panel", ATA + "station_info_board",
 			ATA + "station_name_sign", ATA + "wall_wayfinding_sign", ATA + "ns_station_sign", ATA + "db_station_sign", ATA + "gvb_station_sign",
-			ATA + "underground_station_sign", ATA + "national_rail_station_sign", ATA + "sbahn_station_sign", ATA + "sbb_station_sign", ATA + "jr_station_sign", ATA + "station_lettering");
+			ATA + "underground_station_sign", ATA + "national_rail_station_sign", ATA + "sbahn_station_sign", ATA + "sbb_station_sign", ATA + "jr_station_sign", ATA + "station_lettering",
+			ATA + "line_diagram", ATA + "network_map_board", ATA + "next_stations_sign", ATA + "next_train_display");
 	/** Blocks of {@code JoiningSeatBlock}: a row of the same bench facing one way joins like the signs. */
 	private static final Set<String> BENCHES = Set.of(ATA + "steel_bench", ATA + "wooden_bench");
 	/** Blocks of {@code RailingBlock}: they join each other and full faces, whatever their style. */

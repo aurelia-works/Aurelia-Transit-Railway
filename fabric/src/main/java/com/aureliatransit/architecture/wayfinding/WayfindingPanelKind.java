@@ -23,7 +23,22 @@ public enum WayfindingPanelKind {
 	/** Passenger information terminal (1.2): its metadata feeds the terminal UI; the idle face shows the station name. */
 	TERMINAL,
 	/** Station information board (1.3): one of the {@link BoardView}s, laid out by {@link StationBoardLayout}. */
-	BOARD;
+	BOARD,
+	/** Line diagram over a platform (StationSticker port): the stops of the line from this platform on, drawn from MTR. */
+	LINE_DIAGRAM,
+	/** Network map board (StationSticker port): every line of the station's network, this station marked. */
+	NETWORK_MAP,
+	/** Next stations sign (StationSticker port): where trains from each side of the platform go next. */
+	NEXT_STATIONS,
+	/** Next train display (StationSticker port): the next service from the nearest platform and its minutes. */
+	NEXT_TRAIN;
+
+	/**
+	 * Whether the panel draws itself from MTR's routes and the sign's position, with nothing to edit.
+	 */
+	public boolean automatic() {
+		return this == LINE_DIAGRAM || this == NETWORK_MAP || this == NEXT_STATIONS || this == NEXT_TRAIN;
+	}
 
 	public static WayfindingPanelKind byOrdinal(int ordinal) {
 		final WayfindingPanelKind[] values = values();

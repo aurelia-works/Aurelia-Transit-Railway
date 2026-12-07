@@ -1230,6 +1230,19 @@ public final class StationDescriptionParser {
 					if (word.equals("door")) {
 						j++;
 					}
+				} else if (word.equals("diagram") || word.equals("diagrams")
+						|| word.equals("line") && (at(j + 1).equals("diagram") || at(j + 1).equals("diagrams"))) {
+					features = features.withLineDiagrams(false);
+					note(i, "no line diagrams over the platforms");
+					if (word.equals("line")) {
+						j++;
+					}
+				} else if (word.equals("network") || word.equals("map") || word.equals("maps")) {
+					features = features.withNetworkMap(false);
+					note(i, "no network map board");
+					if (word.equals("network") && (at(j + 1).equals("map") || at(j + 1).equals("maps"))) {
+						j++;
+					}
 				} else if (word.equals("lines") || word.equals("line") && at(j + 1).equals("lines")) {
 					features = features.withEdgeLines(false);
 					note(i, "no white platform edge lines");
