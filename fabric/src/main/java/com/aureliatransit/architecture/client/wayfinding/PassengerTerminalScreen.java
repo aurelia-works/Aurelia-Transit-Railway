@@ -280,6 +280,10 @@ public class PassengerTerminalScreen extends CompatScreen {
 			if (next != null) {
 				final long minutes = Math.max(0, (next.departureMillis() - System.currentTimeMillis()) / 60_000);
 				lines.add(new TerminalText.Line(Text.translatable("screen." + AureliaTransitArchitecture.MOD_ID + ".term_plan_next", minutes, next.destination()).getString(), TerminalText.Kind.DIM));
+				// the minutes above already count the delay; this says why the train is later than the timetable
+				if (next.realtime() && next.deviationMillis() >= 60_000) {
+					lines.add(new TerminalText.Line(Text.translatable("screen." + AureliaTransitArchitecture.MOD_ID + ".term_plan_late", next.deviationMillis() / 60_000).getString(), TerminalText.Kind.DISRUPTION));
+				}
 			}
 		}
 		final FarePolicy policy = FarePolicyClient.policy();
