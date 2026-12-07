@@ -160,7 +160,7 @@ public final class RoadMarkings {
     /** Whether lane {@code lane}'s traffic runs from the road's start ({@code true}), from its end, or both ways (empty). */
     private static Optional<Boolean> travelsWith(Lane lane, RoadPlanParams.DrivingSide side) {
         return switch (lane.direction().on(side)) {
-            case WITH_REFERENCE -> Optional.of(true);
+            case WITH_REFERENCE, FORWARD -> Optional.of(true);
             case AGAINST_REFERENCE -> Optional.of(false);
             case BOTH -> Optional.empty();
         };
