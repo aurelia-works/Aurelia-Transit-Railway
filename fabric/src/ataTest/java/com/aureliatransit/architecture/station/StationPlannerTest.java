@@ -322,10 +322,14 @@ class StationPlannerTest {
 		final Map<Cell, PlannedBlock> byCell = new HashMap<>();
 		final List<Cell> queue = new ArrayList<>();
 		final Set<Cell> reached = new HashSet<>();
+		// a deep station's sub-surface box stands on its own floor, under the street
+		final SubSurface sub = SubSurface.of(plan.spec());
+		final Box box = sub == null ? null : sub.footprint();
 		for (final PlannedBlock block : plan.blocks()) {
 			final Cell cell = new Cell(block.u(), block.y(), block.v());
 			byCell.put(cell, block);
-			if (block.y() <= 0 && reached.add(cell)) {
+			final boolean ground = block.y() <= 0 || box != null && box.contains(block.u(), block.y(), block.v()) && block.y() <= sub.dy();
+			if (ground && reached.add(cell)) {
 				queue.add(cell);
 			}
 		}
@@ -449,13 +453,22 @@ class StationPlannerTest {
 		final List<String> out = new ArrayList<>();
 		for (final String description : descriptions) {
 			final StationPlan plan = plan(StationDescriptionParser.parse(description).spec());
+			// a deep station's sub-surface box runs its tracks along u: its screens look across v to them
+			final SubSurface sub = SubSurface.of(plan.spec());
+			final Box box = sub == null ? null : sub.footprint();
 			for (final PlannedBlock block : plan.blocks()) {
 				if (!block.blockId().equals(StationPlanner.PIDS) && !block.blockId().equals(StationPlanner.HANGING_PIDS)) {
 					continue;
 				}
 				int nearest = Integer.MAX_VALUE;
-				for (final TrackLayout.Track track : plan.layout().tracks()) {
-					nearest = Math.min(nearest, Math.abs(block.u() - track.u()));
+				if (box != null && box.contains(block.u(), block.y(), block.v())) {
+					for (final TrackLayout.Track track : sub.layout().tracks()) {
+						nearest = Math.min(nearest, Math.abs(block.v() - sub.v(track.u(), 0)));
+					}
+				} else {
+					for (final TrackLayout.Track track : plan.layout().tracks()) {
+						nearest = Math.min(nearest, Math.abs(block.u() - track.u()));
+					}
 				}
 				if (nearest > com.aureliatransit.architecture.live.NearestPlatformProvider.SEARCH_RADIUS) {
 					out.add(description + ": " + block.u() + "," + block.y() + "," + block.v() + " is " + nearest + " from a track");
