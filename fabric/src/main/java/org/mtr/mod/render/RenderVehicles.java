@@ -137,6 +137,7 @@ public class RenderVehicles implements IGui {
 					return;
 				}
 				if (vehicle.persistentVehicleData.rayTracing[carNumber] || VehicleRidingMovement.isRiding(vehicle.getId())) {
+					MtrFrameStats.INSTANCE.car();
 					CustomResourceLoader.getVehicleById(vehicle.getTransportMode(), vehicleCarDetails.left().getVehicleId(), vehicleResourceDetails -> {
 						final VehicleResource vehicleResource = vehicleResourceDetails.left();
 						final boolean fromResourcePackCreator = vehicleResourceDetails.rightBoolean() && !vehicle.getIsOnRoute();
@@ -664,6 +665,7 @@ public class RenderVehicles implements IGui {
 	}
 
 	private static void queueTrainBox(VehicleExtension vehicle, VehicleCar vehicleCar, PositionAndRotation carPosition) {
+		MtrFrameStats.INSTANCE.car();
 		CustomResourceLoader.getVehicleById(vehicle.getTransportMode(), vehicleCar.getVehicleId(), vehicleResourceDetails -> TrainProxy.queue(vehicleCar, carPosition, vehicleResourceDetails.left().getColor()));
 	}
 

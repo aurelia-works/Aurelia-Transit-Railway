@@ -366,8 +366,9 @@ public class RenderRails implements IGui {
 		// The setting can shorten the normal pass too, so a low value also saves the near rail cost
 		final int renderDistance = railViewChunks > 0 ? Math.min(minecraftRenderDistance, railViewChunks * 16) : minecraftRenderDistance;
 
-		// Leaves out the pieces RailDrawCache drew from vertex buffers (same type, so MTR's lambda below keeps its signature)
-		final RenderRailWithBlockPos pieceCallback = railDrawSkip == null ? callback : new SkipCachedCells(callback, railDrawSkip);
+		// Leaves out the pieces RailDrawCache drew from vertex buffers, and counts the rest for the perf numbers (same type, so
+		// MTR's lambda below keeps its signature)
+		final RenderRailWithBlockPos pieceCallback = new CountPieces(railDrawSkip == null ? callback : new SkipCachedCells(callback, railDrawSkip));
 
 		rail.railMath.render((x1, z1, x2, z2, x3, z3, x4, z4, y1, y2) -> {
 			final BlockPos blockPos = Init.newBlockPos(x1, y1 + LIGHT_REFERENCE_OFFSET, z1);
@@ -598,6 +599,22 @@ public class RenderRails implements IGui {
 		}
 	}
 
+	/** Counts the rail pieces handed on for drawing ({@link MtrFrameStats#railPiece()}). */
+	private static final class CountPieces implements RenderRailWithBlockPos {
+
+		private final RenderRailWithBlockPos callback;
+
+		private CountPieces(RenderRailWithBlockPos callback) {
+			this.callback = callback;
+		}
+
+		@Override
+		public void renderRail(BlockPos blockPos, double x1, double z1, double x2, double z2, double x3, double z3, double x4, double z4, double y1, double y2) {
+			MtrFrameStats.INSTANCE.railPiece();
+			callback.renderRail(blockPos, x1, z1, x2, z2, x3, z3, x4, z4, y1, y2);
+		}
+	}
+
 	/**
 	 * Rails past Minecraft's render distance up to the player's rail view distance, as flat textured quads that keep the
 	 * 2D rail's width, texture and colour: no rail model is requested. The pass reaches {@link RailLod#FAR_VIEW_OVERLAP}
@@ -706,6 +723,7 @@ public class RenderRails implements IGui {
 				final double yStart = y1 + yOffset + FAR_VIEW_Y_OFFSET;
 				final double yEnd = y2 + yOffset + FAR_VIEW_Y_OFFSET;
 				final BlockPos blockPos = Init.newBlockPos(x1, y1 + LIGHT_REFERENCE_OFFSET, z1);
+				MtrFrameStats.INSTANCE.railPiece();
 				final int light = clientWorld.getChunkManager().isChunkLoaded(blockPos.getX() >> 4, blockPos.getZ() >> 4) ? getRailLight(clientWorld, blockPos) : cameraLight;
 				IDrawing.drawTexture(graphicsHolder, x1, yStart, z1, x2, yStart + SMALL_OFFSET, z2, x3, yEnd, z3, x4, yEnd + SMALL_OFFSET, z4, offset, u1, vStart, u2, vEnd, Direction.UP, color, light);
 				IDrawing.drawTexture(graphicsHolder, x2, yStart + SMALL_OFFSET, z2, x1, yStart, z1, x4, yEnd + SMALL_OFFSET, z4, x3, yEnd, z3, offset, u1, vStart, u2, vEnd, Direction.UP, color, light);

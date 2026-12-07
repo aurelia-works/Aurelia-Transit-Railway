@@ -27,7 +27,9 @@ if (!mappingsJar.exists()) {
 final BuildTools buildTools = new BuildTools(minecraftVersion, project)
 
 // Dev-only perf bench mod (src/perfbench): never part of the release jar. `./gradlew :fabric:runPerfbench` boots into
-// fabric/run/perf/saves/ATU Test (a copy of ATU's bench folder: NS pack, Iris, Complementary) and writes perfbench.txt there.
+// fabric/run/perf/saves/ATR Bench Trains (a copy of ATU Test), builds ten 12-car trains on long tracks, and writes
+// perfbench.txt there. Shaders: AureliaShaders on Iris (-Patr.shaderpack picks another pack in run/perf/shaderpacks,
+// an empty value leaves Iris as it is). -Patr.scene=atu runs ATU's old bench in ATU Test instead.
 // Dev-only trailer camera recorder (src/camera): keyframes, Catmull-Rom playback and its panel. Never part of the
 // release jar; `./gradlew :fabric:runTrailer` loads it next to the main mod. `verifyNoCameraInReleaseJar` proves the jar is clean.
 sourceSets {
@@ -55,6 +57,8 @@ sourceSets.named("test") {
 	runtimeClasspath += sourceSets.getByName("camera").output
 }
 
+final String benchScene = (project.findProperty("atr.scene") ?: "trains").toString()
+
 loom {
 	accessWidenerPath = file("src/main/resources/mtr.accesswidener")
 	runConfigs.configureEach { ideConfigGenerated = true }
@@ -75,9 +79,10 @@ loom {
 			if (project.findProperty("atr.server")) {
 				programArgs "--quickPlayMultiplayer", project.property("atr.server").toString(), "--username", "Builder"
 			} else {
-				programArgs "--quickPlaySingleplayer", (project.findProperty("atr.world") ?: "ATU Test").toString()
+				programArgs "--quickPlaySingleplayer", (project.findProperty("atr.world") ?: (benchScene == "trains" ? "ATR Bench Trains" : "ATU Test")).toString()
 			}
 			vmArg "-Dsodium.checks.issue2561=false"
+			vmArg "-Datr.perfbench.scene=${benchScene}"
 		}
 		passengerDemo {
 			client()
@@ -99,6 +104,37 @@ loom {
 
 // The passenger demo builds a platform and switches the train to automatic, so it works on a copy: the bench world stays as the perf numbers expect
 afterEvaluate {
+	tasks.named("runPerfbench") {
+		doFirst {
+			if (benchScene == "trains" && project.findProperty("atr.world") == null) {
+				final benchWorld = file("run/perf/saves/ATR Bench Trains")
+				if (!benchWorld.exists()) {
+					copy {
+						from "run/perf/saves/ATU Test"
+						into benchWorld
+						exclude "session.lock"
+					}
+				}
+			}
+			final String pack = (project.findProperty("atr.shaderpack") ?: "AureliaShaders").toString()
+			if (!pack.isEmpty()) {
+				final shaderpacks = file("run/perf/shaderpacks")
+				final found = shaderpacks.listFiles()?.find { it.name.toLowerCase(Locale.ROOT).startsWith(pack.toLowerCase(Locale.ROOT)) }
+				if (found == null) {
+					throw new GradleException("No shader pack starting with '${pack}' in ${shaderpacks}. Put AureliaShaders there, or pass -Patr.shaderpack=<name>, or -Patr.shaderpack= to leave Iris as it is.")
+				}
+				final irisConfig = file("run/perf/config/iris.properties")
+				final Properties iris = new Properties()
+				if (irisConfig.exists()) {
+					irisConfig.withInputStream { iris.load(it) }
+				}
+				iris.setProperty("shaderPack", found.name)
+				iris.setProperty("enableShaders", "true")
+				irisConfig.parentFile.mkdirs()
+				irisConfig.withOutputStream { iris.store(it, "Set by runPerfbench") }
+			}
+		}
+	}
 	tasks.named("runPassengerDemo") {
 		doFirst {
 			final demoWorld = file("run/perf/saves/ATR Passenger Demo")

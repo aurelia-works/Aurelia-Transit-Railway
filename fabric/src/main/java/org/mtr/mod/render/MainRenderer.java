@@ -62,6 +62,7 @@ public class MainRenderer extends EntityRenderer<EntityRendering> implements IGu
 		if (Config.getClient().getCheapShadows()) {
 			SHADOW_PASS.begin();
 		}
+		MtrFrameStats.INSTANCE.beginPass(renderingShadows());
 		final long start = System.nanoTime();
 		try {
 			render(graphicsHolder, entityRendering.getCameraPosVec2(tickDelta));
