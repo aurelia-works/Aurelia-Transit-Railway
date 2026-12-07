@@ -77,6 +77,7 @@ public final class AureliaTransitArchitecture implements ModInitializer {
 		org.mtr.aurelia.line.LineStylesSync.registerServer();
 		org.mtr.mod.data.DepotSchedulesSync.registerServer();
 		org.mtr.mod.data.RouteControlSync.registerServer();
+		org.mtr.aurelia.fare.AtrFares.registerServer();
 		org.mtr.aurelia.dashboard.DashboardPackets.registerServer();
 		org.mtr.aurelia.dashboard.PinTeleport.registerServer();
 		org.mtr.aurelia.map.ServerMapTiles.registerServer();

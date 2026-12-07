@@ -150,6 +150,8 @@ public class PassengerTerminalScreen extends CompatScreen {
 		}
 		final int at = indexOfGoal();
 		goal = destinations.get(Math.floorMod((at < 0 ? (delta > 0 ? -1 : 0) : at) + delta, destinations.size()));
+		// remembered so the next gate tap-in can say the fare to it
+		org.mtr.aurelia.client.FareQuoteClient.setGoal(goal);
 		subPage = 0;
 		dirty = true;
 	}
@@ -259,7 +261,8 @@ public class PassengerTerminalScreen extends CompatScreen {
 
 	/**
 	 * This station to the destination picked with the goal button (the first by name until one is picked). The fare is
-	 * the server's zone fare when it charges one at the card readers, else an estimate of 2 plus 2 per change.
+	 * the server's zone fare when it charges one at the card readers, else an estimate of the barriers' fare (or, before
+	 * the server has said its rules, 2 plus 2 per change), followed by a table of fares from here.
 	 */
 	private List<TerminalText.Line> planLines() {
 		final String here = stationName();
@@ -285,10 +288,19 @@ public class PassengerTerminalScreen extends CompatScreen {
 		final FarePolicy policy = FarePolicyClient.policy();
 		// zones are keyed by MTR's station name, like the card readers use, not the terminal's display name
 		final String zoneHere = snapshot.station() == null ? here : snapshot.station().displayName();
+		// the card readers' zone fare first, then the barriers' distance or zone fare, then the old rough guess
+		final int barrierFare = org.mtr.aurelia.client.FareQuoteClient.estimate(map, here, goal);
 		final String fare = policy.enabled()
 				? Text.translatable(KEY + "term_plan_fare", journey.transfers(), policy.quote(zoneHere, goal, 0)).getString()
-				: Text.translatable(KEY + "term_plan_fare_estimate", journey.transfers(), journey.fare()).getString();
+				: Text.translatable(KEY + "term_plan_fare_estimate", journey.transfers(), barrierFare >= 0 ? barrierFare : journey.fare()).getString();
 		lines.add(new TerminalText.Line(fare, TerminalText.Kind.INFO));
+		if (!policy.enabled()) {
+			final List<String> table = org.mtr.aurelia.client.FareQuoteClient.table(map, here);
+			if (!table.isEmpty()) {
+				lines.add(new TerminalText.Line(Text.translatable("gui.aurelia.fare.table_title").getString(), TerminalText.Kind.HEADING));
+				table.forEach(row -> lines.add(new TerminalText.Line(row, TerminalText.Kind.BODY)));
+			}
+		}
 		return lines;
 	}
 
