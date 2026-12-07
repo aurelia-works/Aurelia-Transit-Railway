@@ -488,6 +488,7 @@ block mtr:train_schedule_sensor
 block mtr:train_sensor
 block mtr:zip_pole
 block stratos:asphalt
+block stratos:belisha_beacon
 block stratos:bollard
 block stratos:bus_stop_flag
 block stratos:concrete_barrier
@@ -3679,6 +3680,10 @@ block_state stratos:asphalt layers=5
 block_state stratos:asphalt layers=6
 block_state stratos:asphalt layers=7
 block_state stratos:asphalt layers=8
+block_state stratos:belisha_beacon half=lower
+block_state stratos:belisha_beacon half=upper
+block_state stratos:belisha_beacon sunk=false
+block_state stratos:belisha_beacon sunk=true
 block_state stratos:bollard sunk=false
 block_state stratos:bollard sunk=true
 block_state stratos:bus_stop_flag facing=east
@@ -4446,6 +4451,7 @@ item mtr:zip_handle
 item mtr:zip_pole
 item mtr:zip_seat
 item stratos:asphalt
+item stratos:belisha_beacon
 item stratos:bollard
 item stratos:bus_stop_flag
 item stratos:concrete_barrier

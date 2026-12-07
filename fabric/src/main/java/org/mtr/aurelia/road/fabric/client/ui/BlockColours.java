@@ -32,9 +32,13 @@ public final class BlockColours {
     /** The map colour (RGB) of a block state string such as {@code stratos:asphalt[layers=8]}, parsed once. */
     public static int map(String state) {
         return COLOURS.computeIfAbsent(state, s -> {
-            PaintLines.Line line = PaintLines.parse(s);
+            PaintLines.Paint line = PaintLines.paint(s);
             if (line != null) {
-                return line.kind().paint().equals("white") ? 0xFFFFFF : 0xE5B334; // a road line: its paint
+                return switch (line.colour()) { // a road line or marking: its paint
+                    case "white" -> 0xFFFFFF;
+                    case "red" -> 0xA33B32;
+                    default -> 0xE5B334;
+                };
             }
             try {
                 BlockState blockState = BlockArgumentParser.block(Registries.BLOCK.getReadOnlyWrapper(), s, false).blockState();

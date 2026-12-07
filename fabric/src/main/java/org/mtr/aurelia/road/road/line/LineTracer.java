@@ -216,8 +216,14 @@ public final class LineTracer {
      * crossings give none.
      */
     private static int tangentChord(MarkingCurve curve, double s, BlockXZ block) {
-        Vec2 p = curve.at(s);
-        Vec2 t = curve.tangent(s);
+        return chord(curve.at(s), curve.tangent(s), block);
+    }
+
+    /**
+     * The chord of the line through {@code p} along {@code t} (in the block-centre frame) across {@code block}'s band
+     * square, or −1 if it misses it: how a road glyph's stripe lies at the road's own angle ({@code RoadGlyph}).
+     */
+    public static int chord(Vec2 p, Vec2 t, BlockXZ block) {
         double m = LineChords.MARGIN;
         double u = p.x() - (block.x() - 0.5);
         double v = p.z() - (block.z() - 0.5);

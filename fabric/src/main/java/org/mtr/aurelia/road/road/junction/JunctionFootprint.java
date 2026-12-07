@@ -312,8 +312,7 @@ public final class JunctionFootprint {
                 continue;
             }
             int lane = arm.lane();
-            double mouth = roundabout ? StrictMath.sqrt(StrictMath.max(0, outerRing * outerRing - lane * lane)) : -innerReach(arm, arms);
-            int row = (int) StrictMath.floor(mouth) + 1;
+            int row = mouthRow(arm, arms, roundabout, outerRing);
             int ix = (int) StrictMath.round(arm.ux());
             int iz = (int) StrictMath.round(arm.uz());
             boolean acrossX = iz != 0; // the line runs across the arm: east–west on a north–south arm
@@ -332,6 +331,37 @@ public final class JunctionFootprint {
                 }
             }
         }
+    }
+
+    /** The first row of {@code arm} outside the road or ring it joins: where its give-way line is. */
+    private static int mouthRow(Arm arm, List<Arm> arms, boolean roundabout, double outerRing) {
+        int lane = arm.lane();
+        double mouth = roundabout ? StrictMath.sqrt(StrictMath.max(0, outerRing * outerRing - lane * lane)) : -innerReach(arm, arms);
+        return (int) StrictMath.floor(mouth) + 1;
+    }
+
+    /**
+     * Where an arm meets the junction, in the template's frame (road markings brief): its way out ({@code ux, uz}, a
+     * cardinal step), the first row outside the road or ring it joins ({@code row}, where a minor arm's give-way line is),
+     * its entry lane's centre across it ({@code lane}, + on the right leaving the junction), its carriageway's half width,
+     * and whether it gives way.
+     */
+    public record Mouth(int arm, int ux, int uz, int row, int lane, double half, boolean minor) {
+    }
+
+    /** Each arm's {@link Mouth}, in arm order. */
+    public static List<Mouth> mouths(JunctionTemplate template) {
+        boolean roundabout = template.templateId().equals(JunctionTemplates.ROUNDABOUT);
+        List<Arm> arms = arms(template, roundabout);
+        double laneHalf = arms.isEmpty() ? 2.5 : laneWidth(template.arms().get(0).profileId()) / 2.0;
+        double outerRing = roundabout ? template.size() + laneHalf : 0;
+        List<Mouth> mouths = new ArrayList<>();
+        for (int i = 0; i < arms.size(); i++) {
+            Arm arm = arms.get(i);
+            mouths.add(new Mouth(i, (int) StrictMath.round(arm.ux()), (int) StrictMath.round(arm.uz()), mouthRow(arm, arms, roundabout, outerRing), arm.lane(),
+                    arm.half(), arm.minor()));
+        }
+        return mouths;
     }
 
     /** The band at {@code d} blocks out from the carriageway's edge across {@code outer} (kerb, footway…), or none past them. */

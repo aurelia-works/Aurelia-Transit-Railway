@@ -504,6 +504,7 @@
 		"stratos:signal_controller",
 		"stratos:bollard",
 		"stratos:litter_bin",
-		"stratos:bus_stop_flag"
+		"stratos:bus_stop_flag",
+		"stratos:belisha_beacon"
 	]
 }

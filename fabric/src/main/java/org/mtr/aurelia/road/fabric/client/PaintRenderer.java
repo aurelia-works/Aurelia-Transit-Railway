@@ -43,6 +43,7 @@ import org.mtr.aurelia.road.fabric.paint.PaintPacket;
 import org.mtr.aurelia.road.road.line.PaintWear;
 import org.mtr.aurelia.road.road.line.LineKind;
 import org.mtr.aurelia.road.road.line.LineTop;
+import org.mtr.aurelia.road.road.line.RoadGlyph;
 
 /**
  * Draws road paint ({@link PaintLines}) as MTR draws its rails: from data, over the world's blocks, with no block states.
@@ -52,6 +53,9 @@ import org.mtr.aurelia.road.road.line.LineTop;
  *       below, with the world's light. A section is rebuilt when its paint changes, and every few seconds while it is
  *       near, so a broken or raised block and a new torch show; a few sections a frame at most.</li>
  *   <li>Paint shows only on Stratos asphalt: where the block is something else now, nothing is drawn.</li>
+ *   <li>Road markings ({@link RoadGlyph}) are drawn here too: a zebra's stripe as a line's paint along its chord, a box
+ *       junction's hatching and red bus lane surfacing as a texture laid by the world's grid, and a word or arrow as its
+ *       picture, one block's share of it per cell, turned to the way traffic reads it.</li>
  * </ul>
  */
 public final class PaintRenderer {
@@ -66,6 +70,11 @@ public final class PaintRenderer {
 
     private static final Long2ObjectOpenHashMap<Section> SECTIONS = new Long2ObjectOpenHashMap<>();
     private static final Map<LineKind, List<LineTop.Piece>[]> PIECES = new EnumMap<>(LineKind.class);
+    /** A zebra stripe's paint pieces by chord, worked out once. */
+    @SuppressWarnings("unchecked")
+    private static final List<LineTop.Piece>[] ZEBRA = new List[org.mtr.aurelia.road.road.line.LineChords.COUNT];
+    /** A box junction's yellow edge line, in blocks: as wide as a lane line's paint. */
+    private static final float BOX_EDGE = 0.15F;
     /** One builder for every section, render thread only: a builder's memory is native and never given back. */
     private static final BufferBuilder BUILDER = new BufferBuilder(1 << 16);
 
@@ -194,9 +203,52 @@ public final class PaintRenderer {
         return pieces;
     }
 
+    /** A zebra stripe's paint pieces along {@code chord}. */
+    private static List<LineTop.Piece> zebra(int chord) {
+        List<LineTop.Piece> pieces = ZEBRA[chord];
+        if (pieces == null) {
+            pieces = LineTop.pieces(List.of(new LineKind.Stripe(0, RoadGlyph.STRIPE_WIDTH)), chord).stream().filter(LineTop.Piece::paint).toList();
+            ZEBRA[chord] = pieces;
+        }
+        return pieces;
+    }
+
     private static Sprite sprite(LineKind kind) {
-        return MinecraftClient.getInstance().getSpriteAtlas(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE)
-                .apply(new Identifier(StratosMod.MOD_ID, "block/paint_" + kind.paint()));
+        return sprite("paint_" + kind.paint());
+    }
+
+    private static Sprite sprite(String name) {
+        return MinecraftClient.getInstance().getSpriteAtlas(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE).apply(new Identifier(StratosMod.MOD_ID, "block/" + name));
+    }
+
+    /**
+     * Where a word's picture is at block corner ({@code bx}, {@code bz}) of cell {@code cell}, read by traffic heading
+     * {@code facing} ({@link RoadGlyph#FACINGS}): {u, v} across the whole picture, 0 to 1, its top the far end.
+     */
+    static float[] wordUv(RoadGlyph glyph, int cell, int facing, float bx, float bz) {
+        float tu;
+        float tv;
+        switch (facing) {
+            case 0 -> { // south: the reader's right is west
+                tu = 1 - bx;
+                tv = 1 - bz;
+            }
+            case 1 -> { // west: the reader's right is north
+                tu = 1 - bz;
+                tv = bx;
+            }
+            case 2 -> { // north: the reader's right is east
+                tu = bx;
+                tv = bz;
+            }
+            default -> { // east: the reader's right is south
+                tu = bz;
+                tv = 1 - bx;
+            }
+        }
+        int column = cell % glyph.across();
+        int row = cell / glyph.across();
+        return new float[]{(column + tu) / glyph.across(), (glyph.along() - 1 - row + tv) / glyph.along()};
     }
 
     /** One chunk section's paint and its mesh. */
@@ -229,7 +281,6 @@ public final class PaintRenderer {
             this.builtAt = now;
             BufferBuilder builder = BUILDER;
             float wear = PaintRenderer.wear;
-            boolean begun = false;
             BlockPos.Mutable pos = new BlockPos.Mutable();
             for (Long2IntMap.Entry entry : this.cells.long2IntEntrySet()) {
                 pos.set(entry.getLongKey());
@@ -242,33 +293,19 @@ public final class PaintRenderer {
                     continue;
                 }
                 int value = entry.getIntValue();
-                LineKind kind = PaintLines.kind(value);
                 int layers = state.get(LayeredBlock.LAYERS);
                 int light = WorldRenderer.getLightmapCoordinates(world, layers == 8 ? pos.up() : pos);
-                Sprite sprite = sprite(kind);
                 float ox = pos.getX() - this.minX;
                 float oz = pos.getZ() - this.minZ;
                 float y = pos.getY() - this.minY + layers / 8F + LIFT;
-                for (LineTop.Piece piece : pieces(kind, PaintLines.chord(value))) {
-                    // A fan of quads; a piece with an odd number of corners ends in a quad with its last corner repeated.
-                    int n = piece.x().length;
-                    for (int start = 1; start < n - 1; start += 2) {
-                        if (!begun) {
-                            builder.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR_TEXTURE_LIGHT_NORMAL);
-                            begun = true;
-                        }
-                        int[] corners = {0, start, start + 1, StrictMath.min(start + 2, n - 1)};
-                        for (int corner : corners) {
-                            float x = (float) piece.x()[corner];
-                            float z = (float) piece.z()[corner];
-                            float shade = PaintWear.brightness(pos.getX() + x, pos.getZ() + z, wear);
-                            builder.vertex(ox + x, y, oz + z, shade, shade, shade, 1, sprite.getFrameU(x * 16), sprite.getFrameV(z * 16),
-                                    OverlayTexture.DEFAULT_UV, light, 0, 1, 0);
-                        }
-                    }
+                if (RoadGlyph.isGlyph(value)) {
+                    RoadGlyph.of(value, layers).ifPresent(paint -> glyph(builder, paint, pos, ox, y, oz, light, wear));
+                    continue;
                 }
+                LineKind kind = PaintLines.kind(value);
+                fan(builder, pieces(kind, PaintLines.chord(value)), sprite(kind), pos, ox, y, oz, light, wear);
             }
-            if (!begun) {
+            if (!builder.isBuilding()) { // nothing drawn
                 close();
                 return;
             }
@@ -279,6 +316,97 @@ public final class PaintRenderer {
             this.buffer.bind();
             this.buffer.upload(built);
             VertexBuffer.unbind();
+        }
+
+        /** A road marking's paint on one block. */
+        private static void glyph(BufferBuilder builder, RoadGlyph.Paint paint, BlockPos pos, float ox, float y, float oz, int light, float wear) {
+            RoadGlyph glyph = paint.glyph();
+            switch (glyph.shape()) {
+                case STRIPE -> fan(builder, zebra(paint.part()), sprite("paint_white"), pos, ox, y, oz, light, wear);
+                case TILE -> {
+                    // Laid by the world's grid: this block's share of an across-by-along repeat of the texture.
+                    Sprite sprite = sprite(glyph.id());
+                    float u0 = (float) StrictMath.floorMod(pos.getX(), glyph.across()) / glyph.across();
+                    float v0 = (float) StrictMath.floorMod(pos.getZ(), glyph.along()) / glyph.along();
+                    float du = 1F / glyph.across();
+                    float dv = 1F / glyph.along();
+                    quad(builder, sprite, pos, ox, y, oz, light, wear, 0, 0, 1, 1, (bx, bz) -> new float[]{u0 + bx * du, v0 + bz * dv});
+                    int edges = paint.part();
+                    if (edges != 0) {
+                        Sprite yellow = sprite("paint_yellow");
+                        float lifted = y + LIFT;
+                        float w = BOX_EDGE;
+                        if ((edges & 1) != 0) {
+                            quad(builder, yellow, pos, ox, lifted, oz, light, wear, 0, 0, 1, w, (bx, bz) -> new float[]{bx, bz});
+                        }
+                        if ((edges & 2) != 0) {
+                            quad(builder, yellow, pos, ox, lifted, oz, light, wear, 1 - w, 0, 1, 1, (bx, bz) -> new float[]{bx, bz});
+                        }
+                        if ((edges & 4) != 0) {
+                            quad(builder, yellow, pos, ox, lifted, oz, light, wear, 0, 1 - w, 1, 1, (bx, bz) -> new float[]{bx, bz});
+                        }
+                        if ((edges & 8) != 0) {
+                            quad(builder, yellow, pos, ox, lifted, oz, light, wear, 0, 0, w, 1, (bx, bz) -> new float[]{bx, bz});
+                        }
+                    }
+                }
+                case WORD -> {
+                    float top = y;
+                    if (paint.red()) {
+                        Sprite red = sprite(RoadGlyph.BUS_LANE_RED.id());
+                        quad(builder, red, pos, ox, y, oz, light, wear, 0, 0, 1, 1, (bx, bz) -> new float[]{bx, bz});
+                        top = y + LIFT;
+                    }
+                    Sprite sprite = sprite(glyph.id());
+                    int cell = paint.part();
+                    int facing = paint.facing();
+                    quad(builder, sprite, pos, ox, top, oz, light, wear, 0, 0, 1, 1, (bx, bz) -> wordUv(glyph, cell, facing, bx, bz));
+                }
+            }
+        }
+
+        /** One flat quad over block square [x0, x1] by [z0, z1], its texture at {@code uv} of each corner (0..1 of the sprite). */
+        private static void quad(BufferBuilder builder, Sprite sprite, BlockPos pos, float ox, float y, float oz, int light, float wear, float x0, float z0,
+                float x1, float z1, Uv uv) {
+            float[][] corners = {{x0, z0}, {x0, z1}, {x1, z1}, {x1, z0}};
+            for (float[] corner : corners) {
+                float[] at = uv.at(corner[0], corner[1]);
+                float shade = PaintWear.brightness(pos.getX() + corner[0], pos.getZ() + corner[1], wear);
+                start(builder);
+                builder.vertex(ox + corner[0], y, oz + corner[1], shade, shade, shade, 1, sprite.getFrameU(at[0] * 16), sprite.getFrameV(at[1] * 16),
+                        OverlayTexture.DEFAULT_UV, light, 0, 1, 0);
+            }
+        }
+
+        /** Begins the section's mesh at its first vertex. */
+        private static void start(BufferBuilder builder) {
+            if (!builder.isBuilding()) {
+                builder.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR_TEXTURE_LIGHT_NORMAL);
+            }
+        }
+
+        private interface Uv {
+            float[] at(float bx, float bz);
+        }
+
+        /** Paint pieces as fans of quads, the sprite laid by the block. */
+        private static void fan(BufferBuilder builder, List<LineTop.Piece> pieces, Sprite sprite, BlockPos pos, float ox, float y, float oz, int light,
+                float wear) {
+            for (LineTop.Piece piece : pieces) {
+                // A fan of quads; a piece with an odd number of corners ends in a quad with its last corner repeated.
+                int n = piece.x().length;
+                for (int start = 1; start < n - 1; start += 2) {
+                    int[] corners = {0, start, start + 1, StrictMath.min(start + 2, n - 1)};
+                    for (int corner : corners) {
+                        float x = (float) piece.x()[corner];
+                        float z = (float) piece.z()[corner];
+                        float shade = PaintWear.brightness(pos.getX() + x, pos.getZ() + z, wear);
+                        start(builder);
+                        builder.vertex(ox + x, y, oz + z, shade, shade, shade, 1, sprite.getFrameU(x * 16), sprite.getFrameV(z * 16),
+                                OverlayTexture.DEFAULT_UV, light, 0, 1, 0);
+                    }
+                }
+            }
         }
 
         private void close() {

@@ -35,6 +35,7 @@ import org.mtr.aurelia.road.fabric.StratosMod;
  * while it shows a man, a push button's WAIT panel while lit.
  * parts are iron grey, its lantern lit. Street furniture takes its own colour: a cone orange, a bollard and a bin black,
  * a lit bollard white and lit.
+ * parts are iron grey, its lantern lit; a Belisha beacon's globe is lit too.
  */
 public final class StratosBlocks {
     public static final LayeredBlock ASPHALT = new LayeredBlock(stone(MapColor.GRAY));
@@ -72,6 +73,7 @@ public final class StratosBlocks {
     public static final FacingFurnitureBlock LITTER_BIN = new FacingFurnitureBlock(steel(0).mapColor(MapColor.BLACK), new double[] {3.5, 0, 3.5, 12.5, 15, 12.5});
     public static final BusStopFlagBlock BUS_STOP_FLAG = new BusStopFlagBlock(steel(0), new double[] {7, 0, 7, 9, 16, 9},
             new double[] {8, 2, 7.5, 16, 15, 8.5});
+    public static final BelishaBeaconBlock BELISHA_BEACON = new BelishaBeaconBlock(steel(0).luminance(BelishaBeaconBlock::light));
 
     /** The blocks by name, in the creative tab's order. */
     private static final List<Named> BLOCKS = List.of(
@@ -96,7 +98,8 @@ public final class StratosBlocks {
             new Named("bollard", BOLLARD),
             new Named("lit_bollard", LIT_BOLLARD),
             new Named("litter_bin", LITTER_BIN),
-            new Named("bus_stop_flag", BUS_STOP_FLAG));
+            new Named("bus_stop_flag", BUS_STOP_FLAG),
+            new Named("belisha_beacon", BELISHA_BEACON));
 
     private record Named(String name, Block block) {
     }
