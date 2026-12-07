@@ -221,6 +221,8 @@
 	"gui.aurelia.tools.announcer.wording.tooltip": "Standard is the Announcer's own English. British follows the platform speakers' British style. Voice-pack clips stay the same either way.",
 	"gui.aurelia.tools.announcer.wording.standard": "Standard",
 	"gui.aurelia.tools.announcer.wording.british": "British",
+	"gui.aurelia.tools.announcer.recorded": "Recorded phrases: %s",
+	"gui.aurelia.tools.announcer.recorded.tooltip": "On-train lines and \"doors closing\" use recorded phrases in each line style's voice: Isabella (UK), Lewis (NL/EU), Michael (US). Station and line names come from ATR's voice when downloaded, otherwise from the computer's voice. Off: the voice says the whole line.",
 	"gui.aurelia.presets.apply_depot": "Whole depot",
 	"gui.aurelia.presets.apply_depot.tooltip": "Apply the preset to every siding of this siding's depot. Sidings it does not fit are skipped and named.",
 	"gui.aurelia.presets.settings": "Settings: %s",

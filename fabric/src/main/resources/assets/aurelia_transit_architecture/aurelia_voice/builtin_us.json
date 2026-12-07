@@ -1,0 +1,38 @@
+{
+ "style": "us",
+ "priority": -90,
+ "fragments": {
+  "phrase.arriving_at": {
+   "duration_ms": 740,
+   "sound": "aurelia_transit_architecture:voice.us.phrase.arriving_at"
+  },
+  "phrase.change_here_for": {
+   "duration_ms": 1016,
+   "sound": "aurelia_transit_architecture:voice.us.phrase.change_here_for"
+  },
+  "phrase.next_station_is": {
+   "duration_ms": 1271,
+   "sound": "aurelia_transit_architecture:voice.us.phrase.next_station_is"
+  },
+  "phrase.stand_clear_closing_doors": {
+   "duration_ms": 2375,
+   "sound": "aurelia_transit_architecture:voice.us.phrase.stand_clear_closing_doors"
+  },
+  "phrase.take_belongings": {
+   "duration_ms": 2321,
+   "sound": "aurelia_transit_architecture:voice.us.phrase.take_belongings"
+  },
+  "phrase.this_is_the_last_stop": {
+   "duration_ms": 1378,
+   "sound": "aurelia_transit_architecture:voice.us.phrase.this_is_the_last_stop"
+  },
+  "phrase.this_train_continues_as": {
+   "duration_ms": 1601,
+   "sound": "aurelia_transit_architecture:voice.us.phrase.this_train_continues_as"
+  },
+  "phrase.to": {
+   "duration_ms": 491,
+   "sound": "aurelia_transit_architecture:voice.us.phrase.to"
+  }
+ }
+}

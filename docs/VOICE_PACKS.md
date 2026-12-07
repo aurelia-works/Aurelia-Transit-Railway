@@ -28,6 +28,9 @@ fragments per pack are read.
 ```
 
 - `priority` is optional; higher wins. Ties are ordered by pack id.
+- `style` is optional: `uk`, `eu` or `us`. A pack with a style speaks only for on-train announcements and "doors
+  closing" of lines in that line style; a pack without one speaks for everything. Platform speakers never use a styled
+  pack.
 - A fragment value is either a sound-event id or an object with `sound` and optional `duration_ms`.
 - `duration_ms` is how long the next fragment waits. It defaults to 900 ms and is clamped to 50–15000 ms.
 - A malformed fragment is skipped, not fatal.
@@ -49,6 +52,21 @@ Keys are lower-case, accents removed, and punctuation becomes `_`:
 
 The English wording and the complete key list live in `AnnouncementText.Phrase` and `FragmentKeys`. A pack may cover
 only station names, only numbers, or the whole sentence; it layers over the built-in chimes.
+
+## Recorded phrases per line style
+
+The jar ships the on-train phrases and "doors closing" once per line style, in the Kokoro voices the Sound tab can
+download: Isabella for UK lines, Lewis for NL/EU lines and Michael for US lines. They are
+`aurelia_voice/builtin_<style>.json` (priority -90, above the unstyled built-in pack) with the clips in
+`sounds/voice/<style>/phrase_<name>.ogg`. They were made ahead of time with `tools/voice/make_announcer_clips.py`
+(sherpa-onnx 1.13.8 and the Kokoro model pinned in `VoiceCatalog`); nothing is generated in game.
+
+A station or line name has no clip. In a sentence that needs one, ATR's own voice says the whole sentence in the
+style's voice when the player has downloaded it, so it stays one speaker; otherwise the recorded phrases play and the
+computer's voice says just the names in between. "Recorded phrases" on the Panel's Sound tab switches this off.
+
+A real recording can replace a clip under the same file name in a resource pack. If its length differs, also ship a
+`builtin_<style>.json` with its `duration_ms`, or a higher-priority pack with the same `style`.
 
 ## Compatibility
 

@@ -56,7 +56,8 @@ final class VoicePackManager implements SimpleSynchronousResourceReloadListener 
 					final JsonObject object = root.getAsJsonObject();
 					final VoicePack pack = VoicePack.parse(entry.getKey().toString(), object);
 					packs.add(pack);
-					AureliaTransitArchitecture.LOGGER.info("Loaded voice pack {} (priority {}, {} fragments)", pack.id(), pack.priority(), pack.size());
+					AureliaTransitArchitecture.LOGGER.info("Loaded voice pack {} (priority {}, {} fragments{})", pack.id(), pack.priority(), pack.size(),
+							pack.style().isEmpty() ? "" : ", line style " + pack.style());
 				}
 			} catch (Exception e) {
 				AureliaTransitArchitecture.LOGGER.warn("Skipping unreadable voice pack {}: {}", entry.getKey(), e.toString());
