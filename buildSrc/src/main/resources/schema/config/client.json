@@ -182,6 +182,14 @@
 		"drivingHudScale": {
 			"type": "number",
 			"default": 1.0
+		},
+		"cullOffScreen": {
+			"type": "boolean",
+			"default": true
+		},
+		"cullHiddenTrains": {
+			"type": "boolean",
+			"default": true
 		}
 	}
 }

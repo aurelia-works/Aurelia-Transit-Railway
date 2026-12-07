@@ -2,6 +2,7 @@ package org.mtr.mod.render;
 
 import com.logisticscraft.occlusionculling.OcclusionCullingInstance;
 import com.logisticscraft.occlusionculling.util.Vec3d;
+import org.mtr.aurelia.render.ViewCulling;
 import org.mtr.aurelia.render.rail.RailCellSkip;
 import org.mtr.aurelia.render.rail.RailDrawCache;
 import org.mtr.core.data.Rail;
@@ -104,6 +105,8 @@ public class RenderRails implements IGui {
 				railsToRender.add(railWrapper.getRail());
 			}
 		});
+		// "Skip off-screen trains and tracks" (a new method, so MTR's lambda above keeps its code)
+		dropOffScreenRails(railsToRender);
 
 		// Ghost rails (when holding brush)
 		final ObjectArraySet<Rail> hoverRails = new ObjectArraySet<>();
@@ -380,11 +383,8 @@ public class RenderRails implements IGui {
 			if (distanceToCamera <= renderDistance) {
 				if (distanceToCamera < 32) {
 					pieceCallback.renderRail(blockPos, x1, z1, x2, z2, x3, z3, x4, z4, y1, y2);
-				} else {
-					final Vector3d rotatedVector = new Vector3d(x1, y1, z1).subtract(cameraPosition).rotateY((float) Math.toRadians(camera.getYaw())).rotateX((float) Math.toRadians(camera.getPitch()));
-					if (rotatedVector.getZMapped() > 0) {
-						pieceCallback.renderRail(blockPos, x1, z1, x2, z2, x3, z3, x4, z4, y1, y2);
-					}
+				} else if (pieceInView(camera, x1, z1, x2, z2, x3, z3, x4, z4, y1, y2)) {
+					pieceCallback.renderRail(blockPos, x1, z1, x2, z2, x3, z3, x4, z4, y1, y2);
 				}
 			}
 		}, interval, offsetRadius1, offsetRadius2);
@@ -599,6 +599,36 @@ public class RenderRails implements IGui {
 		}
 	}
 
+	/** A whole rail outside the view ("Skip off-screen trains and tracks"); false whenever that culling does not apply. */
+	private static boolean railOffScreen(MinecraftClientData.RailWrapper railWrapper) {
+		return ViewCulling.railOffScreen(railWrapper.startVector.x, railWrapper.startVector.y, railWrapper.startVector.z, railWrapper.endVector.x, railWrapper.endVector.y, railWrapper.endVector.z);
+	}
+
+	/** Takes the rails wholly outside the view out of the list; does nothing when that culling does not apply. */
+	private static void dropOffScreenRails(ObjectArrayList<Rail> rails) {
+		if (!ViewCulling.active()) {
+			return;
+		}
+		for (int i = rails.size() - 1; i >= 0; i--) {
+			final Rail rail = rails.get(i);
+			if (ViewCulling.railOffScreen(rail.railMath.minX, rail.railMath.minY, rail.railMath.minZ, rail.railMath.maxX, rail.railMath.maxY, rail.railMath.maxZ)) {
+				rails.remove(i);
+			}
+		}
+	}
+
+	/**
+	 * Whether a rail piece 32 blocks or more from the camera is drawn. With off-screen culling it is tested against the view
+	 * frustum; otherwise (switch off, or a shadow pass) MTR's own test is kept: the piece's start is in front of the camera.
+	 */
+	private static boolean pieceInView(Camera camera, double x1, double z1, double x2, double z2, double x3, double z3, double x4, double z4, double y1, double y2) {
+		if (ViewCulling.active()) {
+			return !ViewCulling.railPieceOffScreen(x1, z1, x2, z2, x3, z3, x4, z4, y1, y2);
+		}
+		final Vector3d rotatedVector = new Vector3d(x1, y1, z1).subtract(camera.getPos()).rotateY((float) Math.toRadians(camera.getYaw())).rotateX((float) Math.toRadians(camera.getPitch()));
+		return rotatedVector.getZMapped() > 0;
+	}
+
 	/** Counts the rail pieces handed on for drawing ({@link MtrFrameStats#railPiece()}). */
 	private static final class CountPieces implements RenderRailWithBlockPos {
 
@@ -647,7 +677,7 @@ public class RenderRails implements IGui {
 		MinecraftClientData.getInstance().railWrapperList.values().forEach(railWrapper -> {
 			final double nearest = RailLod.boxDistance(cameraPosition.getXMapped(), cameraPosition.getZMapped(), railWrapper.startVector.x, railWrapper.startVector.z, railWrapper.endVector.x, railWrapper.endVector.z);
 			final double farthest = RailLod.farthestBoxDistance(cameraPosition.getXMapped(), cameraPosition.getZMapped(), railWrapper.startVector.x, railWrapper.startVector.z, railWrapper.endVector.x, railWrapper.endVector.z);
-			if (nearest <= farDistance && farthest > nearDistance) {
+			if (nearest <= farDistance && farthest > nearDistance && !railOffScreen(railWrapper)) {
 				farRails.add(railWrapper.getRail());
 			}
 		});
