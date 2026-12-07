@@ -128,7 +128,11 @@ abstract class PlanState {
 		final boolean shortWings = named != null && named.anchor() == Landmark.Anchor.SIDE && named.usesEnd()
 				&& (scale != StationScale.GRAND || wingBays < Landmarks.MIN_SIDE_WINGS);
 		final Landmark fitted = shortWings && scale == StationScale.GRAND && !named.compactOnly() && !named.key().equals(Landmarks.AMSTERDAM.key()) ? named.centre() : null;
-		this.landmark = fitted != null ? fitted : named != null && named.anchor() == Landmark.Anchor.SIDE
+		// a town terminus's front (69th Street, Frankford) is a small head house: on a grand head its concourse's galleries leave
+		// the ticket office no room, so a grand building keeps the generic head
+		final boolean townHead = named != null && named.anchor() == Landmark.Anchor.HEAD && scale == StationScale.GRAND
+				&& Landmarks.TOWN.contains(named);
+		this.landmark = townHead ? null : fitted != null ? fitted : named != null && named.anchor() == Landmark.Anchor.SIDE
 				&& (named.compactOnly() && scale != StationScale.COMPACT || shortWings) ? null : named;
 		for (final TrackLayout.PlatformBand band : layout.platforms()) {
 			canopySpans.put(band, canopySpan(spec, layout, site, band));
