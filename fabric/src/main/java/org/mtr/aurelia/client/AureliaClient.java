@@ -119,6 +119,7 @@ public final class AureliaClient implements ClientModInitializer {
 		PassengerRenderer.register();
 		ClientOperators.register();
 		ZipClient.register();
+		org.mtr.aurelia.track.client.BrushToolsClient.register();
 		org.mtr.aurelia.client.map.MapClient.register();
 		ZipCableRenderer.register();
 		org.mtr.aurelia.driving.DriverClient.register();
