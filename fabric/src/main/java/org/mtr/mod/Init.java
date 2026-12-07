@@ -315,7 +315,7 @@ public final class Init implements Utilities {
 	}
 
 	public static boolean isChunkLoaded(World world, BlockPos blockPos) {
-		return world.getChunkManager().getWorldChunk(blockPos.getX() / 16, blockPos.getZ() / 16) != null && world.isRegionLoaded(blockPos, blockPos);
+		return world.getChunkManager().getWorldChunk(blockPos.getX() >> 4, blockPos.getZ() >> 4) != null && world.isRegionLoaded(blockPos, blockPos);
 	}
 
 	public static void updateRidingEntity(ServerPlayerEntity serverPlayerEntity, boolean dismount) {
