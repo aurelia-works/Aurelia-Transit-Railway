@@ -12,18 +12,25 @@ import com.aureliatransit.architecture.live.display.DepartureText;
 import com.aureliatransit.architecture.live.display.Marquee;
 import com.aureliatransit.architecture.live.display.Pagination;
 import com.aureliatransit.architecture.text.Tr;
+import com.aureliatransit.architecture.transit.PlatformReference;
 import com.aureliatransit.architecture.transit.ServiceSnapshot;
 import com.aureliatransit.architecture.transit.StationSnapshot;
 import com.aureliatransit.architecture.wayfinding.MessageRotation;
+import com.aureliatransit.architecture.wayfinding.MessageSeverity;
 import com.aureliatransit.architecture.wayfinding.ServiceMessage;
 import com.aureliatransit.architecture.wayfinding.SuffixContext;
 import net.minecraft.client.font.TextRenderer;
+import net.minecraft.text.OrderedText;
+import net.minecraft.text.Style;
 
 import java.time.Instant;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Lays a display out into a {@link BoardModel}. Called at most about once a second per visible display (faster only
@@ -79,7 +86,7 @@ final class BoardBuilder {
 	 *                          platform, or both faces of its island)
 	 * @param topInsetPixels    pixels of the top block edge not usable by the screen (hanging rods)
 	 */
-	static void build(BoardModel m, TextRenderer tr, WidthCache widths, DisplayKind kind, DisplayConfig config, StationSnapshot snapshot, List<Long> here,
+	static void build(BoardModel m, Metrics tr, WidthCache widths, DisplayKind kind, DisplayConfig config, StationSnapshot snapshot, List<Long> here,
 					  int widthBlocks, int heightBlocks, float topInsetPixels, long now) {
 		m.reset();
 		final Board b = new Board(m, tr, widths, kind, config, snapshot, here, widthBlocks - 2 * FRAME,
@@ -302,15 +309,22 @@ final class BoardBuilder {
 		final int c = b.style.text();
 		b.put(DisplayStyle.ordinal(n), Font.LED, left, y, 1, c);
 		b.put(hhmm(scheduled(s)), Font.LED, timeX, y, 1, c);
-		final String status = ukStatus(s);
+		final String status = b.approaching(s) ? Tr.t("board_approaching") : ukStatus(s, b.now);
 		final float statusW = b.w(status, Font.LED, 1);
 		b.put(status, Font.LED, right - statusW, y, 1, c);
 		b.put(b.trim(b.place(s.destination()), Font.LED, 1, right - statusW - 6 - destX), Font.LED, destX, y, 1, c);
 	}
 
-	private static String ukStatus(ServiceSnapshot s) {
+	/**
+	 * "On time", "Exp 14:32" for a late train still on its way, or "Delayed" for a late train standing at the platform:
+	 * its doors are held for the crowd, so its expected time keeps moving and a clock time would be wrong a moment later.
+	 */
+	private static String ukStatus(ServiceSnapshot s, long now) {
 		final int delay = DepartureText.delayMinutes(s);
-		return delay > 0 ? Tr.t("board_expected", hhmm(expected(s))) : Tr.t("board_on_time");
+		if (delay <= 0) {
+			return Tr.t("board_on_time");
+		}
+		return s.arrivalMillis() <= now ? Tr.t("board_delayed") : Tr.t("board_expected", hhmm(expected(s)));
 	}
 
 	/** "Calling at:" standing still, the stops scrolling through the rest of the line. */
@@ -339,7 +353,7 @@ final class BoardBuilder {
 		if (!label.isEmpty()) {
 			b.m.text(label, Font.LED, left, y, 1, 1, c, BoardModel.TEXT_TOP);
 		}
-		// the strips either side of the window hide the letters entering and leaving it
+		// the letters are cut to the window as they enter and leave it; the strips either side keep the background even
 		b.m.rect(0, y - 1, x0, LED_LINE, b.style.background(), BoardModel.LAYER_MASK);
 		b.m.rect(right, y - 1, b.vw - right, LED_LINE, b.style.background(), BoardModel.LAYER_MASK);
 		b.m.scroll(text, Font.LED, b.advances(text, Font.LED), x0, right, y, 1, c, LED_SCROLL, true);
@@ -388,7 +402,7 @@ final class BoardBuilder {
 				b.put(hhmm(scheduled(s)), Font.LED, left, y, 1, c);
 				b.put(b.trim(b.place(b.arrivals ? s.origin() : s.destination()), Font.LED, 1, platX - 6 - destX), Font.LED, destX, y, 1, c);
 				b.put(b.trim(s.platformName(), Font.LED, 1, platW + 4), Font.LED, platX, y, 1, c);
-				final String status = ukStatus(s);
+				final String status = ukStatus(s, b.now);
 				b.put(status, Font.LED, right - b.w(status, Font.LED, 1), y, 1, c);
 				y += LED_LINE;
 			}
@@ -756,8 +770,9 @@ final class BoardBuilder {
 		final float textY = y + (h - 7 * k) / 2;
 		// minutes: the number large, "min" small
 		final DepartureText.Phase phase = DepartureText.phase(s, b.now);
+		final boolean approaching = b.approaching(s);
 		float statusLeft;
-		if (phase == DepartureText.Phase.MINUTES) {
+		if (phase == DepartureText.Phase.MINUTES && !approaching) {
 			final int minutes = Math.min(99, DepartureText.minutesUntil(s, b.now));
 			final String unit = Tr.t("board_min");
 			final float uw = b.w(unit, Font.SANS, 0.7F * k);
@@ -767,7 +782,7 @@ final class BoardBuilder {
 			b.put(number, Font.SANS_BOLD, right - uw - 2 - nw, textY, k, st.accent());
 			statusLeft = right - uw - 2 - b.w("00", Font.SANS_BOLD, k);
 		} else {
-			final String status = DepartureText.status(s, b.now);
+			final String status = approaching ? Tr.t("board_approaching") : DepartureText.status(s, b.now);
 			final float sw = b.w(status, Font.SANS_BOLD, k);
 			b.put(status, Font.SANS_BOLD, right - sw, textY, k, st.accent());
 			statusLeft = right - sw;
@@ -972,10 +987,42 @@ final class BoardBuilder {
 	}
 
 	/** One build: the inputs, the board's virtual size once {@link #frame} has set it, and the drawing helpers. */
+	/** How wide text is in a font: the game's font renderer, or a stand-in in tests. */
+	interface Metrics {
+
+		/** The width of {@code text} in whole font units, as the game rounds it. */
+		int width(OrderedText text);
+
+		/** The exact advance of {@code text}, unrounded: a TrueType font's glyphs are fractions of a unit wide. */
+		float advance(OrderedText text);
+
+		/** The longest start of {@code text} that is at most {@code width} font units wide. */
+		String trim(String text, int width, Style style);
+
+		static Metrics of(TextRenderer textRenderer) {
+			return new Metrics() {
+				@Override
+				public int width(OrderedText text) {
+					return textRenderer.getWidth(text);
+				}
+
+				@Override
+				public float advance(OrderedText text) {
+					return textRenderer.getTextHandler().getWidth(text);
+				}
+
+				@Override
+				public String trim(String text, int width, Style style) {
+					return textRenderer.getTextHandler().trimToWidth(text, width, style);
+				}
+			};
+		}
+	}
+
 	private static final class Board {
 
 		final BoardModel m;
-		final TextRenderer tr;
+		final Metrics tr;
 		final WidthCache widths;
 		final DisplayConfig config;
 		final DisplayStyle style;
@@ -989,12 +1036,14 @@ final class BoardBuilder {
 		final boolean concourse;
 		final boolean arrivals;
 		final List<ServiceSnapshot> services;
+		/** Services whose train is about to arrive, by the trains' own positions: shown as "Approaching". */
+		private final Set<ServiceSnapshot> approaching;
 		final float boardW;
 		final float boardH;
 		float vw;
 		float vh;
 
-		Board(BoardModel m, TextRenderer tr, WidthCache widths, DisplayKind kind, DisplayConfig config, StationSnapshot snapshot, List<Long> here, float boardW, float boardH,
+		Board(BoardModel m, Metrics tr, WidthCache widths, DisplayKind kind, DisplayConfig config, StationSnapshot snapshot, List<Long> here, float boardW, float boardH,
 			  long now) {
 			this.m = m;
 			this.tr = tr;
@@ -1009,10 +1058,72 @@ final class BoardBuilder {
 			this.boardH = boardH;
 			final String plain = snapshot.station() == null ? "" : snapshot.station().displayName();
 			this.station = snapshot.station() == null ? "" : ClientStationSuffixes.apply(plain, SuffixContext.DISPLAYS);
-			this.messages = ClientServiceMessages.applicable(config.message(), plain);
 			this.concourse = kind == DisplayKind.CONCOURSE;
 			this.arrivals = concourse && config.arrivals();
 			this.services = arrivals ? arrivals(snapshot, plain, now) : visible(kind, snapshot, here, now);
+			final List<Long> platforms = here.isEmpty() || kind.stationWide() ? ids(snapshot.platforms()) : here;
+			this.approaching = approaching(services, platforms, now);
+			this.messages = withTrainNotices(ClientServiceMessages.applicable(config.message(), plain), platforms);
+		}
+
+		boolean approaching(ServiceSnapshot s) {
+			return approaching.contains(s);
+		}
+
+		/**
+		 * A platform board warns of a train about to pass without stopping, ahead of every other message. Styles that
+		 * have no status cell for "Approaching" (the timetable boards) say it in the message band instead.
+		 */
+		private List<ServiceMessage> withTrainNotices(List<ServiceMessage> messages, List<Long> platforms) {
+			if (concourse) {
+				return messages;
+			}
+			final boolean passing = PlatformApproaches.fastTrain(platforms) != null;
+			final boolean statusCell = style == DisplayStyle.UK_DOT_MATRIX || style == DisplayStyle.METRO_COUNTDOWN;
+			final boolean arriving = !approaching.isEmpty() && !statusCell;
+			if (!passing && !arriving) {
+				return messages;
+			}
+			final List<ServiceMessage> out = new ArrayList<>(messages.size() + 2);
+			if (passing) {
+				out.add(new ServiceMessage(Tr.t("board_fast_train"), MessageSeverity.SEVERE));
+			}
+			if (arriving) {
+				out.add(new ServiceMessage(Tr.t("board_train_approaching"), MessageSeverity.INFO));
+			}
+			out.addAll(messages);
+			return out;
+		}
+
+		/** For each platform with a stopping train about to arrive, its first service that has not arrived yet. */
+		private static Set<ServiceSnapshot> approaching(List<ServiceSnapshot> services, List<Long> platforms, long now) {
+			Set<ServiceSnapshot> out = Set.of();
+			for (final long platform : platforms) {
+				if (!PlatformApproaches.stoppingTrain(platform)) {
+					continue;
+				}
+				ServiceSnapshot first = null;
+				for (final ServiceSnapshot s : services) {
+					if (s.platformId() == platform && s.arrivalMillis() > now && (first == null || s.arrivalMillis() < first.arrivalMillis())) {
+						first = s;
+					}
+				}
+				if (first != null) {
+					if (out.isEmpty()) {
+						out = Collections.newSetFromMap(new IdentityHashMap<>());
+					}
+					out.add(first);
+				}
+			}
+			return out;
+		}
+
+		private static List<Long> ids(List<PlatformReference> platforms) {
+			final List<Long> out = new ArrayList<>(platforms.size());
+			for (final PlatformReference platform : platforms) {
+				out.add(platform.id());
+			}
+			return out;
 		}
 
 		/**
@@ -1158,21 +1269,32 @@ final class BoardBuilder {
 		float w(String text, Font font, float k) {
 			Float width = widths.string(font.ordinal(), text);
 			if (width == null) {
-				width = (float) tr.getWidth(font.ordered(text));
+				width = (float) tr.width(font.ordered(text));
 				widths.putString(font.ordinal(), text, width);
 			}
 			return width * k;
 		}
 
-		/** Each character's left edge in unscaled font units, plus the end. */
+		/**
+		 * Each character's left edge in unscaled font units, plus the end. Exact advances, not the rounded widths: a
+		 * TrueType font's glyphs are fractions of a unit wide, and rounded edges made a scrolling line jump each time its
+		 * first character changed. A surrogate pair is measured as one character, on its first half.
+		 */
 		float[] advances(String text, Font font) {
 			final float[] at = new float[text.length() + 1];
 			for (int i = 0; i < text.length(); i++) {
 				final char c = text.charAt(i);
-				float width = widths.character(font.ordinal(), c);
-				if (Float.isNaN(width)) {
-					width = tr.getWidth(font.ordered(String.valueOf(c)));
-					widths.putCharacter(font.ordinal(), c, width);
+				float width;
+				if (Character.isHighSurrogate(c) && i + 1 < text.length() && Character.isLowSurrogate(text.charAt(i + 1))) {
+					width = tr.advance(font.ordered(text.substring(i, i + 2)));
+				} else if (Character.isLowSurrogate(c) && i > 0 && Character.isHighSurrogate(text.charAt(i - 1))) {
+					width = 0;
+				} else {
+					width = widths.character(font.ordinal(), c);
+					if (Float.isNaN(width)) {
+						width = tr.advance(font.ordered(String.valueOf(c)));
+						widths.putCharacter(font.ordinal(), c, width);
+					}
 				}
 				at[i + 1] = at[i] + width;
 			}
@@ -1198,7 +1320,7 @@ final class BoardBuilder {
 			if (avail <= 0) {
 				return "";
 			}
-			return w(text, font, k) <= avail ? text : tr.getTextHandler().trimToWidth(text, (int) (avail / k), font.style);
+			return w(text, font, k) <= avail ? text : tr.trim(text, (int) (avail / k), font.style);
 		}
 
 		/**
@@ -1227,7 +1349,7 @@ final class BoardBuilder {
 			final int length = text.length();
 			final int visibleChars = Math.max(1, (int) (length * availUnits / (full / k)));
 			final int start = Marquee.startIndex(now, length, visibleChars, MARQUEE_STEP_MILLIS, MARQUEE_HOLD_MILLIS);
-			final String window = tr.getTextHandler().trimToWidth(text.substring(start, Math.min(length, start + visibleChars + 2)), (int) availUnits, font.style);
+			final String window = tr.trim(text.substring(start, Math.min(length, start + visibleChars + 2)), (int) availUnits, font.style);
 			m.marquee = true;
 			m.text(window, font, x, y, k, MIN_SQUEEZE, color, BoardModel.TEXT_NORMAL);
 		}

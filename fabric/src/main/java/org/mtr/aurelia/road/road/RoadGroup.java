@@ -17,16 +17,24 @@ public enum RoadGroup {
     CITY_STREET("city", Set.of(17, 29), 40),
     A_ROAD("a-road", Set.of(21), 60),
     DUAL_CARRIAGEWAY("dual", Set.of(33, 51), 80),
-    MOTORWAY("motorway", Set.of(51), 120);
+    MOTORWAY("motorway", Set.of(51), 120),
+    /** A one-way slip road (ramp) on and off a highway: one lane, its traffic running the way the road was drawn. */
+    SLIP_ROAD("slip", Set.of(13), 60, true);
 
     private final String slug;
     private final Set<Integer> widths;
     private final int trackSpeed;
+    private final boolean oneWay;
 
     RoadGroup(String slug, Set<Integer> widths, int trackSpeed) {
+        this(slug, widths, trackSpeed, false);
+    }
+
+    RoadGroup(String slug, Set<Integer> widths, int trackSpeed, boolean oneWay) {
         this.slug = slug;
         this.widths = widths;
         this.trackSpeed = trackSpeed;
+        this.oneWay = oneWay;
     }
 
     /** The first part of a profile id, such as {@code city} in {@code city-17}. */
@@ -45,5 +53,13 @@ public enum RoadGroup {
      */
     public int trackSpeed() {
         return this.trackSpeed;
+    }
+
+    /**
+     * Whether every lane of this group's roads runs one way, from the road's start to its end, on either driving side
+     * ({@link Lane.Direction#FORWARD}).
+     */
+    public boolean oneWay() {
+        return this.oneWay;
     }
 }

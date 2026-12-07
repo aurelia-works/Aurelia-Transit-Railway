@@ -37,6 +37,20 @@ final class SystemVoice {
 		}
 	}
 
+	/** As {@link #say(String)}, in the line style's own voice when ATR's voice is downloaded (null style: as before). */
+	static void say(String text, String style) {
+		if (style != null && org.mtr.aurelia.client.voice.AnnouncerVoice.styleVoice(style) != null) {
+			org.mtr.aurelia.client.voice.AnnouncerVoice.say(text, style);
+			return;
+		}
+		say(text);
+	}
+
+	/** Whether ATR's own voice will say a line in this style's voice (the voice its recorded phrases were made with). */
+	static boolean styleVoiceReady(String style) {
+		return style != null && !org.mtr.mod.client.TtsVolume.muted() && org.mtr.aurelia.client.voice.AnnouncerVoice.styleVoice(style) != null;
+	}
+
 	/** Roughly how long {@code text} takes to say, so speakers do not talk over it (about 2.6 words a second). */
 	static long durationMillis(String text) {
 		final int words = text == null || text.isBlank() ? 0 : text.trim().split("\\s+").length;

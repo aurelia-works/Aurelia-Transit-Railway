@@ -1,0 +1,7 @@
+{
+  "parent": "stratos:block/traffic_signal_uk",
+  "textures": {
+    "red": "stratos:block/signal_lens_uk_red_on",
+    "amber": "stratos:block/signal_lens_uk_amber_on"
+  }
+}

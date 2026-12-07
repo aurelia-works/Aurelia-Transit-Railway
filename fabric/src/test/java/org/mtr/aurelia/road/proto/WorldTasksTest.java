@@ -22,6 +22,7 @@ import java.util.function.BiPredicate;
 import org.junit.jupiter.api.Test;
 import org.mtr.aurelia.road.bake.Bake;
 import org.mtr.aurelia.road.bake.BakeMap;
+import org.mtr.aurelia.road.fabric.net.StratosPermissions;
 import org.mtr.aurelia.road.geom.Heading;
 import org.mtr.aurelia.road.ops.ApplyScheduler;
 import org.mtr.aurelia.road.ops.BlockChange;
@@ -420,6 +421,58 @@ class WorldTasksTest {
         this.permissions = (player, node) -> !node.equals(RoadsModule.NODE_EDIT);
         send(BOB, new TaskRequest(6, Protocol.TASK_BAKE_ROAD, Optional.of(bobs)));
         assertEquals(List.of(new TaskResult(6, false, Optional.of(Protocol.PERMISSION_DENIED), Map.of("node", RoadsModule.NODE_EDIT))), take(BOB));
+    }
+
+    /**
+     * Only the singleplayer world's host and operators may use Stratos (Jah, 2026-12-03), by ATR's own rule
+     * ({@link StratosPermissions#allows}). A player who is neither is refused on the server for every request a client can
+     * send, whatever its client shows; the rule has no game mode in it, so a creative player is refused the same. A
+     * level-2 operator builds but runs no world task; the host and a level-4 operator do both.
+     */
+    @Test
+    void onlyTheHostAndOperatorsMayUseStratos() {
+        UUID host = new UUID(0, 3);
+        UUID player = new UUID(0, 4);
+        Map<UUID, Integer> levels = Map.of(ALICE, StratosPermissions.ADMIN_LEVEL, BOB, StratosPermissions.EDIT_LEVEL);
+        this.permissions = (who, node) -> StratosPermissions.allows(who.equals(host), levels.getOrDefault(who, 0), node);
+        for (UUID who : List.of(ALICE, BOB, host, player)) {
+            joinAndAck(who);
+        }
+        UUID alices = place(ALICE, 1, ukRoad(0));
+        Map<String, String> blocks = new HashMap<>(this.world.blocks);
+        int records = this.operations.records().size();
+
+        Map<String, String> use = Map.of("node", EditorServer.NODE_USE);
+        int id = 10;
+        for (RoadPlanParams params : List.of(ukRoad(40), RoadPlanParams.edit(RoadPlanParams.Tool.REBUILD, alices, ukRoad(0), Optional.empty()),
+                RoadPlanParams.edit(RoadPlanParams.Tool.DELETE, alices, ukRoad(0), Optional.empty()), RoadPlanParams.clearMarkers(ukRoad(0)))) {
+            send(player, new PlanRequest(++id, "roads", params.tool().name(), params.encode(), Digest.of(new byte[Digest.LENGTH])));
+            assertEquals(List.of(new PlanRejected(id, Protocol.PERMISSION_DENIED, use, Optional.empty())), take(player), params.tool().name());
+        }
+        send(player, new Undo(++id));
+        assertEquals(List.of(new UndoRedoResult(id, Optional.empty(), false, Optional.of(Protocol.PERMISSION_DENIED), 0)), take(player));
+        send(player, new Message.Redo(++id));
+        assertEquals(List.of(new UndoRedoResult(id, Optional.empty(), false, Optional.of(Protocol.PERMISSION_DENIED), 0)), take(player));
+        for (String task : List.of(Protocol.TASK_BAKE_ROAD, Protocol.TASK_BAKE_WORLD, Protocol.TASK_REDRAW_MARKINGS, Protocol.TASK_DRIVE_LEFT,
+                Protocol.TASK_DRIVE_RIGHT, Protocol.TASK_DRIVE_LEFT_ALL, Protocol.TASK_DRIVE_RIGHT_ALL)) {
+            send(player, new TaskRequest(++id, task, task.equals(Protocol.TASK_BAKE_ROAD) ? Optional.of(alices) : Optional.empty()));
+            assertEquals(List.of(new TaskResult(id, false, Optional.of(Protocol.PERMISSION_DENIED), use)), take(player), task);
+        }
+        for (String task : List.of(Protocol.TASK_BAKE_WORLD, Protocol.TASK_REDRAW_MARKINGS, Protocol.TASK_DRIVE_RIGHT, Protocol.TASK_DRIVE_RIGHT_ALL)) {
+            send(BOB, new TaskRequest(++id, task, Optional.empty()));
+            assertEquals(List.of(new TaskResult(id, false, Optional.of(Protocol.PERMISSION_DENIED), Map.of("node", EditorServer.NODE_ADMIN))),
+                    take(BOB), task);
+        }
+        assertEquals(blocks, this.world.blocks, "nobody refused changed a block");
+        assertEquals(records, this.operations.records().size());
+        assertEquals(List.of(), this.searches);
+
+        place(BOB, 40, ukRoad(40));
+        UUID hosts = place(host, 41, ukRoad(80));
+        send(host, new TaskRequest(42, Protocol.TASK_BAKE_ROAD, Optional.of(hosts)));
+        assertTrue(result(runTask(host)).ok(), "the host bakes their road");
+        send(ALICE, new TaskRequest(43, Protocol.TASK_BAKE_WORLD, Optional.empty()));
+        assertTrue(result(runTask(ALICE)).ok(), "a level-4 operator runs a world task");
     }
 
     void runApply() {

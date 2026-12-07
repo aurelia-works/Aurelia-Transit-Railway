@@ -13,6 +13,8 @@ public final class RailLod {
 	public static final double TALL_SPACING = 2;
 	/** Spacing of the flat quads drawn past Minecraft's render distance. */
 	public static final double FAR_VIEW_INTERVAL = 8;
+	/** Spacing of far tracks whose nearest point is past the old far limit (64 chunks), out to {@code FarView.MAX_BLOCKS}. */
+	public static final double FAR_VIEW_INTERVAL_BEYOND = 32;
 	/** How far the far pass reaches back into the normal render distance, so detail levels do not pop or gap. */
 	public static final double FAR_VIEW_OVERLAP = 16;
 

@@ -1049,5 +1049,197 @@
         "stream": false
       }
     ]
+  },
+  "voice.uk.phrase.next_station_is": {
+    "sounds": [
+      {
+        "name": "aurelia_transit_architecture:voice/uk/phrase_next_station_is",
+        "stream": false
+      }
+    ]
+  },
+  "voice.uk.phrase.arriving_at": {
+    "sounds": [
+      {
+        "name": "aurelia_transit_architecture:voice/uk/phrase_arriving_at",
+        "stream": false
+      }
+    ]
+  },
+  "voice.uk.phrase.change_here_for": {
+    "sounds": [
+      {
+        "name": "aurelia_transit_architecture:voice/uk/phrase_change_here_for",
+        "stream": false
+      }
+    ]
+  },
+  "voice.uk.phrase.this_train_continues_as": {
+    "sounds": [
+      {
+        "name": "aurelia_transit_architecture:voice/uk/phrase_this_train_continues_as",
+        "stream": false
+      }
+    ]
+  },
+  "voice.uk.phrase.to": {
+    "sounds": [
+      {
+        "name": "aurelia_transit_architecture:voice/uk/phrase_to",
+        "stream": false
+      }
+    ]
+  },
+  "voice.uk.phrase.this_is_the_last_stop": {
+    "sounds": [
+      {
+        "name": "aurelia_transit_architecture:voice/uk/phrase_this_is_the_last_stop",
+        "stream": false
+      }
+    ]
+  },
+  "voice.uk.phrase.take_belongings": {
+    "sounds": [
+      {
+        "name": "aurelia_transit_architecture:voice/uk/phrase_take_belongings",
+        "stream": false
+      }
+    ]
+  },
+  "voice.uk.phrase.doors_closing": {
+    "sounds": [
+      {
+        "name": "aurelia_transit_architecture:voice/uk/phrase_doors_closing",
+        "stream": false
+      }
+    ]
+  },
+  "voice.eu.phrase.next_station_is": {
+    "sounds": [
+      {
+        "name": "aurelia_transit_architecture:voice/eu/phrase_next_station_is",
+        "stream": false
+      }
+    ]
+  },
+  "voice.eu.phrase.arriving_at": {
+    "sounds": [
+      {
+        "name": "aurelia_transit_architecture:voice/eu/phrase_arriving_at",
+        "stream": false
+      }
+    ]
+  },
+  "voice.eu.phrase.change_here_for": {
+    "sounds": [
+      {
+        "name": "aurelia_transit_architecture:voice/eu/phrase_change_here_for",
+        "stream": false
+      }
+    ]
+  },
+  "voice.eu.phrase.this_train_continues_as": {
+    "sounds": [
+      {
+        "name": "aurelia_transit_architecture:voice/eu/phrase_this_train_continues_as",
+        "stream": false
+      }
+    ]
+  },
+  "voice.eu.phrase.to": {
+    "sounds": [
+      {
+        "name": "aurelia_transit_architecture:voice/eu/phrase_to",
+        "stream": false
+      }
+    ]
+  },
+  "voice.eu.phrase.this_is_the_last_stop": {
+    "sounds": [
+      {
+        "name": "aurelia_transit_architecture:voice/eu/phrase_this_is_the_last_stop",
+        "stream": false
+      }
+    ]
+  },
+  "voice.eu.phrase.take_belongings": {
+    "sounds": [
+      {
+        "name": "aurelia_transit_architecture:voice/eu/phrase_take_belongings",
+        "stream": false
+      }
+    ]
+  },
+  "voice.eu.phrase.doors_closing": {
+    "sounds": [
+      {
+        "name": "aurelia_transit_architecture:voice/eu/phrase_doors_closing",
+        "stream": false
+      }
+    ]
+  },
+  "voice.us.phrase.next_station_is": {
+    "sounds": [
+      {
+        "name": "aurelia_transit_architecture:voice/us/phrase_next_station_is",
+        "stream": false
+      }
+    ]
+  },
+  "voice.us.phrase.arriving_at": {
+    "sounds": [
+      {
+        "name": "aurelia_transit_architecture:voice/us/phrase_arriving_at",
+        "stream": false
+      }
+    ]
+  },
+  "voice.us.phrase.change_here_for": {
+    "sounds": [
+      {
+        "name": "aurelia_transit_architecture:voice/us/phrase_change_here_for",
+        "stream": false
+      }
+    ]
+  },
+  "voice.us.phrase.this_train_continues_as": {
+    "sounds": [
+      {
+        "name": "aurelia_transit_architecture:voice/us/phrase_this_train_continues_as",
+        "stream": false
+      }
+    ]
+  },
+  "voice.us.phrase.to": {
+    "sounds": [
+      {
+        "name": "aurelia_transit_architecture:voice/us/phrase_to",
+        "stream": false
+      }
+    ]
+  },
+  "voice.us.phrase.this_is_the_last_stop": {
+    "sounds": [
+      {
+        "name": "aurelia_transit_architecture:voice/us/phrase_this_is_the_last_stop",
+        "stream": false
+      }
+    ]
+  },
+  "voice.us.phrase.take_belongings": {
+    "sounds": [
+      {
+        "name": "aurelia_transit_architecture:voice/us/phrase_take_belongings",
+        "stream": false
+      }
+    ]
+  },
+  "voice.us.phrase.stand_clear_closing_doors": {
+    "sounds": [
+      {
+        "name": "aurelia_transit_architecture:voice/us/phrase_stand_clear_closing_doors",
+        "stream": false
+      }
+    ]
   }
 }

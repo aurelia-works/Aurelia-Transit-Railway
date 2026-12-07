@@ -231,7 +231,7 @@ public final class StratosBlockFinder implements BlockFinder {
         if (state.isOf(StratosBlocks.ASPHALT)) {
             int value = paint.applyAsInt(BlockPos.asLong(x, y, z));
             if (value != 0 && PaintLines.valid(value)) {
-                return new Bake.Found(x, y, z, new PaintLines.Line(PaintLines.kind(value), PaintLines.chord(value), state.get(LayeredBlock.LAYERS)).state());
+                return new Bake.Found(x, y, z, new PaintLines.Paint(value, state.get(LayeredBlock.LAYERS)).state());
             }
         }
         return new Bake.Found(x, y, z, BlockArgumentParser.stringifyBlockState(state));

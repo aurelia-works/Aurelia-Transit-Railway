@@ -86,20 +86,23 @@ public final class JumpScreen extends Screen implements DashboardParentAccess {
 
 	private void addAreas(List<? extends AreaBase<?, ?>> areas, JumpTarget.Kind kind, String prefix) {
 		for (final AreaBase<?, ?> area : areas) {
-			final List<Point> mids = new ArrayList<>();
-			area.savedRails.forEach(rail -> mids.add(point(rail.getMidPosition())));
-			final Optional<Point> standOn = JumpTarget.standOn(mids);
-			final String command;
-			if (standOn.isPresent()) {
-				command = JumpTarget.command(standOn.get());
-			} else if (MtrBridge.validCorners(area)) {
-				final Position center = area.getCenter();
-				command = JumpTarget.commandKeepingHeight(center.getX(), center.getZ());
-			} else {
-				continue;
-			}
-			targets.add(new Target(prefix + MtrBridge.displayName(area.getName()), kind, command));
+			areaCommand(area).ifPresent(command -> targets.add(new Target(prefix + MtrBridge.displayName(area.getName()), kind, command)));
 		}
+	}
+
+	/** The jump command for a station or depot: onto its first platform or siding, else its centre at the player's height. */
+	public static Optional<String> areaCommand(AreaBase<?, ?> area) {
+		final List<Point> mids = new ArrayList<>();
+		area.savedRails.forEach(rail -> mids.add(point(rail.getMidPosition())));
+		final Optional<Point> standOn = JumpTarget.standOn(mids);
+		if (standOn.isPresent()) {
+			return Optional.of(JumpTarget.command(standOn.get()));
+		}
+		if (MtrBridge.validCorners(area)) {
+			final Position center = area.getCenter();
+			return Optional.of(JumpTarget.commandKeepingHeight(center.getX(), center.getZ()));
+		}
+		return Optional.empty();
 	}
 
 	private void addRail(SavedRailBase<?, ?> rail, JumpTarget.Kind kind, String label) {

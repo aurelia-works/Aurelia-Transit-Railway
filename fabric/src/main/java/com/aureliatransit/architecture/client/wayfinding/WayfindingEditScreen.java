@@ -80,6 +80,8 @@ public class WayfindingEditScreen extends Screen {
 				case BUS_STOP -> new Fields(true, false, true, true, false, false, false, false, false, false, false, false, false, false);
 				case TERMINAL -> new Fields(true, true, true, true, false, false, false, false, false, true, true, false, true, false);
 				case BOARD -> new Fields(true, false, false, true, true, true, false, true, false, true, true, false, false, true);
+				// drawn from MTR with nothing to edit; the block never opens the editor for these
+				case LINE_DIAGRAM, NETWORK_MAP, NEXT_STATIONS, NEXT_TRAIN -> new Fields(false, false, false, false, false, false, false, false, false, false, false, false, false, false);
 			};
 		}
 	}

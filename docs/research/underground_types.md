@@ -97,7 +97,7 @@ through the pillar onto the upper platform (`PlanDeep.java:249-281`).
 | Angel | deep tube | 27 m down; escalators only ("no ramps": no lift); TfL signs | `StationPresets.java:83-88`; `DeepStationTest.java:122` |
 | Canary Wharf | cut-and-cover box | 24 m down; its real 265 m is capped at the generator's 300-block limit; TfL signs | `StationPresets.java:84-86`, `StationPresets.java:89-90` |
 | Vijzelgracht | cut-and-cover box | 26 m down; 125 m island platform, built 188 blocks long; GVB signs | `StationPresets.java:84-86`, `StationPresets.java:91-92` |
-| Westminster | stacked deep tube | deep Jubilee platforms in a 39 m (58 block) box; step-free; grey tiles; TfL signs | `StationPresets.java:93-96` |
+| Westminster | stacked deep tube + sub-surface level | deep Jubilee platforms in a 39 m (58 block) box; District/Circle in a cut-and-cover box under the ticket hall; step-free; grey tiles; TfL signs | `StationPresets.java:103-107` |
 
 Depth is written either as metres or as blocks. The parser converts metres at 1.5 blocks per metre
 (`StationDescriptionParser.java:936-978`, `StationGeometry.BLOCKS_PER_METRE`).
@@ -105,10 +105,25 @@ Depth is written either as metres or as blocks. The parser converts metres at 1.
 Westminster's tile choice: the Jubilee platforms are bare concrete and steel; the green Holden tiles are on
 the sub-surface platforms (`StationPresets.java:94`).
 
+### Sub-surface level
+
+"sub-surface level" on a deep tube or stacked deep tube (`SubSurface.java`, `PlanSubSurface.java`, Dec 7).
+
+- At Westminster the District and Circle run in a shallow cut-and-cover box just under Bridge Street, and the
+  Jubilee platforms are in the deep box beside it. Every interchange is inside the paid area.
+- The builder plans the shallow two-track box of `PlanUnderground` (side platforms 4 wide, 120 long for a
+  117 m S7 train, green tiles) on its own, turns it a quarter turn and puts it under the deep station's ticket
+  hall, the way `AirportStation` puts a box under a terminal. Its rail is 8 blocks under the street.
+- The hall grows by 19 rows on its paid side to sit over the box; the box's middle stairs come up through the
+  hall floor behind the gate line, and its far stairs come up to the street as a second way in.
+- Its platforms are numbered after the deep ones (Westminster: Jubilee 1-2, District/Circle 3-4).
+
 ## Documented cuts and gaps
 
-- Westminster's District/Circle sub-surface level is not built (`StationPresets.java:93`).
-- The repository gives no depth, track/platform layout, length or orientation for that sub-surface level.
-  `PlanDeep` has two bores or one box, not a second shallow level above a stacked pair, so adding it would
-  be a larger change than filling in a preset.
+- The sub-surface box crosses square under the hall, not on Westminster's diagonal; its tracks stop at its end
+  walls, and the tunnels to the next stations are the player's to dig.
+- Its platforms are reached by stairs only (no lift into the box yet), and its far stairs have no gates, as
+  with any shallow underground station.
+- A surface station over a cut-and-cover level (the second half of the London idea) is not built: the parser
+  drops "sub-surface level" with a warning on anything but a deep tube.
 - The original research file is absent. The facts above are only what the code comments and presets record.

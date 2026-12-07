@@ -18,8 +18,4 @@ public record DashboardMapState(double centerX, double centerZ, double scale, bo
 		centerZ = Double.isFinite(centerZ) ? centerZ : 0;
 		scale = Double.isFinite(scale) && scale > 0 ? Math.max(MIN_MTR_SCALE, Math.min(MAX_MTR_SCALE, scale)) : DEFAULT_SCALE;
 	}
-
-	public double scaleForRoadCamera() {
-		return MapCamera.clampScale(scale);
-	}
 }

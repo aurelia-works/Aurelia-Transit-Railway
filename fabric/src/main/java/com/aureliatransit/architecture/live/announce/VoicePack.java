@@ -29,11 +29,18 @@ public final class VoicePack {
 	private final String id;
 	private final int priority;
 	private final Map<String, FragmentSound> fragments;
+	/** The line style this pack speaks for ("uk", "eu", "us"), or "" for a pack that speaks for every announcement. */
+	private final String style;
 
 	public VoicePack(String id, int priority, Map<String, FragmentSound> fragments) {
+		this(id, priority, fragments, "");
+	}
+
+	public VoicePack(String id, int priority, Map<String, FragmentSound> fragments, String style) {
 		this.id = id;
 		this.priority = priority;
 		this.fragments = Map.copyOf(fragments);
+		this.style = style == null ? "" : style.toLowerCase(java.util.Locale.ROOT);
 	}
 
 	public String id() {
@@ -48,6 +55,15 @@ public final class VoicePack {
 		return fragments.size();
 	}
 
+	public String style() {
+		return style;
+	}
+
+	/** Whether this pack may speak an announcement in {@code style} (null or "": an announcement with no line style). */
+	public boolean speaksFor(String style) {
+		return this.style.isEmpty() || style != null && this.style.equals(style);
+	}
+
 	public FragmentSound get(String key) {
 		return fragments.get(key);
 	}
@@ -56,6 +72,7 @@ public final class VoicePack {
 	 * Parses a pack file. Malformed entries are skipped; the count is bounded. Never throws for bad content.
 	 *
 	 * <pre>{"priority": 10, "fragments": {"phrase.calling_at": "pack:calling_at", "number.3": {"sound": "pack:three", "duration_ms": 600}}}</pre>
+	 * An optional {@code "style": "uk"} limits the pack to announcements of lines in that style.
 	 */
 	public static VoicePack parse(String id, JsonObject root) {
 		final int priority = root.has("priority") && root.get("priority").isJsonPrimitive() && root.get("priority").getAsJsonPrimitive().isNumber()
@@ -72,7 +89,8 @@ public final class VoicePack {
 				}
 			}
 		}
-		return new VoicePack(id, priority, map);
+		final String style = root.has("style") && root.get("style").isJsonPrimitive() ? root.get("style").getAsString() : "";
+		return new VoicePack(id, priority, map, style);
 	}
 
 	private static FragmentSound parseFragment(JsonElement element) {
@@ -123,7 +141,19 @@ public final class VoicePack {
 		}
 
 		public FragmentSound find(String key) {
+			return find(key, null);
+		}
+
+		/**
+		 * The highest priority sound for {@code key} among the packs that speak for {@code style}: packs with no style, and
+		 * packs of that style. With a null style only packs with no style answer, so platform speakers never pick up a
+		 * line's voice.
+		 */
+		public FragmentSound find(String key, String style) {
 			for (final VoicePack pack : packs) {
+				if (!pack.speaksFor(style)) {
+					continue;
+				}
 				final FragmentSound sound = pack.get(key);
 				if (sound != null) {
 					return sound;

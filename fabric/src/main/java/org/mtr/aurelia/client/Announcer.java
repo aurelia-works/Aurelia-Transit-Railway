@@ -63,6 +63,8 @@ public final class Announcer {
 	/** Action-bar line as well as chat. Saved in announcer.properties; missing means on. */
 	private static boolean actionBar = true;
 	private static OnboardWording wording = OnboardWording.STANDARD;
+	/** Whether on-train lines use their line style's recorded phrases (and voice); off: the voice says the whole line. */
+	private static boolean recorded = true;
 	/** {@link #offerRideAnnouncements()} ran recently, so the client tick must not step the ride logic again. */
 	private static long drivenAt;
 	private static int ticks;
@@ -118,6 +120,15 @@ public final class Announcer {
 		save();
 	}
 
+	public static boolean recorded() {
+		return recorded;
+	}
+
+	public static void setRecorded(boolean value) {
+		recorded = value;
+		save();
+	}
+
 	public static OnboardWording wording() {
 		return wording;
 	}
@@ -149,7 +160,7 @@ public final class Announcer {
 		muteMtrChat();
 		final Announcement announcement = LOGIC.update(ride, Util.getMeasuringTimeMs(), key -> hasClip(client, key));
 		if (announcement != null) {
-			start(client, announcement);
+			start(client, announcement, ride.route());
 		}
 		pump(client);
 		return true;
@@ -195,7 +206,7 @@ public final class Announcer {
 		muteMtrChat();
 		final Announcement announcement = LOGIC.update(ride, Util.getMeasuringTimeMs(), key -> hasClip(client, key));
 		if (announcement != null) {
-			start(client, announcement);
+			start(client, announcement, ride.route());
 		}
 		pump(client);
 	}
@@ -208,14 +219,20 @@ public final class Announcer {
 		}
 		final Announcement announcement = PLATFORM.update(MtrBridge.platformArrivals(platform), System.currentTimeMillis(), key -> hasClip(client, key));
 		if (announcement != null) {
-			start(client, announcement);
+			start(client, announcement, null);
 		}
 	}
 
-	private static void start(MinecraftClient client, Announcement announcement) {
+	/** The voice-pack style of the line a route belongs to (see {@link TrainScreens#style}), or null when recorded phrases are off. */
+	private static String voiceStyle(String routeName) {
+		return recorded && routeName != null ? TrainScreens.style(routeName).id : null;
+	}
+
+	/** @param routeName the route the announcement is about, for its line style's voice; null when there is none */
+	private static void start(MinecraftClient client, Announcement announcement, String routeName) {
 		stop(client);
 		final java.util.List<String> lines = wording.lines(announcement);
-		final boolean voice = !announcement.fragments().isEmpty() && LiveClient.playOnboard(client, announcement.fragments(), String.join(" ", lines));
+		final boolean voice = !announcement.fragments().isEmpty() && LiveClient.playOnboard(client, announcement.fragments(), String.join(" ", lines), voiceStyle(routeName));
 		if (!voice) {
 			CLIPS.addAll(announcement.clips());
 		}
@@ -227,6 +244,26 @@ public final class Announcer {
 			if (!bar.isEmpty()) {
 				client.player.sendMessage(Text.literal(bar), true);
 			}
+		}
+	}
+
+	/**
+	 * "Doors closing" in the line's style, for the train the player rides ({@code onboard}) or one standing at the player's
+	 * platform. Spoken by the voice packs or the system voice, else the {@code doors_closing} clip when a pack has it; the
+	 * words go above the hotbar, not into chat, since every stop has one. Follows the onboard and platform switches.
+	 */
+	public static void doorsClosing(MinecraftClient client, org.mtr.aurelia.line.LineStyle style, boolean onboard) {
+		if (client.player == null || (onboard ? !enabled : !platformEnabled)) {
+			return;
+		}
+		final String text = Text.translatable("gui.aurelia.doors_closing." + style.id).getString();
+		final String key = style == org.mtr.aurelia.line.LineStyle.US ? "phrase.stand_clear_closing_doors" : "phrase.doors_closing";
+		stop(client);
+		if (!LiveClient.playOnboard(client, java.util.List.of(new Announcement.VoiceFragment(key, text)), text, recorded ? style.id : null) && hasClip(client, "doors_closing")) {
+			CLIPS.add("doors_closing");
+		}
+		if (actionBar && !RideInfoBox.showing()) {
+			client.player.sendMessage(Text.literal(text), true);
 		}
 	}
 
@@ -311,6 +348,7 @@ public final class Announcer {
 			platformEnabled = !"false".equals(properties.getProperty("platform"));
 			actionBar = !"false".equals(properties.getProperty("actionBar", "true"));
 			wording = OnboardWording.byId(properties.getProperty("wording", "standard"));
+			recorded = !"false".equals(properties.getProperty("recorded", "true"));
 		} catch (IOException e) {
 			AureliaClient.LOGGER.error("[ATR] Could not read {}; the Announcer stays on", file, e);
 		}
@@ -326,6 +364,7 @@ public final class Announcer {
 				properties.setProperty("platform", Boolean.toString(platformEnabled));
 				properties.setProperty("actionBar", Boolean.toString(actionBar));
 				properties.setProperty("wording", wording.id());
+				properties.setProperty("recorded", Boolean.toString(recorded));
 				properties.store(writer, "Aurelia Transit Utilities announcer");
 			}
 		} catch (IOException e) {

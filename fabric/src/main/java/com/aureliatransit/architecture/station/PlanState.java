@@ -85,8 +85,14 @@ abstract class PlanState {
 
 	final List<Box> extraSupport = new ArrayList<>();
 
+	/** Track envelopes beyond the layout's own: a sub-surface level's ({@link PlanSubSurface}). */
+	final List<Box> extraEnvelopes = new ArrayList<>();
+
 	/** Terrain to clear besides the platforms' headroom: an underpass's corridor and stair wells. */
 	final List<Box> extraHeadroom = new ArrayList<>();
+
+	/** Underpass corridors: walkways only, so no board goes on their walls (the build digs them clear). */
+	final List<Box> passages = new ArrayList<>();
 
 	/** Support-layer cells an underpass's stair wells pass through; the platform's support is not asked for there. */
 	final Set<Cell> holes = new HashSet<>();
@@ -125,7 +131,11 @@ abstract class PlanState {
 		final boolean shortWings = named != null && named.anchor() == Landmark.Anchor.SIDE && named.usesEnd()
 				&& (scale != StationScale.GRAND || wingBays < Landmarks.MIN_SIDE_WINGS);
 		final Landmark fitted = shortWings && scale == StationScale.GRAND && !named.compactOnly() && !named.key().equals(Landmarks.AMSTERDAM.key()) ? named.centre() : null;
-		this.landmark = fitted != null ? fitted : named != null && named.anchor() == Landmark.Anchor.SIDE
+		// a town terminus's front (69th Street, Frankford) is a small head house: on a grand head its concourse's galleries leave
+		// the ticket office no room, so a grand building keeps the generic head
+		final boolean townHead = named != null && named.anchor() == Landmark.Anchor.HEAD && scale == StationScale.GRAND
+				&& Landmarks.TOWN.contains(named);
+		this.landmark = townHead ? null : fitted != null ? fitted : named != null && named.anchor() == Landmark.Anchor.SIDE
 				&& (named.compactOnly() && scale != StationScale.COMPACT || shortWings) ? null : named;
 		for (final TrackLayout.PlatformBand band : layout.platforms()) {
 			canopySpans.put(band, canopySpan(spec, layout, site, band));
@@ -366,6 +376,10 @@ abstract class PlanState {
 
 	/** The hanging wayfinding sign: its hanger stubs line up with a drop rod's hangers like a hanging screen's. */
 	static final String HANGING_SIGN = "aurelia_transit_architecture:hanging_wayfinding_sign";
+	/** The line diagram strip over a platform: hung from rods onto the stubs at its two ends, like a wide hanging screen. */
+	static final String LINE_DIAGRAM = "aurelia_transit_architecture:line_diagram";
+	/** The network map board on a concourse wall. */
+	static final String NETWORK_MAP = "aurelia_transit_architecture:network_map_board";
 
 	/** The y of the first roof, beam or rib above (u, y, v) within {@link #MAX_DROP} with every cell between free, or -1. */
 	int ceilingAbove(int u, int y, int v) {
@@ -402,10 +416,11 @@ abstract class PlanState {
 	 * The hangers of a rod over {@code below}, as the rod works them out in the world ({@code DropRodBlock}): both over a
 	 * hanging sign or a one-block screen; over the end block of a wide screen only the stub on its outer side (low at model
 	 * x 3-4, where the screen does not go on to its right; high at 12-13, where it does not go on to its left), none over a
-	 * middle block or anything else. The screen's left, seen from its front, is a quarter turn clockwise from its facing.
+	 * middle block or anything else. The screen's left, seen from its front, is a quarter turn clockwise from its facing. A line
+	 * diagram strip drops its stubs where it joins, as a wide screen does.
 	 */
 	String rodHanger(PlannedBlock below) {
-		if (below == null || !below.blockId().equals(HANGING_PIDS) && !below.blockId().equals(HANGING_SIGN)) {
+		if (below == null || !below.blockId().equals(HANGING_PIDS) && !below.blockId().equals(HANGING_SIGN) && !below.blockId().equals(LINE_DIAGRAM)) {
 			return PLAIN_ROD;
 		}
 		if (below.blockId().equals(HANGING_SIGN)) {

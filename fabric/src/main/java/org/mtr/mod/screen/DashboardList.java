@@ -270,6 +270,23 @@ public class DashboardList implements IGui {
 		return keyAtPosition(filteredKeys, hoverIndex + itemsToShow() * page);
 	}
 
+	/** ATR: the hovered row's item while its Find button shows, else null. Lets ATR put a button beside the row's own. */
+	@Nullable
+	public DashboardListItem getHoverItemWithFind() {
+		final int index = getHoverItemIndex();
+		return buttonFind.visible && index >= 0 && index < dataSorted.size() ? dataSorted.get(index) : null;
+	}
+
+	/** ATR: left edge of the hovered row's buttons (its Find button), valid while {@link #getHoverItemWithFind} is not null. */
+	public int getRowButtonsX() {
+		return buttonFind.getX2();
+	}
+
+	/** ATR: top of the hovered row's buttons, valid while {@link #getHoverItemWithFind} is not null. */
+	public int getRowButtonsY() {
+		return buttonFind.getY2();
+	}
+
 	private void setPage(int newPage) {
 		page = MathHelper.clamp(newPage, 0, totalPages - 1);
 		buttonPrevPage.visible = !chromeHidden && page > 0;

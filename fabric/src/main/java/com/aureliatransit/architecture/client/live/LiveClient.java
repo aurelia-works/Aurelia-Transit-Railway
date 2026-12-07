@@ -86,11 +86,13 @@ public final class LiveClient {
 				SPEAKERS.remove(speaker);
 			}
 		});
+		ClientTickEvents.END_CLIENT_TICK.register(PlatformApproaches::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(ENGINE::onTick);
 		ClientTickEvents.END_CLIENT_TICK.register(client -> ONBOARD.tick(client, System.currentTimeMillis()));
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			SPEAKERS.clear();
 			ENGINE.reset();
+			PlatformApproaches.clear();
 			ONBOARD.stop();
 			if (provider != null) {
 				provider.clear();
@@ -146,6 +148,7 @@ public final class LiveClient {
 									for (final AnnouncementCategory category : AnnouncementCategory.values()) {
 										builder.suggest(category.id());
 									}
+									builder.suggest(FAST_TRAIN_TEST);
 									return builder.buildFuture();
 								})
 								.executes(context -> playTest(context, AnnouncementStyle.STANDARD))
@@ -164,20 +167,29 @@ public final class LiveClient {
 	 * system voice is unavailable, so the caller can fall back to the legacy AureliaEX clips.
 	 */
 	public static boolean playOnboard(MinecraftClient client, List<Announcement.VoiceFragment> fragments, String subtitle) {
+		return playOnboard(client, fragments, subtitle, null);
+	}
+
+	/**
+	 * As {@link #playOnboard(MinecraftClient, List, String)}, in a line style ({@code "uk"}, {@code "eu"}, {@code "us"};
+	 * null for none): the style's recorded phrases speak and a voice fills in the names (see {@link AnnouncementPlayer}).
+	 */
+	public static boolean playOnboard(MinecraftClient client, List<Announcement.VoiceFragment> fragments, String subtitle, String style) {
 		if (fragments.isEmpty() || client.player == null) {
 			return false;
 		}
 		final List<AnnouncementText.Fragment> text = new ArrayList<>(fragments.size());
+		boolean recorded = false;
+		final VoicePack.Stack stack = VOICE_PACKS.stack();
 		for (final Announcement.VoiceFragment fragment : fragments) {
 			text.add(new AnnouncementText.Fragment(fragment.key(), fragment.text()));
+			recorded |= stack.find(fragment.key(), style) != null;
 		}
-		final VoicePack.Stack stack = VOICE_PACKS.stack();
-		final List<String> missing = new ArrayList<>();
-		if (stack.resolvePartial(text, missing).isEmpty() && !SystemVoice.available(client)) {
+		if (!recorded && !SystemVoice.available(client)) {
 			return false;
 		}
 		final AnnouncementText.Announcement announcement = new AnnouncementText.Announcement(AnnouncementCategory.APPROACHING, subtitle, text);
-		ONBOARD.start(client, announcement, stack, client.player.getX(), client.player.getY(), client.player.getZ(), 1F, System.currentTimeMillis());
+		ONBOARD.start(client, announcement, stack, style, client.player.getX(), client.player.getY(), client.player.getZ(), 1F, System.currentTimeMillis(), null);
 		return true;
 	}
 
@@ -185,8 +197,16 @@ public final class LiveClient {
 		ONBOARD.stop();
 	}
 
+	/** {@code /aurelia_live test fast_train}: the warning for a train passing without stopping. */
+	private static final String FAST_TRAIN_TEST = "fast_train";
+
 	private static int playTest(com.mojang.brigadier.context.CommandContext<net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> context, AnnouncementStyle style) {
-		final AnnouncementCategory category = AnnouncementCategory.byId(StringArgumentType.getString(context, "category"));
+		final String id = StringArgumentType.getString(context, "category");
+		if (FAST_TRAIN_TEST.equals(id)) {
+			ENGINE.playTestPassing(MinecraftClient.getInstance(), style);
+			return 1;
+		}
+		final AnnouncementCategory category = AnnouncementCategory.byId(id);
 		if (category == null) {
 			context.getSource().sendFeedback(Text.literal("Unknown category"));
 			return 0;

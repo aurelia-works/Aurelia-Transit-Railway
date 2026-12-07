@@ -1,0 +1,6 @@
+{
+  "parent": "stratos:block/pedestrian_signal_us",
+  "textures": {
+    "face": "stratos:block/pedestrian_signal_us_walk"
+  }
+}

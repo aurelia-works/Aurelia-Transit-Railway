@@ -478,6 +478,11 @@ public final class MtrBridge {
 		return null;
 	}
 
+	/** What a screen inside this vehicle shows: its line, destination, next stop and the lines to change to there. */
+	public static RideInfo rideInfo(VehicleExtension vehicle) {
+		return rideInfo(MinecraftClientData.getInstance(), vehicle);
+	}
+
 	private static RideInfo rideInfo(MinecraftClientData data, VehicleExtension vehicle) {
 		final RideSnapshot ride = snapshot(data, vehicle);
 		final VehicleExtraData extra = vehicle.vehicleExtraData;

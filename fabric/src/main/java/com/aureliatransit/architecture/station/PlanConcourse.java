@@ -2,8 +2,10 @@ package com.aureliatransit.architecture.station;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 import static com.aureliatransit.architecture.station.StationPlanner.*;
@@ -82,7 +84,7 @@ abstract class PlanConcourse extends PlanHead {
 		// the main departure board hung from the lintel over the platform ends, facing the concourse, and the clock over it; two
 		// high, as one row read as a coloured band from the hall (Jah 10-26: "no PIDS in the central")
 		final int boardHalf = Math.min((inner - 1) / 2, scale == StationScale.GRAND ? 4 : scale == StationScale.CITY ? 3 : 1);
-		for (int u = door - boardHalf; u <= door + boardHalf; u++) {
+		for (int u = door - boardHalf; u <= door + boardHalf && spec.features().departureBoards(); u++) {
 			for (int y = StationGeometry.UPPER_FLOOR_Y - 1; y <= StationGeometry.UPPER_FLOOR_Y; y++) {
 				put(Role.FIXTURE, u, y, vL + 1, LocalDir.PLUS_V, "aurelia_transit_architecture:concourse_board");
 			}
@@ -139,11 +141,13 @@ abstract class PlanConcourse extends PlanHead {
 
 	/** Hangs a ceiling light near any standable indoor floor cell of the head building left more than four steps from one. */
 	private void lightDarkSpots(int u0, int u1, int vL, int vE, StylePalette.Building b) {
-		final List<int[]> lights = new ArrayList<>();
+		// the columns (u, v) with a light at any height, as a set: checking each floor cell against a list of every light was a
+		// third of a big station's planning time
+		final Set<Long> lights = new HashSet<>();
 		for (final PlannedBlock block : cells.values()) {
 			if (block.role() == Role.LIGHT_PANEL
 					|| ((block.role() == Role.BUILDING_ROOF || block.role() == Role.BRIDGE_DECK) && block.blockId().contains("light"))) {
-				lights.add(new int[]{block.u(), block.v()});
+				lights.add(column(block.u(), block.v()));
 			}
 		}
 		for (int u = u0; u <= u1; u++) {
@@ -153,14 +157,7 @@ abstract class PlanConcourse extends PlanHead {
 						|| taken(u, StationGeometry.WALK_Y, v) || taken(u, StationGeometry.WALK_Y + 1, v)) {
 					continue;
 				}
-				boolean lit = false;
-				for (final int[] light : lights) {
-					if (Math.abs(light[0] - u) + Math.abs(light[1] - v) <= 4) {
-						lit = true;
-						break;
-					}
-				}
-				if (lit) {
+				if (litWithin(lights, u, v, 4)) {
 					continue;
 				}
 				placed:
@@ -176,7 +173,7 @@ abstract class PlanConcourse extends PlanHead {
 							final int cover = standingCover(cu, cv);
 							if (cover >= StationGeometry.WALK_Y + StationGeometry.HEADROOM + 1
 									&& put(Role.LIGHT_PANEL, cu, cover - 1, cv, LocalDir.PLUS_V, b.light())) {
-								lights.add(new int[]{cu, cv});
+								lights.add(column(cu, cv));
 								break placed;
 							}
 						}
@@ -184,6 +181,23 @@ abstract class PlanConcourse extends PlanHead {
 				}
 			}
 		}
+	}
+
+	private static long column(int u, int v) {
+		return ((long) u << 32) | (v & 0xFFFFFFFFL);
+	}
+
+	/** True if a light stands in a column within {@code reach} steps (along u plus along v) of (u, v). */
+	private static boolean litWithin(Set<Long> lights, int u, int v, int reach) {
+		for (int du = -reach; du <= reach; du++) {
+			final int left = reach - Math.abs(du);
+			for (int dv = -left; dv <= left; dv++) {
+				if (lights.contains(column(u + du, v + dv))) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	/** Width of a departure board hung over the gate line between two banks, facing the ticket hall. */
@@ -196,6 +210,9 @@ abstract class PlanConcourse extends PlanHead {
 	 * round a pier (Mumbai's tower walls stand in the gaps).
 	 */
 	void hallBoards(List<Integer> centres, int gateV) {
+		if (!spec.features().departureBoards()) {
+			return;
+		}
 		final int low = StationGeometry.WALK_Y + 3;
 		for (final int centre : centres) {
 			int from = Integer.MIN_VALUE;

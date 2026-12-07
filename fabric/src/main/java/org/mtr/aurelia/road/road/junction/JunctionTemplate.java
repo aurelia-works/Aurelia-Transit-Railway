@@ -43,12 +43,24 @@ public record JunctionTemplate(String templateId, int size, List<String> armProf
     /**
      * An arm: its port, the centre-line block a road joins at (relative to the junction's centre), the heading a road
      * leaving the junction there runs, its layout, and its two lane nodes: {@code entry} (traffic arriving) and
-     * {@code exit} (traffic leaving), as indexes into {@link #nodes}.
+     * {@code exit} (traffic leaving), as indexes into {@link #nodes}. A one-way arm (a slip road's) has only one of them;
+     * the other is {@link #NO_NODE}.
      */
     public record Arm(int x, int z, Heading outgoing, String profileId, int entry, int exit) {
+        /** The node index of the lane a one-way arm doesn't have. */
+        public static final int NO_NODE = -1;
+
         public Arm {
             Objects.requireNonNull(outgoing, "outgoing");
             Objects.requireNonNull(profileId, "profileId");
+            if (entry == NO_NODE && exit == NO_NODE) {
+                throw new IllegalArgumentException("An arm carries traffic at least one way");
+            }
+        }
+
+        /** Which way traffic runs at this arm. */
+        public RoadPlanParams.Junction.Flow flow() {
+            return this.exit == NO_NODE ? RoadPlanParams.Junction.Flow.IN : this.entry == NO_NODE ? RoadPlanParams.Junction.Flow.OUT : RoadPlanParams.Junction.Flow.BOTH;
         }
 
         Arm mirrored() {
@@ -103,6 +115,15 @@ public record JunctionTemplate(String templateId, int size, List<String> armProf
         nodes = List.copyOf(nodes);
         links = List.copyOf(links);
         movements = List.copyOf(movements);
+    }
+
+    /** Which way traffic runs at each arm, in arm order. */
+    public List<RoadPlanParams.Junction.Flow> armFlows() {
+        List<RoadPlanParams.Junction.Flow> flows = new ArrayList<>();
+        for (Arm arm : this.arms) {
+            flows.add(arm.flow());
+        }
+        return flows;
     }
 
     /**

@@ -47,6 +47,15 @@ public final class RidePose {
 		}
 	}
 
+	/**
+	 * A seat sits the rider down, and moving stands them up. Sitting needs a ride, like the sit key.
+	 */
+	public void setSitting(boolean value) {
+		if (riding || !value) {
+			set(value);
+		}
+	}
+
 	public boolean isSitting() {
 		return sitting;
 	}

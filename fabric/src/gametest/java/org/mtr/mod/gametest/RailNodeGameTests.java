@@ -1,6 +1,5 @@
 package org.mtr.mod.gametest;
 
-import com.aureliatransit.architecture.gametest.AirportMtrGameTests;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -24,6 +23,9 @@ import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.mtr.mod.block.BlockNode;
 import org.mtr.mod.packet.PacketUpdateData;
 
+import java.lang.reflect.Field;
+import java.util.List;
+
 /**
  * MTR #924: a rail node removed without a player breaking it (/setblock, /fill, a mod) left its rails in MTR.
  * Old worlds: a node saved by MTR 4.0.5 has no is_11_25 and must load at the angle it was saved with.
@@ -43,7 +45,7 @@ public final class RailNodeGameTests implements FabricGameTest {
 		final Position position2 = new Position(node2.getX(), node2.getY(), node2.getZ());
 		PacketUpdateData.sendDirectlyToServerRail(new org.mtr.mapping.holder.ServerWorld(world), Rail.newRail(position1, Angle.S, position2, Angle.N, Rail.Shape.QUADRATIC, 0, new ObjectArrayList<>(), 80, 80, false, false, true, false, false, TransportMode.TRAIN));
 
-		final Simulator simulator = AirportMtrGameTests.simulator(world);
+		final Simulator simulator = simulator(world);
 		final int[] ticks = {0};
 		final int[] removedAt = {-1};
 		context.runAtEveryTick(() -> {
@@ -112,6 +114,27 @@ public final class RailNodeGameTests implements FabricGameTest {
 		final float angle = BlockNode.getAngle(new org.mtr.mapping.holder.BlockState(state));
 		if (angle != expected) {
 			throw new GameTestException(name + " loaded as " + state + " at " + angle + " degrees, saved at " + expected);
+		}
+	}
+
+	/** The simulator of this world: MTR's core runs in this JVM ({@code Init.main}, private). */
+	@SuppressWarnings("unchecked")
+	private static Simulator simulator(ServerWorld world) {
+		try {
+			final Field mainField = org.mtr.mod.Init.class.getDeclaredField("main");
+			mainField.setAccessible(true);
+			final Object main = mainField.get(null);
+			final Field simulators = org.mtr.core.Main.class.getDeclaredField("simulators");
+			simulators.setAccessible(true);
+			final String id = org.mtr.mod.Init.getWorldId(new org.mtr.mapping.holder.World(world));
+			for (final Simulator simulator : (List<Simulator>) simulators.get(main)) {
+				if (simulator.dimension.equals(id)) {
+					return simulator;
+				}
+			}
+			throw new GameTestException("no MTR simulator for " + id);
+		} catch (ReflectiveOperationException e) {
+			throw new GameTestException("MTR internals changed: " + e);
 		}
 	}
 }

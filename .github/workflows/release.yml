@@ -1,5 +1,5 @@
 name: Release
-# Push a tag like v1.0.0 to build the jars (Minecraft 1.20.1 and 1.20.4) and attach them to a GitHub Release.
+# Push a tag like v1.0.0 to build the jars (Minecraft 1.20.1 and 1.20.4) and attach them to a draft GitHub Release; publish it by hand.
 # Modrinth and CurseForge pages are filled by hand from docs/release/.
 on:
   push:
@@ -38,3 +38,5 @@ jobs:
         with:
           files: build/release/*.jar
           body_path: docs/release/github-release.md
+          # A tag makes a draft: check both jars and the notes, then press Publish on GitHub
+          draft: true

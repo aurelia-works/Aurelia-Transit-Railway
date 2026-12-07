@@ -1,13 +1,13 @@
-# 1.2.0 beta: in-game test checklist
+# 1.1.0: in-game test checklist
 
 About an hour, riskiest first. Stop and file a bug at the first crash. Use a copy of a world, never the only one.
 
-Set up first (5 min): the release jar `ATR-fabric-4.0.5+atr.1.2.0-mc1.20.1.jar`, Fabric Loader 0.20.1, Fabric API for 1.20.1, and no other `mtr` jar. Keep `logs/latest.log` from every run.
+Set up first (5 min): the release jar `ATR-fabric-4.0.5+atr.1.1.0-mc1.20.1.jar`, Fabric Loader 0.20.1, Fabric API for 1.20.1, and no other `mtr` jar. Keep `logs/latest.log` from every run.
 
 | # | Test | What to do | Pass |
 |---|---|---|---|
 | 1 | Add-ons (10 min) | Add MTR Rail Works 0.2.3 and MAGIC 1.5.1 to `mods`, launch, open a world, and click a few nodes with the Rail Builder. | The game reaches the title screen and the world with no crash. Rail Builder clicks build rails. MRW builds at the default size, which is expected. |
-| 2 | Old world with cut blocks (5 min) | Open a world from 1.1.0 that has a cargo loader, a cargo unloader, a driver key box and a Station Codex in it. | The world loads. The cargo blocks are still there and move no items. Right-clicking the key box opens MTR's checkbox screen. The Codex is named "(retired)" and does nothing. |
+| 2 | Old world with cut blocks (5 min) | Open a world from 1.0.3 or a 1.1.0 beta build that has a cargo loader, a cargo unloader, a driver key box and a Station Codex in it. | The world loads. The cargo blocks are still there and move no items. Right-clicking the key box opens MTR's checkbox screen. The Codex is named "(retired)" and does nothing. |
 | 3 | Key box (3 min) | In a depot, power a driver key box with redstone. | MTR's keys drop out, and the box shows MTR's spinning keys, not keys on hooks. |
 | 4 | Two players (10 min) | Open to LAN (or run a server), join from a second account, both ride one train, and have one player build a small station. | Both players see the same train position and doors. The other player sees the build rise, and nobody gets kicked or desynced. |
 | 5 | Station Studio build (8 min) | From the wrench's Station page, open Station Studio. Change tracks and the city, press Build it, then undo. Then make a plan with the wrench, change Studio, and press Build it again. | The built station matches the Studio preview, and undo puts the ground back. If the pending plan differs from Studio, chat asks you to check it and press Build it again, instead of building the old plan. |

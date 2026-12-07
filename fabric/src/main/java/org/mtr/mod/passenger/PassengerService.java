@@ -75,8 +75,14 @@ public final class PassengerService {
 	/** Per dimension: where passengers can go, worked out again only when the routes change. */
 	private static final Map<String, PassengerRouteCache> ROUTES = new ConcurrentHashMap<>();
 	private static final Map<String, Double> COST = new ConcurrentHashMap<>();
+	/** Per dimension: each line's last hour, fed on the simulation thread. */
+	private static final Map<String, LineStats> LINE_STATS = new ConcurrentHashMap<>();
+	/** Per dimension: the last hour as {@code /atr_lines} shows it, replaced once a second. */
+	private static final Map<String, List<LineStats.Line>> LINES = new ConcurrentHashMap<>();
 	@Nullable
 	private static Field vehiclesField;
+	@Nullable
+	private static Field deviationField;
 	private static volatile PassengerNetwork.Settings settings = PassengerNetwork.Settings.DEFAULT;
 	private static int ticks;
 
@@ -94,6 +100,8 @@ public final class PassengerService {
 			LAST_MILLIS.clear();
 			ROUTES.clear();
 			COST.clear();
+			LINE_STATS.clear();
+			LINES.clear();
 		});
 		ServerTickEvents.END_SERVER_TICK.register(PassengerService::tick);
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> send(handler.getPlayer()));
@@ -142,6 +150,8 @@ public final class PassengerService {
 						}
 						STATS.remove(simulator.dimension);
 						COUNTS.remove(simulator.dimension);
+						LINE_STATS.remove(simulator.dimension);
+						LINES.remove(simulator.dimension);
 					});
 				}
 			}
@@ -185,14 +195,21 @@ public final class PassengerService {
 			final int maxChanges = EngineSettings.enabled(EngineFeature.PASSENGER_CHANGES) ? PassengerRoutes.MAX_CHANGES : 0;
 			final PassengerRoutes routes = ROUTES.computeIfAbsent(dimension, key -> new PassengerRouteCache()).get(stationOfPlatform, destinationsByPlatform(simulator), maxChanges);
 			final Random random = new Random();
-			routes.destinationsByPlatform().keySet().forEach(platformId -> network.spawn(platformId, routes, minutes, current, now, random));
+			final PassengerDemand demand = demand(simulator, stationOfPlatform);
+			routes.destinationsByPlatform().keySet().forEach(platformId -> network.spawn(platformId, routes, demand, minutes, current, now, random));
 			network.expire(now);
 
 			final Set<Long> vehicleIds = new HashSet<>();
 			final Set<Long> stillBoarding = new HashSet<>();
+			final LineStats lineStats = LINE_STATS.computeIfAbsent(dimension, key -> new LineStats());
 			int riding = 0;
 			for (final Vehicle vehicle : vehicles(simulator)) {
 				vehicleIds.add(vehicle.getId());
+				final long routeId = vehicle.vehicleExtraData.getThisRouteId();
+				if (vehicle.getIsOnRoute()) {
+					final int cars = Math.max(1, vehicle.vehicleExtraData.immutableVehicleCars.size());
+					lineStats.sample(routeId, network.ridingOn(vehicle.getId()), cars * current.seatsPerCar(), deviation(vehicle), now);
+				}
 				if (!vehicle.isMoving() && vehicle.getIsOnRoute()) {
 					final long platformId = vehicle.vehicleExtraData.getThisPlatformId();
 					final Platform platform = simulator.platformIdMap.get(platformId);
@@ -204,11 +221,16 @@ public final class PassengerService {
 						if (exchange.more()) {
 							stillBoarding.add(vehicle.getId());
 						}
+						lineStats.boarded(routeId, exchange.boarded(), now);
 					}
 				}
 				riding += network.ridingOn(vehicle.getId());
 			}
 			network.retain(vehicleIds, platformsToKeep(simulator));
+			final Map<Long, String> lineNames = new HashMap<>();
+			simulator.routes.forEach(route -> lineNames.put(route.getId(), lineName(route)));
+			lineStats.retain(lineNames.keySet());
+			LINES.put(dimension, List.copyOf(lineStats.lastHour(now, lineNames)));
 			BoardingHold.set(dimension, stillBoarding);
 
 			final double micros = (System.nanoTime() - start) / 1000D;
@@ -257,6 +279,26 @@ public final class PassengerService {
 		return result;
 	}
 
+	/** Each station's centre and size (its route calls), for {@link PassengerDemand}. */
+	static PassengerDemand demand(Data data, Map<Long, Long> stationOfPlatform) {
+		final Map<Long, Integer> calls = new HashMap<>();
+		for (final Route route : data.routes) {
+			for (final RoutePlatformData stop : route.getRoutePlatforms()) {
+				if (stop.platform != null && stop.platform.area != null) {
+					calls.merge(stop.platform.area.getId(), 1, Integer::sum);
+				}
+			}
+		}
+		final Map<Long, PassengerDemand.Place> places = new HashMap<>();
+		for (final Station station : data.stations) {
+			final Position center = station.getCenter();
+			if (center != null) {
+				places.put(station.getId(), new PassengerDemand.Place(center.getX(), center.getZ(), calls.getOrDefault(station.getId(), 1)));
+			}
+		}
+		return new PassengerDemand(places, stationOfPlatform);
+	}
+
 	/** Stations after this platform on the route. The stop index picks the right visit when a route calls twice. */
 	static Set<Long> upcomingStations(Route route, long platformId, int stopIndex) {
 		final List<RoutePlatformData> stops = route.getRoutePlatforms();
@@ -280,6 +322,31 @@ public final class PassengerService {
 			}
 		}
 		return upcoming;
+	}
+
+	/** Each line's last hour in this world's dimension, busiest first; empty until passengers have run a while. */
+	public static List<LineStats.Line> lines(ServerWorld world) {
+		return LINES.getOrDefault(Init.getWorldId(new org.mtr.mapping.holder.World(world)), List.of());
+	}
+
+	/** MTR names hold every language split by {@code |}; the first is enough here. */
+	private static String lineName(Route route) {
+		final String number = route.getRouteNumber() == null ? "" : route.getRouteNumber().split("\\|")[0].trim();
+		final String name = route.getName() == null ? "" : route.getName().split("\\|")[0].trim();
+		return number.isEmpty() ? name : number + " " + name;
+	}
+
+	/** How late a train runs, in milliseconds (MTR keeps it private on the train). 0 when it cannot be read. */
+	private static long deviation(Vehicle vehicle) {
+		try {
+			if (deviationField == null) {
+				deviationField = Vehicle.class.getDeclaredField("deviation");
+				deviationField.setAccessible(true);
+			}
+			return deviationField.getLong(vehicle);
+		} catch (ReflectiveOperationException | RuntimeException e) {
+			return 0;
+		}
 	}
 
 	private static List<Vehicle> vehicles(Simulator simulator) {

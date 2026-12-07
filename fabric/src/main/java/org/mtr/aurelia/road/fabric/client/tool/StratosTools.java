@@ -61,7 +61,6 @@ import org.mtr.aurelia.road.fabric.StratosMod;
 import org.mtr.aurelia.road.fabric.client.editor.StratosEditorClient;
 import org.mtr.aurelia.road.fabric.client.hub.HubScreen;
 import org.mtr.aurelia.road.fabric.client.hub.HubSettings;
-import org.mtr.aurelia.road.fabric.client.ui.HubIcon;
 import org.mtr.aurelia.road.fabric.client.nodes.StratosNodes;
 import org.mtr.aurelia.road.fabric.client.preview.StratosPreview;
 import org.mtr.aurelia.road.fabric.net.EditorNetworking;
@@ -309,16 +308,6 @@ public final class StratosTools {
             KeyBindingHelper.registerKeyBinding(mapping);
         }
         loadChoices();
-        // 2026-11-29: the highway's central barrier, a switch on the hub's Roads settings page.
-        HubSettings.add(new HubSettings.Page("roads", Text.translatable("stratos.hub.settings.roads"), HubIcon.ROADS,
-                () -> List.of(new HubSettings.Toggle("barrier", Text.translatable("stratos.hub.settings.barrier"),
-                        Text.translatable("stratos.hub.settings.barrier_tip"), ROAD_SETTINGS::barrier, ROAD_SETTINGS::setBarrier),
-                        new HubSettings.Toggle("stripLights", Text.translatable("stratos.hub.settings.strip_lights"),
-                                Text.translatable("stratos.hub.settings.strip_lights_tip"), ROAD_SETTINGS::stripLights, ROAD_SETTINGS::setStripLights),
-                        // brief 4: a highway with a rail median gets a station stop, whose tracks are MTR platform rails
-                        new HubSettings.Toggle("stationStop", Text.translatable("stratos.hub.settings.station_stop"),
-                                Text.translatable("stratos.hub.settings.station_stop_tip"), ROAD_SETTINGS::stationStop, ROAD_SETTINGS::setStationStop)),
-                Optional.empty()));
         session = new ToolSession(StratosPreview.preview(), new Environment());
         // R-5: both road tools may join the ends of the roads the node aids know (yours you can still undo, and this visit's).
         JoinableRoads joins = new JoinableRoads(() -> StratosNodes.aids().roads().roads(), () -> StratosNodes.aids().roads().junctions());
@@ -556,11 +545,45 @@ public final class StratosTools {
         }
     }
 
-    /** The hub's Roads page: the Road signs switch, then a speed for each road type, in the palette's signs' unit. */
+    /**
+     * The hub's Roads page: the highway's barrier, strip lights and station stop, the Road signs and Traffic lights
+     * and street furniture
+     * switches, then a speed for each road type, in the palette's signs' unit. One page: a second page with the same id
+     * would replace it ({@link HubSettings#add}).
+     */
+    /** The hub's Roads page: the Road signs switch, a switch for each kind of road marking, then a speed for each road type. */
     private static java.util.List<org.mtr.aurelia.road.fabric.client.hub.HubSettings.Row> roadsRows() {
         java.util.List<org.mtr.aurelia.road.fabric.client.hub.HubSettings.Row> rows = new java.util.ArrayList<>();
+        // 2026-11-29: the highway's central barrier, and the lighting columns on it.
+        rows.add(new HubSettings.Toggle("barrier", Text.translatable("stratos.hub.settings.barrier"),
+                Text.translatable("stratos.hub.settings.barrier_tip"), ROAD_SETTINGS::barrier, ROAD_SETTINGS::setBarrier));
+        rows.add(new HubSettings.Toggle("stripLights", Text.translatable("stratos.hub.settings.strip_lights"),
+                Text.translatable("stratos.hub.settings.strip_lights_tip"), ROAD_SETTINGS::stripLights, ROAD_SETTINGS::setStripLights));
+        // brief 4: a highway with a rail median gets a station stop, whose tracks are MTR platform rails
+        rows.add(new HubSettings.Toggle("stationStop", Text.translatable("stratos.hub.settings.station_stop"),
+                Text.translatable("stratos.hub.settings.station_stop_tip"), ROAD_SETTINGS::stationStop, ROAD_SETTINGS::setStationStop));
+        // 2026-12-01: slip road exits and entries on a new highway
+        rows.add(new HubSettings.Toggle("slipRamps", Text.translatable("stratos.hub.settings.slip_ramps"),
+                Text.translatable("stratos.hub.settings.slip_ramps_tip"), ROAD_SETTINGS::slipRamps, ROAD_SETTINGS::setSlipRamps));
         rows.add(new org.mtr.aurelia.road.fabric.client.hub.HubSettings.Toggle("roadSigns", Text.translatable("stratos.hub.settings.road_signs"),
                 Text.translatable("stratos.hub.settings.road_signs_tip"), ROAD_SETTINGS::signs, ROAD_SETTINGS::setSigns));
+        // Traffic lights brief: new crossings and junctions are signalled.
+        rows.add(new HubSettings.Toggle("trafficLights", Text.translatable("stratos.hub.settings.traffic_lights"),
+                Text.translatable("stratos.hub.settings.traffic_lights_tip"), ROAD_SETTINGS::signals, ROAD_SETTINGS::setSignals));
+        // Road furniture brief: each kind the road tools place has its own switch.
+        rows.add(new org.mtr.aurelia.road.fabric.client.hub.HubSettings.Toggle("crossingBollards", Text.translatable("stratos.hub.settings.crossing_bollards"),
+                Text.translatable("stratos.hub.settings.crossing_bollards_tip"), () -> ROAD_SETTINGS.furniture(org.mtr.aurelia.road.road.Furniture.CROSSING_BOLLARDS),
+                on -> ROAD_SETTINGS.setFurniture(org.mtr.aurelia.road.road.Furniture.CROSSING_BOLLARDS, on)));
+        rows.add(new org.mtr.aurelia.road.fabric.client.hub.HubSettings.Toggle("litBollards", Text.translatable("stratos.hub.settings.lit_bollards"),
+                Text.translatable("stratos.hub.settings.lit_bollards_tip"), () -> ROAD_SETTINGS.furniture(org.mtr.aurelia.road.road.Furniture.LIT_BOLLARDS),
+                on -> ROAD_SETTINGS.setFurniture(org.mtr.aurelia.road.road.Furniture.LIT_BOLLARDS, on)));
+        // Road markings brief: a switch for each kind, off to start.
+        for (org.mtr.aurelia.road.road.Marking kind : org.mtr.aurelia.road.road.Marking.values()) {
+            String slug = kind.name().toLowerCase(java.util.Locale.ROOT);
+            rows.add(new org.mtr.aurelia.road.fabric.client.hub.HubSettings.Toggle("marking." + slug, Text.translatable("stratos.hub.settings.marking." + slug),
+                    Text.translatable("stratos.hub.settings.marking." + slug + "_tip"), () -> ROAD_SETTINGS.marking(kind),
+                    on -> ROAD_SETTINGS.setMarking(kind, on)));
+        }
         rows.add(new org.mtr.aurelia.road.fabric.client.hub.HubSettings.Note("speedsNote", Text.translatable("stratos.hub.settings.speeds_note")));
         for (org.mtr.aurelia.road.road.RoadGroup group : org.mtr.aurelia.road.road.RoadGroup.values()) {
             rows.add(new org.mtr.aurelia.road.fabric.client.hub.HubSettings.Stepper("speed." + group.slug(),

@@ -67,6 +67,9 @@ public final class WayfindingSignRenderer implements BlockEntityRenderer<Wayfind
 		boolean built;
 		StationSnapshot snapshot = StationSnapshot.EMPTY;
 		boolean showingIdle;
+		// line signs only: the facts the panels were built from, and the back face where it differs from the front
+		Object lineModel;
+		PanelLayout.Panel back;
 	}
 
 	private final TextRenderer textRenderer;
@@ -118,7 +121,7 @@ public final class WayfindingSignRenderer implements BlockEntityRenderer<Wayfind
 		PanelDrawer.endFace(matrices);
 		if (spec.doubleSided()) {
 			PanelDrawer.beginFace(matrices, centerX, spec.centerY(), spec.backZ(), false);
-			PanelDrawer.panel(matrices, vertexConsumers, textRenderer, cached.panel, panelLight);
+			PanelDrawer.panel(matrices, vertexConsumers, textRenderer, cached.back != null ? cached.back : cached.panel, panelLight);
 			PanelDrawer.endFace(matrices);
 		}
 		matrices.pop();
@@ -129,7 +132,8 @@ public final class WayfindingSignRenderer implements BlockEntityRenderer<Wayfind
 		final long time = world.getTime();
 		final boolean epaper = spec.kind() == WayfindingPanelKind.BUS_STOP;
 		boolean dirty = cached.data != data;
-		if (dirty || time >= cached.nextCheck || time < cached.nextCheck - RECHECK_TICKS * 2L) {
+		final boolean recheck = dirty || time >= cached.nextCheck || time < cached.nextCheck - RECHECK_TICKS * 2L;
+		if (recheck) {
 			cached.nextCheck = time + RECHECK_TICKS;
 			final int rowLength = block instanceof WayfindingSignBlock sign ? sign.rowLength(world, entity.getPos(), state) : DEFAULT_ROW;
 			final ResolvedWayfinding resolved = Wayfinding.resolve(entity.getPos(), data,
@@ -150,7 +154,17 @@ public final class WayfindingSignRenderer implements BlockEntityRenderer<Wayfind
 				dirty |= cached.showingIdle && !cached.snapshot.services().isEmpty();
 			}
 		}
-		if (epaper) {
+		if (LineSigns.draws(spec.kind())) {
+			if (recheck) {
+				final Object model = LineSigns.model(spec.kind(), entity.getPos(), state.get(WayfindingPlateBlock.FACING), System.currentTimeMillis());
+				if (dirty || !model.equals(cached.lineModel)) {
+					cached.lineModel = model;
+					final LineSigns.Faces faces = LineSigns.faces(model, spec.panelWidth(cached.rowLength), spec.height(), s -> textRenderer.getWidth(s));
+					cached.panel = faces.front();
+					cached.back = faces.back();
+				}
+			}
+		} else if (epaper) {
 			final long now = System.currentTimeMillis();
 			if (dirty || !cached.built || EPaperLayout.due(now, cached.nextRefreshMillis)) {
 				rebuildEPaper(cached, entity.getPos(), spec, now);

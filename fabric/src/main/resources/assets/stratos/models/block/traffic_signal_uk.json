@@ -1,0 +1,1055 @@
+{
+  "parent": "block/block",
+  "textures": {
+    "particle": "stratos:block/signal_housing_black",
+    "pole": "stratos:block/lighting_column",
+    "housing": "stratos:block/signal_housing_black",
+    "backboard": "stratos:block/signal_backboard_uk",
+    "red": "stratos:block/signal_lens_uk_red_off",
+    "amber": "stratos:block/signal_lens_uk_amber_off",
+    "green": "stratos:block/signal_lens_uk_green_off"
+  },
+  "elements": [
+    {
+      "name": "pole",
+      "from": [
+        7.0,
+        0.0,
+        7.0
+      ],
+      "to": [
+        9.0,
+        16.0,
+        9.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            7.0,
+            0.0,
+            9.0,
+            16.0
+          ],
+          "texture": "#pole"
+        },
+        "east": {
+          "uv": [
+            7.0,
+            0.0,
+            9.0,
+            16.0
+          ],
+          "texture": "#pole"
+        },
+        "south": {
+          "uv": [
+            7.0,
+            0.0,
+            9.0,
+            16.0
+          ],
+          "texture": "#pole"
+        },
+        "west": {
+          "uv": [
+            7.0,
+            0.0,
+            9.0,
+            16.0
+          ],
+          "texture": "#pole"
+        },
+        "up": {
+          "uv": [
+            7.0,
+            7.0,
+            9.0,
+            9.0
+          ],
+          "texture": "#pole"
+        },
+        "down": {
+          "uv": [
+            7.0,
+            7.0,
+            9.0,
+            9.0
+          ],
+          "texture": "#pole"
+        }
+      }
+    },
+    {
+      "name": "clamp 3",
+      "from": [
+        6.5,
+        3.0,
+        6.75
+      ],
+      "to": [
+        9.5,
+        4.0,
+        9.25
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            6.5,
+            12.0,
+            9.5,
+            13.0
+          ],
+          "texture": "#housing"
+        },
+        "east": {
+          "uv": [
+            6.75,
+            12.0,
+            9.25,
+            13.0
+          ],
+          "texture": "#housing"
+        },
+        "south": {
+          "uv": [
+            6.5,
+            12.0,
+            9.5,
+            13.0
+          ],
+          "texture": "#housing"
+        },
+        "west": {
+          "uv": [
+            6.75,
+            12.0,
+            9.25,
+            13.0
+          ],
+          "texture": "#housing"
+        },
+        "up": {
+          "uv": [
+            6.5,
+            6.75,
+            9.5,
+            9.25
+          ],
+          "texture": "#housing"
+        },
+        "down": {
+          "uv": [
+            6.5,
+            6.75,
+            9.5,
+            9.25
+          ],
+          "texture": "#housing"
+        }
+      }
+    },
+    {
+      "name": "clamp 12",
+      "from": [
+        6.5,
+        12.0,
+        6.75
+      ],
+      "to": [
+        9.5,
+        13.0,
+        9.25
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            6.5,
+            3.0,
+            9.5,
+            4.0
+          ],
+          "texture": "#housing"
+        },
+        "east": {
+          "uv": [
+            6.75,
+            3.0,
+            9.25,
+            4.0
+          ],
+          "texture": "#housing"
+        },
+        "south": {
+          "uv": [
+            6.5,
+            3.0,
+            9.5,
+            4.0
+          ],
+          "texture": "#housing"
+        },
+        "west": {
+          "uv": [
+            6.75,
+            3.0,
+            9.25,
+            4.0
+          ],
+          "texture": "#housing"
+        },
+        "up": {
+          "uv": [
+            6.5,
+            6.75,
+            9.5,
+            9.25
+          ],
+          "texture": "#housing"
+        },
+        "down": {
+          "uv": [
+            6.5,
+            6.75,
+            9.5,
+            9.25
+          ],
+          "texture": "#housing"
+        }
+      }
+    },
+    {
+      "name": "backboard",
+      "from": [
+        2.5,
+        0.5,
+        6.5
+      ],
+      "to": [
+        13.5,
+        15.5,
+        7.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0.0,
+            0.0,
+            16.0,
+            16.0
+          ],
+          "texture": "#backboard"
+        },
+        "east": {
+          "uv": [
+            9.0,
+            0.5,
+            9.5,
+            15.5
+          ],
+          "texture": "#housing"
+        },
+        "south": {
+          "uv": [
+            2.5,
+            0.5,
+            13.5,
+            15.5
+          ],
+          "texture": "#housing"
+        },
+        "west": {
+          "uv": [
+            6.5,
+            0.5,
+            7.0,
+            15.5
+          ],
+          "texture": "#housing"
+        },
+        "up": {
+          "uv": [
+            2.5,
+            6.5,
+            13.5,
+            7.0
+          ],
+          "texture": "#housing"
+        },
+        "down": {
+          "uv": [
+            2.5,
+            9.0,
+            13.5,
+            9.5
+          ],
+          "texture": "#housing"
+        }
+      }
+    },
+    {
+      "name": "housing",
+      "from": [
+        5.0,
+        1.0,
+        2.5
+      ],
+      "to": [
+        11.0,
+        15.0,
+        6.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5.0,
+            1.0,
+            11.0,
+            15.0
+          ],
+          "texture": "#housing"
+        },
+        "east": {
+          "uv": [
+            9.5,
+            1.0,
+            13.5,
+            15.0
+          ],
+          "texture": "#housing"
+        },
+        "south": {
+          "uv": [
+            5.0,
+            1.0,
+            11.0,
+            15.0
+          ],
+          "texture": "#housing"
+        },
+        "west": {
+          "uv": [
+            2.5,
+            1.0,
+            6.5,
+            15.0
+          ],
+          "texture": "#housing"
+        },
+        "up": {
+          "uv": [
+            5.0,
+            2.5,
+            11.0,
+            6.5
+          ],
+          "texture": "#housing"
+        },
+        "down": {
+          "uv": [
+            5.0,
+            9.5,
+            11.0,
+            13.5
+          ],
+          "texture": "#housing"
+        }
+      }
+    },
+    {
+      "name": "red lens",
+      "from": [
+        6.0,
+        10.33,
+        2.4
+      ],
+      "to": [
+        10.0,
+        14.33,
+        2.5
+      ],
+      "shade": false,
+      "faces": {
+        "north": {
+          "uv": [
+            0.0,
+            0.0,
+            16.0,
+            16.0
+          ],
+          "texture": "#red"
+        }
+      }
+    },
+    {
+      "name": "hood top",
+      "from": [
+        5.5,
+        14.33,
+        0.5
+      ],
+      "to": [
+        10.5,
+        14.83,
+        2.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5.5,
+            1.17,
+            10.5,
+            1.67
+          ],
+          "texture": "#housing"
+        },
+        "east": {
+          "uv": [
+            13.5,
+            1.17,
+            15.5,
+            1.67
+          ],
+          "texture": "#housing"
+        },
+        "south": {
+          "uv": [
+            5.5,
+            1.17,
+            10.5,
+            1.67
+          ],
+          "texture": "#housing"
+        },
+        "west": {
+          "uv": [
+            0.5,
+            1.17,
+            2.5,
+            1.67
+          ],
+          "texture": "#housing"
+        },
+        "up": {
+          "uv": [
+            5.5,
+            0.5,
+            10.5,
+            2.5
+          ],
+          "texture": "#housing"
+        },
+        "down": {
+          "uv": [
+            5.5,
+            13.5,
+            10.5,
+            15.5
+          ],
+          "texture": "#housing"
+        }
+      }
+    },
+    {
+      "name": "hood left",
+      "from": [
+        5.5,
+        11.93,
+        0.5
+      ],
+      "to": [
+        6.0,
+        14.33,
+        2.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            10.0,
+            1.67,
+            10.5,
+            4.07
+          ],
+          "texture": "#housing"
+        },
+        "east": {
+          "uv": [
+            13.5,
+            1.67,
+            15.5,
+            4.07
+          ],
+          "texture": "#housing"
+        },
+        "south": {
+          "uv": [
+            5.5,
+            1.67,
+            6.0,
+            4.07
+          ],
+          "texture": "#housing"
+        },
+        "west": {
+          "uv": [
+            0.5,
+            1.67,
+            2.5,
+            4.07
+          ],
+          "texture": "#housing"
+        },
+        "up": {
+          "uv": [
+            5.5,
+            0.5,
+            6.0,
+            2.5
+          ],
+          "texture": "#housing"
+        },
+        "down": {
+          "uv": [
+            5.5,
+            13.5,
+            6.0,
+            15.5
+          ],
+          "texture": "#housing"
+        }
+      }
+    },
+    {
+      "name": "hood right",
+      "from": [
+        10.0,
+        11.93,
+        0.5
+      ],
+      "to": [
+        10.5,
+        14.33,
+        2.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5.5,
+            1.67,
+            6.0,
+            4.07
+          ],
+          "texture": "#housing"
+        },
+        "east": {
+          "uv": [
+            13.5,
+            1.67,
+            15.5,
+            4.07
+          ],
+          "texture": "#housing"
+        },
+        "south": {
+          "uv": [
+            10.0,
+            1.67,
+            10.5,
+            4.07
+          ],
+          "texture": "#housing"
+        },
+        "west": {
+          "uv": [
+            0.5,
+            1.67,
+            2.5,
+            4.07
+          ],
+          "texture": "#housing"
+        },
+        "up": {
+          "uv": [
+            10.0,
+            0.5,
+            10.5,
+            2.5
+          ],
+          "texture": "#housing"
+        },
+        "down": {
+          "uv": [
+            10.0,
+            13.5,
+            10.5,
+            15.5
+          ],
+          "texture": "#housing"
+        }
+      }
+    },
+    {
+      "name": "amber lens",
+      "from": [
+        6.0,
+        6.0,
+        2.4
+      ],
+      "to": [
+        10.0,
+        10.0,
+        2.5
+      ],
+      "shade": false,
+      "faces": {
+        "north": {
+          "uv": [
+            0.0,
+            0.0,
+            16.0,
+            16.0
+          ],
+          "texture": "#amber"
+        }
+      }
+    },
+    {
+      "name": "hood top",
+      "from": [
+        5.5,
+        10.0,
+        0.5
+      ],
+      "to": [
+        10.5,
+        10.5,
+        2.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5.5,
+            5.5,
+            10.5,
+            6.0
+          ],
+          "texture": "#housing"
+        },
+        "east": {
+          "uv": [
+            13.5,
+            5.5,
+            15.5,
+            6.0
+          ],
+          "texture": "#housing"
+        },
+        "south": {
+          "uv": [
+            5.5,
+            5.5,
+            10.5,
+            6.0
+          ],
+          "texture": "#housing"
+        },
+        "west": {
+          "uv": [
+            0.5,
+            5.5,
+            2.5,
+            6.0
+          ],
+          "texture": "#housing"
+        },
+        "up": {
+          "uv": [
+            5.5,
+            0.5,
+            10.5,
+            2.5
+          ],
+          "texture": "#housing"
+        },
+        "down": {
+          "uv": [
+            5.5,
+            13.5,
+            10.5,
+            15.5
+          ],
+          "texture": "#housing"
+        }
+      }
+    },
+    {
+      "name": "hood left",
+      "from": [
+        5.5,
+        7.6,
+        0.5
+      ],
+      "to": [
+        6.0,
+        10.0,
+        2.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            10.0,
+            6.0,
+            10.5,
+            8.4
+          ],
+          "texture": "#housing"
+        },
+        "east": {
+          "uv": [
+            13.5,
+            6.0,
+            15.5,
+            8.4
+          ],
+          "texture": "#housing"
+        },
+        "south": {
+          "uv": [
+            5.5,
+            6.0,
+            6.0,
+            8.4
+          ],
+          "texture": "#housing"
+        },
+        "west": {
+          "uv": [
+            0.5,
+            6.0,
+            2.5,
+            8.4
+          ],
+          "texture": "#housing"
+        },
+        "up": {
+          "uv": [
+            5.5,
+            0.5,
+            6.0,
+            2.5
+          ],
+          "texture": "#housing"
+        },
+        "down": {
+          "uv": [
+            5.5,
+            13.5,
+            6.0,
+            15.5
+          ],
+          "texture": "#housing"
+        }
+      }
+    },
+    {
+      "name": "hood right",
+      "from": [
+        10.0,
+        7.6,
+        0.5
+      ],
+      "to": [
+        10.5,
+        10.0,
+        2.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5.5,
+            6.0,
+            6.0,
+            8.4
+          ],
+          "texture": "#housing"
+        },
+        "east": {
+          "uv": [
+            13.5,
+            6.0,
+            15.5,
+            8.4
+          ],
+          "texture": "#housing"
+        },
+        "south": {
+          "uv": [
+            10.0,
+            6.0,
+            10.5,
+            8.4
+          ],
+          "texture": "#housing"
+        },
+        "west": {
+          "uv": [
+            0.5,
+            6.0,
+            2.5,
+            8.4
+          ],
+          "texture": "#housing"
+        },
+        "up": {
+          "uv": [
+            10.0,
+            0.5,
+            10.5,
+            2.5
+          ],
+          "texture": "#housing"
+        },
+        "down": {
+          "uv": [
+            10.0,
+            13.5,
+            10.5,
+            15.5
+          ],
+          "texture": "#housing"
+        }
+      }
+    },
+    {
+      "name": "green lens",
+      "from": [
+        6.0,
+        1.67,
+        2.4
+      ],
+      "to": [
+        10.0,
+        5.67,
+        2.5
+      ],
+      "shade": false,
+      "faces": {
+        "north": {
+          "uv": [
+            0.0,
+            0.0,
+            16.0,
+            16.0
+          ],
+          "texture": "#green"
+        }
+      }
+    },
+    {
+      "name": "hood top",
+      "from": [
+        5.5,
+        5.67,
+        0.5
+      ],
+      "to": [
+        10.5,
+        6.17,
+        2.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5.5,
+            9.83,
+            10.5,
+            10.33
+          ],
+          "texture": "#housing"
+        },
+        "east": {
+          "uv": [
+            13.5,
+            9.83,
+            15.5,
+            10.33
+          ],
+          "texture": "#housing"
+        },
+        "south": {
+          "uv": [
+            5.5,
+            9.83,
+            10.5,
+            10.33
+          ],
+          "texture": "#housing"
+        },
+        "west": {
+          "uv": [
+            0.5,
+            9.83,
+            2.5,
+            10.33
+          ],
+          "texture": "#housing"
+        },
+        "up": {
+          "uv": [
+            5.5,
+            0.5,
+            10.5,
+            2.5
+          ],
+          "texture": "#housing"
+        },
+        "down": {
+          "uv": [
+            5.5,
+            13.5,
+            10.5,
+            15.5
+          ],
+          "texture": "#housing"
+        }
+      }
+    },
+    {
+      "name": "hood left",
+      "from": [
+        5.5,
+        3.27,
+        0.5
+      ],
+      "to": [
+        6.0,
+        5.67,
+        2.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            10.0,
+            10.33,
+            10.5,
+            12.73
+          ],
+          "texture": "#housing"
+        },
+        "east": {
+          "uv": [
+            13.5,
+            10.33,
+            15.5,
+            12.73
+          ],
+          "texture": "#housing"
+        },
+        "south": {
+          "uv": [
+            5.5,
+            10.33,
+            6.0,
+            12.73
+          ],
+          "texture": "#housing"
+        },
+        "west": {
+          "uv": [
+            0.5,
+            10.33,
+            2.5,
+            12.73
+          ],
+          "texture": "#housing"
+        },
+        "up": {
+          "uv": [
+            5.5,
+            0.5,
+            6.0,
+            2.5
+          ],
+          "texture": "#housing"
+        },
+        "down": {
+          "uv": [
+            5.5,
+            13.5,
+            6.0,
+            15.5
+          ],
+          "texture": "#housing"
+        }
+      }
+    },
+    {
+      "name": "hood right",
+      "from": [
+        10.0,
+        3.27,
+        0.5
+      ],
+      "to": [
+        10.5,
+        5.67,
+        2.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            5.5,
+            10.33,
+            6.0,
+            12.73
+          ],
+          "texture": "#housing"
+        },
+        "east": {
+          "uv": [
+            13.5,
+            10.33,
+            15.5,
+            12.73
+          ],
+          "texture": "#housing"
+        },
+        "south": {
+          "uv": [
+            10.0,
+            10.33,
+            10.5,
+            12.73
+          ],
+          "texture": "#housing"
+        },
+        "west": {
+          "uv": [
+            0.5,
+            10.33,
+            2.5,
+            12.73
+          ],
+          "texture": "#housing"
+        },
+        "up": {
+          "uv": [
+            10.0,
+            0.5,
+            10.5,
+            2.5
+          ],
+          "texture": "#housing"
+        },
+        "down": {
+          "uv": [
+            10.0,
+            13.5,
+            10.5,
+            15.5
+          ],
+          "texture": "#housing"
+        }
+      }
+    }
+  ]
+}

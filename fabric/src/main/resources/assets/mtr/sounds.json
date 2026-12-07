@@ -156,7 +156,7 @@
 	"eidan_9000_motor4": {
 		"sounds": [
 			{
-				"name": "mtr:eidan_9000/motor4",
+				"name": "mtr:eidan_9000/motor1",
 				"pitch": 1,
 				"attenuation_distance": 32
 			}
@@ -174,7 +174,7 @@
 	"london_underground_d78_air": {
 		"sounds": [
 			{
-				"name": "mtr:london_underground_d78/air",
+				"name": "mtr:london_underground_1995/air",
 				"attenuation_distance": 32
 			}
 		]
@@ -590,7 +590,7 @@
 	"london_underground_1996_doorcls": {
 		"sounds": [
 			{
-				"name": "mtr:london_underground_1996/doorcls",
+				"name": "mtr:london_underground_1995/doorcls",
 				"attenuation_distance": 32
 			}
 		]
@@ -598,7 +598,7 @@
 	"london_underground_1996_dooropn": {
 		"sounds": [
 			{
-				"name": "mtr:london_underground_1996/dooropn",
+				"name": "mtr:london_underground_1995/dooropn",
 				"attenuation_distance": 32
 			}
 		]
@@ -606,7 +606,7 @@
 	"london_underground_1996_loop": {
 		"sounds": [
 			{
-				"name": "mtr:london_underground_1996/loop",
+				"name": "mtr:london_underground_1995/loop",
 				"attenuation_distance": 32
 			}
 		]
@@ -742,7 +742,7 @@
 	"london_underground_1996_run0": {
 		"sounds": [
 			{
-				"name": "mtr:london_underground_1996/run0",
+				"name": "mtr:london_underground_1995/run0",
 				"attenuation_distance": 32
 			}
 		]
@@ -750,7 +750,7 @@
 	"london_underground_1996_run1": {
 		"sounds": [
 			{
-				"name": "mtr:london_underground_1996/run1",
+				"name": "mtr:london_underground_1995/run1",
 				"attenuation_distance": 32
 			}
 		]
@@ -758,7 +758,7 @@
 	"london_underground_1996_run2": {
 		"sounds": [
 			{
-				"name": "mtr:london_underground_1996/run2",
+				"name": "mtr:london_underground_1995/run2",
 				"attenuation_distance": 32
 			}
 		]
@@ -766,7 +766,7 @@
 	"london_underground_1996_run3": {
 		"sounds": [
 			{
-				"name": "mtr:london_underground_1996/run3",
+				"name": "mtr:london_underground_1995/run3",
 				"attenuation_distance": 32
 			}
 		]
@@ -774,7 +774,7 @@
 	"london_underground_1996_run4": {
 		"sounds": [
 			{
-				"name": "mtr:london_underground_1996/run4",
+				"name": "mtr:london_underground_1995/run4",
 				"attenuation_distance": 32
 			}
 		]
@@ -782,7 +782,7 @@
 	"london_underground_1996_run5": {
 		"sounds": [
 			{
-				"name": "mtr:london_underground_1996/run5",
+				"name": "mtr:london_underground_1995/run5",
 				"attenuation_distance": 32
 			}
 		]
@@ -790,7 +790,7 @@
 	"london_underground_1996_run6": {
 		"sounds": [
 			{
-				"name": "mtr:london_underground_1996/run6",
+				"name": "mtr:london_underground_1995/run6",
 				"attenuation_distance": 32
 			}
 		]
@@ -798,7 +798,7 @@
 	"london_underground_1996_run7": {
 		"sounds": [
 			{
-				"name": "mtr:london_underground_1996/run7",
+				"name": "mtr:london_underground_1995/run7",
 				"attenuation_distance": 32
 			}
 		]
@@ -11446,7 +11446,7 @@
 	"a_train_run": {
 		"sounds": [
 			{
-				"name": "mtr:a_train/run",
+				"name": "mtr:a_train/motor7",
 				"attenuation_distance": 32
 			}
 		]
@@ -12803,7 +12803,7 @@
 		"sounds": [
 			{
 				"attenuation_distance": 32,
-				"name": "mtr:light_rail_3/doorcls"
+				"name": "mtr:light_rail_2/doorcls"
 			}
 		]
 	},
@@ -12811,7 +12811,7 @@
 		"sounds": [
 			{
 				"attenuation_distance": 32,
-				"name": "mtr:light_rail_3/dooropn"
+				"name": "mtr:light_rail_2/dooropn"
 			}
 		]
 	},
@@ -14251,7 +14251,7 @@
 	"iet_electric_doorcls": {
 		"sounds": [
 			{
-				"name": "mtr:iet_electric/doorcls",
+				"name": "mtr:iet_diesel/doorcls",
 				"attenuation_distance": 64
 			}
 		]
@@ -14259,7 +14259,7 @@
 	"iet_electric_dooropn": {
 		"sounds": [
 			{
-				"name": "mtr:iet_electric/dooropn",
+				"name": "mtr:iet_diesel/dooropn",
 				"attenuation_distance": 64
 			}
 		]
@@ -14291,7 +14291,7 @@
 	"iet_electric_motor3": {
 		"sounds": [
 			{
-				"name": "mtr:iet_electric/motor3",
+				"name": "mtr:iet_diesel/motor3",
 				"attenuation_distance": 64
 			}
 		]
@@ -14299,7 +14299,7 @@
 	"iet_electric_point": {
 		"sounds": [
 			{
-				"name": "mtr:iet_electric/point",
+				"name": "mtr:iet_diesel/point",
 				"attenuation_distance": 64
 			}
 		]
@@ -14307,7 +14307,7 @@
 	"iet_electric_rub": {
 		"sounds": [
 			{
-				"name": "mtr:iet_electric/rub",
+				"name": "mtr:iet_diesel/rub",
 				"attenuation_distance": 64
 			}
 		]
@@ -14315,7 +14315,7 @@
 	"iet_electric_run": {
 		"sounds": [
 			{
-				"name": "mtr:iet_electric/run",
+				"name": "mtr:iet_diesel/run",
 				"attenuation_distance": 64
 			}
 		]
@@ -14536,6 +14536,21 @@
 	"atr_door_chime_three": {
 		"sounds": [
 			"mtr:atr/door_chime_three"
+		]
+	},
+	"atr_doors_closing_uk": {
+		"sounds": [
+			"mtr:atr/doors_closing_uk"
+		]
+	},
+	"atr_doors_closing_eu": {
+		"sounds": [
+			"mtr:atr/doors_closing_eu"
+		]
+	},
+	"atr_doors_closing_us": {
+		"sounds": [
+			"mtr:atr/doors_closing_us"
 		]
 	},
 	"a350_900_motor0": {

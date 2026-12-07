@@ -125,6 +125,7 @@ block aurelia_transit_architecture:leidsche_rijn_concrete_platform_paver_slab
 block aurelia_transit_architecture:leidsche_rijn_perforated_cladding
 block aurelia_transit_architecture:leidsche_rijn_timber_soffit_canopy
 block aurelia_transit_architecture:lift_status_panel
+block aurelia_transit_architecture:line_diagram
 block aurelia_transit_architecture:lineside_fence
 block aurelia_transit_architecture:low_iron_glass
 block aurelia_transit_architecture:low_iron_glass_pane
@@ -164,6 +165,9 @@ block aurelia_transit_architecture:munich_exposed_concrete
 block aurelia_transit_architecture:munich_ribbed_roof_deck
 block aurelia_transit_architecture:munich_terrazzo_floor
 block aurelia_transit_architecture:national_rail_station_sign
+block aurelia_transit_architecture:network_map_board
+block aurelia_transit_architecture:next_stations_sign
+block aurelia_transit_architecture:next_train_display
 block aurelia_transit_architecture:noise_barrier
 block aurelia_transit_architecture:ns_handrail
 block aurelia_transit_architecture:ns_lift_post
@@ -231,6 +235,7 @@ block aurelia_transit_architecture:station_analog_clock
 block aurelia_transit_architecture:station_fence
 block aurelia_transit_architecture:station_girder
 block aurelia_transit_architecture:station_info_board
+block aurelia_transit_architecture:station_letter
 block aurelia_transit_architecture:station_lettering
 block aurelia_transit_architecture:station_name_sign
 block aurelia_transit_architecture:station_stair
@@ -488,6 +493,9 @@ block mtr:train_schedule_sensor
 block mtr:train_sensor
 block mtr:zip_pole
 block stratos:asphalt
+block stratos:belisha_beacon
+block stratos:bollard
+block stratos:bus_stop_flag
 block stratos:concrete_barrier
 block stratos:dropped_kerb
 block stratos:footway_asphalt
@@ -497,6 +505,14 @@ block stratos:kerb
 block stratos:lighting_column
 block stratos:lighting_column_bracket
 block stratos:lighting_lantern
+block stratos:lit_bollard
+block stratos:litter_bin
+block stratos:pedestrian_signal
+block stratos:push_button
+block stratos:signal_controller
+block stratos:signal_pole
+block stratos:traffic_cone
+block stratos:traffic_signal
 block stratos:us_sign_post
 block stratos:us_speed_limit
 block_entity_type aurelia_transit_architecture:bridge_member
@@ -573,6 +589,7 @@ block_entity_type mtr:train_cargo_unloader
 block_entity_type mtr:train_coupler
 block_entity_type mtr:train_redstone_sensor
 block_entity_type mtr:train_schedule_sensor
+block_entity_type stratos:signal_controller
 block_state aurelia_transit_architecture:airport_seat facing=east
 block_state aurelia_transit_architecture:airport_seat facing=north
 block_state aurelia_transit_architecture:airport_seat facing=south
@@ -1428,6 +1445,23 @@ block_state aurelia_transit_architecture:lift_status_panel right=true
 block_state aurelia_transit_architecture:lift_status_panel status=in_service
 block_state aurelia_transit_architecture:lift_status_panel status=maintenance
 block_state aurelia_transit_architecture:lift_status_panel status=out_of_service
+block_state aurelia_transit_architecture:line_diagram facing=east
+block_state aurelia_transit_architecture:line_diagram facing=north
+block_state aurelia_transit_architecture:line_diagram facing=south
+block_state aurelia_transit_architecture:line_diagram facing=west
+block_state aurelia_transit_architecture:line_diagram left=false
+block_state aurelia_transit_architecture:line_diagram left=true
+block_state aurelia_transit_architecture:line_diagram offset=back
+block_state aurelia_transit_architecture:line_diagram offset=flush_back
+block_state aurelia_transit_architecture:line_diagram offset=flush_front
+block_state aurelia_transit_architecture:line_diagram offset=flush_left
+block_state aurelia_transit_architecture:line_diagram offset=flush_right
+block_state aurelia_transit_architecture:line_diagram offset=front
+block_state aurelia_transit_architecture:line_diagram offset=left
+block_state aurelia_transit_architecture:line_diagram offset=none
+block_state aurelia_transit_architecture:line_diagram offset=right
+block_state aurelia_transit_architecture:line_diagram right=false
+block_state aurelia_transit_architecture:line_diagram right=true
 block_state aurelia_transit_architecture:lineside_fence facing=east
 block_state aurelia_transit_architecture:lineside_fence facing=north
 block_state aurelia_transit_architecture:lineside_fence facing=south
@@ -1496,6 +1530,57 @@ block_state aurelia_transit_architecture:national_rail_station_sign right=false
 block_state aurelia_transit_architecture:national_rail_station_sign right=true
 block_state aurelia_transit_architecture:national_rail_station_sign wall=false
 block_state aurelia_transit_architecture:national_rail_station_sign wall=true
+block_state aurelia_transit_architecture:network_map_board facing=east
+block_state aurelia_transit_architecture:network_map_board facing=north
+block_state aurelia_transit_architecture:network_map_board facing=south
+block_state aurelia_transit_architecture:network_map_board facing=west
+block_state aurelia_transit_architecture:network_map_board left=false
+block_state aurelia_transit_architecture:network_map_board left=true
+block_state aurelia_transit_architecture:network_map_board offset=back
+block_state aurelia_transit_architecture:network_map_board offset=flush_back
+block_state aurelia_transit_architecture:network_map_board offset=flush_front
+block_state aurelia_transit_architecture:network_map_board offset=flush_left
+block_state aurelia_transit_architecture:network_map_board offset=flush_right
+block_state aurelia_transit_architecture:network_map_board offset=front
+block_state aurelia_transit_architecture:network_map_board offset=left
+block_state aurelia_transit_architecture:network_map_board offset=none
+block_state aurelia_transit_architecture:network_map_board offset=right
+block_state aurelia_transit_architecture:network_map_board right=false
+block_state aurelia_transit_architecture:network_map_board right=true
+block_state aurelia_transit_architecture:next_stations_sign facing=east
+block_state aurelia_transit_architecture:next_stations_sign facing=north
+block_state aurelia_transit_architecture:next_stations_sign facing=south
+block_state aurelia_transit_architecture:next_stations_sign facing=west
+block_state aurelia_transit_architecture:next_stations_sign left=false
+block_state aurelia_transit_architecture:next_stations_sign left=true
+block_state aurelia_transit_architecture:next_stations_sign offset=back
+block_state aurelia_transit_architecture:next_stations_sign offset=flush_back
+block_state aurelia_transit_architecture:next_stations_sign offset=flush_front
+block_state aurelia_transit_architecture:next_stations_sign offset=flush_left
+block_state aurelia_transit_architecture:next_stations_sign offset=flush_right
+block_state aurelia_transit_architecture:next_stations_sign offset=front
+block_state aurelia_transit_architecture:next_stations_sign offset=left
+block_state aurelia_transit_architecture:next_stations_sign offset=none
+block_state aurelia_transit_architecture:next_stations_sign offset=right
+block_state aurelia_transit_architecture:next_stations_sign right=false
+block_state aurelia_transit_architecture:next_stations_sign right=true
+block_state aurelia_transit_architecture:next_train_display facing=east
+block_state aurelia_transit_architecture:next_train_display facing=north
+block_state aurelia_transit_architecture:next_train_display facing=south
+block_state aurelia_transit_architecture:next_train_display facing=west
+block_state aurelia_transit_architecture:next_train_display left=false
+block_state aurelia_transit_architecture:next_train_display left=true
+block_state aurelia_transit_architecture:next_train_display offset=back
+block_state aurelia_transit_architecture:next_train_display offset=flush_back
+block_state aurelia_transit_architecture:next_train_display offset=flush_front
+block_state aurelia_transit_architecture:next_train_display offset=flush_left
+block_state aurelia_transit_architecture:next_train_display offset=flush_right
+block_state aurelia_transit_architecture:next_train_display offset=front
+block_state aurelia_transit_architecture:next_train_display offset=left
+block_state aurelia_transit_architecture:next_train_display offset=none
+block_state aurelia_transit_architecture:next_train_display offset=right
+block_state aurelia_transit_architecture:next_train_display right=false
+block_state aurelia_transit_architecture:next_train_display right=true
 block_state aurelia_transit_architecture:noise_barrier facing=east
 block_state aurelia_transit_architecture:noise_barrier facing=north
 block_state aurelia_transit_architecture:noise_barrier facing=south
@@ -2012,6 +2097,50 @@ block_state aurelia_transit_architecture:station_info_board offset=none
 block_state aurelia_transit_architecture:station_info_board offset=right
 block_state aurelia_transit_architecture:station_info_board right=false
 block_state aurelia_transit_architecture:station_info_board right=true
+block_state aurelia_transit_architecture:station_letter facing=east
+block_state aurelia_transit_architecture:station_letter facing=north
+block_state aurelia_transit_architecture:station_letter facing=south
+block_state aurelia_transit_architecture:station_letter facing=west
+block_state aurelia_transit_architecture:station_letter letter=0
+block_state aurelia_transit_architecture:station_letter letter=1
+block_state aurelia_transit_architecture:station_letter letter=2
+block_state aurelia_transit_architecture:station_letter letter=3
+block_state aurelia_transit_architecture:station_letter letter=4
+block_state aurelia_transit_architecture:station_letter letter=5
+block_state aurelia_transit_architecture:station_letter letter=6
+block_state aurelia_transit_architecture:station_letter letter=7
+block_state aurelia_transit_architecture:station_letter letter=8
+block_state aurelia_transit_architecture:station_letter letter=9
+block_state aurelia_transit_architecture:station_letter letter=a
+block_state aurelia_transit_architecture:station_letter letter=ampersand
+block_state aurelia_transit_architecture:station_letter letter=apostrophe
+block_state aurelia_transit_architecture:station_letter letter=b
+block_state aurelia_transit_architecture:station_letter letter=c
+block_state aurelia_transit_architecture:station_letter letter=d
+block_state aurelia_transit_architecture:station_letter letter=dash
+block_state aurelia_transit_architecture:station_letter letter=dot
+block_state aurelia_transit_architecture:station_letter letter=e
+block_state aurelia_transit_architecture:station_letter letter=f
+block_state aurelia_transit_architecture:station_letter letter=g
+block_state aurelia_transit_architecture:station_letter letter=h
+block_state aurelia_transit_architecture:station_letter letter=i
+block_state aurelia_transit_architecture:station_letter letter=j
+block_state aurelia_transit_architecture:station_letter letter=k
+block_state aurelia_transit_architecture:station_letter letter=l
+block_state aurelia_transit_architecture:station_letter letter=m
+block_state aurelia_transit_architecture:station_letter letter=n
+block_state aurelia_transit_architecture:station_letter letter=o
+block_state aurelia_transit_architecture:station_letter letter=p
+block_state aurelia_transit_architecture:station_letter letter=q
+block_state aurelia_transit_architecture:station_letter letter=r
+block_state aurelia_transit_architecture:station_letter letter=s
+block_state aurelia_transit_architecture:station_letter letter=t
+block_state aurelia_transit_architecture:station_letter letter=u
+block_state aurelia_transit_architecture:station_letter letter=v
+block_state aurelia_transit_architecture:station_letter letter=w
+block_state aurelia_transit_architecture:station_letter letter=x
+block_state aurelia_transit_architecture:station_letter letter=y
+block_state aurelia_transit_architecture:station_letter letter=z
 block_state aurelia_transit_architecture:station_lettering facing=east
 block_state aurelia_transit_architecture:station_lettering facing=north
 block_state aurelia_transit_architecture:station_lettering facing=south
@@ -3668,6 +3797,22 @@ block_state stratos:asphalt layers=5
 block_state stratos:asphalt layers=6
 block_state stratos:asphalt layers=7
 block_state stratos:asphalt layers=8
+block_state stratos:belisha_beacon half=lower
+block_state stratos:belisha_beacon half=upper
+block_state stratos:belisha_beacon sunk=false
+block_state stratos:belisha_beacon sunk=true
+block_state stratos:bollard sunk=false
+block_state stratos:bollard sunk=true
+block_state stratos:bus_stop_flag facing=east
+block_state stratos:bus_stop_flag facing=north
+block_state stratos:bus_stop_flag facing=south
+block_state stratos:bus_stop_flag facing=west
+block_state stratos:bus_stop_flag half=lower
+block_state stratos:bus_stop_flag half=upper
+block_state stratos:bus_stop_flag region=uk
+block_state stratos:bus_stop_flag region=us
+block_state stratos:bus_stop_flag sunk=false
+block_state stratos:bus_stop_flag sunk=true
 block_state stratos:concrete_barrier east=false
 block_state stratos:concrete_barrier east=true
 block_state stratos:concrete_barrier north=false
@@ -3754,6 +3899,55 @@ block_state stratos:lighting_lantern facing=east
 block_state stratos:lighting_lantern facing=north
 block_state stratos:lighting_lantern facing=south
 block_state stratos:lighting_lantern facing=west
+block_state stratos:lit_bollard facing=east
+block_state stratos:lit_bollard facing=north
+block_state stratos:lit_bollard facing=south
+block_state stratos:lit_bollard facing=west
+block_state stratos:lit_bollard keep=left
+block_state stratos:lit_bollard keep=right
+block_state stratos:lit_bollard sunk=false
+block_state stratos:lit_bollard sunk=true
+block_state stratos:litter_bin facing=east
+block_state stratos:litter_bin facing=north
+block_state stratos:litter_bin facing=south
+block_state stratos:litter_bin facing=west
+block_state stratos:litter_bin sunk=false
+block_state stratos:litter_bin sunk=true
+block_state stratos:pedestrian_signal aspect=off
+block_state stratos:pedestrian_signal aspect=stop
+block_state stratos:pedestrian_signal aspect=walk
+block_state stratos:pedestrian_signal facing=east
+block_state stratos:pedestrian_signal facing=north
+block_state stratos:pedestrian_signal facing=south
+block_state stratos:pedestrian_signal facing=west
+block_state stratos:pedestrian_signal region=uk
+block_state stratos:pedestrian_signal region=us
+block_state stratos:push_button facing=east
+block_state stratos:push_button facing=north
+block_state stratos:push_button facing=south
+block_state stratos:push_button facing=west
+block_state stratos:push_button region=uk
+block_state stratos:push_button region=us
+block_state stratos:push_button wait=false
+block_state stratos:push_button wait=true
+block_state stratos:signal_controller facing=east
+block_state stratos:signal_controller facing=north
+block_state stratos:signal_controller facing=south
+block_state stratos:signal_controller facing=west
+block_state stratos:signal_pole base=false
+block_state stratos:signal_pole base=true
+block_state stratos:traffic_cone sunk=false
+block_state stratos:traffic_cone sunk=true
+block_state stratos:traffic_signal aspect=amber
+block_state stratos:traffic_signal aspect=green
+block_state stratos:traffic_signal aspect=red
+block_state stratos:traffic_signal aspect=red_amber
+block_state stratos:traffic_signal facing=east
+block_state stratos:traffic_signal facing=north
+block_state stratos:traffic_signal facing=south
+block_state stratos:traffic_signal facing=west
+block_state stratos:traffic_signal region=uk
+block_state stratos:traffic_signal region=us
 block_state stratos:us_speed_limit facing=east
 block_state stratos:us_speed_limit facing=north
 block_state stratos:us_speed_limit facing=south
@@ -3903,6 +4097,7 @@ item aurelia_transit_architecture:leidsche_rijn_concrete_platform_paver_slab
 item aurelia_transit_architecture:leidsche_rijn_perforated_cladding
 item aurelia_transit_architecture:leidsche_rijn_timber_soffit_canopy
 item aurelia_transit_architecture:lift_status_panel
+item aurelia_transit_architecture:line_diagram
 item aurelia_transit_architecture:lineside_fence
 item aurelia_transit_architecture:low_iron_glass
 item aurelia_transit_architecture:low_iron_glass_pane
@@ -3942,6 +4137,9 @@ item aurelia_transit_architecture:munich_exposed_concrete
 item aurelia_transit_architecture:munich_ribbed_roof_deck
 item aurelia_transit_architecture:munich_terrazzo_floor
 item aurelia_transit_architecture:national_rail_station_sign
+item aurelia_transit_architecture:network_map_board
+item aurelia_transit_architecture:next_stations_sign
+item aurelia_transit_architecture:next_train_display
 item aurelia_transit_architecture:noise_barrier
 item aurelia_transit_architecture:ns_handrail
 item aurelia_transit_architecture:ns_lift_post
@@ -4011,6 +4209,7 @@ item aurelia_transit_architecture:station_codex
 item aurelia_transit_architecture:station_fence
 item aurelia_transit_architecture:station_girder
 item aurelia_transit_architecture:station_info_board
+item aurelia_transit_architecture:station_letter
 item aurelia_transit_architecture:station_lettering
 item aurelia_transit_architecture:station_name_sign
 item aurelia_transit_architecture:station_stair
@@ -4374,6 +4573,9 @@ item mtr:zip_handle
 item mtr:zip_pole
 item mtr:zip_seat
 item stratos:asphalt
+item stratos:belisha_beacon
+item stratos:bollard
+item stratos:bus_stop_flag
 item stratos:concrete_barrier
 item stratos:dropped_kerb
 item stratos:footway_asphalt
@@ -4383,5 +4585,14 @@ item stratos:kerb
 item stratos:lighting_column
 item stratos:lighting_column_bracket
 item stratos:lighting_lantern
+item stratos:lit_bollard
+item stratos:litter_bin
+item stratos:pedestrian_signal
+item stratos:push_button
+item stratos:signal_controller
+item stratos:signal_pole
+item stratos:traffic_cone
+item stratos:traffic_signal
 item stratos:us_sign_post
 item stratos:us_speed_limit
+item aurelia_transit_architecture:track_rotator

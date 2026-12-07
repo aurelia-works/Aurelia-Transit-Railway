@@ -14,9 +14,5 @@ public record PackTimetable(String id, String name, String depot, Plan weekday, 
 			departures = List.copyOf(departures);
 			frequencies = List.copyOf(frequencies);
 		}
-
-		public boolean usesFrequencies() {
-			return !frequencies.isEmpty();
-		}
 	}
 }

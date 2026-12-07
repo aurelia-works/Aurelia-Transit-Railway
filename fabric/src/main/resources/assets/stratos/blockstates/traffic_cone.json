@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "sunk=false": {
+      "model": "stratos:block/traffic_cone"
+    },
+    "sunk=true": {
+      "model": "stratos:block/traffic_cone_sunk"
+    }
+  }
+}

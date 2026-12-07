@@ -70,11 +70,15 @@ public final class PidsRenderer implements BlockEntityRenderer<PidsBlockEntity> 
 
 	private final TextRenderer textRenderer;
 	private final Matrix4f scratch = new Matrix4f();
+	private final BoardBuilder.Metrics metrics;
+	private final ScrollClipConsumer clip = new ScrollClipConsumer();
+	private final int[] span = new int[2];
 	/** Minecraft recreates renderers on a resource reload, which is when font widths can change. */
 	private final WidthCache widths = new WidthCache(BoardModel.Font.values().length);
 
 	public PidsRenderer(BlockEntityRendererFactory.Context context) {
 		this.textRenderer = context.getTextRenderer();
+		this.metrics = BoardBuilder.Metrics.of(textRenderer);
 	}
 
 	@Override
@@ -168,7 +172,7 @@ public final class PidsRenderer implements BlockEntityRenderer<PidsBlockEntity> 
 		if (snapshot == null) {
 			snapshot = provider.resolve(entity.getPos(), config.association(), true, config.callingTimes() && config.callingAt());
 		}
-		BoardBuilder.build(cache.model, textRenderer, widths, block.kind(), config, snapshot, here, cache.width, cache.height, block.topInsetPixels(), now);
+		BoardBuilder.build(cache.model, metrics, widths, block.kind(), config, snapshot, here, cache.width, cache.height, block.topInsetPixels(), now);
 		cache.nextRebuild = now + (cache.model.stripScroll ? MessageRotation.STEP_MILLIS : cache.model.marquee ? REBUILD_MARQUEE_MILLIS : REBUILD_MILLIS);
 		if (cache.model.seconds) {
 			// a clock with seconds ticks on the second, like the real board
@@ -205,20 +209,18 @@ public final class PidsRenderer implements BlockEntityRenderer<PidsBlockEntity> 
 		matrices.pop();
 	}
 
-	/** The characters of scrolling line {@code i} that are inside its window this frame. */
+	/**
+	 * The characters of scrolling line {@code i} that are inside its window this frame, cut to the window: a character half
+	 * in it is drawn only up to the window's edge ({@link ScrollClipConsumer}), so the line never spills over the frame or
+	 * the label beside it.
+	 */
 	private void drawScroll(BoardModel model, int i, Matrix4f position, VertexConsumerProvider vertexConsumers, float z, long now) {
 		final float start = model.scrollStart(i, now);
 		final float[] at = model.sa[i];
 		final float k = model.sk[i];
-		final int length = at.length - 1;
-		int first = 0;
-		while (first < length && start + at[first + 1] * k <= model.sx0[i]) {
-			first++;
-		}
-		int end = first;
-		while (end < length && start + at[end] * k < model.sx1[i]) {
-			end++;
-		}
+		model.scrollSpan(i, start, span);
+		final int first = span[0];
+		final int end = span[1];
 		if (end <= first) {
 			return;
 		}
@@ -227,8 +229,11 @@ public final class PidsRenderer implements BlockEntityRenderer<PidsBlockEntity> 
 			model.sFirst[i] = first;
 			model.sEnd[i] = end;
 		}
-		scratch.set(position).translate(start + at[first] * k, model.sy[i], z).scale(k, k, 1);
-		textRenderer.draw(model.sDrawn[i], 0, 0, model.sc[i], false, scratch, vertexConsumers, TextRenderer.TextLayerType.POLYGON_OFFSET, 0, LIGHT);
+		final float originX = start + at[first] * k;
+		scratch.set(position).translate(originX, model.sy[i], z).scale(k, k, 1);
+		clip.set(vertexConsumers, originX, k, model.sx0[i], model.sx1[i], ScrollClip.fade(model.sq[i]));
+		textRenderer.draw(model.sDrawn[i], 0, 0, model.sc[i], false, scratch, clip, TextRenderer.TextLayerType.POLYGON_OFFSET, 0, LIGHT);
+		clip.clear();
 	}
 
 	private static void quad(VertexConsumer vc, Matrix4f position, Matrix3f normal, float x1, float y1, float x2, float y2, float z, int argb) {

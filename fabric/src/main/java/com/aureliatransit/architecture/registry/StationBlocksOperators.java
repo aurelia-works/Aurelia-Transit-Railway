@@ -3,6 +3,7 @@ package com.aureliatransit.architecture.registry;
 import com.aureliatransit.architecture.AureliaTransitArchitecture;
 import com.aureliatransit.architecture.block.TextLayout;
 import com.aureliatransit.architecture.block.NameSignBlock;
+import com.aureliatransit.architecture.block.StationLetterBlock;
 import com.aureliatransit.architecture.block.TextSignBlock;
 import com.aureliatransit.architecture.text.SignStyle;
 import net.minecraft.block.Block;
@@ -52,6 +53,13 @@ public final class StationBlocksOperators {
 	public static final Block STATION_LETTERING = ModBlocks.register("station_lettering", BlockFamily.SIGNAGE, RenderKind.CUTOUT,
 			new TextSignBlock(ModBlocks.metal().luminance(state -> 8), new TextLayout(8F, 9.5F, 16, 14.5F, -1F, true, SignStyle.STATION_LETTERING),
 					box(0, 3, 14.5, 16, 13, 16)), TIP_EDITABLE, TIP_JOINS);
+
+	/**
+	 * One raised letter of a station's name, fixed to the facade: a block per character, the character a block state the
+	 * brush changes. Glyphs from Alphaes Letters (Apache License 2.0, Copyright 2022, Ortodontalio). Lit like the lettering.
+	 */
+	public static final Block STATION_LETTER = ModBlocks.register("station_letter", BlockFamily.SIGNAGE, RenderKind.SOLID,
+			new StationLetterBlock(ModBlocks.metal().luminance(state -> 8)), TIP + "station_letter");
 
 	private static TextLayout layout(SignStyle style) {
 		return new TextLayout(11.5F, 8, 16, 6.5F, 9.5F, true, style, MARK);

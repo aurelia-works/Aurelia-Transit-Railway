@@ -204,7 +204,11 @@ abstract class PlanDeep extends PlanUnderground {
 		lineVoid(carve, d, hallFront, hallU0, hallU1, hallFrom, hallTo, building);
 		extraHeadroom.addAll(carve.runs());
 		hallFitOut(carve, d, hallFront, hallU0, hallU1, hallFrom, hallTo, uc, building);
+		subSurfaceLevel();
 	}
+
+	/** The sub-surface level's box under the ticket hall ({@link SubSurface}); planned in {@link PlanSubSurface}. */
+	abstract void subSurfaceLevel();
 
 	/**
 	 * Moves the second bore of a stacked station, planned beside the first at rail level (track then platform, as the first), up
@@ -446,8 +450,9 @@ abstract class PlanDeep extends PlanUnderground {
 	/** The ticket hall's fit-out: a rail round the shaft's opening, the gate line, ticket machines, the name and the pylon. */
 	void hallFitOut(Carve carve, int d, int hallFront, int hallU0, int hallU1, int hallFrom, int hallTo, int uc, StylePalette.Building building) {
 		streetRails(carve, d);
-		// the gate line across the hall between the shaft's head and the street door
-		final int gateV = shaftTopV() - 3;
+		// the gate line across the hall between the shaft's head and the street door; a sub-surface level's box crosses under the
+		// hall between them, so its stairs come up on the paid side
+		final int gateV = shaftTopV() - 3 - (spec.options().subSurface() ? SubSurface.ROWS : 0);
 		final int half = 3;
 		for (int u = hallU0; u <= hallU1; u++) {
 			final int dx = u - uc;

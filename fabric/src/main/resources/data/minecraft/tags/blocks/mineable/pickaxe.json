@@ -259,6 +259,10 @@
 		"aurelia_transit_architecture:station_info_board",
 		"aurelia_transit_architecture:wall_wayfinding_sign",
 		"aurelia_transit_architecture:hanging_wayfinding_sign",
+		"aurelia_transit_architecture:line_diagram",
+		"aurelia_transit_architecture:network_map_board",
+		"aurelia_transit_architecture:next_stations_sign",
+		"aurelia_transit_architecture:next_train_display",
 		"aurelia_transit_architecture:exit_sign",
 		"aurelia_transit_architecture:street_sign",
 		"aurelia_transit_architecture:pictogram_sign",
@@ -496,6 +500,16 @@
 		"stratos:concrete_barrier",
 		"stratos:lighting_column",
 		"stratos:lighting_column_bracket",
-		"stratos:lighting_lantern"
+		"stratos:lighting_lantern",
+		"stratos:signal_pole",
+		"stratos:traffic_signal",
+		"stratos:pedestrian_signal",
+		"stratos:push_button",
+		"stratos:signal_controller",
+		"stratos:bollard",
+		"stratos:litter_bin",
+		"stratos:bus_stop_flag",
+		"stratos:belisha_beacon",
+		"aurelia_transit_architecture:station_letter"
 	]
 }

@@ -315,16 +315,22 @@ public final class Init implements Utilities {
 	}
 
 	public static boolean isChunkLoaded(World world, BlockPos blockPos) {
-		return world.getChunkManager().getWorldChunk(blockPos.getX() / 16, blockPos.getZ() / 16) != null && world.isRegionLoaded(blockPos, blockPos);
+		return world.getChunkManager().getWorldChunk(blockPos.getX() >> 4, blockPos.getZ() >> 4) != null && world.isRegionLoaded(blockPos, blockPos);
 	}
 
 	public static void updateRidingEntity(ServerPlayerEntity serverPlayerEntity, boolean dismount) {
 		if (dismount) {
 			RIDING_PLAYERS.remove(serverPlayerEntity.getUuid());
 			updatePlayer(serverPlayerEntity, false);
+			org.mtr.aurelia.fare.AtrFares.dismounted(serverPlayerEntity.data);
 		} else {
 			RIDING_PLAYERS.put(serverPlayerEntity.getUuid(), () -> updatePlayer(serverPlayerEntity, true));
 		}
+	}
+
+	/** True while this player rides a vehicle, as their client last told the server. Read on the server thread. */
+	public static boolean isRiding(UUID uuid) {
+		return RIDING_PLAYERS.containsKey(uuid);
 	}
 
 	public static String getWorldId(World world) {

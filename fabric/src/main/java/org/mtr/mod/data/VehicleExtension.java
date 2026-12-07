@@ -399,6 +399,11 @@ public class VehicleExtension extends Vehicle implements Utilities {
 		return railProgress;
 	}
 
+	/** How long this train has stood at its current stop, as last sent by the server. Used by the doors-closing warning. */
+	public long getElapsedDwellTime() {
+		return elapsedDwellTime;
+	}
+
 	/**
 	 * This train's default sound profile from its first car's {@code aurelia_sound:} tag. A plain method call, no
 	 * lambdas, so MTR's existing ones keep their order. Last in the class.

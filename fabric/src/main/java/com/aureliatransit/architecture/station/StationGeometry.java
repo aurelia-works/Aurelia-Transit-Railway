@@ -452,7 +452,8 @@ public final class StationGeometry {
 
 	/** Rows before a deep tube station's platforms taken by its escalator shaft and ticket hall; 0 for a box. */
 	public static int accessRows(StationSpec spec) {
-		return spec.options().type().tube() ? PlanDeep.tubeAccessRows(spec.options().streetDepth()) : 0;
+		// a sub-surface level's box crosses under the ticket hall's paid side, which grows by its width
+		return spec.options().type().tube() ? PlanDeep.tubeAccessRows(spec.options().streetDepth()) + (spec.options().subSurface() ? SubSurface.ROWS : 0) : 0;
 	}
 
 	/** Columns of the street entrance beside the first track: a side platform's width, so its stair and lift fit as on one. */

@@ -49,8 +49,8 @@ public final class GamePalettes {
     public static final BlockLookup GAME = new BlockLookup() {
         @Override
         public boolean has(String block) {
-            if (PaintLines.kindOf(block) != null) {
-                return true; // a road line: asphalt and paint in ATR, not a block (PaintLines)
+            if (PaintLines.paints(block)) {
+                return true; // a road line or marking: asphalt and paint in ATR, not a block (PaintLines)
             }
             try {
                 return Registries.BLOCK.containsId(new Identifier(block));
@@ -61,7 +61,7 @@ public final class GamePalettes {
 
         @Override
         public String canonical(String state) {
-            PaintLines.Line line = PaintLines.parse(state);
+            PaintLines.Paint line = PaintLines.paint(state);
             if (line != null) {
                 return line.state();
             }

@@ -51,7 +51,16 @@ final class AnnouncementEngine {
 		String name = "";
 		final List<ServiceSnapshot> services = new ArrayList<>();
 		final List<SpeakerPicker.Point> points = new ArrayList<>();
+		/** The station's platforms: id to name. */
+		final Map<Long, String> platforms = new HashMap<>();
 	}
+
+	/** One train passing one platform, so its warning is given once. */
+	private record Passing(long vehicleId, long platformId) {
+	}
+
+	private static final long PASSING_MEMORY_MILLIS = 3 * 60_000L;
+	private static final int MAX_PASSINGS = 128;
 
 	private final SpeakerRegistry registry;
 	private final VoicePackManager voicePacks;
@@ -60,6 +69,7 @@ final class AnnouncementEngine {
 	private final AnnouncementPlayer player = new AnnouncementPlayer();
 	private final Map<Long, Group> groups = new HashMap<>();
 	private final Map<AnnouncementEvent, SpeakerBlockEntity> origins = new IdentityHashMap<>();
+	private final Map<Passing, Long> warned = new HashMap<>();
 	private int tickCounter;
 	private long lastActive;
 
@@ -84,6 +94,7 @@ final class AnnouncementEngine {
 		queue.clear();
 		origins.clear();
 		groups.clear();
+		warned.clear();
 		player.stop();
 	}
 
@@ -127,6 +138,9 @@ final class AnnouncementEngine {
 				group.name = snapshot.station().displayName();
 			}
 			merge(group.services, snapshot.services());
+			for (final PlatformReference platform : snapshot.platforms()) {
+				group.platforms.put(platform.id(), platform.name());
+			}
 			group.points.add(point);
 		}
 
@@ -135,16 +149,10 @@ final class AnnouncementEngine {
 		}
 		for (final Group group : groups.values()) {
 			for (final AnnouncementEvent event : detector.update(group.key, group.name, group.services, now)) {
-				LiveDebug.count(LiveDebug.Counter.EVENTS_DETECTED);
-				final SpeakerPicker.Point voice = SpeakerPicker.closest(group.points, at.x, at.y, at.z, event.category());
-				if (voice != null && queue.offer(event, now)) {
-					if (origins.size() >= MAX_ORIGINS) {
-						origins.clear();
-					}
-					origins.put(event, (SpeakerBlockEntity) voice.handle());
-				} else {
-					LiveDebug.count(LiveDebug.Counter.EVENTS_DROPPED);
-				}
+				offer(group, event, at, now);
+			}
+			for (final AnnouncementEvent event : passing(group, now)) {
+				offer(group, event, at, now);
 			}
 		}
 
@@ -152,6 +160,51 @@ final class AnnouncementEngine {
 		if (!player.busy(now) && !(provider != StationDataProvider.NONE && AtuCompat.onTrainAnnouncerActive())) {
 			playNext(client, at, now);
 		}
+	}
+
+	private void offer(Group group, AnnouncementEvent event, Vec3d at, long now) {
+		LiveDebug.count(LiveDebug.Counter.EVENTS_DETECTED);
+		final SpeakerPicker.Point voice = SpeakerPicker.closest(group.points, at.x, at.y, at.z, event.category());
+		if (voice != null && queue.offer(event, now)) {
+			if (origins.size() >= MAX_ORIGINS) {
+				origins.clear();
+			}
+			origins.put(event, (SpeakerBlockEntity) voice.handle());
+		} else {
+			LiveDebug.count(LiveDebug.Counter.EVENTS_DROPPED);
+		}
+	}
+
+	/**
+	 * A "stand back" warning for each train about to pass one of the station's platforms without stopping, once per
+	 * train and platform. MTR's arrival list does not have these trains; their own positions do.
+	 */
+	private List<AnnouncementEvent> passing(Group group, long now) {
+		if (warned.size() > MAX_PASSINGS) {
+			warned.values().removeIf(at -> now - at > PASSING_MEMORY_MILLIS);
+			if (warned.size() > MAX_PASSINGS) {
+				warned.clear();
+			}
+		}
+		List<AnnouncementEvent> events = List.of();
+		for (final Map.Entry<Long, String> platform : group.platforms.entrySet()) {
+			for (final PlatformApproaches.Approach approach : PlatformApproaches.at(platform.getKey())) {
+				if (approach.stops()) {
+					continue;
+				}
+				final Passing key = new Passing(approach.vehicleId(), platform.getKey());
+				final Long before = warned.get(key);
+				if (before != null && now - before < PASSING_MEMORY_MILLIS) {
+					continue;
+				}
+				warned.put(key, now);
+				if (events.isEmpty()) {
+					events = new ArrayList<>(2);
+				}
+				events.add(AnnouncementEvent.passing(group.key, group.name, platform.getKey(), platform.getValue(), approach.vehicleId(), now + approach.etaMillis(), now));
+			}
+		}
+		return events;
 	}
 
 	private static void merge(List<ServiceSnapshot> into, List<ServiceSnapshot> more) {
@@ -208,6 +261,19 @@ final class AnnouncementEngine {
 				now + 30_000, 4, List.of("Alpha Street", "Beta Park", "Test Junction"), now, now + 60_000);
 		final Vec3d pos = client.player.getEyePos();
 		player.start(client, AnnouncementText.build(event, style, name -> ClientStationSuffixes.apply(name, SuffixContext.ANNOUNCEMENTS)), voicePacks.stack(), pos.x, pos.y, pos.z, 1F, now);
+	}
+
+	/**
+	 * Plays the fast-train warning for platform 3 at the player's position (used by {@code /aurelia_live test fast_train}).
+	 */
+	void playTestPassing(MinecraftClient client, com.aureliatransit.architecture.live.announce.AnnouncementStyle style) {
+		if (client.player == null) {
+			return;
+		}
+		final long now = System.currentTimeMillis();
+		final AnnouncementEvent event = AnnouncementEvent.passing(0, "Test Central", 3, "3", 0, now + 30_000, now);
+		final Vec3d pos = client.player.getEyePos();
+		player.start(client, AnnouncementText.build(event, style, null), voicePacks.stack(), pos.x, pos.y, pos.z, 1F, now);
 	}
 
 	/**
