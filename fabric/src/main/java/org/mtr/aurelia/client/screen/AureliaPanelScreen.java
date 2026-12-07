@@ -43,6 +43,7 @@ import org.mtr.aurelia.client.PassengerRenderer;
 import org.mtr.aurelia.client.RailToolSettings;
 import org.mtr.aurelia.client.RideClient;
 import org.mtr.aurelia.client.RideInfoBox;
+import org.mtr.aurelia.client.TrainScreens;
 import org.mtr.aurelia.client.ScriptingHandshake;
 import org.mtr.aurelia.client.TrainView;
 import org.mtr.aurelia.pack.AureliaPacks;
@@ -618,6 +619,10 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 			RideClient.setSeatHighlight(!RideClient.seatHighlight());
 			b.setMessage(seatHighlightLabel());
 		}).dimensions(left, top + ROW * 8, BUTTON_WIDTH, 20).build()).setTooltip(Tooltip.of(Text.translatable("gui.aurelia.riding.seat_highlight.tooltip")));
+		addDrawableChild(ButtonWidget.builder(trainScreensLabel(), b -> {
+			TrainScreens.setEnabled(!TrainScreens.enabled());
+			b.setMessage(trainScreensLabel());
+		}).dimensions(left, top + ROW * 9, BUTTON_WIDTH, 20).build()).setTooltip(Tooltip.of(Text.translatable("gui.aurelia.riding.train_screens.tooltip")));
 	}
 
 	private static Text seatsLabel() {
@@ -626,6 +631,10 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 
 	private static Text seatHighlightLabel() {
 		return Text.translatable("gui.aurelia.riding.seat_highlight", ScreenTexts.onOrOff(RideClient.seatHighlight()));
+	}
+
+	private static Text trainScreensLabel() {
+		return Text.translatable("gui.aurelia.riding.train_screens", ScreenTexts.onOrOff(TrainScreens.enabled()));
 	}
 
 	private static Text unitsLabel() {
