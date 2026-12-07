@@ -125,6 +125,7 @@ public final class AureliaClient implements ClientModInitializer {
 		TrainScreens.register();
 		DoorWarnings.register();
 		DoorLights.register();
+		TrainLamps.register();
 		ClientOperators.register();
 		ZipClient.register();
 		org.mtr.aurelia.track.client.BrushToolsClient.register();

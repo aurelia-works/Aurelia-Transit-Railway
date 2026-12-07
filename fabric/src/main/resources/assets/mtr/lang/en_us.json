@@ -543,6 +543,8 @@
 	"options.mtr.default_rail_3d": "Render default rails in 3D",
 	"options.mtr.aurelia_block_look": "Aurelia block look (new art for rails, signals and station blocks)",
 	"options.mtr.aurelia_block_look.pack": "Aurelia block look",
+	"options.mtr.train_lamps": "Train head and tail lights",
+	"options.mtr.cabin_glow": "Train cabin glow at night and in tunnels",
 	"options.mtr.cheap_shadows": "Cheaper shadows with shaders",
 	"options.mtr.faster_door_checks": "Check train doors less often",
 	"options.mtr.rail_lod": "Simpler rails far away",
