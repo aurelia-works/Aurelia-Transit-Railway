@@ -75,6 +75,32 @@ public final class AnnouncementText {
 		}
 	}
 
+	/**
+	 * The wording of a fast-train warning. Kept apart from {@link Phrase} because the built-in voice has no clips for
+	 * it yet: without a voice pack that has them, the system voice reads the sentence, or the subtitle shows it.
+	 */
+	public enum PassingPhrase {
+		FAST_TRAIN_APPROACHING_PLATFORM("fast_train_approaching_platform", "Stand back, fast train approaching platform"),
+		DOES_NOT_STOP_HERE("does_not_stop_here", "This train does not stop here."),
+		IS_NOT_SCHEDULED_TO_STOP("is_not_scheduled_to_stop", "is not scheduled to stop here.");
+
+		private final String key;
+		private final String text;
+
+		PassingPhrase(String key, String text) {
+			this.key = FragmentKeys.phrase(key);
+			this.text = text;
+		}
+
+		public String key() {
+			return key;
+		}
+
+		public String text() {
+			return text;
+		}
+	}
+
 	private AnnouncementText() {
 	}
 
@@ -92,6 +118,9 @@ public final class AnnouncementText {
 	 */
 	public static Announcement build(AnnouncementEvent event, AnnouncementStyle style, java.util.function.UnaryOperator<String> stationText) {
 		final java.util.function.UnaryOperator<String> named = stationText == null ? java.util.function.UnaryOperator.identity() : stationText;
+		if (event.fastTrain()) {
+			return passing(event, style);
+		}
 		if (style == AnnouncementStyle.BRITISH) {
 			return british(event, named);
 		}
@@ -176,6 +205,26 @@ public final class AnnouncementText {
 			}
 		}
 		return new Announcement(event.category(), subtitle(f), List.copyOf(f));
+	}
+
+	/**
+	 * A train passing without stopping. Standard: "Stand back, fast train approaching platform 3. This train does not
+	 * stop here." British: "The train approaching platform 3 is not scheduled to stop here. Please stand well back from
+	 * the platform edge."
+	 */
+	private static Announcement passing(AnnouncementEvent event, AnnouncementStyle style) {
+		final List<Fragment> f = new ArrayList<>(4);
+		if (style == AnnouncementStyle.BRITISH) {
+			phrase(f, Phrase.TRAIN_APPROACHING_PLATFORM);
+			platform(f, event);
+			f.add(new Fragment(PassingPhrase.IS_NOT_SCHEDULED_TO_STOP.key(), PassingPhrase.IS_NOT_SCHEDULED_TO_STOP.text()));
+			phrase(f, Phrase.STAND_WELL_BACK);
+		} else {
+			f.add(new Fragment(PassingPhrase.FAST_TRAIN_APPROACHING_PLATFORM.key(), PassingPhrase.FAST_TRAIN_APPROACHING_PLATFORM.text()));
+			platform(f, event);
+			f.add(new Fragment(PassingPhrase.DOES_NOT_STOP_HERE.key(), PassingPhrase.DOES_NOT_STOP_HERE.text()));
+		}
+		return new Announcement(AnnouncementCategory.SAFETY, subtitle(f), List.copyOf(f));
 	}
 
 	/**

@@ -4,8 +4,9 @@ package com.aureliatransit.architecture.live.announce;
  * What an announcement is about. Lower {@link #priority()} plays first: safety > delay > terminating > normal.
  * Each category is one bit of a speaker's enabled-categories mask.
  *
- * <p>There is deliberately no "through service" category: MTR does not report trains that pass without stopping in its
- * arrival data, so they cannot be detected reliably (see docs/MTR_INTEGRATION.md).
+ * <p>There is no "through service" category: MTR's arrival data leaves out trains that pass without stopping, so the
+ * warning for one comes from the trains' own positions on the client ({@code PlatformApproaches}) and is a SAFETY
+ * announcement ({@link AnnouncementEvent#fastTrain()}), so old speakers' saved category masks keep working.
  */
 public enum AnnouncementCategory {
 	SAFETY(0, "safety", "alert"),
