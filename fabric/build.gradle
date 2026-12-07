@@ -293,6 +293,9 @@ tasks.register("slimAssets") {
 
 shadowJar {
 	dependsOn("slimAssets")
+	// MTR's licence and the third-party notices ship inside the jar, next to LICENSE
+	from(rootProject.file("LICENSE-MTR.txt"))
+	from(rootProject.file("NOTICE.md"))
 	exclude excludeAssets == "true" ? "assets" : "abc123"
 }
 

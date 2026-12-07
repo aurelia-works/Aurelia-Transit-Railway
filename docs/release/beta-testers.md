@@ -1,4 +1,4 @@
-# ATR 1.2.0 public beta: notes for testers
+# ATR 1.1.0 public beta: notes for testers
 
 Thanks for trying Aurelia Transit Railway before it goes public. This is a beta: things will break, and that is what we want to hear about.
 
@@ -8,7 +8,7 @@ Thanks for trying Aurelia Transit Railway before it goes public. This is a beta:
 1. Minecraft **1.20.1** or **1.20.4** with **Fabric Loader** 0.20.1 or newer (the version this build was tested with) and **Fabric API** for that version.
 2. **Back up your world first.** Better still, test in a copy of it.
 3. Take any `mtr` jar (Minecraft Transit Railway or an older ATR) out of `mods`. Do not run both.
-4. Put the jar for your version in `mods`: `ATR-fabric-4.0.5+atr.1.2.0-mc1.20.1.jar` or `ATR-fabric-4.0.5+atr.1.2.0-mc1.20.4.jar`.
+4. Put the jar for your version in `mods`: `ATR-fabric-4.0.5+atr.1.1.0-mc1.20.1.jar` or `ATR-fabric-4.0.5+atr.1.1.0-mc1.20.4.jar`.
 
 MAGIC, MTR Rail Works and MTR France Addon were checked against this build but not launched with it. Tell us if any MTR add-on does not work.
 
