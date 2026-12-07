@@ -4,7 +4,6 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The realism pass of 10-25 (batch b): a city's real station, built when the station is named after it. */
@@ -47,7 +46,8 @@ class CityLandmarksTest {
 
 	@Test
 	void everySheetPassesTheAuditOverASpreadOfSizes() {
-		final String[][] cities = {{"tokyo", "Tokyo"}, {"beijing", "Beijing South"}, {"kuala lumpur", "Kuala Lumpur"}, {"surbiton", "Surbiton"}};
+		final String[][] cities = {{"tokyo", "Tokyo"}, {"beijing", "Beijing South"}, {"kuala lumpur", "Kuala Lumpur"}, {"surbiton", "Surbiton"},
+				{"teddington", "Teddington"}, {"munich", "Munchen Ost"}, {"modern", "KL Sentral"}};
 		for (final String[] city : cities) {
 			for (final int tracks : new int[]{1, 3, 4, 6, 10}) {
 				for (final int length : new int[]{96, 120, 160, 300}) {
@@ -63,10 +63,29 @@ class CityLandmarksTest {
 	}
 
 	@Test
+	void septaTerminiTakeTheirFrontsAndAGrandHeadKeepsItsTicketOffice() {
+		// a town terminus's front on a grand head left its galleries' columns where the ticket office goes (12-07)
+		for (final String[] station : new String[][]{{"brick", "69th Street"}, {"concrete", "Frankford"}}) {
+			for (final int tracks : new int[]{1, 2, 3}) {
+				for (final int length : new int[]{96, 200}) {
+					for (final String extra : new String[]{"", ", city station building", ", grand station building"}) {
+						final String words = tracks + " track " + station[0] + " terminus, " + length + " long" + extra + ", named " + station[1];
+						final StationPlan plan = StationPlanner.plan(spec(words));
+						assertEquals(java.util.List.of(), LayoutValidator.validate(plan), words);
+						assertTrue(StationAudit.audit(plan).buildable(), words + " " + StationAudit.audit(plan).problems());
+					}
+				}
+			}
+		}
+		assertEquals(Landmarks.SIXTY_NINTH_STREET, Landmarks.of(spec("three track brick terminus, 110 long, named 69th Street")));
+		assertEquals(Landmarks.FRANKFORD, Landmarks.of(spec("two track concrete terminus, 130 long, named Frankford")));
+	}
+
+	@Test
 	void beijingSouthHasItsOwnLookAndThe1959SheetStaysOnBeijingRailwayStation() {
-		// Beijing South's deep-roof look, not the 1959 Beijing Railway Station sheet
+		// Beijing South's own sheet, not the 1959 Beijing Railway Station one
 		final StationSpec south = spec("ten track beijing station, 300 long, named Beijing South");
-		assertNull(Landmarks.of(south));
+		assertEquals(Landmarks.BEIJING_SOUTH, Landmarks.of(south));
 		assertEquals(BuildingStyle.BEIJING, south.building());
 		final StationPlan southPlan = StationPlanner.plan(south);
 		assertEquals(0, count(southPlan, "minecraft:prismarine_bricks"), "no 1959 glazed tile towers");
