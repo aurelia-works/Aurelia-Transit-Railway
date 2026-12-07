@@ -25,8 +25,9 @@ final class BoardModel {
 	static final int LAYER_CHIP = 2;
 	static final int LAYERS = 3;
 	/**
-	 * In front of the text: covers the ends of a scrolling line, so letters slide in and out at the edge of their window
-	 * instead of popping. Text on {@link #TEXT_TOP} is drawn in front of the masks.
+	 * In front of the text: plain strips either side of a scrolling line's window. The line's glyphs are cut to the window
+	 * anyway ({@link ScrollClip}); the strips only keep the background even there. Text on {@link #TEXT_TOP} is drawn in
+	 * front of the masks.
 	 */
 	static final int LAYER_MASK = 3;
 	static final int TEXT_NORMAL = 0;
@@ -172,8 +173,8 @@ final class BoardModel {
 	}
 
 	/**
-	 * A line scrolling through the window {@code x0..x1}. The caller masks the strips just outside the window, which must
-	 * lie on the board and be at least as wide as the widest character.
+	 * A line scrolling through the window {@code x0..x1}. The renderer cuts its glyphs to the window ({@link ScrollClip}),
+	 * so nothing of the line is drawn outside it; masks either side are optional.
 	 */
 	void scroll(String text, Font font, float[] advances, float x0, float x1, float y, float k, int argb, float speed, boolean stepped) {
 		if (text.isEmpty()) {
@@ -221,6 +222,33 @@ final class BoardModel {
 		if (scrollCount > before) {
 			sT0[before] = slotStart;
 		}
+	}
+
+	/**
+	 * The characters of scrolling line {@code i} with any part inside its window when the line starts at {@code start}:
+	 * the first in {@code out[0]}, one past the last in {@code out[1]} (equal when none is). Never splits a surrogate pair.
+	 */
+	void scrollSpan(int i, float start, int[] out) {
+		final float[] at = sa[i];
+		final float k = sk[i];
+		final int length = at.length - 1;
+		int first = 0;
+		while (first < length && start + at[first + 1] * k <= sx0[i]) {
+			first++;
+		}
+		int end = first;
+		while (end < length && start + at[end] * k < sx1[i]) {
+			end++;
+		}
+		final String text = ss[i];
+		if (first > 0 && first < length && Character.isLowSurrogate(text.charAt(first)) && Character.isHighSurrogate(text.charAt(first - 1))) {
+			first--;
+		}
+		if (end > first && end < length && Character.isHighSurrogate(text.charAt(end - 1)) && Character.isLowSurrogate(text.charAt(end))) {
+			end++;
+		}
+		out[0] = first;
+		out[1] = Math.max(first, end);
 	}
 
 	/**

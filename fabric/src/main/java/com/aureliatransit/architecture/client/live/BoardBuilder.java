@@ -18,6 +18,8 @@ import com.aureliatransit.architecture.wayfinding.MessageRotation;
 import com.aureliatransit.architecture.wayfinding.ServiceMessage;
 import com.aureliatransit.architecture.wayfinding.SuffixContext;
 import net.minecraft.client.font.TextRenderer;
+import net.minecraft.text.OrderedText;
+import net.minecraft.text.Style;
 
 import java.time.Instant;
 import java.time.LocalTime;
@@ -79,7 +81,7 @@ final class BoardBuilder {
 	 *                          platform, or both faces of its island)
 	 * @param topInsetPixels    pixels of the top block edge not usable by the screen (hanging rods)
 	 */
-	static void build(BoardModel m, TextRenderer tr, WidthCache widths, DisplayKind kind, DisplayConfig config, StationSnapshot snapshot, List<Long> here,
+	static void build(BoardModel m, Metrics tr, WidthCache widths, DisplayKind kind, DisplayConfig config, StationSnapshot snapshot, List<Long> here,
 					  int widthBlocks, int heightBlocks, float topInsetPixels, long now) {
 		m.reset();
 		final Board b = new Board(m, tr, widths, kind, config, snapshot, here, widthBlocks - 2 * FRAME,
@@ -339,7 +341,7 @@ final class BoardBuilder {
 		if (!label.isEmpty()) {
 			b.m.text(label, Font.LED, left, y, 1, 1, c, BoardModel.TEXT_TOP);
 		}
-		// the strips either side of the window hide the letters entering and leaving it
+		// the letters are cut to the window as they enter and leave it; the strips either side keep the background even
 		b.m.rect(0, y - 1, x0, LED_LINE, b.style.background(), BoardModel.LAYER_MASK);
 		b.m.rect(right, y - 1, b.vw - right, LED_LINE, b.style.background(), BoardModel.LAYER_MASK);
 		b.m.scroll(text, Font.LED, b.advances(text, Font.LED), x0, right, y, 1, c, LED_SCROLL, true);
@@ -972,10 +974,42 @@ final class BoardBuilder {
 	}
 
 	/** One build: the inputs, the board's virtual size once {@link #frame} has set it, and the drawing helpers. */
+	/** How wide text is in a font: the game's font renderer, or a stand-in in tests. */
+	interface Metrics {
+
+		/** The width of {@code text} in whole font units, as the game rounds it. */
+		int width(OrderedText text);
+
+		/** The exact advance of {@code text}, unrounded: a TrueType font's glyphs are fractions of a unit wide. */
+		float advance(OrderedText text);
+
+		/** The longest start of {@code text} that is at most {@code width} font units wide. */
+		String trim(String text, int width, Style style);
+
+		static Metrics of(TextRenderer textRenderer) {
+			return new Metrics() {
+				@Override
+				public int width(OrderedText text) {
+					return textRenderer.getWidth(text);
+				}
+
+				@Override
+				public float advance(OrderedText text) {
+					return textRenderer.getTextHandler().getWidth(text);
+				}
+
+				@Override
+				public String trim(String text, int width, Style style) {
+					return textRenderer.getTextHandler().trimToWidth(text, width, style);
+				}
+			};
+		}
+	}
+
 	private static final class Board {
 
 		final BoardModel m;
-		final TextRenderer tr;
+		final Metrics tr;
 		final WidthCache widths;
 		final DisplayConfig config;
 		final DisplayStyle style;
@@ -994,7 +1028,7 @@ final class BoardBuilder {
 		float vw;
 		float vh;
 
-		Board(BoardModel m, TextRenderer tr, WidthCache widths, DisplayKind kind, DisplayConfig config, StationSnapshot snapshot, List<Long> here, float boardW, float boardH,
+		Board(BoardModel m, Metrics tr, WidthCache widths, DisplayKind kind, DisplayConfig config, StationSnapshot snapshot, List<Long> here, float boardW, float boardH,
 			  long now) {
 			this.m = m;
 			this.tr = tr;
@@ -1158,21 +1192,32 @@ final class BoardBuilder {
 		float w(String text, Font font, float k) {
 			Float width = widths.string(font.ordinal(), text);
 			if (width == null) {
-				width = (float) tr.getWidth(font.ordered(text));
+				width = (float) tr.width(font.ordered(text));
 				widths.putString(font.ordinal(), text, width);
 			}
 			return width * k;
 		}
 
-		/** Each character's left edge in unscaled font units, plus the end. */
+		/**
+		 * Each character's left edge in unscaled font units, plus the end. Exact advances, not the rounded widths: a
+		 * TrueType font's glyphs are fractions of a unit wide, and rounded edges made a scrolling line jump each time its
+		 * first character changed. A surrogate pair is measured as one character, on its first half.
+		 */
 		float[] advances(String text, Font font) {
 			final float[] at = new float[text.length() + 1];
 			for (int i = 0; i < text.length(); i++) {
 				final char c = text.charAt(i);
-				float width = widths.character(font.ordinal(), c);
-				if (Float.isNaN(width)) {
-					width = tr.getWidth(font.ordered(String.valueOf(c)));
-					widths.putCharacter(font.ordinal(), c, width);
+				float width;
+				if (Character.isHighSurrogate(c) && i + 1 < text.length() && Character.isLowSurrogate(text.charAt(i + 1))) {
+					width = tr.advance(font.ordered(text.substring(i, i + 2)));
+				} else if (Character.isLowSurrogate(c) && i > 0 && Character.isHighSurrogate(text.charAt(i - 1))) {
+					width = 0;
+				} else {
+					width = widths.character(font.ordinal(), c);
+					if (Float.isNaN(width)) {
+						width = tr.advance(font.ordered(String.valueOf(c)));
+						widths.putCharacter(font.ordinal(), c, width);
+					}
 				}
 				at[i + 1] = at[i] + width;
 			}
@@ -1198,7 +1243,7 @@ final class BoardBuilder {
 			if (avail <= 0) {
 				return "";
 			}
-			return w(text, font, k) <= avail ? text : tr.getTextHandler().trimToWidth(text, (int) (avail / k), font.style);
+			return w(text, font, k) <= avail ? text : tr.trim(text, (int) (avail / k), font.style);
 		}
 
 		/**
@@ -1227,7 +1272,7 @@ final class BoardBuilder {
 			final int length = text.length();
 			final int visibleChars = Math.max(1, (int) (length * availUnits / (full / k)));
 			final int start = Marquee.startIndex(now, length, visibleChars, MARQUEE_STEP_MILLIS, MARQUEE_HOLD_MILLIS);
-			final String window = tr.getTextHandler().trimToWidth(text.substring(start, Math.min(length, start + visibleChars + 2)), (int) availUnits, font.style);
+			final String window = tr.trim(text.substring(start, Math.min(length, start + visibleChars + 2)), (int) availUnits, font.style);
 			m.marquee = true;
 			m.text(window, font, x, y, k, MIN_SQUEEZE, color, BoardModel.TEXT_NORMAL);
 		}
