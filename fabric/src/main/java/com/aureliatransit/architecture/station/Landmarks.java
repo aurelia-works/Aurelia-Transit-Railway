@@ -617,124 +617,148 @@ public final class Landmarks {
 
 	/**
 	 * Teddington (London and South Western Railway, 1863; Historic England 1410351): a small two-storey Italianate station house
-	 * of yellow stock brick with stucco quoins, window surrounds and a wide string course, seven bays with the middle three
-	 * standing forward over a rusticated stucco ground floor and a round-arched entrance under a timber canopy, a shallow hipped
-	 * slate roof on deep bracketed eaves with six chimney stacks, and single-storey wings with three narrow arched windows each:
-	 * the north-west one flat-roofed behind a stucco parapet, the south-east one under a pitched roof. A small building, so the
-	 * sheet is for its compact block only.
+	 * of yellow stock brick with stucco quoins and window surrounds, seven sash windows upstairs with the middle three standing
+	 * forward over a stucco ground floor round an arched entrance under a flat white canopy, a shallow hipped slate roof
+	 * on bracketed eaves with four chimney stacks, and lower single-storey wings: the north-west one flat-roofed behind a
+	 * parapet, the south-east one under a pitched roof (Commons photo, 2012). A small building, so the sheet is for its compact
+	 * block only.
 	 */
 	static final Landmark TEDDINGTON = Landmark.side("teddington", "Teddington", "Teddington Station")
 			.compactOnly()
 			.skin(TEDDINGTON_STOCK)
-			.colonnade(-3, 3, -1, 5, 3, "minecraft:dark_oak_fence")
+			.colonnade(-5, 5, -1, 5, 10, "minecraft:smooth_quartz")
 			.arch(0, 0, 1, 1, 4, false)
 			.facade(new Facade(Window.RECT, 3, 1, 7, 2, 4, 1, 7, true))
 			.volume(-11, 11, 0, 40, 15, Roof.HIPPED, 1)
-			.chimneys(-4, 4, 5, 22, 4)
+			.chimneys(-6, 6, 5, 22, 4)
 			.facade(new Facade(Window.ROUND, 3, 1, 12, 2, 6, 1, 0, true))
 			.volume(-BLOCK, -12, 1, 40, 12, Roof.FLAT, 1)
 			.volume(12, BLOCK, 1, 40, 12, Roof.GABLE_X, 1)
 			.build();
 
-	/** Munchen Ost's 1985 white plaster with brown-framed windows over a grey stone plinth. */
-	static final Skin MUNCHEN_OST_PLASTER = new Skin("aurelia_transit_architecture:uk_white_render", "minecraft:smooth_quartz",
-			"minecraft:polished_andesite", "aurelia_transit_architecture:bronze_tinted_glass_pane", "minecraft:smooth_stone",
+	/** Munchen Ost's white render with grey window frames over a dark glazed ground floor. */
+	static final Skin MUNCHEN_OST_PLASTER = new Skin("aurelia_transit_architecture:uk_white_render", "minecraft:light_gray_concrete",
+			"aurelia_transit_architecture:steel_panel_dark", "aurelia_transit_architecture:clear_float_glass_pane", "minecraft:smooth_stone",
 			"minecraft:stone_stairs", "minecraft:smooth_quartz_stairs", null);
 
 	/**
-	 * Munchen Ost (Deutsche Bundesbahn, 1985): the plain, wide multi-storey station building that replaced Burklein's 1870s one,
-	 * white plaster with long rows of brown-framed windows under a flat roof, its main entrance on Orleansplatz under a glazed hall
-	 * with a canopy on steel posts and the station clock over the door. A main station's building, so it is grand.
+	 * Munchen Ost (Deutsche Bundesbahn, 1985): the plain, wide station building on Orleansplatz that replaced Burklein's 1870s one,
+	 * one white rendered block of five storeys under a flat roof, even rows of grey-framed square windows and a recessed glazed
+	 * ground floor, with a steel and glass canopy on posts over the entrance at one end (Commons photo, 2017). A main station's
+	 * building, so it is grand.
 	 */
 	static final Landmark MUNCHEN_OST = Landmark.side("munchen_ost", "Munchen Ost", "Muenchen Ost", "Munich East", "Munich Ost",
 			"Munchen Ostbahnhof", "Muenchen Ostbahnhof")
 			.skin(MUNCHEN_OST_PLASTER)
-			.clock(0, 17, -1, 1)
-			.colonnade(-10, 10, -1, 5, 5, "aurelia_transit_architecture:steel_column_square")
-			.facade(new Facade(Window.CURTAIN, 4, 3, 5, 1, 4, 1, 0, false))
-			.volume(-9, 9, 0, 40, 21, Roof.FLAT, 1)
-			.facade(new Facade(Window.RECT, 3, 2, 5, 1, 3, 1, 0, false))
-			.volume(-END, -10, 0, 40, 19, Roof.FLAT, 1)
-			.volume(10, END, 0, 40, 19, Roof.FLAT, 1)
+			.colonnade(END - 16, END - 2, -1, 6, 7, "aurelia_transit_architecture:steel_column_square")
+			.facade(new Facade(Window.RECT, 3, 2, 4, 1, 2, 4, 0, false))
+			.volume(-END, END, 0, 40, 21, Roof.FLAT, 1)
 			.build();
 
 	/** Beijing South's white steel and clear glass under silver roofs. */
 	static final Skin BEIJING_SOUTH_STEEL = new Skin("aurelia_transit_architecture:metro_steel_cladding", "minecraft:smooth_quartz",
-			"minecraft:polished_andesite", "aurelia_transit_architecture:low_iron_glass_pane", "aurelia_transit_architecture:fritted_glass",
-			"minecraft:smooth_quartz_stairs", "minecraft:smooth_quartz_stairs", null);
+			"minecraft:polished_andesite", "aurelia_transit_architecture:low_iron_glass_pane",
+			"aurelia_transit_architecture:steel_panel_brushed", "minecraft:smooth_quartz_stairs", "minecraft:smooth_quartz_stairs", null);
 
 	/**
 	 * Beijing South (TFP Farrells with the Third Railway Survey and Design Institute, 2008): one vast oval building, its high
-	 * middle hall glazed from floor to eaves under a gently curved roof of glass and solar panels that overhangs its walls on a
-	 * row of slender white columns, and lower roofs stepping down at both ends over the platforms, like the eaves of a temple.
+	 * middle hall glazed from floor to eaves under a wide, gently domed silver roof with a band of glass and solar panels along its
+	 * crown, and lower roofs at both ends that sweep out over the platforms on steel truss legs, like the eaves of a temple
+	 * (Commons photo).
 	 */
 	static final Landmark BEIJING_SOUTH = Landmark.side("beijing_south", "Beijing South", "Beijing South Station", "Beijingnan",
 			"Beijing Nan")
 			.skin(BEIJING_SOUTH_STEEL)
-			.colonnade(-END + 24, END - 24, -1, 20, 8, "aurelia_transit_architecture:steel_column_round")
 			.facade(new Facade(Window.CURTAIN, 4, 3, 6, 1, 5, 1, 0, false))
-			.volume(-END + 24, END - 24, 0, 40, 20, Roof.SWEEP, 9)
+			.volume(-END + 24, END - 24, 0, 40, 18, Roof.SWEEP, 7)
+			.colonnade(-END, -END + 22, -1, 12, 11, "aurelia_transit_architecture:roof_truss")
+			.colonnade(END - 22, END, -1, 12, 11, "aurelia_transit_architecture:roof_truss")
 			.facade(new Facade(Window.CURTAIN, 4, 3, 5, 1, 4, 1, 0, false))
-			.volume(-END, -END + 23, 0, 40, 14, Roof.SWEEP, 3)
-			.volume(END - 23, END, 0, 40, 14, Roof.SWEEP, 3)
+			.volume(-END, -END + 23, 0, 40, 12, Roof.SWEEP, 3)
+			.volume(END - 23, END, 0, 40, 12, Roof.SWEEP, 3)
 			.build();
 
-	/** KL Sentral's white cladding, steel and clear glass. */
-	static final Skin KL_SENTRAL_WHITE = new Skin("minecraft:white_concrete", "aurelia_transit_architecture:metro_steel_cladding",
-			"minecraft:polished_andesite", "aurelia_transit_architecture:clear_float_glass_pane", "aurelia_transit_architecture:steel_panel_galvanised",
-			"minecraft:smooth_quartz_stairs", "minecraft:smooth_quartz_stairs", null);
+	/** KL Sentral's pale steel roof and clear glass. */
+	static final Skin KL_SENTRAL_STEEL = new Skin("minecraft:white_concrete", "aurelia_transit_architecture:steel_panel_dark",
+			"minecraft:polished_andesite", "aurelia_transit_architecture:clear_float_glass_pane",
+			"aurelia_transit_architecture:steel_panel_galvanised", "minecraft:smooth_quartz_stairs", "minecraft:smooth_quartz_stairs", null);
+	/** KL Sentral's terracotta-coloured side blocks with a pale wave band. */
+	static final Skin KL_SENTRAL_TERRACOTTA = new Skin("minecraft:terracotta", "minecraft:white_terracotta", "minecraft:polished_andesite",
+			"aurelia_transit_architecture:clear_float_glass_pane", "minecraft:smooth_stone", "minecraft:stone_stairs",
+			"minecraft:smooth_quartz_stairs", "minecraft:white_terracotta");
+	/** The white tent hoods on KL Sentral's roof. */
+	static final Skin KL_SENTRAL_HOOD = new Skin("minecraft:white_concrete", "minecraft:white_concrete", "minecraft:white_concrete",
+			"minecraft:white_stained_glass_pane", "minecraft:white_concrete", "minecraft:quartz_stairs", "minecraft:quartz_stairs", null);
 
 	/**
-	 * Kuala Lumpur Sentral (Kisho Kurokawa, 2001): a long modern hub of white cladding and glass whose main hall stands under an
-	 * award-winning curved steel roof, glazed full height in the middle over the entrance canopy, with lower white wings of ribbon
-	 * windows along the tracks on both sides.
+	 * Kuala Lumpur Sentral (Kisho Kurokawa, 2001): a low, wide hub. Its middle is a broad, gently curved pale steel roof with dark
+	 * skylight slots, the front glazed under its eaves; behind, three white tent hoods stand on the roof; either side, flat-roofed
+	 * blocks of terracotta-coloured cladding with a pale wave band and few windows (Commons photo).
 	 */
 	static final Landmark KL_SENTRAL = Landmark.side("kl_sentral", "KL Sentral", "Kuala Lumpur Sentral", "Stesen Sentral",
 			"Stesen Sentral Kuala Lumpur")
-			.skin(KL_SENTRAL_WHITE)
-			.colonnade(-14, 14, -1, 6, 7, "aurelia_transit_architecture:steel_column_round")
+			.skin(KL_SENTRAL_STEEL)
 			.facade(new Facade(Window.CURTAIN, 4, 3, 6, 1, 5, 1, 0, false))
-			.volume(-13, 13, 0, 40, 20, Roof.SWEEP, 6)
-			.facade(new Facade(Window.RIBBON, 4, 3, 5, 2, 2, 1, 0, false))
-			.volume(-END, -14, 0, 40, 15, Roof.FLAT, 1)
-			.volume(14, END, 0, 40, 15, Roof.FLAT, 1)
+			.volume(-17, 17, 0, 40, 14, Roof.SWEEP, 4)
+			.skin(KL_SENTRAL_HOOD)
+			.tower(-11, 14, 2, 19, 2, Cap.SPIRE, 9, false)
+			.tower(0, 14, 2, 19, 2, Cap.SPIRE, 9, false)
+			.tower(11, 14, 2, 19, 2, Cap.SPIRE, 9, false)
+			.skin(KL_SENTRAL_TERRACOTTA)
+			.facade(new Facade(Window.RIBBON, 6, 2, 6, 2, 1, 1, 5, false))
+			.volume(-END, -18, 0, 40, 13, Roof.FLAT, 1)
+			.volume(18, END, 0, 40, 13, Roof.FLAT, 1)
 			.build();
 
-	/** 69th Street's red brick in Flemish bond with limestone trim. */
+	/** 69th Street's dark red brick with limestone trim. */
 	static final Skin UPPER_DARBY_BRICK = new Skin("minecraft:bricks", "aurelia_transit_architecture:roma_travertine",
-			"aurelia_transit_architecture:roma_travertine", "aurelia_transit_architecture:clear_float_glass_pane", "minecraft:bricks",
-			"minecraft:brick_stairs", "minecraft:smooth_sandstone_stairs", null);
+			"aurelia_transit_architecture:roma_travertine", "aurelia_transit_architecture:clear_float_glass_pane", "minecraft:deepslate_tiles",
+			"minecraft:deepslate_tile_stairs", "minecraft:smooth_sandstone_stairs", null);
 
 	/**
-	 * 69th Street Terminal, Upper Darby (Edward P. Simon, 1906; the loop and its stores 1936): a red brick terminal house in
-	 * paired Flemish bond with limestone trim and North Italian detail, round-arched windows and a tall arched entrance under a
-	 * pediment, its roof behind a deep cornice, across the head of the Market-Frankford Line's tracks.
+	 * 69th Street Terminal, Upper Darby (Edward P. Simon, 1906; the loop and its stores 1936): a red brick terminal house with
+	 * limestone trim under one big roof whose gable faces the street, a round window in the gable, a row of five round-arched
+	 * windows on stone columns across the upper floor and three tall round arches over the ground floor (Commons photo).
 	 */
 	static final Landmark SIXTY_NINTH_STREET = Landmark.head("sixty_ninth_street", "69th Street", "69th Street Terminal",
 			"69th Street Transit Center", "69th Street Transportation Center")
 			.skin(UPPER_DARBY_BRICK)
-			.arch(0, 0, 2, 1, 7, false)
-			.gable(0, 0, 6, 15, 3, false)
-			.facade(new Facade(Window.ROUND, 4, 2, 7, 2, 4, 1, 0, true))
-			.volume(-END, END, 0, 40, 14, Roof.FLAT, 1, true, false)
+			.facade(new Facade(Window.NONE, 4, 2, 7, 2, 4, 1, 0, true))
+			.volume(-END, END, 0, 40, 14, Roof.GABLE_Z, 1, true, false)
+			.arcade(-7, 7, 0, 7, 2, 1, 5)
+			.arcade(-8, 8, 0, 4, 1, 9, 11)
+			.arch(0, 0, 1, 18, 19, false)
 			.build();
 
-	/** Frankford's red brick base, steel and glass. */
+	/** Frankford's brick pylons, glass and grey metal. */
+	static final Skin FRANKFORD_METAL = new Skin("aurelia_transit_architecture:steel_panel", "aurelia_transit_architecture:metro_steel_cladding",
+			"aurelia_transit_architecture:steel_panel_dark", "aurelia_transit_architecture:curtain_wall_glass", "minecraft:gray_concrete",
+			"minecraft:polished_andesite_stairs", "minecraft:polished_andesite_stairs", null);
+	/** Frankford's red brick pylons and corner tower. */
 	static final Skin FRANKFORD_BRICK = new Skin("minecraft:bricks", "aurelia_transit_architecture:metro_steel_cladding", "minecraft:bricks",
 			"aurelia_transit_architecture:curtain_wall_glass", "minecraft:gray_concrete", "minecraft:polished_andesite_stairs",
-			"minecraft:polished_andesite_stairs", null);
+			"minecraft:brick_stairs", null);
 
 	/**
-	 * Frankford Transportation Center (SEPTA, 2003): the Market-Frankford Line's terminal over a two-storey main hall of brick and
-	 * glass, the bus concourse under a long canopy on steel columns beside it. The real platforms are on the elevated line, which
-	 * the generator builds at ground level.
+	 * Frankford Transportation Center (SEPTA, 2003): the Market-Frankford Line's terminal, a long two-storey front of glass on the
+	 * ground floor and grey metal louvres above, a row of tall red brick pylons standing out in front of it and rising well over
+	 * its roof to light masts, a taller brick corner tower with the SEPTA sign, and the El's grey ribbed metal roof behind
+	 * (Commons photos, 2010). The real platforms are on the elevated line, which the generator builds at ground level.
 	 */
 	static final Landmark FRANKFORD = Landmark.head("frankford", "Frankford", "Frankford Transportation Center", "Frankford Terminal")
-			.skin(FRANKFORD_BRICK)
-			.facade(new Facade(Window.RECT, 4, 2, 6, 2, 3, 6, 0, false))
+			.skin(FRANKFORD_METAL)
+			.facade(new Facade(Window.CURTAIN, 3, 2, 13, 1, 5, 0, 0, false))
 			.volume(-END, END, 0, 40, 13, Roof.FLAT, 1, true, false)
-			.facade(new Facade(Window.CURTAIN, 4, 3, 4, 1, 3, 0, 0, false))
-			.upper(-6, 6, 0, 40, 14, 17, Roof.FLAT, 1)
+			.skin(FRANKFORD_BRICK)
+			.tower(-END + 3, 2, 2, 1, 20, Cap.FLAT, 0, false)
+			.tower(-20, -1, 0, 1, 17, Cap.FLAT, 0, false)
+			.tower(-15, -1, 0, 1, 17, Cap.FLAT, 0, false)
+			.tower(-10, -1, 0, 1, 17, Cap.FLAT, 0, false)
+			.tower(-5, -1, 0, 1, 17, Cap.FLAT, 0, false)
+			.tower(5, -1, 0, 1, 17, Cap.FLAT, 0, false)
+			.tower(10, -1, 0, 1, 17, Cap.FLAT, 0, false)
+			.tower(15, -1, 0, 1, 17, Cap.FLAT, 0, false)
+			.tower(20, -1, 0, 1, 17, Cap.FLAT, 0, false)
 			.build();
 
 	static final List<Landmark> ALL = List.of(ST_PANCRAS, ANTWERP, GRAND_CENTRAL, FRANKFURT, ZURICH, PARIS, MILAN, MUMBAI, BANGKOK, MUNICH, BERLIN,
