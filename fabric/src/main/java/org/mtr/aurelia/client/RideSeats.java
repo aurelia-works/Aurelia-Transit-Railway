@@ -135,9 +135,10 @@ public final class RideSeats {
 		final MinecraftClient client = MinecraftClient.getInstance();
 		if (client.player != null && client.player.getUuid().equals(uuid)) {
 			if (seat == SeatClaims.DENIED && heldSeat >= 0 && heldVehicle == vehicleId && heldCar == car) {
+				final boolean reserved = SeatBookingClient.reservedForOther(vehicleId, car, heldSeat);
 				heldSeat = SeatClaims.NONE;
 				RideClient.standUp();
-				client.player.sendMessage(Text.translatable("gui.aurelia.riding.seat_taken"), true);
+				client.player.sendMessage(Text.translatable(reserved ? "gui.aurelia.booking.reserved_seat" : "gui.aurelia.riding.seat_taken"), true);
 			}
 			return;
 		}
