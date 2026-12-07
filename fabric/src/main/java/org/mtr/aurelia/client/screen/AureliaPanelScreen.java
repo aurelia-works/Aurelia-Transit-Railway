@@ -513,6 +513,14 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 				value -> Text.translatable("gui.aurelia.voice.speed", String.format(java.util.Locale.ROOT, "%.2f", value))));
 		voiceAction = addDrawableChild(ButtonWidget.builder(voiceActionLabel(), b -> voiceAction()).dimensions(left, top + ROW * 7, BUTTON_WIDTH, 20).build());
 		voiceAction.setTooltip(Tooltip.of(Text.translatable("gui.aurelia.voice.action.tooltip")));
+		addDrawableChild(ButtonWidget.builder(recordedLabel(), b -> {
+			Announcer.setRecorded(!Announcer.recorded());
+			b.setMessage(recordedLabel());
+		}).dimensions(left, top + ROW * 8, BUTTON_WIDTH, 20).build()).setTooltip(Tooltip.of(Text.translatable("gui.aurelia.tools.announcer.recorded.tooltip")));
+	}
+
+	private static Text recordedLabel() {
+		return Text.translatable("gui.aurelia.tools.announcer.recorded", ScreenTexts.onOrOff(Announcer.recorded()));
 	}
 
 	/** Computer's voice, then each of our voices for the game's language, round again. */
