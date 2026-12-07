@@ -509,6 +509,7 @@
 		"stratos:bollard",
 		"stratos:litter_bin",
 		"stratos:bus_stop_flag",
-		"stratos:belisha_beacon"
+		"stratos:belisha_beacon",
+		"aurelia_transit_architecture:station_letter"
 	]
 }

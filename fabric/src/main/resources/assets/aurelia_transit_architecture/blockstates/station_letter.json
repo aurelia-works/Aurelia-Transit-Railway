@@ -1,0 +1,604 @@
+{
+  "variants": {
+    "facing=north,letter=a": {
+      "model": "aurelia_transit_architecture:block/station_letter_a"
+    },
+    "facing=north,letter=b": {
+      "model": "aurelia_transit_architecture:block/station_letter_b"
+    },
+    "facing=north,letter=c": {
+      "model": "aurelia_transit_architecture:block/station_letter_c"
+    },
+    "facing=north,letter=d": {
+      "model": "aurelia_transit_architecture:block/station_letter_d"
+    },
+    "facing=north,letter=e": {
+      "model": "aurelia_transit_architecture:block/station_letter_e"
+    },
+    "facing=north,letter=f": {
+      "model": "aurelia_transit_architecture:block/station_letter_f"
+    },
+    "facing=north,letter=g": {
+      "model": "aurelia_transit_architecture:block/station_letter_g"
+    },
+    "facing=north,letter=h": {
+      "model": "aurelia_transit_architecture:block/station_letter_h"
+    },
+    "facing=north,letter=i": {
+      "model": "aurelia_transit_architecture:block/station_letter_i"
+    },
+    "facing=north,letter=j": {
+      "model": "aurelia_transit_architecture:block/station_letter_j"
+    },
+    "facing=north,letter=k": {
+      "model": "aurelia_transit_architecture:block/station_letter_k"
+    },
+    "facing=north,letter=l": {
+      "model": "aurelia_transit_architecture:block/station_letter_l"
+    },
+    "facing=north,letter=m": {
+      "model": "aurelia_transit_architecture:block/station_letter_m"
+    },
+    "facing=north,letter=n": {
+      "model": "aurelia_transit_architecture:block/station_letter_n"
+    },
+    "facing=north,letter=o": {
+      "model": "aurelia_transit_architecture:block/station_letter_o"
+    },
+    "facing=north,letter=p": {
+      "model": "aurelia_transit_architecture:block/station_letter_p"
+    },
+    "facing=north,letter=q": {
+      "model": "aurelia_transit_architecture:block/station_letter_q"
+    },
+    "facing=north,letter=r": {
+      "model": "aurelia_transit_architecture:block/station_letter_r"
+    },
+    "facing=north,letter=s": {
+      "model": "aurelia_transit_architecture:block/station_letter_s"
+    },
+    "facing=north,letter=t": {
+      "model": "aurelia_transit_architecture:block/station_letter_t"
+    },
+    "facing=north,letter=u": {
+      "model": "aurelia_transit_architecture:block/station_letter_u"
+    },
+    "facing=north,letter=v": {
+      "model": "aurelia_transit_architecture:block/station_letter_v"
+    },
+    "facing=north,letter=w": {
+      "model": "aurelia_transit_architecture:block/station_letter_w"
+    },
+    "facing=north,letter=x": {
+      "model": "aurelia_transit_architecture:block/station_letter_x"
+    },
+    "facing=north,letter=y": {
+      "model": "aurelia_transit_architecture:block/station_letter_y"
+    },
+    "facing=north,letter=z": {
+      "model": "aurelia_transit_architecture:block/station_letter_z"
+    },
+    "facing=north,letter=0": {
+      "model": "aurelia_transit_architecture:block/station_letter_0"
+    },
+    "facing=north,letter=1": {
+      "model": "aurelia_transit_architecture:block/station_letter_1"
+    },
+    "facing=north,letter=2": {
+      "model": "aurelia_transit_architecture:block/station_letter_2"
+    },
+    "facing=north,letter=3": {
+      "model": "aurelia_transit_architecture:block/station_letter_3"
+    },
+    "facing=north,letter=4": {
+      "model": "aurelia_transit_architecture:block/station_letter_4"
+    },
+    "facing=north,letter=5": {
+      "model": "aurelia_transit_architecture:block/station_letter_5"
+    },
+    "facing=north,letter=6": {
+      "model": "aurelia_transit_architecture:block/station_letter_6"
+    },
+    "facing=north,letter=7": {
+      "model": "aurelia_transit_architecture:block/station_letter_7"
+    },
+    "facing=north,letter=8": {
+      "model": "aurelia_transit_architecture:block/station_letter_8"
+    },
+    "facing=north,letter=9": {
+      "model": "aurelia_transit_architecture:block/station_letter_9"
+    },
+    "facing=north,letter=apostrophe": {
+      "model": "aurelia_transit_architecture:block/station_letter_apostrophe"
+    },
+    "facing=north,letter=dash": {
+      "model": "aurelia_transit_architecture:block/station_letter_dash"
+    },
+    "facing=north,letter=dot": {
+      "model": "aurelia_transit_architecture:block/station_letter_dot"
+    },
+    "facing=north,letter=ampersand": {
+      "model": "aurelia_transit_architecture:block/station_letter_ampersand"
+    },
+    "facing=east,letter=a": {
+      "model": "aurelia_transit_architecture:block/station_letter_a",
+      "y": 90
+    },
+    "facing=east,letter=b": {
+      "model": "aurelia_transit_architecture:block/station_letter_b",
+      "y": 90
+    },
+    "facing=east,letter=c": {
+      "model": "aurelia_transit_architecture:block/station_letter_c",
+      "y": 90
+    },
+    "facing=east,letter=d": {
+      "model": "aurelia_transit_architecture:block/station_letter_d",
+      "y": 90
+    },
+    "facing=east,letter=e": {
+      "model": "aurelia_transit_architecture:block/station_letter_e",
+      "y": 90
+    },
+    "facing=east,letter=f": {
+      "model": "aurelia_transit_architecture:block/station_letter_f",
+      "y": 90
+    },
+    "facing=east,letter=g": {
+      "model": "aurelia_transit_architecture:block/station_letter_g",
+      "y": 90
+    },
+    "facing=east,letter=h": {
+      "model": "aurelia_transit_architecture:block/station_letter_h",
+      "y": 90
+    },
+    "facing=east,letter=i": {
+      "model": "aurelia_transit_architecture:block/station_letter_i",
+      "y": 90
+    },
+    "facing=east,letter=j": {
+      "model": "aurelia_transit_architecture:block/station_letter_j",
+      "y": 90
+    },
+    "facing=east,letter=k": {
+      "model": "aurelia_transit_architecture:block/station_letter_k",
+      "y": 90
+    },
+    "facing=east,letter=l": {
+      "model": "aurelia_transit_architecture:block/station_letter_l",
+      "y": 90
+    },
+    "facing=east,letter=m": {
+      "model": "aurelia_transit_architecture:block/station_letter_m",
+      "y": 90
+    },
+    "facing=east,letter=n": {
+      "model": "aurelia_transit_architecture:block/station_letter_n",
+      "y": 90
+    },
+    "facing=east,letter=o": {
+      "model": "aurelia_transit_architecture:block/station_letter_o",
+      "y": 90
+    },
+    "facing=east,letter=p": {
+      "model": "aurelia_transit_architecture:block/station_letter_p",
+      "y": 90
+    },
+    "facing=east,letter=q": {
+      "model": "aurelia_transit_architecture:block/station_letter_q",
+      "y": 90
+    },
+    "facing=east,letter=r": {
+      "model": "aurelia_transit_architecture:block/station_letter_r",
+      "y": 90
+    },
+    "facing=east,letter=s": {
+      "model": "aurelia_transit_architecture:block/station_letter_s",
+      "y": 90
+    },
+    "facing=east,letter=t": {
+      "model": "aurelia_transit_architecture:block/station_letter_t",
+      "y": 90
+    },
+    "facing=east,letter=u": {
+      "model": "aurelia_transit_architecture:block/station_letter_u",
+      "y": 90
+    },
+    "facing=east,letter=v": {
+      "model": "aurelia_transit_architecture:block/station_letter_v",
+      "y": 90
+    },
+    "facing=east,letter=w": {
+      "model": "aurelia_transit_architecture:block/station_letter_w",
+      "y": 90
+    },
+    "facing=east,letter=x": {
+      "model": "aurelia_transit_architecture:block/station_letter_x",
+      "y": 90
+    },
+    "facing=east,letter=y": {
+      "model": "aurelia_transit_architecture:block/station_letter_y",
+      "y": 90
+    },
+    "facing=east,letter=z": {
+      "model": "aurelia_transit_architecture:block/station_letter_z",
+      "y": 90
+    },
+    "facing=east,letter=0": {
+      "model": "aurelia_transit_architecture:block/station_letter_0",
+      "y": 90
+    },
+    "facing=east,letter=1": {
+      "model": "aurelia_transit_architecture:block/station_letter_1",
+      "y": 90
+    },
+    "facing=east,letter=2": {
+      "model": "aurelia_transit_architecture:block/station_letter_2",
+      "y": 90
+    },
+    "facing=east,letter=3": {
+      "model": "aurelia_transit_architecture:block/station_letter_3",
+      "y": 90
+    },
+    "facing=east,letter=4": {
+      "model": "aurelia_transit_architecture:block/station_letter_4",
+      "y": 90
+    },
+    "facing=east,letter=5": {
+      "model": "aurelia_transit_architecture:block/station_letter_5",
+      "y": 90
+    },
+    "facing=east,letter=6": {
+      "model": "aurelia_transit_architecture:block/station_letter_6",
+      "y": 90
+    },
+    "facing=east,letter=7": {
+      "model": "aurelia_transit_architecture:block/station_letter_7",
+      "y": 90
+    },
+    "facing=east,letter=8": {
+      "model": "aurelia_transit_architecture:block/station_letter_8",
+      "y": 90
+    },
+    "facing=east,letter=9": {
+      "model": "aurelia_transit_architecture:block/station_letter_9",
+      "y": 90
+    },
+    "facing=east,letter=apostrophe": {
+      "model": "aurelia_transit_architecture:block/station_letter_apostrophe",
+      "y": 90
+    },
+    "facing=east,letter=dash": {
+      "model": "aurelia_transit_architecture:block/station_letter_dash",
+      "y": 90
+    },
+    "facing=east,letter=dot": {
+      "model": "aurelia_transit_architecture:block/station_letter_dot",
+      "y": 90
+    },
+    "facing=east,letter=ampersand": {
+      "model": "aurelia_transit_architecture:block/station_letter_ampersand",
+      "y": 90
+    },
+    "facing=south,letter=a": {
+      "model": "aurelia_transit_architecture:block/station_letter_a",
+      "y": 180
+    },
+    "facing=south,letter=b": {
+      "model": "aurelia_transit_architecture:block/station_letter_b",
+      "y": 180
+    },
+    "facing=south,letter=c": {
+      "model": "aurelia_transit_architecture:block/station_letter_c",
+      "y": 180
+    },
+    "facing=south,letter=d": {
+      "model": "aurelia_transit_architecture:block/station_letter_d",
+      "y": 180
+    },
+    "facing=south,letter=e": {
+      "model": "aurelia_transit_architecture:block/station_letter_e",
+      "y": 180
+    },
+    "facing=south,letter=f": {
+      "model": "aurelia_transit_architecture:block/station_letter_f",
+      "y": 180
+    },
+    "facing=south,letter=g": {
+      "model": "aurelia_transit_architecture:block/station_letter_g",
+      "y": 180
+    },
+    "facing=south,letter=h": {
+      "model": "aurelia_transit_architecture:block/station_letter_h",
+      "y": 180
+    },
+    "facing=south,letter=i": {
+      "model": "aurelia_transit_architecture:block/station_letter_i",
+      "y": 180
+    },
+    "facing=south,letter=j": {
+      "model": "aurelia_transit_architecture:block/station_letter_j",
+      "y": 180
+    },
+    "facing=south,letter=k": {
+      "model": "aurelia_transit_architecture:block/station_letter_k",
+      "y": 180
+    },
+    "facing=south,letter=l": {
+      "model": "aurelia_transit_architecture:block/station_letter_l",
+      "y": 180
+    },
+    "facing=south,letter=m": {
+      "model": "aurelia_transit_architecture:block/station_letter_m",
+      "y": 180
+    },
+    "facing=south,letter=n": {
+      "model": "aurelia_transit_architecture:block/station_letter_n",
+      "y": 180
+    },
+    "facing=south,letter=o": {
+      "model": "aurelia_transit_architecture:block/station_letter_o",
+      "y": 180
+    },
+    "facing=south,letter=p": {
+      "model": "aurelia_transit_architecture:block/station_letter_p",
+      "y": 180
+    },
+    "facing=south,letter=q": {
+      "model": "aurelia_transit_architecture:block/station_letter_q",
+      "y": 180
+    },
+    "facing=south,letter=r": {
+      "model": "aurelia_transit_architecture:block/station_letter_r",
+      "y": 180
+    },
+    "facing=south,letter=s": {
+      "model": "aurelia_transit_architecture:block/station_letter_s",
+      "y": 180
+    },
+    "facing=south,letter=t": {
+      "model": "aurelia_transit_architecture:block/station_letter_t",
+      "y": 180
+    },
+    "facing=south,letter=u": {
+      "model": "aurelia_transit_architecture:block/station_letter_u",
+      "y": 180
+    },
+    "facing=south,letter=v": {
+      "model": "aurelia_transit_architecture:block/station_letter_v",
+      "y": 180
+    },
+    "facing=south,letter=w": {
+      "model": "aurelia_transit_architecture:block/station_letter_w",
+      "y": 180
+    },
+    "facing=south,letter=x": {
+      "model": "aurelia_transit_architecture:block/station_letter_x",
+      "y": 180
+    },
+    "facing=south,letter=y": {
+      "model": "aurelia_transit_architecture:block/station_letter_y",
+      "y": 180
+    },
+    "facing=south,letter=z": {
+      "model": "aurelia_transit_architecture:block/station_letter_z",
+      "y": 180
+    },
+    "facing=south,letter=0": {
+      "model": "aurelia_transit_architecture:block/station_letter_0",
+      "y": 180
+    },
+    "facing=south,letter=1": {
+      "model": "aurelia_transit_architecture:block/station_letter_1",
+      "y": 180
+    },
+    "facing=south,letter=2": {
+      "model": "aurelia_transit_architecture:block/station_letter_2",
+      "y": 180
+    },
+    "facing=south,letter=3": {
+      "model": "aurelia_transit_architecture:block/station_letter_3",
+      "y": 180
+    },
+    "facing=south,letter=4": {
+      "model": "aurelia_transit_architecture:block/station_letter_4",
+      "y": 180
+    },
+    "facing=south,letter=5": {
+      "model": "aurelia_transit_architecture:block/station_letter_5",
+      "y": 180
+    },
+    "facing=south,letter=6": {
+      "model": "aurelia_transit_architecture:block/station_letter_6",
+      "y": 180
+    },
+    "facing=south,letter=7": {
+      "model": "aurelia_transit_architecture:block/station_letter_7",
+      "y": 180
+    },
+    "facing=south,letter=8": {
+      "model": "aurelia_transit_architecture:block/station_letter_8",
+      "y": 180
+    },
+    "facing=south,letter=9": {
+      "model": "aurelia_transit_architecture:block/station_letter_9",
+      "y": 180
+    },
+    "facing=south,letter=apostrophe": {
+      "model": "aurelia_transit_architecture:block/station_letter_apostrophe",
+      "y": 180
+    },
+    "facing=south,letter=dash": {
+      "model": "aurelia_transit_architecture:block/station_letter_dash",
+      "y": 180
+    },
+    "facing=south,letter=dot": {
+      "model": "aurelia_transit_architecture:block/station_letter_dot",
+      "y": 180
+    },
+    "facing=south,letter=ampersand": {
+      "model": "aurelia_transit_architecture:block/station_letter_ampersand",
+      "y": 180
+    },
+    "facing=west,letter=a": {
+      "model": "aurelia_transit_architecture:block/station_letter_a",
+      "y": 270
+    },
+    "facing=west,letter=b": {
+      "model": "aurelia_transit_architecture:block/station_letter_b",
+      "y": 270
+    },
+    "facing=west,letter=c": {
+      "model": "aurelia_transit_architecture:block/station_letter_c",
+      "y": 270
+    },
+    "facing=west,letter=d": {
+      "model": "aurelia_transit_architecture:block/station_letter_d",
+      "y": 270
+    },
+    "facing=west,letter=e": {
+      "model": "aurelia_transit_architecture:block/station_letter_e",
+      "y": 270
+    },
+    "facing=west,letter=f": {
+      "model": "aurelia_transit_architecture:block/station_letter_f",
+      "y": 270
+    },
+    "facing=west,letter=g": {
+      "model": "aurelia_transit_architecture:block/station_letter_g",
+      "y": 270
+    },
+    "facing=west,letter=h": {
+      "model": "aurelia_transit_architecture:block/station_letter_h",
+      "y": 270
+    },
+    "facing=west,letter=i": {
+      "model": "aurelia_transit_architecture:block/station_letter_i",
+      "y": 270
+    },
+    "facing=west,letter=j": {
+      "model": "aurelia_transit_architecture:block/station_letter_j",
+      "y": 270
+    },
+    "facing=west,letter=k": {
+      "model": "aurelia_transit_architecture:block/station_letter_k",
+      "y": 270
+    },
+    "facing=west,letter=l": {
+      "model": "aurelia_transit_architecture:block/station_letter_l",
+      "y": 270
+    },
+    "facing=west,letter=m": {
+      "model": "aurelia_transit_architecture:block/station_letter_m",
+      "y": 270
+    },
+    "facing=west,letter=n": {
+      "model": "aurelia_transit_architecture:block/station_letter_n",
+      "y": 270
+    },
+    "facing=west,letter=o": {
+      "model": "aurelia_transit_architecture:block/station_letter_o",
+      "y": 270
+    },
+    "facing=west,letter=p": {
+      "model": "aurelia_transit_architecture:block/station_letter_p",
+      "y": 270
+    },
+    "facing=west,letter=q": {
+      "model": "aurelia_transit_architecture:block/station_letter_q",
+      "y": 270
+    },
+    "facing=west,letter=r": {
+      "model": "aurelia_transit_architecture:block/station_letter_r",
+      "y": 270
+    },
+    "facing=west,letter=s": {
+      "model": "aurelia_transit_architecture:block/station_letter_s",
+      "y": 270
+    },
+    "facing=west,letter=t": {
+      "model": "aurelia_transit_architecture:block/station_letter_t",
+      "y": 270
+    },
+    "facing=west,letter=u": {
+      "model": "aurelia_transit_architecture:block/station_letter_u",
+      "y": 270
+    },
+    "facing=west,letter=v": {
+      "model": "aurelia_transit_architecture:block/station_letter_v",
+      "y": 270
+    },
+    "facing=west,letter=w": {
+      "model": "aurelia_transit_architecture:block/station_letter_w",
+      "y": 270
+    },
+    "facing=west,letter=x": {
+      "model": "aurelia_transit_architecture:block/station_letter_x",
+      "y": 270
+    },
+    "facing=west,letter=y": {
+      "model": "aurelia_transit_architecture:block/station_letter_y",
+      "y": 270
+    },
+    "facing=west,letter=z": {
+      "model": "aurelia_transit_architecture:block/station_letter_z",
+      "y": 270
+    },
+    "facing=west,letter=0": {
+      "model": "aurelia_transit_architecture:block/station_letter_0",
+      "y": 270
+    },
+    "facing=west,letter=1": {
+      "model": "aurelia_transit_architecture:block/station_letter_1",
+      "y": 270
+    },
+    "facing=west,letter=2": {
+      "model": "aurelia_transit_architecture:block/station_letter_2",
+      "y": 270
+    },
+    "facing=west,letter=3": {
+      "model": "aurelia_transit_architecture:block/station_letter_3",
+      "y": 270
+    },
+    "facing=west,letter=4": {
+      "model": "aurelia_transit_architecture:block/station_letter_4",
+      "y": 270
+    },
+    "facing=west,letter=5": {
+      "model": "aurelia_transit_architecture:block/station_letter_5",
+      "y": 270
+    },
+    "facing=west,letter=6": {
+      "model": "aurelia_transit_architecture:block/station_letter_6",
+      "y": 270
+    },
+    "facing=west,letter=7": {
+      "model": "aurelia_transit_architecture:block/station_letter_7",
+      "y": 270
+    },
+    "facing=west,letter=8": {
+      "model": "aurelia_transit_architecture:block/station_letter_8",
+      "y": 270
+    },
+    "facing=west,letter=9": {
+      "model": "aurelia_transit_architecture:block/station_letter_9",
+      "y": 270
+    },
+    "facing=west,letter=apostrophe": {
+      "model": "aurelia_transit_architecture:block/station_letter_apostrophe",
+      "y": 270
+    },
+    "facing=west,letter=dash": {
+      "model": "aurelia_transit_architecture:block/station_letter_dash",
+      "y": 270
+    },
+    "facing=west,letter=dot": {
+      "model": "aurelia_transit_architecture:block/station_letter_dot",
+      "y": 270
+    },
+    "facing=west,letter=ampersand": {
+      "model": "aurelia_transit_architecture:block/station_letter_ampersand",
+      "y": 270
+    }
+  }
+}

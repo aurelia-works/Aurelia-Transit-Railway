@@ -160,6 +160,8 @@ abstract class PlanFitOut extends PlanLandmark {
 	static final String CANOPY_LIGHT = "aurelia_transit_architecture:canopy_light";
 	/** The station's name on its facade. */
 	static final String LETTERING = "aurelia_transit_architecture:station_lettering";
+	/** One raised letter of the name, high on the street front ({@code StationLetterBlock}). */
+	static final String LETTER = "aurelia_transit_architecture:station_letter";
 	/** A wall-hung poster case for notices and adverts. */
 	static final String INFO_CASE = "aurelia_transit_architecture:information_case";
 	/** Clear glass for a glazed street front at street level: big panes between the trim, not the storey windows' gridded glass. */
@@ -176,7 +178,7 @@ abstract class PlanFitOut extends PlanLandmark {
 	 * Every street entrance, the side building's and the terminus head's: the street front glazed from the plinth to the
 	 * roof, a glass bay over the doorway between trim posts, a canopy out over the ramps and the forecourt with posts
 	 * under its outer corners, rails beside the ramps, bollards along the kerb, the station's name on the wall over the
-	 * canopy and again under its front edge, and an entrance pylon beside the ramps. A real station's own front (its landmark
+	 * canopy and again under its front edge, high on the front in raised letters, and an entrance pylon beside the ramps. A real station's own front (its landmark
 	 * sheet) keeps its walls. The side building's concourse is opened into a hall afterwards.
 	 */
 	void entrances() {
@@ -242,6 +244,9 @@ abstract class PlanFitOut extends PlanLandmark {
 				}
 			}
 			nameBand(f, x0, wide, out);
+			if (spec.features().nameLetters()) {
+				nameLetters(f, x0, out);
+			}
 			// the pylon right beside the canopy's end, its faces to the street, on a paved footing (Jah, 10-22: it stood a
 			// cell further off and turned along the wall)
 			final int x = x0 + wide + 1;
@@ -254,6 +259,50 @@ abstract class PlanFitOut extends PlanLandmark {
 				put(Role.FIXTURE, u, 2, v, out, PlanUnderground.PYLON, "half=upper");
 			}
 		}
+	}
+
+	/**
+	 * The name in raised letters high on the street front, a letter to a cell, the way British stations carry it over the
+	 * entrance (Leeds, Reading, Birmingham New Street): on the highest row that has wall behind every letter and wall above
+	 * it, centred on the doorway, fixed a cell out from the wall. Only when the whole name fits there; a space, or a character
+	 * there is no letter for, is a gap.
+	 */
+	private void nameLetters(Front f, int x0, LocalDir out) {
+		final List<String> letters = LetterGlyphs.spell(spec.name());
+		if (letters.stream().allMatch(letter -> letter == null)) {
+			return;
+		}
+		final int from = x0 - (letters.size() - 1) / 2;
+		int row = -1;
+		for (int y = CANOPY_Y + 2; frontWall(f, x0, y); y++) {
+			if (lettersFit(f, from, letters.size(), y)) {
+				row = y;
+			}
+		}
+		if (row < 0) {
+			return;
+		}
+		for (int i = 0; i < letters.size(); i++) {
+			if (letters.get(i) != null) {
+				put(Role.FIXTURE, f.u(from + i, -1), row, f.v(from + i, -1), out, LETTER, "letter=" + letters.get(i));
+			}
+		}
+	}
+
+	/** Whether {@code count} letters from {@code from} fit on row {@code y}: wall behind and above each, the cells in front free. */
+	private boolean lettersFit(Front f, int from, int count, int y) {
+		for (int x = from; x < from + count; x++) {
+			if (!frontWall(f, x, y) || !frontWall(f, x, y + 1) || !inside(f, x, -1) || taken(f.u(x, -1), y, f.v(x, -1))) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** True when the street front's cell at (x, y) is wall or window, which a letter can be fixed over. */
+	private boolean frontWall(Front f, int x, int y) {
+		final PlannedBlock block = at(f.u(x, 0), y, f.v(x, 0));
+		return block != null && (block.role() == Role.WALL || block.role() == Role.WINDOW);
 	}
 
 	/**
