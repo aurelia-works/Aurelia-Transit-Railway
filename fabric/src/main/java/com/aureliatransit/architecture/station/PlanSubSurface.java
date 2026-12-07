@@ -64,6 +64,18 @@ abstract class PlanSubSurface extends PlanDeep {
 		for (final Box room : box.headroom()) {
 			extraHeadroom.add(sub.moved(room));
 		}
+		// the stairs' headroom up through the slab: on its own the box's street is the ground's top, under the hall it is dug ground,
+		// so the openings over the steps are cleared like the deep station's own voids
+		for (final PlannedBlock b : box.blocks()) {
+			if (b.role() != Role.STAIR && b.role() != Role.ESCALATOR) {
+				continue;
+			}
+			for (int y = b.y() + 1; y <= Math.min(b.y() + 3, slab); y++) {
+				if (!own.containsKey(new Cell(b.u(), y, b.v())) && !cells.containsKey(new Cell(sub.u(b.u(), b.v()), y + sub.dy(), sub.v(b.u(), b.v())))) {
+					extraHeadroom.add(sub.moved(new Box(b.u(), y, b.v(), b.u(), y, b.v())));
+				}
+			}
+		}
 		for (final Box ground : box.supportAreas()) {
 			extraSupport.add(sub.moved(ground));
 		}

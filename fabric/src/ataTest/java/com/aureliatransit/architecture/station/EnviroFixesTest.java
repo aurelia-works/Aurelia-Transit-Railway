@@ -40,6 +40,11 @@ class EnviroFixesTest {
 				if (plan.layout().levels().contains(bench.y() - StationGeometry.WALK_Y)) {
 					continue;
 				}
+				// and so is a deep station's sub-surface box's (Westminster's District and Circle)
+				final SubSurface sub = SubSurface.of(plan.spec());
+				if (sub != null && sub.footprint().contains(bench.u(), bench.y(), bench.v()) && bench.y() == sub.dy() + StationGeometry.WALK_Y) {
+					continue;
+				}
 				final boolean inRoom = boards.stream().anyMatch(board -> Math.abs(board.v() - bench.v()) <= StationGeometry.BAY);
 				// or one of a concourse's islands of seats (ConcourseFit): a bench back to back with it and one beside it
 				final boolean island = (benches.contains(bench.u() + "," + bench.y() + "," + (bench.v() - 1))
