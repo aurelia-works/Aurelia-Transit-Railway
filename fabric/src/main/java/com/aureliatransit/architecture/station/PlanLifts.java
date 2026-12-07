@@ -46,7 +46,7 @@ abstract class PlanLifts extends PlanBuilding {
 						keepClear(c, y, square.doorV() - 1);
 					}
 				}
-				shaft(square, b.bridgeWall(), true, b.bridgeRoof(), false);
+				shaft(square, b.bridgeWall(), true, b.bridgeRoof(), false, true);
 			}
 		}
 		final StationLayout.Lift hall = site.buildingLift(layout);
@@ -151,6 +151,15 @@ abstract class PlanLifts extends PlanBuilding {
 	 * walk level only, and the car is formed double-sided: MTR opens each side only where it finds doors at that floor.
 	 */
 	void shaft(StationLayout.Lift lift, String wallId, boolean farWall, String roofId, boolean backDoor) {
+		shaft(lift, wallId, farWall, roofId, backDoor, false);
+	}
+
+	/**
+	 * As above. With {@code lobbyBelow} the walk-level doors open into a lobby one row deep that the caller has already kept
+	 * clear (the plateau lift off a square), so only that row is the landing there: a second row would cut through the
+	 * lobby's back wall into the space under the hall.
+	 */
+	void shaft(StationLayout.Lift lift, String wallId, boolean farWall, String roofId, boolean backDoor, boolean lobbyBelow) {
 		final int o = lift.out();
 		final LocalDir in = o > 0 ? LocalDir.PLUS_V : LocalDir.MINUS_V;
 		final int c0 = lift.c0();
@@ -194,7 +203,7 @@ abstract class PlanLifts extends PlanBuilding {
 			}
 		}
 		for (final int stop : new int[]{low, high}) {
-			keepLandingClear(c0, stop, vD, o, LANDING_ROWS);
+			keepLandingClear(c0, stop, vD, o, lobbyBelow && stop == low ? 1 : LANDING_ROWS);
 			for (int c = c0; c <= c1; c++) {
 				final String side = c == cT ? "side=left" : "side=right";
 				put(Role.LIFT, c, stop, vD, in, StylePalette.MTR_LIFT_DOOR, "half=lower," + side + ",unlocked=true");
