@@ -1,0 +1,6 @@
+{
+  "parent": "stratos:block/push_button_us",
+  "textures": {
+    "face": "stratos:block/push_button_us_wait"
+  }
+}

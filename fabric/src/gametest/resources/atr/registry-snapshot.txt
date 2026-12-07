@@ -497,6 +497,11 @@ block stratos:kerb
 block stratos:lighting_column
 block stratos:lighting_column_bracket
 block stratos:lighting_lantern
+block stratos:pedestrian_signal
+block stratos:push_button
+block stratos:signal_controller
+block stratos:signal_pole
+block stratos:traffic_signal
 block stratos:us_sign_post
 block stratos:us_speed_limit
 block_entity_type aurelia_transit_architecture:bridge_member
@@ -573,6 +578,7 @@ block_entity_type mtr:train_cargo_unloader
 block_entity_type mtr:train_coupler
 block_entity_type mtr:train_redstone_sensor
 block_entity_type mtr:train_schedule_sensor
+block_entity_type stratos:signal_controller
 block_state aurelia_transit_architecture:airport_seat facing=east
 block_state aurelia_transit_architecture:airport_seat facing=north
 block_state aurelia_transit_architecture:airport_seat facing=south
@@ -3754,6 +3760,39 @@ block_state stratos:lighting_lantern facing=east
 block_state stratos:lighting_lantern facing=north
 block_state stratos:lighting_lantern facing=south
 block_state stratos:lighting_lantern facing=west
+block_state stratos:pedestrian_signal aspect=off
+block_state stratos:pedestrian_signal aspect=stop
+block_state stratos:pedestrian_signal aspect=walk
+block_state stratos:pedestrian_signal facing=east
+block_state stratos:pedestrian_signal facing=north
+block_state stratos:pedestrian_signal facing=south
+block_state stratos:pedestrian_signal facing=west
+block_state stratos:pedestrian_signal region=uk
+block_state stratos:pedestrian_signal region=us
+block_state stratos:push_button facing=east
+block_state stratos:push_button facing=north
+block_state stratos:push_button facing=south
+block_state stratos:push_button facing=west
+block_state stratos:push_button region=uk
+block_state stratos:push_button region=us
+block_state stratos:push_button wait=false
+block_state stratos:push_button wait=true
+block_state stratos:signal_controller facing=east
+block_state stratos:signal_controller facing=north
+block_state stratos:signal_controller facing=south
+block_state stratos:signal_controller facing=west
+block_state stratos:signal_pole base=false
+block_state stratos:signal_pole base=true
+block_state stratos:traffic_signal aspect=amber
+block_state stratos:traffic_signal aspect=green
+block_state stratos:traffic_signal aspect=red
+block_state stratos:traffic_signal aspect=red_amber
+block_state stratos:traffic_signal facing=east
+block_state stratos:traffic_signal facing=north
+block_state stratos:traffic_signal facing=south
+block_state stratos:traffic_signal facing=west
+block_state stratos:traffic_signal region=uk
+block_state stratos:traffic_signal region=us
 block_state stratos:us_speed_limit facing=east
 block_state stratos:us_speed_limit facing=north
 block_state stratos:us_speed_limit facing=south
@@ -4383,6 +4422,11 @@ item stratos:kerb
 item stratos:lighting_column
 item stratos:lighting_column_bracket
 item stratos:lighting_lantern
+item stratos:pedestrian_signal
+item stratos:push_button
+item stratos:signal_controller
+item stratos:signal_pole
+item stratos:traffic_signal
 item stratos:us_sign_post
 item stratos:us_speed_limit
 item aurelia_transit_architecture:track_rotator

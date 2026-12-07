@@ -134,4 +134,20 @@ class RoadParamsJsonTest {
         assertThrows(JsonFormatException.class, () -> RoadsModule.INSTANCE.paramsFromJson("STRAIGHT", "{\"tool\":"));
         assertEquals(StrictJson.compact(RoadParamsJson.toJson(params)), json);
     }
+
+    /**
+     * Traffic lights: a signalled junction or crossing keeps its signals through its operation record (undo, redo, rebuild)
+     * and its request, and one saved before signals reads back unsignalled.
+     */
+    @Test
+    void theSignalledOptionReadsBackAndOlderRecordsReadUnsignalled() throws JsonFormatException, org.mtr.aurelia.road.proto.MalformedMessage {
+        RoadPlanParams plain = RoadPlanParams.straight("city-17", End.at(10, 64, -20, Heading.E), End.at(30, 64, -20, Heading.E));
+        for (RoadPlanParams signalled : List.of(plain.withSignals(true), plain.withSignals(true).withSigns(true).withSpeed(48))) {
+            String json = RoadsModule.INSTANCE.paramsToJson(signalled);
+            assertTrue(RoadsModule.INSTANCE.paramsFromJson("STRAIGHT", json).signals(), json);
+            assertEquals(signalled, RoadPlanParams.decode(signalled.encode()));
+        }
+        assertEquals(plain, RoadsModule.INSTANCE.paramsFromJson("STRAIGHT", RoadsModule.INSTANCE.paramsToJson(plain)));
+        assertEquals(false, RoadPlanParams.decode(plain.withSigns(true).encode()).signals(), "a request from before signals");
+    }
 }

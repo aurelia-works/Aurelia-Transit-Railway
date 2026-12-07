@@ -1,0 +1,219 @@
+{
+  "parent": "block/block",
+  "textures": {
+    "particle": "stratos:block/push_button_case_uk",
+    "pole": "stratos:block/lighting_column",
+    "case": "stratos:block/push_button_case_uk",
+    "face": "stratos:block/push_button_uk_idle",
+    "cone": "stratos:block/push_button_cone"
+  },
+  "elements": [
+    {
+      "name": "pole",
+      "from": [
+        7.0,
+        -14.0,
+        7.0
+      ],
+      "to": [
+        9.0,
+        16.0,
+        9.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            7.0,
+            0.0,
+            9.0,
+            16.0
+          ],
+          "texture": "#pole"
+        },
+        "east": {
+          "uv": [
+            7.0,
+            0.0,
+            9.0,
+            16.0
+          ],
+          "texture": "#pole"
+        },
+        "south": {
+          "uv": [
+            7.0,
+            0.0,
+            9.0,
+            16.0
+          ],
+          "texture": "#pole"
+        },
+        "west": {
+          "uv": [
+            7.0,
+            0.0,
+            9.0,
+            16.0
+          ],
+          "texture": "#pole"
+        },
+        "up": {
+          "uv": [
+            7.0,
+            7.0,
+            9.0,
+            9.0
+          ],
+          "texture": "#pole"
+        },
+        "down": {
+          "uv": [
+            7.0,
+            7.0,
+            9.0,
+            9.0
+          ],
+          "texture": "#pole"
+        }
+      }
+    },
+    {
+      "name": "case",
+      "from": [
+        5.0,
+        5.0,
+        4.0
+      ],
+      "to": [
+        11.0,
+        13.0,
+        7.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0.0,
+            0.0,
+            16.0,
+            16.0
+          ],
+          "texture": "#face"
+        },
+        "east": {
+          "uv": [
+            9.0,
+            3.0,
+            12.0,
+            11.0
+          ],
+          "texture": "#case"
+        },
+        "south": {
+          "uv": [
+            5.0,
+            3.0,
+            11.0,
+            11.0
+          ],
+          "texture": "#case"
+        },
+        "west": {
+          "uv": [
+            4.0,
+            3.0,
+            7.0,
+            11.0
+          ],
+          "texture": "#case"
+        },
+        "up": {
+          "uv": [
+            5.0,
+            4.0,
+            11.0,
+            7.0
+          ],
+          "texture": "#case"
+        },
+        "down": {
+          "uv": [
+            5.0,
+            9.0,
+            11.0,
+            12.0
+          ],
+          "texture": "#case"
+        }
+      }
+    },
+    {
+      "name": "tactile cone",
+      "from": [
+        7.25,
+        4.25,
+        4.75
+      ],
+      "to": [
+        8.75,
+        5.0,
+        6.25
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            7.25,
+            11.0,
+            8.75,
+            11.75
+          ],
+          "texture": "#cone"
+        },
+        "east": {
+          "uv": [
+            9.75,
+            11.0,
+            11.25,
+            11.75
+          ],
+          "texture": "#cone"
+        },
+        "south": {
+          "uv": [
+            7.25,
+            11.0,
+            8.75,
+            11.75
+          ],
+          "texture": "#cone"
+        },
+        "west": {
+          "uv": [
+            4.75,
+            11.0,
+            6.25,
+            11.75
+          ],
+          "texture": "#cone"
+        },
+        "up": {
+          "uv": [
+            7.25,
+            4.75,
+            8.75,
+            6.25
+          ],
+          "texture": "#cone"
+        },
+        "down": {
+          "uv": [
+            7.25,
+            9.75,
+            8.75,
+            11.25
+          ],
+          "texture": "#cone"
+        }
+      }
+    }
+  ]
+}

@@ -496,6 +496,11 @@
 		"stratos:concrete_barrier",
 		"stratos:lighting_column",
 		"stratos:lighting_column_bracket",
-		"stratos:lighting_lantern"
+		"stratos:lighting_lantern",
+		"stratos:signal_pole",
+		"stratos:traffic_signal",
+		"stratos:pedestrian_signal",
+		"stratos:push_button",
+		"stratos:signal_controller"
 	]
 }

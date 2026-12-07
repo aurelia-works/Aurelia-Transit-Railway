@@ -48,6 +48,8 @@ import org.mtr.aurelia.road.tool.HudModel.Text;
  *       highway's central strip is a concrete barrier, where the palette has one ({@link #options}).</li>
  *   <li><b>The Station stop option</b> (brief 4): off to start; the hub's Roads settings switch it. While it is on, a new
  *       highway with a rail median gets a station stop across its middle ({@link #stopped}).</li>
+ *   <li><b>The Traffic lights option</b>: off to start; the hub's Roads settings switch it. While it is on, a new road's
+ *       crossing and a new junction are signalled ({@code TrafficSignals}).</li>
  *   <li><b>The driving side</b> (P9) isn't the player's to choose: it is the world's, as the server says, left-hand until it
  *       does.</li>
  * </ul>
@@ -87,6 +89,8 @@ public final class RoadSettings {
     private boolean stationStop;
     /** The platform length a station stop gets, in blocks. */
     private int stopLength = DEFAULT_STOP_LENGTH;
+    /** Whether new crossings and junctions are signalled (the Traffic lights option); off to start, as crossings. */
+    private boolean signals;
 
     /** Settings for a game without MTR (tests). */
     public RoadSettings() {
@@ -348,6 +352,21 @@ public final class RoadSettings {
         return this.barrier;
     }
 
+    /** Whether new crossings and junctions get traffic signals ({@code TrafficSignals}). */
+    public boolean signals() {
+        return this.signals;
+    }
+
+    /** The Traffic lights option on or off. */
+    public void setSignals(boolean signals) {
+        this.signals = signals;
+    }
+
+    /** {@code junction} signalled while the Traffic lights option is on. */
+    public RoadPlanParams signalled(RoadPlanParams junction) {
+        return junction.withSignals(this.signals);
+    }
+
     /** The Barrier option on or off. */
     public void setBarrier(boolean barrier) {
         this.barrier = barrier;
@@ -359,6 +378,7 @@ public final class RoadSettings {
      */
     public RoadPlanParams options(RoadPlanParams road) {
         RoadPlanParams crossed = crossed(road);
+        crossed = crossed.withSignals(this.signals && !crossed.crossings().isEmpty()); // only a crossing takes signals on a road
         return stopped(crossed.withBarrier(this.barrier && strip(road)).withStripLights(this.stripLights));
     }
 
@@ -452,6 +472,9 @@ public final class RoadSettings {
         setPalette(road.paletteId());
         this.nodeAids = road.nodeAids();
         this.crossings = !road.crossings().isEmpty(); // #193: an edited road keeps its crossing, put back mid-road
+        if (!road.crossings().isEmpty() || road.junction().isPresent()) {
+            this.signals = road.signals(); // an edited crossing or junction keeps its signals
+        }
         if (strip(road)) {
             this.barrier = road.barrier(); // an edited highway keeps its strip as it was
             this.stripLights = road.stripLights();

@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "base=false": {
+      "model": "stratos:block/signal_pole"
+    },
+    "base=true": {
+      "model": "stratos:block/signal_pole_base"
+    }
+  }
+}
