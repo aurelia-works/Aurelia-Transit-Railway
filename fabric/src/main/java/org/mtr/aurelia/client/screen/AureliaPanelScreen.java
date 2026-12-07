@@ -153,7 +153,7 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 	private int windowFromX;
 	private int windowFromY;
 
-	private sealed interface Row permits Toggle, Distance {
+	private sealed interface Row permits Toggle, Distance, Readout {
 		String key();
 	}
 
@@ -161,6 +161,10 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 	}
 
 	private record Distance(String key, int max, IntSupplier get, IntConsumer set) implements Row {
+	}
+
+	/** A value shown where a row's switch would be, read every frame; nothing to press. */
+	private record Readout(String key, Supplier<Text> value) implements Row {
 	}
 
 	/**
@@ -219,6 +223,8 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 			new Toggle("options.mtr.far_detail", config::getFarDetail, config::toggleFarDetail),
 			new Toggle("options.mtr.cull_off_screen", config::getCullOffScreen, config::toggleCullOffScreen),
 			new Toggle("options.mtr.cull_hidden_trains", config::getCullHiddenTrains, config::toggleCullHiddenTrains),
+			new Toggle("options.mtr.far_tracks_auto", config::getFarTracksAuto, config::toggleFarTracksAuto),
+			new Readout("options.mtr.far_view_detected", () -> org.mtr.aurelia.render.FarView.detectedBlocks() > 0 ? Text.translatable("options.mtr.far_view_detected.blocks", org.mtr.aurelia.render.FarView.detectedBlocks()) : Text.translatable("options.mtr.far_view_detected.none")),
 			new Distance("options.mtr.block_entity_warn", Client.BLOCK_ENTITY_WARN_MAX, config::getBlockEntityWarn, config::setBlockEntityWarn),
 			new Toggle("options.mtr.aurelia_block_look", org.mtr.aurelia.client.AureliaLookPack::enabled, org.mtr.aurelia.client.AureliaLookPack::toggle)
 	);
@@ -1426,6 +1432,9 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 					context.fill(contentLeft, y - 2, contentRight, y + 22, ROW_STRIPE);
 				}
 				context.drawTextWithShadow(textRenderer, fitted(Text.translatable(renderingRows.get(i).key()), labelRoom), contentLeft + 6, y + 6, 0xFFFFFF);
+				if (renderingRows.get(i) instanceof Readout readout) {
+					context.drawTextWithShadow(textRenderer, fitted(readout.value().get(), VALUE_WIDTH), contentRight - VALUE_WIDTH, y + 6, 0xAAAAAA);
+				}
 			}
 			scrollLine(context, firstRow, visibleRows(), renderingRows.size());
 		} else if (tab == Tab.PASSENGERS) {
