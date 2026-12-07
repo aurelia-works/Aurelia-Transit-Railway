@@ -1629,7 +1629,7 @@ public final class StationAudit {
 			if (!gate) {
 				missing.add("fare gates");
 			}
-			if (!board) {
+			if (!board && spec.features().departureBoards()) {
 				missing.add("departure board");
 			}
 			if (!clock) {
@@ -1639,7 +1639,8 @@ public final class StationAudit {
 				missing.add("benches");
 			}
 			if (missing.isEmpty()) {
-				pass(Topic.FURNISHING, "Ticket window, fare gates, departure boards, clock and benches fitted");
+				pass(Topic.FURNISHING, spec.features().departureBoards() ? "Ticket window, fare gates, departure boards, clock and benches fitted"
+						: "Ticket window, fare gates, clock and benches fitted (departure boards switched off)");
 			} else {
 				fail(Topic.FURNISHING, "The station building is missing " + String.join(", ", missing), "Choose a bigger building (city or grand) so the ticket office, gates, boards and benches have room.");
 			}

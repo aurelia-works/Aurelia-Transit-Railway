@@ -110,6 +110,11 @@ final class ConcourseFit {
 	}
 
 	static List<Unit> fit(Set<Spot> floor, Set<Spot> doors, Set<Spot> walls, Set<Spot> keep, Density density) {
+		return fit(floor, doors, walls, keep, density, true);
+	}
+
+	/** Like {@link #fit(Set, Set, Set, Set, Density)}; without {@code boards} no departure board goes along the walls. */
+	static List<Unit> fit(Set<Spot> floor, Set<Spot> doors, Set<Spot> walls, Set<Spot> keep, Density density, boolean boards) {
 		final List<Unit> units = new ArrayList<>();
 		if (floor.size() < density.minFloor() || doors.isEmpty()) {
 			return units;
@@ -117,7 +122,7 @@ final class ConcourseFit {
 		final Set<Spot> clear = keptClear(floor, doors);
 		clear.addAll(keep);
 		final Set<Spot> taken = new HashSet<>();
-		alongWalls(floor, walls, clear, taken, units, density);
+		alongWalls(floor, walls, clear, taken, units, density, boards);
 		islands(floor, clear, taken, units, density);
 		// drop the latest unit until every door still reaches every other
 		while (!units.isEmpty() && !connected(floor, doors, units)) {
@@ -206,8 +211,8 @@ final class ConcourseFit {
 	 * Boards first, then shops and kiosks (two shops to a kiosk), with their backs on the walls and a gap between neighbours;
 	 * corner by corner across the floor, so they line both sides of a hall as they go.
 	 */
-	private static void alongWalls(Set<Spot> floor, Set<Spot> walls, Set<Spot> clear, Set<Spot> taken, List<Unit> units, Density density) {
-		final int boards = Math.max(1, floor.size() / CELLS_PER_BOARD);
+	private static void alongWalls(Set<Spot> floor, Set<Spot> walls, Set<Spot> clear, Set<Spot> taken, List<Unit> units, Density density, boolean withBoards) {
+		final int boards = withBoards ? Math.max(1, floor.size() / CELLS_PER_BOARD) : 0;
 		final int shops = Math.min(MAX_UNITS, floor.size() / density.cellsPerUnit());
 		final List<Spot> sorted = new ArrayList<>(floor);
 		sorted.sort(Comparator.comparingInt(Spot::u).thenComparingInt(Spot::v));

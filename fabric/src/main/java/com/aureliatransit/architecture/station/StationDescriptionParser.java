@@ -1247,6 +1247,12 @@ public final class StationDescriptionParser {
 					// "no letters", "no name letters": the raised letters on the street front; the lettering band stays
 					features = features.withNameLetters(false);
 					note(i, "no name in raised letters on the street front");
+				} else if (word.equals("boards") || word.equals("departure") && (at(j + 1).equals("boards") || at(j + 1).equals("board"))) {
+					features = features.withDepartureBoards(false);
+					note(i, "no departure boards in the concourse");
+					if (word.equals("departure")) {
+						j++;
+					}
 				} else if (word.equals("lines") || word.equals("line") && at(j + 1).equals("lines")) {
 					features = features.withEdgeLines(false);
 					note(i, "no white platform edge lines");

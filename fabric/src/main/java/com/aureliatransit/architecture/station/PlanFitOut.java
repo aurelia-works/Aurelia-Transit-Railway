@@ -745,7 +745,7 @@ abstract class PlanFitOut extends PlanLandmark {
 		}
 		final StylePalette.Building b = palette.building();
 		int shop = 0;
-		for (final ConcourseFit.Unit unit : ConcourseFit.fit(floor, doors, walls, keep, density)) {
+		for (final ConcourseFit.Unit unit : ConcourseFit.fit(floor, doors, walls, keep, density, spec.features().departureBoards())) {
 			switch (unit.kind()) {
 				case BOARD -> board(unit, y, b);
 				case SEATS -> seats(unit, y, b);
