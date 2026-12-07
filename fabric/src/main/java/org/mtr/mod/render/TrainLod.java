@@ -74,4 +74,17 @@ public final class TrainLod {
 		}
 		return Tier.FULL;
 	}
+
+	/** "Trains disappear beyond": a car past {@code goneChunks} is not drawn at all (0 = never). The ridden train always is. */
+	public static boolean gone(double distanceBlocks, boolean riding, int goneChunks) {
+		return !riding && goneChunks > 0 && distanceBlocks > goneChunks * 16.0;
+	}
+
+	/**
+	 * Whether distance alone keeps a car at this tier from being drawn: it is hidden, or it is past Minecraft's render
+	 * distance and not a far box (occlusion culling stops at the render distance, so nothing else is drawn there).
+	 */
+	public static boolean tooFarToDraw(Tier tier, double distanceBlocks, int minecraftChunks) {
+		return tier == Tier.HIDDEN || tier != Tier.BOX_FAR && distanceBlocks > minecraftChunks * 16.0;
+	}
 }
