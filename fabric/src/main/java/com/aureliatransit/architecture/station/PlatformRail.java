@@ -20,14 +20,38 @@ public record PlatformRail(String name, int x1, int y1, int z1, int x2, int y2, 
 
 	/**
 	 * The platform rails of a plan built in {@code frame}: one per track with a platform, numbered like its signs. An airport's are
-	 * those of the railway station under its terminal ({@link AirportStation}), none without one.
+	 * those of the railway station under its terminal ({@link AirportStation}), none without one. A sub-surface level's
+	 * ({@link SubSurface}) come after the deep station's, turned with its box and numbered on from them.
 	 */
 	public static List<PlatformRail> of(StationPlan plan, LocalFrame frame) {
 		if (plan.spec().isAirport()) {
 			final AirportStation rail = AirportStation.of(plan.spec());
 			return rail == null ? new ArrayList<>() : of(rail.spec(), rail.layout(), frame, rail.du(), rail.dy(), rail.dv());
 		}
-		return of(plan.spec(), plan.layout(), frame, 0, 0, 0);
+		final List<PlatformRail> rails = of(plan.spec(), plan.layout(), frame, 0, 0, 0);
+		final SubSurface sub = SubSurface.of(plan.spec());
+		if (sub != null && plan.spec().railNodes()) {
+			rails.addAll(subSurface(sub, plan.layout().platforms().size(), frame));
+		}
+		return rails;
+	}
+
+	/** A sub-surface box's platform rails in the deep station's frame: its tracks run along the deep station's {@code u}. */
+	private static List<PlatformRail> subSurface(SubSurface sub, int after, LocalFrame frame) {
+		final List<PlatformRail> rails = new ArrayList<>();
+		final TrackLayout layout = sub.layout();
+		for (final TrackLayout.Track track : layout.tracks()) {
+			final int number = layout.platformNumber(track);
+			if (number <= 0) {
+				continue;
+			}
+			final int v = sub.v(track.u(), 0);
+			final int from = sub.u(track.u(), layout.platformFrom(track));
+			final int to = sub.u(track.u(), layout.platformTo(track));
+			final int y = frame.y(track.level() + sub.dy());
+			rails.add(new PlatformRail(Integer.toString(number + after), frame.x(from, v), y, frame.z(from, v), frame.x(to, v), y, frame.z(to, v)));
+		}
+		return rails;
 	}
 
 	/** The platform rails of a station's layout moved by ({@code du}, {@code dy}, {@code dv}) in the plan and built in {@code frame}. */

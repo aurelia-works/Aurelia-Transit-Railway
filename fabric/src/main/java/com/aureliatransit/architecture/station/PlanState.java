@@ -85,6 +85,9 @@ abstract class PlanState {
 
 	final List<Box> extraSupport = new ArrayList<>();
 
+	/** Track envelopes beyond the layout's own: a sub-surface level's ({@link PlanSubSurface}). */
+	final List<Box> extraEnvelopes = new ArrayList<>();
+
 	/** Terrain to clear besides the platforms' headroom: an underpass's corridor and stair wells. */
 	final List<Box> extraHeadroom = new ArrayList<>();
 

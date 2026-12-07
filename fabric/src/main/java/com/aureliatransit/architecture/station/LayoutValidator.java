@@ -47,6 +47,14 @@ public final class LayoutValidator {
 				all.add(new Violation(found.kind(), found.u() + rail.du(), found.y() + rail.dy(), found.v() + rail.dv(), "railway station: " + found.message()));
 			}
 		}
+		final SubSurface sub = SubSurface.of(plan.spec());
+		if (sub != null) {
+			// a deep station's sub-surface level: the track and platform rules on the box's own plan, in its own frame
+			for (final Violation found : validate(StationPlanner.plan(sub.spec()))) {
+				all.add(new Violation(found.kind(), sub.u(found.u(), found.v()), found.y() + sub.dy(), sub.v(found.u(), found.v()),
+						"sub-surface level: " + found.message()));
+			}
+		}
 		add(all, check.unsupportedColumns());
 		add(all, check.unsupportedRoof());
 		add(all, check.roofSpans());
@@ -72,10 +80,14 @@ public final class LayoutValidator {
 		private final StationPlan plan;
 		private final TrackLayout layout;
 		private final Map<Cell, List<PlannedBlock>> cells = new HashMap<>();
+		/** A deep station's sub-surface box ({@link SubSurface}), checked on its own plan; null without one. */
+		private final Box subSurface;
 
 		Check(StationPlan plan) {
 			this.plan = plan;
 			this.layout = plan.layout();
+			final SubSurface sub = SubSurface.of(plan.spec());
+			this.subSurface = sub == null ? null : sub.footprint();
 			for (final PlannedBlock block : plan.blocks()) {
 				cells.computeIfAbsent(new Cell(block.u(), block.y(), block.v()), key -> new ArrayList<>(1)).add(block);
 			}
@@ -118,6 +130,11 @@ public final class LayoutValidator {
 			return false;
 		}
 
+		/** True for a block of the sub-surface box, whose tracks are not the deep station's. */
+		private boolean inSubSurface(PlannedBlock block) {
+			return subSurface != null && subSurface.contains(block.u(), block.y(), block.v());
+		}
+
 		private static Violation at(Violation.Kind kind, PlannedBlock block, String message) {
 			return new Violation(kind, block.u(), block.y(), block.v(), message);
 		}
@@ -136,6 +153,10 @@ public final class LayoutValidator {
 			// platforms and buildings drawn in the station editor may stand past the footprint, inside their own outlines
 			final java.util.Set<Long> drawn = DrawnShape.cellsOf(plan.spec().options().shapes());
 			for (final PlannedBlock block : plan.blocks()) {
+				// a deep station's sub-surface level crosses under its ticket hall and on past the footprint, in a box of its own
+				if (inSubSurface(block)) {
+					continue;
+				}
 				final boolean outside = block.u() < 0 || block.u() >= layout.width() || block.v() < layout.vMin() || block.v() > layout.vMax();
 				if (outside && !drawn.contains(DrawnShape.key(block.u(), block.v())) || block.y() < minY || block.y() > MAX_Y) {
 					found.add(at(Violation.Kind.OUT_OF_BOUNDS, block, where(block) + " is outside the footprint"));
@@ -220,7 +241,7 @@ public final class LayoutValidator {
 				}
 			}
 			for (final PlannedBlock block : plan.blocks()) {
-				if (block.role() == Role.PLATFORM_EDGE && !faceTrackAtOffset(block)) {
+				if (block.role() == Role.PLATFORM_EDGE && !inSubSurface(block) && !faceTrackAtOffset(block)) {
 					found.add(at(Violation.Kind.PLATFORM_OFFSET, block,
 							"platform edge at u=" + block.u() + " v=" + block.v() + " is not " + StationGeometry.EDGE_OFFSET
 									+ " columns from a track it faces (front " + block.front() + ")"));

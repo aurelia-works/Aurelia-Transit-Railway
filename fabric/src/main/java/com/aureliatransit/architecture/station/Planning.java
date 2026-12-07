@@ -1214,6 +1214,7 @@ final class Planning extends PlanAirport {
 		}
 		supports.addAll(extraSupport);
 		headroom.addAll(extraHeadroom);
+		envelopes.addAll(extraEnvelopes);
 		return new StationPlan(spec, layout, swapped(blocks), envelopes, headroom, holes.isEmpty() ? supports : without(supports, holes),
 				spec.options().swapped(palette.blockId(Role.FOUNDATION)), skipped, skippedByBlock);
 	}
