@@ -80,7 +80,7 @@ public final class PassengerNetwork {
 	 * here can reach. A platform no route serves gets nobody.
 	 */
 	public void spawn(long platformId, long[] destinations, double minutes, Settings settings, long now, Random random) {
-		spawn(platformId, destinations, null, minutes, settings, now, random);
+		spawn(platformId, destinations, null, null, minutes, settings, now, random);
 	}
 
 	/**
@@ -88,10 +88,18 @@ public final class PassengerNetwork {
 	 * train: each passenger's first train is the one {@code routes} picks from this station.
 	 */
 	public void spawn(long platformId, PassengerRoutes routes, double minutes, Settings settings, long now, Random random) {
-		spawn(platformId, routes.destinations(platformId), routes, minutes, settings, now, random);
+		spawn(platformId, routes.destinations(platformId), routes, null, minutes, settings, now, random);
 	}
 
-	private void spawn(long platformId, long[] destinations, PassengerRoutes routes, double minutes, Settings settings, long now, Random random) {
+	/**
+	 * Like {@link #spawn(long, PassengerRoutes, double, Settings, long, Random)}, with destinations drawn by
+	 * {@code demand}: more people head for big stations within reach than for small or far ones.
+	 */
+	public void spawn(long platformId, PassengerRoutes routes, PassengerDemand demand, double minutes, Settings settings, long now, Random random) {
+		spawn(platformId, routes.destinations(platformId), routes, demand, minutes, settings, now, random);
+	}
+
+	private void spawn(long platformId, long[] destinations, PassengerRoutes routes, PassengerDemand demand, double minutes, Settings settings, long now, Random random) {
 		if (destinations.length == 0 || settings.perPlatformPerMinute() <= 0) {
 			return;
 		}
@@ -103,7 +111,7 @@ public final class PassengerNetwork {
 				carry = 0;
 				break;
 			}
-			final long destination = destinations[random.nextInt(destinations.length)];
+			final long destination = demand == null ? destinations[random.nextInt(destinations.length)] : demand.pick(platformId, destinations, random);
 			queue.add(new Passenger(destination, routes == null ? destination : routes.firstLeg(platformId, destination), now));
 			total++;
 		}
