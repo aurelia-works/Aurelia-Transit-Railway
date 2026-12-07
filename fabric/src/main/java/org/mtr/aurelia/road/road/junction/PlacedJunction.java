@@ -94,7 +94,7 @@ public record PlacedJunction(JunctionTemplate template, int x, int y, int z, int
         }
         return new RoadPlanParams(RoadPlanParams.Tool.JUNCTION, this.template.armProfiles().get(0), Presets.Preset.GAME_SCALE, "vanilla",
                 this.template.side(), ends, RoadPlanParams.Vertical.QUADRATIC, RoadPlanParams.NodeAids.NONE, false,
-                Optional.of(new RoadPlanParams.Junction(this.template.templateId(), this.template.size(), this.template.armProfiles())),
+                Optional.of(new RoadPlanParams.Junction(this.template.templateId(), this.template.size(), this.template.armProfiles(), this.template.armFlows())),
                 Optional.empty(), Optional.empty());
     }
 

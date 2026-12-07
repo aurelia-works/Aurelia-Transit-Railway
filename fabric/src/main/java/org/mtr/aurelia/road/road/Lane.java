@@ -17,7 +17,9 @@ public record Lane(int index, int offsetHalfBlocks, Direction direction) {
     public enum Direction {
         WITH_REFERENCE,
         AGAINST_REFERENCE,
-        BOTH;
+        BOTH,
+        /** One way, from the road's start to its end, on either driving side: a slip road's lane ({@link RoadGroup#oneWay}). */
+        FORWARD;
 
         static Direction of(int offsetHalfBlocks) {
             return offsetHalfBlocks < 0 ? WITH_REFERENCE : offsetHalfBlocks > 0 ? AGAINST_REFERENCE : BOTH;
@@ -35,6 +37,7 @@ public record Lane(int index, int offsetHalfBlocks, Direction direction) {
                 case WITH_REFERENCE -> AGAINST_REFERENCE;
                 case AGAINST_REFERENCE -> WITH_REFERENCE;
                 case BOTH -> BOTH;
+                case FORWARD -> FORWARD;
             };
         }
     }

@@ -126,11 +126,23 @@ public final class RoadProfiles {
             Section.of(Band.HARD_SHOULDER, 3),
             Section.of(Band.GUTTER, 1)));
 
+    /**
+     * Slip road, 13 wide: one lane, one way, the direction the road is drawn. Gutter 1 · hard shoulder 3 · lane 5 · hard
+     * shoulder 3 · gutter 1, the highway's shoulders either side of the lane (FDOT FDM 211.2.1 gives a one-lane ramp a
+     * 15 ft travelled way with shoulders both sides).
+     */
+    public static final RoadProfile SLIP_13 = new RoadProfile("slip-13", RoadGroup.SLIP_ROAD, List.of(
+            Section.of(Band.GUTTER, 1),
+            Section.of(Band.HARD_SHOULDER, 3),
+            Section.of(Band.LANE, 5),
+            Section.of(Band.HARD_SHOULDER, 3),
+            Section.of(Band.GUTTER, 1)));
+
     private static final Map<String, RoadProfile> BY_ID = new LinkedHashMap<>();
 
     static {
         // Registration order is the order the hub lists them in.
-        for (RoadProfile profile : List.of(CITY_17, CITY_BUS_29, RESIDENTIAL_15, RESIDENTIAL_17, ALLEY_7, RURAL_21, HIGHWAY_33, HIGHWAY_RAIL_51)) {
+        for (RoadProfile profile : List.of(CITY_17, CITY_BUS_29, RESIDENTIAL_15, RESIDENTIAL_17, ALLEY_7, RURAL_21, HIGHWAY_33, HIGHWAY_RAIL_51, SLIP_13)) {
             List<ProfileValidator.Problem> problems = ProfileValidator.validate(profile);
             if (!problems.isEmpty()) {
                 throw new IllegalStateException("Built-in road profile " + profile.id() + " is invalid: " + problems);

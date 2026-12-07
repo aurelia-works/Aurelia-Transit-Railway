@@ -673,6 +673,17 @@ public final class RoadPlanner {
         } else if (params.stop().isPresent()) {
             return refused(STOP_NOT_HERE, Map.of());
         }
+        Optional<List<Ramps.Placed>> ramps = Ramps.placed(params);
+        if (ramps.isEmpty() || !ramps.get().isEmpty() && pieces.size() != 1) {
+            return refused(Ramps.RAMP_NOT_HERE, Map.of("taper", Integer.toString(Ramps.taperLength(profile))));
+        }
+        if (!ramps.get().isEmpty()) { // slip road ramps: the paved wedge beside the highway, and their nodes
+            plan = overlaid(plan, Rasteriser.junction(Ramps.wedges(params, profile, ramps.get()), Set.of(), start.y() + 1, palette, limits.minY(),
+                    limits.maxY()));
+            List<LaneNode> rampNodes = Ramps.nodes(ramps.get());
+            plan = withNodeColumns(plan, rampNodes, palette, limits);
+            plan = withNodeAids(plan, rampNodes, palette, params.nodeAids());
+        }
         boolean outside = heightOutside;
         for (BlockPlan.Block block : plan.blocks()) {
             if (outside || !limits.contains(block.x(), block.y(), block.z())) {
@@ -685,10 +696,21 @@ public final class RoadPlanner {
         }
         List<SideEffect> track = new ArrayList<>();
         if (params.nodeAids() == RoadPlanParams.NodeAids.TRACK) {
-            track.addAll(track(params, profile, pieces));
+            track.addAll(Ramps.track(track(params, profile, pieces), ramps.get(), params.speedOr(profile.group().trackSpeed())));
         }
         track.addAll(median.rails());
         return new Outcome(PlanResult.planned(plan, warnings, List.copyOf(track)), Optional.empty());
+    }
+
+    /** {@code under} with {@code over} laid on it: where {@code over} has a column, it replaces {@code under}'s. */
+    private static BlockPlan overlaid(BlockPlan under, BlockPlan over) {
+        Set<Long> covered = new HashSet<>();
+        over.blocks().forEach(block -> covered.add(BlockChange.positionKey(block.x(), 0, block.z())));
+        BlockPlan.Builder plan = BlockPlan.builder(under.dataVersion());
+        under.blocks().stream().filter(block -> !covered.contains(BlockChange.positionKey(block.x(), 0, block.z())))
+                .forEach(block -> plan.set(block.x(), block.y(), block.z(), block.state(), block.data()));
+        over.blocks().forEach(block -> plan.set(block.x(), block.y(), block.z(), block.state(), block.data()));
+        return plan.build();
     }
 
     /**
@@ -748,7 +770,7 @@ public final class RoadPlanner {
                 LaneNode a = new LaneNode(rail.number(), rail.start().x(), rail.start().y(), rail.start().z(), rail.start().heading());
                 LaneNode b = new LaneNode(rail.number(), rail.end().x(), rail.end().y(), rail.end().z(), rail.end().heading());
                 int fromA = direction == Lane.Direction.AGAINST_REFERENCE ? 0 : speed;
-                int fromB = direction == Lane.Direction.WITH_REFERENCE ? 0 : speed;
+                int fromB = direction == Lane.Direction.WITH_REFERENCE || direction == Lane.Direction.FORWARD ? 0 : speed;
                 rails.add(new SideEffect.TrackRail(a.x(), a.nodeY(), a.z(), a.mtrFacing(), b.x(), b.nodeY(), b.z(), b.mtrFacing(), fromA, fromB, shape,
                         radius));
             }

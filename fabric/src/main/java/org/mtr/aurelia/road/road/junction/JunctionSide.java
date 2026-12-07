@@ -65,14 +65,16 @@ public final class JunctionSide {
         }
         List<RoadPlanParams.End> ends = new ArrayList<>();
         List<String> layouts = new ArrayList<>();
+        List<RoadPlanParams.Junction.Flow> flows = new ArrayList<>();
         int[] armOf = new int[arms];
         for (int arm = 0; arm < arms; arm++) {
             ends.add(junction.ends().get(best[arm]));
             layouts.add(piece.armProfiles().get(best[arm]));
+            flows.add(piece.flow(best[arm]));
             armOf[best[arm]] = arm;
         }
         // The layouts' order gives the template its lane nodes: it stands on the same blocks, or there is no conversion.
-        RoadPlanParams converted = junction.withEnds(ends).withDrivingSide(side).withArmProfiles(layouts);
+        RoadPlanParams converted = junction.withEnds(ends).withDrivingSide(side).withArms(layouts, flows);
         Optional<JunctionTemplate> template = JunctionTemplates.of(converted.junction().orElseThrow(), side);
         if (template.isEmpty() || PlacedJunction.from(template.get(), ends).isEmpty()) {
             return Optional.empty();

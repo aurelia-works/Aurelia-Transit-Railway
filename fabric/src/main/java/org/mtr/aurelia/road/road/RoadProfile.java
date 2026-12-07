@@ -96,7 +96,7 @@ public record RoadProfile(String id, RoadGroup group, List<Section> sections) {
         for (Section section : this.sections) {
             if (section.band() == Band.LANE) {
                 int offset = 2 * start + section.width() - total;
-                lanes.add(new Lane(lanes.size(), offset, Lane.Direction.of(offset)));
+                lanes.add(new Lane(lanes.size(), offset, this.group.oneWay() ? Lane.Direction.FORWARD : Lane.Direction.of(offset)));
             }
             start += section.width();
         }

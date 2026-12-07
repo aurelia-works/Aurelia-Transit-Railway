@@ -5,6 +5,7 @@
 package org.mtr.aurelia.road.road.junction;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -57,7 +58,7 @@ public final class JunctionTemplates {
 
     /** The template a road request names, for {@code side}; empty when there is no such piece (see {@link #of(String, int, List, RoadPlanParams.DrivingSide)}). */
     public static Optional<JunctionTemplate> of(RoadPlanParams.Junction junction, RoadPlanParams.DrivingSide side) {
-        return of(junction.templateId(), junction.size(), junction.armProfiles(), side);
+        return of(junction.templateId(), junction.size(), junction.armProfiles(), junction.armFlows(), side);
     }
 
     /**
@@ -66,44 +67,76 @@ public final class JunctionTemplates {
      * one lane each way on block centres. Left-hand traffic gets the template as authored.
      */
     public static Optional<JunctionTemplate> of(String templateId, int size, List<String> armProfiles, RoadPlanParams.DrivingSide side) {
-        return CACHE.computeIfAbsent(List.of(templateId, size, List.copyOf(armProfiles), side), key -> work(templateId, size, armProfiles, side));
+        return of(templateId, size, armProfiles, List.of(), side);
     }
 
-    /** The templates worked out so far, by id, size, layouts and side: the planner and the tool ask on every request and aim. */
+    /**
+     * As {@link #of(String, int, List, RoadPlanParams.DrivingSide)}, with {@code armFlows} (one per arm, or empty when
+     * every arm is two-way): a one-way arm needs a one-way layout with its one lane on the reference line (a slip road), a
+     * two-way arm a two-way layout. Roundabouts take two-way arms only. Empty too when MTR can't lay a lane between them.
+     */
+    public static Optional<JunctionTemplate> of(String templateId, int size, List<String> armProfiles, List<RoadPlanParams.Junction.Flow> armFlows,
+            RoadPlanParams.DrivingSide side) {
+        List<RoadPlanParams.Junction.Flow> flows = armFlows.stream().allMatch(flow -> flow == RoadPlanParams.Junction.Flow.BOTH) ? List.of() : List.copyOf(armFlows);
+        return CACHE.computeIfAbsent(List.of(templateId, size, List.copyOf(armProfiles), flows, side), key -> work(templateId, size, armProfiles, flows, side));
+    }
+
+    /** The stem of a T-junction: its third arm. */
+    public static final int STEM = 2;
+
+    /**
+     * Slip roads: a T-junction on a {@code major} road whose stem is the slip road {@code slip}, taking its traffic in when
+     * the slip road's end joins the stem ({@code slipEnd}) and letting traffic out onto it when its start does.
+     */
+    public static Optional<JunctionTemplate> slipTee(int size, String major, String slip, boolean slipEnd, RoadPlanParams.DrivingSide side) {
+        RoadPlanParams.Junction.Flow stem = slipEnd ? RoadPlanParams.Junction.Flow.IN : RoadPlanParams.Junction.Flow.OUT;
+        return of(T_JUNCTION, size, List.of(major, major, slip), List.of(RoadPlanParams.Junction.Flow.BOTH, RoadPlanParams.Junction.Flow.BOTH, stem), side);
+    }
+
+    /** The templates worked out so far, by id, size, layouts, flows and side: the planner and the tool ask on every request and aim. */
     private static final Map<List<Object>, Optional<JunctionTemplate>> CACHE = new ConcurrentHashMap<>();
 
-    private static Optional<JunctionTemplate> work(String templateId, int size, List<String> armProfiles, RoadPlanParams.DrivingSide side) {
+    private static Optional<JunctionTemplate> work(String templateId, int size, List<String> armProfiles, List<RoadPlanParams.Junction.Flow> flows,
+            RoadPlanParams.DrivingSide side) {
         int arms = armCount(templateId);
-        if (arms == 0 || armProfiles.size() != arms) {
+        if (arms == 0 || armProfiles.size() != arms || (!flows.isEmpty() && flows.size() != arms)) {
             return Optional.empty();
         }
+        List<RoadPlanParams.Junction.Flow> armFlows = flows.isEmpty() ? Collections.nCopies(arms, RoadPlanParams.Junction.Flow.BOTH) : flows;
         List<RoadProfile> profiles = new ArrayList<>();
-        for (String id : armProfiles) {
-            Optional<RoadProfile> profile = RoadProfiles.byId(id).filter(JunctionTemplates::twoWay);
+        for (int j = 0; j < arms; j++) {
+            boolean both = armFlows.get(j) == RoadPlanParams.Junction.Flow.BOTH;
+            Optional<RoadProfile> profile = RoadProfiles.byId(armProfiles.get(j)).filter(both ? JunctionTemplates::twoWay : JunctionTemplates::oneWay);
             if (profile.isEmpty()) {
                 return Optional.empty();
             }
             profiles.add(profile.get());
         }
         Optional<JunctionTemplate> authored = switch (templateId) {
-            case T_JUNCTION, CROSSROADS -> CORNER_RADII.contains(size) ? Optional.of(crossing(templateId, size, profiles)) : Optional.empty();
-            default -> RING_RADII.contains(size) ? roundabout(size, profiles) : Optional.empty();
+            case T_JUNCTION, CROSSROADS -> CORNER_RADII.contains(size) ? Optional.of(crossing(templateId, size, profiles, armFlows)) : Optional.empty();
+            default -> RING_RADII.contains(size) && flows.isEmpty() ? roundabout(size, profiles) : Optional.empty();
         };
+        if (!flows.isEmpty()) {
+            authored = authored.filter(template -> template.unlaidLinks().isEmpty());
+        }
         return side == RoadPlanParams.DrivingSide.LHT ? authored : authored.map(JunctionTemplate::mirrored);
     }
 
-    /** A T-junction or crossroads: every arm's entry joined straight to every other arm's exit by one rail. */
-    private static JunctionTemplate crossing(String templateId, int cornerRadius, List<RoadProfile> profiles) {
+    /**
+     * A T-junction or crossroads: every arm's entry joined straight to every other arm's exit by one rail. A one-way arm
+     * has only an entry (traffic in) or only an exit (traffic out), so it is only a movement's start or only its end.
+     */
+    private static JunctionTemplate crossing(String templateId, int cornerRadius, List<RoadProfile> profiles, List<RoadPlanParams.Junction.Flow> flows) {
         List<Heading> headings = templateId.equals(T_JUNCTION) ? List.of(Heading.E, Heading.W, Heading.S) : List.of(Heading.E, Heading.S, Heading.W, Heading.N);
         int armLength = (int) StrictMath.ceil(widestHalf(profiles) + cornerRadius);
         List<JunctionTemplate.Node> nodes = new ArrayList<>();
-        List<JunctionTemplate.Arm> arms = arms(headings, profiles, armLength, nodes);
+        List<JunctionTemplate.Arm> arms = arms(headings, profiles, flows, armLength, nodes);
         List<JunctionTemplate.Link> links = new ArrayList<>();
         List<JunctionTemplate.Movement> movements = new ArrayList<>();
         for (int a = 0; a < arms.size(); a++) {
             for (int b = 0; b < arms.size(); b++) {
                 int steps = arms.get(a).outgoing().opposite().stepsTo(arms.get(b).outgoing());
-                if (a == b || steps == 8) {
+                if (a == b || steps == 8 || arms.get(a).entry() == JunctionTemplate.Arm.NO_NODE || arms.get(b).exit() == JunctionTemplate.Arm.NO_NODE) {
                     continue;
                 }
                 JunctionTemplate.Turn turn = steps < 0 ? JunctionTemplate.Turn.LEFT : steps == 0 ? JunctionTemplate.Turn.AHEAD : JunctionTemplate.Turn.RIGHT;
@@ -125,7 +158,8 @@ public final class JunctionTemplates {
         int shortest = radius + (int) StrictMath.ceil(widestHalf(profiles)) + 1;
         for (int armLength = shortest; armLength <= shortest + MAX_ARM_SEARCH; armLength++) {
             List<JunctionTemplate.Node> nodes = new ArrayList<>(ring);
-            List<JunctionTemplate.Arm> arms = arms(List.of(Heading.E, Heading.S, Heading.W, Heading.N), profiles, armLength, nodes);
+            List<JunctionTemplate.Arm> arms = arms(List.of(Heading.E, Heading.S, Heading.W, Heading.N), profiles,
+                    Collections.nCopies(profiles.size(), RoadPlanParams.Junction.Flow.BOTH), armLength, nodes);
             List<JunctionTemplate.Link> links = new ArrayList<>();
             for (int k = 0; k < ring.size(); k++) {
                 links.add(new JunctionTemplate.Link(k, (k + 1) % ring.size(), JunctionTemplate.Kind.RING));
@@ -189,16 +223,28 @@ public final class JunctionTemplates {
 
     /**
      * The arms at {@code headings}, each {@code armLength} blocks out, adding their entry and exit nodes to {@code nodes}:
-     * traffic keeps left, so a road leaving the arm has its exit lane on its left and the entry lane on its right.
+     * traffic keeps left, so a road leaving the arm has its exit lane on its left and the entry lane on its right. A one-way
+     * arm ({@code flows}) has one node on its reference line, its entry (traffic in) or its exit (traffic out).
      */
-    private static List<JunctionTemplate.Arm> arms(List<Heading> headings, List<RoadProfile> profiles, int armLength, List<JunctionTemplate.Node> nodes) {
+    private static List<JunctionTemplate.Arm> arms(List<Heading> headings, List<RoadProfile> profiles, List<RoadPlanParams.Junction.Flow> flows, int armLength,
+            List<JunctionTemplate.Node> nodes) {
         List<JunctionTemplate.Arm> arms = new ArrayList<>();
         for (int j = 0; j < headings.size(); j++) {
             Heading out = headings.get(j);
             BlockStep along = unit(out);
             BlockStep right = unit(out.rotate(4));
-            int d = laneOffset(profiles.get(j));
             BlockStep port = along.times(armLength);
+            if (flows.get(j) == RoadPlanParams.Junction.Flow.IN) {
+                nodes.add(new JunctionTemplate.Node(port.dx(), port.dz(), out.opposite()));
+                arms.add(new JunctionTemplate.Arm(port.dx(), port.dz(), out, profiles.get(j).id(), nodes.size() - 1, JunctionTemplate.Arm.NO_NODE));
+                continue;
+            }
+            if (flows.get(j) == RoadPlanParams.Junction.Flow.OUT) {
+                nodes.add(new JunctionTemplate.Node(port.dx(), port.dz(), out));
+                arms.add(new JunctionTemplate.Arm(port.dx(), port.dz(), out, profiles.get(j).id(), JunctionTemplate.Arm.NO_NODE, nodes.size() - 1));
+                continue;
+            }
+            int d = laneOffset(profiles.get(j));
             nodes.add(new JunctionTemplate.Node(port.dx() + right.dx() * d, port.dz() + right.dz() * d, out.opposite()));
             nodes.add(new JunctionTemplate.Node(port.dx() - right.dx() * d, port.dz() - right.dz() * d, out));
             arms.add(new JunctionTemplate.Arm(port.dx(), port.dz(), out, profiles.get(j).id(), nodes.size() - 2, nodes.size() - 1));
@@ -211,6 +257,13 @@ public final class JunctionTemplates {
         List<Lane> lanes = profile.lanes();
         return profile.referenceOnBlockCentre() && lanes.size() == 2 && lanes.get(0).direction() == Lane.Direction.WITH_REFERENCE
                 && lanes.get(1).offsetHalfBlocks() == -lanes.get(0).offsetHalfBlocks() && lanes.get(1).offsetHalfBlocks() % 2 == 0;
+    }
+
+    /** One lane, one way the way the road is drawn, on the reference line (a slip road). */
+    private static boolean oneWay(RoadProfile profile) {
+        List<Lane> lanes = profile.lanes();
+        return profile.referenceOnBlockCentre() && lanes.size() == 1 && lanes.get(0).direction() == Lane.Direction.FORWARD
+                && lanes.get(0).offsetHalfBlocks() == 0;
     }
 
     /** How far each lane's centre is from the reference line, in whole blocks. */
