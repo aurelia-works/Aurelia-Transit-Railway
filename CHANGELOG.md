@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (planned as 1.2.0, 4.0.5+atr.1.2.0, on 2 December)
+## Unreleased (planned as 1.2.0, 4.0.5+atr.1.2.0), Minecraft 1.20.1 and 1.20.4, Fabric
 
 ### Added
 - Road paint fades in patches where wheels cross it, and asphalt shows some worn and patched blocks. Switch: "Paint wear" on the hub's Preview settings (As painted, Light, Worn), Light by default. Drawing only: the paint in the world is unchanged.
@@ -36,6 +36,9 @@
 - The map fills unexplored squares from saved chunks (#163), and the dashboard map shows the whole explored world (#160).
 - The Resource Pack Creator page, with Blender (glTF Binary and OBJ) and Blockbench model import; it works offline (#184).
 
+- A jar for Minecraft 1.20.4 beside the 1.20.1 one, built from the same code; each release attaches both (#242).
+- The Aurelia panel opens on a home page: a greeting with your name and a clock (game time or the real clock, a switch in Looks › Screen look), and eight tiles: Trains, Sound, Looks, Build, Passengers, Map, Tools and Timetable. Each tile has its group's switch and a cog that opens that group's settings window. ATR screens grow in when they open (the same switch turns it off), On/Off buttons are slide switches, sliders show their value as a bar, and long text wraps (#243).
+
 ### Changed
 - Timetabled trains leave at the same minutes each hour and catch up at the end of the line (#140).
 - Trains slow down gently on uphill track (#139).
@@ -52,7 +55,10 @@
 - The neural announcer voice is English only (#155).
 - Performance: no per-tick reflection, idle simulator tasks or per-row list sorts (#164).
 - A station on a hillside or over a deep dip levels its ground instead of being refused, and one undo puts back both the ground and the station. Chests, signs and other blocks with contents are built over, and undo returns them with their contents (#201).
-- The Aurelia panel lists seven groups (Trains, Sound, Look, Build, Passengers, Map, Tools) instead of seventeen tabs (#205).
+- The Aurelia panel's seventeen tabs became groups with their own settings windows, reached from the panel's home page (#205, #243).
+- 3D rails are drawn from buffers built once per 16 by 16 block area instead of piece by piece every frame, for a higher frame rate on busy networks. Switch: "Draw rails piece by piece every frame" in the Aurelia panel goes back to the old drawing (#238).
+- Lighter network traffic: a respawn in the same dimension no longer resends that world's road paint, and depot schedules go to the player who joins instead of to everyone (#239).
+- AureliaMap, ATR's BlueMap-based map, moved to its own repository, aurelia-works/aureliamap. Nothing changes in game: ATR still serves the map's live layer (#241).
 - Booth windows, airport desks, baggage belts, the windsock, apron floodlights and CCTV cameras get real shapes. Operator station signs carry generic marks instead of real logos (#203).
 
 ### Removed
@@ -66,7 +72,12 @@
 
 ### Fixed
 - Rail nodes placed in an MTR 4.0.5 world keep their angle when the world opens in ATR. Before, each one loaded turned 11.25 degrees, and a new rail joined to it bent. In a world already opened by an ATR build since 7 November (1.1.0 included), nodes may have been saved at the wrong angle and stay that way: place such a node again or run its rail again to fix it.
-- Undoing or deleting a Stratos road removes its rail nodes even after you ran an MTR rail from one; the rail at that node goes with it. Before, those nodes were left behind.
+- Undoing or deleting a Stratos road removes its rail nodes even after you ran an MTR rail from one; the rail at that node goes with it. A rebuild that puts the same node back keeps your joined track. Before, those nodes were left behind (#247).
+- Coupled trains come back coupled in every dimension after a load, not only in the first dimension to tick. Before, one dimension's cleanup could also delete another dimension's saved couplings (#239).
+- An autosave no longer misses a coupling change made while the simulation is running (#239).
+- On Minecraft 1.20.4, the licence and credit files load without path errors; their text is unchanged (#242).
+- With MAGIC installed, the dashboard opens in ATR's 4.1 layout instead of the old one, and MAGIC's button sits in the bottom bar after ATR's two icons (#245).
+- Changing the driving side by game rule re-lays the roads already built, and a switch from the hub stops a running game-rule switch so the roads end on the hub's side (#246).
 - MTR 4.0.6's fixes: vehicles no longer snap or jump while syncing, and the Class 345 and Class 377 have their new sounds (#143).
 - A reverse escalator runs down, and board text fits its window (#129).
 - Pressing Esc twice on the dashboard no longer crashes the game (#130).
