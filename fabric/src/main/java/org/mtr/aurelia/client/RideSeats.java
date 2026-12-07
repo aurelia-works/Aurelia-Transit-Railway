@@ -254,6 +254,13 @@ public final class RideSeats {
 		}
 	}
 
+	/**
+	 * Whether a player, this one or another, sits in that seat.
+	 */
+	static boolean held(long vehicleId, int car, int seat) {
+		return heldSeat == seat && heldVehicle == vehicleId && heldCar == car || heldByOther(vehicleId, car, seat, System.currentTimeMillis());
+	}
+
 	private static boolean heldByOther(long vehicleId, int car, int seat, long now) {
 		for (final Held held : OTHERS.values()) {
 			if (held.vehicleId == vehicleId && held.car == car && held.seat == seat && now - held.millis <= RidePose.Others.EXPIRE_MILLIS) {
@@ -345,7 +352,7 @@ public final class RideSeats {
 	 * The car's position and turn, worked out from its bogies as the renderer does.
 	 */
 	@Nullable
-	private static PositionAndRotation carTransform(ObjectObjectImmutablePair<VehicleCar, ObjectArrayList<ObjectObjectImmutablePair<Vector, Vector>>> car) {
+	static PositionAndRotation carTransform(ObjectObjectImmutablePair<VehicleCar, ObjectArrayList<ObjectObjectImmutablePair<Vector, Vector>>> car) {
 		final ObjectArrayList<PositionAndRotation> bogies = new ObjectArrayList<>();
 		for (final ObjectObjectImmutablePair<Vector, Vector> bogie : car.right()) {
 			if (bogie.left() == null || bogie.right() == null) {
@@ -359,7 +366,7 @@ public final class RideSeats {
 	/**
 	 * The car's seat spots. Not kept while the car's models are still loading, so they are read again once they are in.
 	 */
-	private static List<SeatSpots.Spot> spots(VehicleExtension vehicle, VehicleCar vehicleCar, int car, int totalCars) {
+	static List<SeatSpots.Spot> spots(VehicleExtension vehicle, VehicleCar vehicleCar, int car, int totalCars) {
 		final VehicleResource[] resource = {null};
 		CustomResourceLoader.getVehicleById(vehicle.getTransportMode(), vehicleCar.getVehicleId(), details -> resource[0] = details.left());
 		if (resource[0] == null) {

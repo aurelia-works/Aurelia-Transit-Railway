@@ -24,6 +24,7 @@ import net.minecraft.util.math.RotationAxis;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.world.World;
+import org.mtr.aurelia.ride.SeatSpots;
 import org.mtr.core.data.Lift;
 import org.mtr.core.data.Platform;
 import org.mtr.core.data.Position;
@@ -153,6 +154,9 @@ public final class PassengerRenderer {
 	}
 
 	private final double[] point = new double[3];
+	private final double[] heading = new double[2];
+	private final double[] door = new double[2];
+	private final double[] leave = new double[4];
 	private final BlockPos.Mutable mutable = new BlockPos.Mutable();
 	private final Map<Long, Spots> spotCache = new HashMap<>();
 	private final Map<Long, PendingDoors> pendingDoors = new HashMap<>();
@@ -551,12 +555,18 @@ public final class PassengerRenderer {
 			final PassengerFigures.Detail detail = PassengerFigures.detail(distance, settings.drawDistance(), settings.detailDistance());
 			final int figures = PassengerFigures.toDraw(people, settings.maxPerPlace(), distance, settings.drawDistance(), settings.detailDistance());
 			if (figures > 0) {
-				drawInCars(cars, figures, detail, settings, camera, matrices, vehicle.getId(), RideSeats.heldSeatsInWorld(vehicle, cars));
+				drawInCars(cars, figures, detail, settings, camera, matrices, vehicle, RideSeats.heldSeatsInWorld(vehicle, cars), PassengerSeats.timing(vehicle, now));
 			}
 		}
 	}
 
-	private void drawInCars(ObjectArrayList<ObjectObjectImmutablePair<org.mtr.core.data.VehicleCar, ObjectArrayList<ObjectObjectImmutablePair<Vector, Vector>>>> cars, int figures, PassengerFigures.Detail detail, PassengerDrawSettings.Values settings, Vec3d camera, MatrixStack matrices, long vehicleId, double[] heldSeats) {
+	/**
+	 * Riders take the car's free seats first (never one a player sits in or one that is booked), the rest stand along the car.
+	 * About one in {@value PassengerMotion#LEAVING_ONE_IN} get up before the next stop and wait at the nearest door, then the
+	 * same steps run backwards once the train leaves.
+	 */
+	private void drawInCars(ObjectArrayList<ObjectObjectImmutablePair<org.mtr.core.data.VehicleCar, ObjectArrayList<ObjectObjectImmutablePair<Vector, Vector>>>> cars, int figures, PassengerFigures.Detail detail, PassengerDrawSettings.Values settings, Vec3d camera, MatrixStack matrices, VehicleExtension vehicle, double[] heldSeats, PassengerSeats.Timing timing) {
+		final long vehicleId = vehicle.getId();
 		int remaining = figures;
 		for (int car = 0; car < cars.size() && remaining > 0 && drawn < FRAME_CAP; car++) {
 			final int share = (int) Math.ceil(remaining / (double) (cars.size() - car));
@@ -571,15 +581,76 @@ public final class PassengerRenderer {
 			if (start == null || end == null) {
 				continue;
 			}
+			// Seats and doors only for people drawn as people, not for the plain boxes
+			final PassengerSeats.Car seats = settings.people() ? PassengerSeats.car(vehicle, cars, car) : null;
+			final float carYaw = PassengerLook.yawToward(end.x - start.x, end.z - start.z);
+			final long seed = vehicleId * 31 + car;
+			final int[] seatOf = seats == null ? new int[share] : PassengerMotion.seats(seed, seats.usable(), share);
+			int standers = 0;
+			for (final int seat : seatOf) {
+				if (seats == null || seat < 0) {
+					standers++;
+				}
+			}
+			int stander = 0;
 			for (int i = 0; i < share && drawn < FRAME_CAP; i++) {
-				PassengerFigures.place(start.x, start.y, start.z, end.x, end.y, end.z, i, share, 0, point);
-				if (RideSeats.nearHeldSeat(heldSeats, point[0], point[2])) {
-					// A player sits there
+				final boolean inSeat = seats != null && seatOf[i] >= 0;
+				final double x;
+				final double y;
+				final double z;
+				final float startYaw;
+				if (inSeat) {
+					final SeatSpots.Spot spot = seats.spots().get(seatOf[i]);
+					seats.toWorld(spot.x(), spot.z(), point);
+					x = point[0];
+					y = seats.y() + CAR_FLOOR;
+					z = point[1];
+					startYaw = seats.yawOf(spot.facingX(), spot.facingZ());
+				} else {
+					PassengerFigures.place(start.x, start.y, start.z, end.x, end.y, end.z, stander++, standers, 0, point);
+					if (RideSeats.nearHeldSeat(heldSeats, point[0], point[2])) {
+						// A player sits there
+						continue;
+					}
+					x = point[0];
+					y = point[1] + CAR_FLOOR;
+					z = point[2];
+					startYaw = carYaw + (i % 2) * 180;
+				}
+				if (seats == null || !PassengerMotion.leaving(seed, i)) {
+					figure(matrices, camera, settings, x, inSeat ? y - RideClient.sitDrop() : y, z, i, settings.ridingHue(), vehicleId + car, startYaw, detail, -1, 0, inSeat ? 1 : 0);
 					continue;
 				}
-				figure(matrices, camera, settings, point[0], point[1] + CAR_FLOOR, point[2], i, settings.ridingHue(), vehicleId + car, PassengerLook.yawToward(end.x - start.x, end.z - start.z) + (i % 2) * 180, detail);
+
+				// Getting off: up from the seat, along to the nearest door, and back again after the stop
+				final int doorway = nearestDoorway(seats, x, z);
+				seats.toWorld(seats.doorways()[doorway], seats.doorways()[doorway + 1] + ((i % 3) - 1) * 0.5, door);
+				final double blocks = Math.hypot(door[0] - x, door[1] - z);
+				PassengerMotion.leave(timing.millis(), PassengerMotion.stagger(seed, i), inSeat, blocks, WALK_STRIDES, leave);
+				final float sit = (float) leave[0];
+				final double along = leave[1];
+				final float walkYaw = PassengerLook.yawToward(door[0] - x, door[1] - z);
+				final float travel = timing.sinceLeaving() ? PassengerMotion.lerpYaw(walkYaw, walkYaw + 180, PassengerMotion.smooth((1 - along) / 0.25)) : walkYaw;
+				figure(matrices, camera, settings, x + (door[0] - x) * along, y - RideClient.sitDrop() * sit, z + (door[1] - z) * along, i, settings.ridingHue(), vehicleId + car,
+						PassengerMotion.lerpYaw(startYaw, travel, PassengerMotion.smooth(along / 0.25)), detail, (float) leave[2], (float) leave[3], sit);
 			}
 		}
+	}
+
+	/** The car's doorway nearest a point in the world, as its position in {@link PassengerSeats.Car#doorways}. */
+	private int nearestDoorway(PassengerSeats.Car seats, double x, double z) {
+		int best = 0;
+		double bestDistance = Double.MAX_VALUE;
+		final double[] doorways = seats.doorways();
+		for (int i = 0; i + 1 < doorways.length; i += 2) {
+			seats.toWorld(doorways[i], doorways[i + 1], door);
+			final double distance = Math.hypot(door[0] - x, door[1] - z);
+			if (distance < bestDistance) {
+				bestDistance = distance;
+				best = i;
+			}
+		}
+		return best;
 	}
 
 	private int walkingIn(long vehicle, long now) {
@@ -975,8 +1046,10 @@ public final class PassengerRenderer {
 					drawn++;
 				} else {
 					final float stride = t <= 0 ? -1 : (float) (walk.durationMillis() * t / 1000 * WALK_STRIDES);
+					// Steps start and stop gently, and corners are turned rather than snapped
+					PassengerMotion.heading(walk.points(), walk.length(), t, heading);
 					person(matrices, settings, x - camera.x, y - camera.y, z - camera.z, new BlockPos(MathHelper.floor(x), MathHelper.floor(y + 1), MathHelper.floor(z)),
-							look, PassengerLook.yawToward(at[3], at[4]), stride, fade);
+							look, PassengerLook.yawToward(heading[0], heading[1]), stride, stride < 0 ? 0 : PassengerMotion.swing(t, walk.length()), 0, fade);
 					drawn++;
 				}
 			}
@@ -985,6 +1058,14 @@ public final class PassengerRenderer {
 
 	/** One person: a real player model with one of the game's own skins, or the plain boxes when the panel asks for them. */
 	private void figure(MatrixStack matrices, Vec3d camera, PassengerDrawSettings.Values settings, double x, double y, double z, int index, int hue, long place, float yaw, PassengerFigures.Detail detail) {
+		figure(matrices, camera, settings, x, y, z, index, hue, place, yaw, detail, -1, 0, 0);
+	}
+
+	/**
+	 * One person, walking ({@code stride} 0 or more, with {@code swing} of a full step) or seated ({@code sit}, with {@code y}
+	 * already lowered to the seat).
+	 */
+	private void figure(MatrixStack matrices, Vec3d camera, PassengerDrawSettings.Values settings, double x, double y, double z, int index, int hue, long place, float yaw, PassengerFigures.Detail detail, float stride, float swing, float sit) {
 		final double cx = x - camera.x;
 		final double cy = y - camera.y;
 		final double cz = z - camera.z;
@@ -994,7 +1075,7 @@ public final class PassengerRenderer {
 			if (simple) {
 				simplePerson(matrices, settings, cx, cy, cz, look, 1);
 			} else {
-				person(matrices, settings, cx, cy, cz, new BlockPos(MathHelper.floor(x), MathHelper.floor(y + 1), MathHelper.floor(z)), look, yaw, -1, 1);
+				person(matrices, settings, cx, cy, cz, new BlockPos(MathHelper.floor(x), MathHelper.floor(y + 1), MathHelper.floor(z)), look, yaw, stride, swing, sit, 1);
 			}
 			drawn++;
 			return;
@@ -1038,6 +1119,15 @@ public final class PassengerRenderer {
 	}
 
 	private void person(MatrixStack matrices, PassengerDrawSettings.Values settings, double cx, double cy, double cz, BlockPos lightAt, PassengerLook look, float yaw, float stride, float alpha) {
+		person(matrices, settings, cx, cy, cz, lightAt, look, yaw, stride, stride < 0 ? 0 : 1, 0, alpha);
+	}
+
+	/**
+	 * @param swing how much of a full leg swing a walking person uses ({@link PassengerMotion#swing}), so steps start and stop
+	 *              gently
+	 * @param sit   0 standing to 1 seated; the caller lowers {@code cy} to the seat
+	 */
+	private void person(MatrixStack matrices, PassengerDrawSettings.Values settings, double cx, double cy, double cz, BlockPos lightAt, PassengerLook look, float yaw, float stride, float swing, float sit, float alpha) {
 		if (wide == null) {
 			final MinecraftClient client = MinecraftClient.getInstance();
 			wide = new PlayerEntityModel<>(client.getEntityModelLoader().getModelPart(EntityModelLayers.PLAYER), false);
@@ -1045,27 +1135,28 @@ public final class PassengerRenderer {
 		}
 		final PlayerEntityModel<AbstractClientPlayerEntity> model = look.skin() % 2 == 1 ? slim : wide;
 		final float time = (System.currentTimeMillis() % 628_318L) / 1000F + look.phase();
-		pose(model, look, time, stride);
+		pose(model, look, time, stride, swing, sit);
 		final int light = WorldRenderer.getLightmapCoordinates(world, lightAt);
 		final float scale = settings.figureSize() / 100F * look.height() * 0.9375F;
 
 		matrices.push();
 		matrices.translate(cx, cy, cz);
-		matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(180 - yaw - (stride < 0 ? look.turn() : 0)));
+		matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(180 - yaw - (stride < 0 ? look.turn() * (1 - sit) : 0)));
 		matrices.push();
 		matrices.scale(-scale, -scale, scale);
 		matrices.translate(0, -1.501, 0);
 		final Identifier texture = SKINS[look.skin()];
 		model.render(matrices, provider.getBuffer(alpha < 1 ? RenderLayer.getEntityTranslucent(texture) : RenderLayer.getEntityCutoutNoCull(texture)), light, OverlayTexture.DEFAULT_UV, 1, 1, 1, alpha);
 		matrices.pop();
-		if (alpha >= 1) {
+		// A seated person's bag is on the floor or behind them, out of sight
+		if (alpha >= 1 && sit < 0.5F) {
 			carried(matrices, look, scale);
 		}
 		matrices.pop();
 	}
 
 	/** Standing still is not frozen: people breathe, shift their arms and look around slowly. */
-	private static void pose(PlayerEntityModel<AbstractClientPlayerEntity> model, PassengerLook look, float time, float stride) {
+	private static void pose(PlayerEntityModel<AbstractClientPlayerEntity> model, PassengerLook look, float time, float stride, float swing, float sit) {
 		model.child = false;
 		model.sneaking = false;
 		model.riding = false;
@@ -1100,17 +1191,31 @@ public final class PassengerRenderer {
 			}
 		}
 		if (stride >= 0) {
-			final float swing = MathHelper.sin(stride) * 0.75F;
-			model.rightLeg.pitch = swing;
-			model.leftLeg.pitch = -swing;
-			model.rightLeg.yaw = 0;
-			model.leftLeg.yaw = 0;
-			model.head.yaw = 0;
+			// The swing grows from standing still and dies back to it, so the legs and arms never jump
+			final float leg = MathHelper.sin(stride) * 0.75F * swing;
+			model.rightLeg.pitch = leg;
+			model.leftLeg.pitch = -leg;
+			model.rightLeg.yaw = MathHelper.lerp(swing, model.rightLeg.yaw, 0);
+			model.leftLeg.yaw = MathHelper.lerp(swing, model.leftLeg.yaw, 0);
+			model.head.yaw = MathHelper.lerp(swing, model.head.yaw, 0);
 			if (look.pose() != PassengerLook.Pose.PHONE) {
-				model.rightArm.pitch = -swing * 0.7F;
+				model.rightArm.pitch = MathHelper.lerp(swing, model.rightArm.pitch, 0) - leg * 0.7F;
 			}
 			if (look.pose() == PassengerLook.Pose.RELAXED || look.pose() == PassengerLook.Pose.PHONE || look.pose() == PassengerLook.Pose.BACKPACK) {
-				model.leftArm.pitch = swing * 0.7F;
+				model.leftArm.pitch = MathHelper.lerp(swing, model.leftArm.pitch, 0) + leg * 0.7F;
+			}
+		}
+		if (sit > 0) {
+			// Vanilla's seated legs, knees a little closer; hands come to the lap unless they hold a phone
+			model.rightLeg.pitch = MathHelper.lerp(sit, model.rightLeg.pitch, -1.4137F);
+			model.leftLeg.pitch = MathHelper.lerp(sit, model.leftLeg.pitch, -1.4137F);
+			model.rightLeg.yaw = MathHelper.lerp(sit, model.rightLeg.yaw, 0.16F);
+			model.leftLeg.yaw = MathHelper.lerp(sit, model.leftLeg.yaw, -0.16F);
+			if (look.pose() != PassengerLook.Pose.PHONE) {
+				model.rightArm.pitch = MathHelper.lerp(sit, model.rightArm.pitch, -0.6F);
+			}
+			if (look.pose() != PassengerLook.Pose.SHOULDER_BAG) {
+				model.leftArm.pitch = MathHelper.lerp(sit, model.leftArm.pitch, -0.6F);
 			}
 		}
 		model.hat.copyTransform(model.head);
