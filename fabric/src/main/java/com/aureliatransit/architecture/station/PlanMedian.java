@@ -17,7 +17,7 @@ import static com.aureliatransit.architecture.station.StationPlanner.*;
  * One layer of {@link Planning}: the layers extend one another in order, from {@code PlanState} down to {@code Planning}, and
  * share one set of planned cells.
  */
-abstract class PlanMedian extends PlanDeep {
+abstract class PlanMedian extends PlanSubSurface {
 
 	/** First row of the cross street's opening under the deck. */
 	static final int STREET_FROM = 6;

@@ -100,12 +100,11 @@ public final class StationPresets {
 					"2 track cut and cover box station, 24 m deep, 300 long, tfl signs, named Canary Wharf"),
 			new Preset("vijzelgracht", BuildingStyle.NONE,
 					"2 track cut and cover box station, island platform, 26 m deep, 188 long, gvb signs, named Vijzelgracht"),
-			// Westminster: the deep Jubilee platforms one above the other in a 39 m (58 block) box.
-			// TODO: the District/Circle sub-surface level is not built: the repo gives no depth, track/platform layout or
-			// orientation for it, and PlanDeep has no second shallow level (see PR report).
-			// Grey: the Jubilee platforms are bare concrete and steel (the green Holden tiles are on the sub-surface platforms)
+			// Westminster: the deep Jubilee platforms one above the other in a 39 m (58 block) box, and the District and Circle in a
+			// cut-and-cover box just under the street, crossing under the ticket hall (SubSurface; square, not on the real diagonal).
+			// Grey: the Jubilee platforms are bare concrete and steel (the green tiles are the sub-surface box's own)
 			new Preset("westminster", BuildingStyle.NONE,
-					"2 track stacked deep tube station, 58 blocks deep, 100 long, step-free, grey tiles, tfl signs, named Westminster"),
+					"2 track stacked deep tube station, 58 blocks deep, 100 long, step-free, grey tiles, tfl signs, sub-surface level, named Westminster"),
 			new Preset("modern", BuildingStyle.MODERN,
 					"four track modern station, two island platforms, 96 long, glass canopy, station building with footbridge, escalators, named Riverside"),
 			// a small unstaffed halt: one track, one short open platform, a shelter and no building or hall

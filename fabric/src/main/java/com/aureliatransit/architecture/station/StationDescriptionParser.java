@@ -320,6 +320,8 @@ public final class StationDescriptionParser {
 		/** "27 m deep": blocks from rail level to the street asked for, or 0. */
 		private int depthAsked;
 		private int depthAt = -1;
+		/** Where "sub-surface level" was written: a shallow box for another line under a deep tube's ticket hall, or -1. */
+		private int subSurfaceAt = -1;
 		/** "orange tiles" and the like: an underground station's wall tiles, or null. */
 		private String tile;
 		private boolean mezzanine;
@@ -988,7 +990,7 @@ public final class StationDescriptionParser {
 
 		private void scan(int i) {
 			final String token = tokens[i];
-			if (negation(i) || entranceWords(i) || deepWords(i) || number(i) || gateWords(i) || openFareLine(i) || busStation(i) || median(i) || phrase(i)) {
+			if (negation(i) || entranceWords(i) || deepWords(i) || subSurfaceWords(i) || number(i) || gateWords(i) || openFareLine(i) || busStation(i) || median(i) || phrase(i)) {
 				return;
 			}
 			keyword(i, token);
@@ -1041,6 +1043,28 @@ public final class StationDescriptionParser {
 				}
 			}
 			return false;
+		}
+
+		/**
+		 * "sub-surface level", "subsurface platforms", "sub surface box": a second, shallow cut-and-cover box just under the street,
+		 * crossing a deep tube station under its ticket hall (Westminster's District and Circle over its Jubilee platforms).
+		 */
+		private boolean subSurfaceWords(int i) {
+			final int last;
+			if (tokens[i].equals("subsurface")) {
+				last = i;
+			} else if (tokens[i].equals("sub") && at(i + 1).equals("surface")) {
+				last = i + 1;
+			} else {
+				return false;
+			}
+			final String noun = at(last + 1);
+			final int to = noun.equals("level") || noun.equals("platforms") || noun.equals("box") || noun.equals("line") ? last + 1 : last;
+			use(i, to);
+			if (subSurfaceAt < 0) {
+				subSurfaceAt = i;
+			}
+			return true;
 		}
 
 		private boolean setDeep(UndergroundType type, int from, int to, String what) {
@@ -2618,6 +2642,10 @@ public final class StationDescriptionParser {
 				};
 			}
 			options = options.withType(deepType).withDepth(depthAsked).withTile(tile == null ? "" : tile);
+			if (subSurfaceAt >= 0 && tube) {
+				options = options.withSubSurface(true);
+				note(subSurfaceAt, "a sub-surface level: a two-track cut-and-cover box for another line just under the street, crossing under the ticket hall, its stairs up into the hall's paid side");
+			}
 		}
 
 		/** True when the words name a Dutch style, operator or city look (not an era's default or a Belgian city's platforms). */
@@ -2640,6 +2668,9 @@ public final class StationDescriptionParser {
 			applyReal();
 			medianDefaults();
 			undergroundDefaults();
+			if (subSurfaceAt >= 0 && !options.subSurface()) {
+				warn("a sub-surface level is built only under a deep tube station's ticket hall for now (\"deep tube\" or \"stacked deep tube\"); left out");
+			}
 			tramStopDefaults();
 			final StationSpec.Builder builder = StationSpec.builder();
 			if (blank) {

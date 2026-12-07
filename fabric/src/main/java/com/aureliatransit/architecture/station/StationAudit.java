@@ -228,10 +228,13 @@ public final class StationAudit {
 
 		private void tracks() {
 			final int reserved = plan.trackEnvelopes().size();
-			if (reserved == spec.trackCount()) {
+			// a deep station's sub-surface level reserves its box's corridors too
+			final SubSurface sub = SubSurface.of(spec);
+			final int requested = spec.trackCount() + (sub == null ? 0 : sub.spec().trackCount());
+			if (reserved == requested) {
 				pass(Topic.TRACKS, reserved + (reserved == 1 ? " track corridor" : " track corridors") + " reserved, as requested");
 			} else {
-				fail(Topic.TRACKS, reserved + " track corridors reserved; " + spec.trackCount() + " requested", "Change the number of tracks or the platform layout and plan again; if it stays, report the description.");
+				fail(Topic.TRACKS, reserved + " track corridors reserved; " + requested + " requested", "Change the number of tracks or the platform layout and plan again; if it stays, report the description.");
 			}
 		}
 
@@ -1490,8 +1493,9 @@ public final class StationAudit {
 				vLo = Math.min(vLo, block.v());
 				vHi = Math.max(vHi, block.v());
 			}
-			final int y = StationGeometry.PLATFORM_Y;
 			for (final Box area : plan.supportAreas()) {
+				// a sub-surface box's ground is moved up with it, under the street (SubSurface); every other area carries y = 0
+				final int y = area.yMin() >= 0 ? area.yMin() + 1 : StationGeometry.PLATFORM_Y;
 				for (int u = Math.max(area.uMin(), uLo); u <= Math.min(area.uMax(), uHi); u++) {
 					for (int v = Math.max(area.vMin(), vLo); v <= Math.min(area.vMax(), vHi); v++) {
 						final int i = Arrays.binarySearch(keys, key(u, y, v));
