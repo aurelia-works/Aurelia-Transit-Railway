@@ -9,7 +9,8 @@
 	"entrypoints": {
 		"fabric-gametest": [
 			"com.aureliatransit.architecture.gametest.AureliaGameTests",
-			"org.mtr.mod.gametest.RailNodeGameTests"
+			"org.mtr.mod.gametest.RailNodeGameTests",
+			"org.mtr.aurelia.road.gametest.StratosPermissionGameTests"
 		]
 	},
 	"depends": {
