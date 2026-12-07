@@ -230,6 +230,26 @@ public final class Announcer {
 		}
 	}
 
+	/**
+	 * "Doors closing" in the line's style, for the train the player rides ({@code onboard}) or one standing at the player's
+	 * platform. Spoken by the voice packs or the system voice, else the {@code doors_closing} clip when a pack has it; the
+	 * words go above the hotbar, not into chat, since every stop has one. Follows the onboard and platform switches.
+	 */
+	public static void doorsClosing(MinecraftClient client, org.mtr.aurelia.line.LineStyle style, boolean onboard) {
+		if (client.player == null || (onboard ? !enabled : !platformEnabled)) {
+			return;
+		}
+		final String text = Text.translatable("gui.aurelia.doors_closing." + style.id).getString();
+		final String key = style == org.mtr.aurelia.line.LineStyle.US ? "phrase.stand_clear_closing_doors" : "phrase.doors_closing";
+		stop(client);
+		if (!LiveClient.playOnboard(client, java.util.List.of(new Announcement.VoiceFragment(key, text)), text) && hasClip(client, "doors_closing")) {
+			CLIPS.add("doors_closing");
+		}
+		if (actionBar && !RideInfoBox.showing()) {
+			client.player.sendMessage(Text.literal(text), true);
+		}
+	}
+
 	/** Plays the queued clips one after another. */
 	private static void pump(MinecraftClient client) {
 		if (playing != null) {

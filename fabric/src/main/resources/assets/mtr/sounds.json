@@ -14538,6 +14538,21 @@
 			"mtr:atr/door_chime_three"
 		]
 	},
+	"atr_doors_closing_uk": {
+		"sounds": [
+			"mtr:atr/doors_closing_uk"
+		]
+	},
+	"atr_doors_closing_eu": {
+		"sounds": [
+			"mtr:atr/doors_closing_eu"
+		]
+	},
+	"atr_doors_closing_us": {
+		"sounds": [
+			"mtr:atr/doors_closing_us"
+		]
+	},
 	"a350_900_motor0": {
 		"sounds": [
 			{

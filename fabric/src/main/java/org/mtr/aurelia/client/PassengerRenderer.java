@@ -71,6 +71,8 @@ public final class PassengerRenderer {
 	/** Leg swing, in radians a second. */
 	private static final double WALK_STRIDES = 8;
 	private static final long WALK_STAGGER_MILLIS = 400;
+	/** How much faster boarders walk once the doors-closing beeps start. */
+	private static final double HURRY = 1.8;
 	/** A train this close to a platform's rail is at it. */
 	private static final double AT_PLATFORM = 12;
 	/** Those who get off keep walking along the platform this far, fading out. */
@@ -166,6 +168,8 @@ public final class PassengerRenderer {
 	private double[] shifted = new double[0];
 	private int drawn;
 	private final List<PassengerWalk> walks = new ArrayList<>();
+	/** Trains whose boarders were already hurried or held this stop. */
+	private final java.util.Set<Long> hurriedTrains = new java.util.HashSet<>();
 	private final Map<Long, WalkMap> walkMaps = new HashMap<>();
 	@Nullable
 	private WalkMap scanning;
@@ -227,6 +231,7 @@ public final class PassengerRenderer {
 		}
 		platforms(counts.waiting(), settings, camera, matrices, context.world());
 		trains(counts.riding(), settings, camera, matrices, now);
+		hurryBoarding(now);
 		walks(settings, camera, matrices, now);
 		if (provider instanceof VertexConsumerProvider.Immediate immediate) {
 			immediate.draw();
@@ -1020,6 +1025,33 @@ public final class PassengerRenderer {
 				(haveEnds ? ends[0].getX() : mid.getX()) + 0.5, haveEnds ? ends[0].getY() : mid.getY(), (haveEnds ? ends[0].getZ() : mid.getZ()) + 0.5,
 				(haveEnds ? ends[1].getX() : mid.getX()) + 0.5, haveEnds ? ends[1].getY() : mid.getY(), (haveEnds ? ends[1].getZ() : mid.getZ()) + 0.5
 		};
+	}
+
+	/**
+	 * Once a train's doors-closing beeps start ({@link DoorWarnings#hurry}), people walking in hurry and those yet to set
+	 * off stay where they are, for the next train; they go when the train leaves.
+	 */
+	private void hurryBoarding(long now) {
+		for (int i = 0; i < walks.size(); i++) {
+			final PassengerWalk walk = walks.get(i);
+			if (!walk.boarding()) {
+				continue;
+			}
+			final boolean hurry = DoorWarnings.hurry(walk.vehicle());
+			if (walk.isHeld()) {
+				if (!hurry) {
+					walks.remove(i--);
+				}
+			} else if (hurry && !hurriedTrains.contains(walk.vehicle())) {
+				walks.set(i, walk.progress(now) <= 0 ? walk.held() : walk.hurried(now, HURRY));
+			}
+		}
+		hurriedTrains.removeIf(vehicle -> !DoorWarnings.hurry(vehicle));
+		for (final PassengerWalk walk : walks) {
+			if (walk.boarding() && DoorWarnings.hurry(walk.vehicle())) {
+				hurriedTrains.add(walk.vehicle());
+			}
+		}
 	}
 
 	private void walks(PassengerDrawSettings.Values settings, Vec3d camera, MatrixStack matrices, long now) {
