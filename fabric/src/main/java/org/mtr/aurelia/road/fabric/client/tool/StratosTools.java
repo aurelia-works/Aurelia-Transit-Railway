@@ -547,6 +547,7 @@ public final class StratosTools {
 
     /**
      * The hub's Roads page: the highway's barrier, strip lights and station stop, the Road signs and Traffic lights
+     * and street furniture
      * switches, then a speed for each road type, in the palette's signs' unit. One page: a second page with the same id
      * would replace it ({@link HubSettings#add}).
      */
@@ -565,6 +566,13 @@ public final class StratosTools {
         // Traffic lights brief: new crossings and junctions are signalled.
         rows.add(new HubSettings.Toggle("trafficLights", Text.translatable("stratos.hub.settings.traffic_lights"),
                 Text.translatable("stratos.hub.settings.traffic_lights_tip"), ROAD_SETTINGS::signals, ROAD_SETTINGS::setSignals));
+        // Road furniture brief: each kind the road tools place has its own switch.
+        rows.add(new org.mtr.aurelia.road.fabric.client.hub.HubSettings.Toggle("crossingBollards", Text.translatable("stratos.hub.settings.crossing_bollards"),
+                Text.translatable("stratos.hub.settings.crossing_bollards_tip"), () -> ROAD_SETTINGS.furniture(org.mtr.aurelia.road.road.Furniture.CROSSING_BOLLARDS),
+                on -> ROAD_SETTINGS.setFurniture(org.mtr.aurelia.road.road.Furniture.CROSSING_BOLLARDS, on)));
+        rows.add(new org.mtr.aurelia.road.fabric.client.hub.HubSettings.Toggle("litBollards", Text.translatable("stratos.hub.settings.lit_bollards"),
+                Text.translatable("stratos.hub.settings.lit_bollards_tip"), () -> ROAD_SETTINGS.furniture(org.mtr.aurelia.road.road.Furniture.LIT_BOLLARDS),
+                on -> ROAD_SETTINGS.setFurniture(org.mtr.aurelia.road.road.Furniture.LIT_BOLLARDS, on)));
         rows.add(new org.mtr.aurelia.road.fabric.client.hub.HubSettings.Note("speedsNote", Text.translatable("stratos.hub.settings.speeds_note")));
         for (org.mtr.aurelia.road.road.RoadGroup group : org.mtr.aurelia.road.road.RoadGroup.values()) {
             rows.add(new org.mtr.aurelia.road.fabric.client.hub.HubSettings.Stepper("speed." + group.slug(),

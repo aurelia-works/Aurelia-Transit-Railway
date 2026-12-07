@@ -149,5 +149,18 @@ class RoadParamsJsonTest {
         }
         assertEquals(plain, RoadsModule.INSTANCE.paramsFromJson("STRAIGHT", RoadsModule.INSTANCE.paramsToJson(plain)));
         assertEquals(false, RoadPlanParams.decode(plain.withSigns(true).encode()).signals(), "a request from before signals");
+     * Road furniture: a furnished road or junction keeps its furniture through its operation record (undo, redo, rebuild)
+     * and its request, and one saved before furniture reads back with none.
+     */
+    @Test
+    void theFurnitureReadsBackAndOlderRecordsReadWithNone() throws JsonFormatException, org.mtr.aurelia.road.proto.MalformedMessage {
+        RoadPlanParams plain = RoadPlanParams.straight("city-17", End.at(10, 64, -20, Heading.E), End.at(30, 64, -20, Heading.E));
+        for (RoadPlanParams furnished : List.of(plain.withFurniture(Furniture.CROSSING_BOLLARDS.bit()), plain.withFurniture(Furniture.ALL).withSigns(true).withSpeed(48))) {
+            String json = RoadsModule.INSTANCE.paramsToJson(furnished);
+            assertEquals(furnished.furniture(), RoadsModule.INSTANCE.paramsFromJson("STRAIGHT", json).furniture(), json);
+            assertEquals(furnished, RoadPlanParams.decode(furnished.encode()));
+        }
+        assertEquals(plain, RoadsModule.INSTANCE.paramsFromJson("STRAIGHT", RoadsModule.INSTANCE.paramsToJson(plain)));
+        assertEquals(0, RoadPlanParams.decode(plain.withSigns(true).encode()).furniture(), "a request from before furniture");
     }
 }

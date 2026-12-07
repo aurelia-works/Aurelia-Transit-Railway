@@ -143,7 +143,7 @@ public final class JunctionTool implements Tool {
             params = new PlacedJunction(template.get(), at.x(), at.y() + this.raise, at.z(), StrictMath.floorMod(this.turn, 4))
                     .params(Collections.nCopies(arms, Optional.empty()));
         }
-        return Optional.of(this.settings.signalled(params.withPalette(this.settings.palette().id()).withNodeAids(this.settings.nodeAids())));
+        return Optional.of(this.settings.furnished(this.settings.signalled(params.withPalette(this.settings.palette().id()).withNodeAids(this.settings.nodeAids()))));
     }
 
     /** The planner's answer for {@link #params()}, once it has arrived. */

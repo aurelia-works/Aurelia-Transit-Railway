@@ -33,6 +33,8 @@ import org.mtr.aurelia.road.fabric.StratosMod;
  * flags, kerbs and the concrete barrier light grey, tactile paving buff (white terracotta's) or red. A lighting column's
  * parts are iron grey, its lantern lit. Traffic signals are iron grey too; a vehicle head is always lit, a pedestrian head
  * while it shows a man, a push button's WAIT panel while lit.
+ * parts are iron grey, its lantern lit. Street furniture takes its own colour: a cone orange, a bollard and a bin black,
+ * a lit bollard white and lit.
  */
 public final class StratosBlocks {
     public static final LayeredBlock ASPHALT = new LayeredBlock(stone(MapColor.GRAY));
@@ -58,6 +60,18 @@ public final class StratosBlocks {
     public static final SignalControllerBlock SIGNAL_CONTROLLER = new SignalControllerBlock(steel(0));
     /** The controller's block entity type, registered with the blocks. */
     public static BlockEntityType<SignalControllerBlockEntity> SIGNAL_CONTROLLER_ENTITY;
+    /**
+     * Street furniture (road furniture brief), each shape its model's body: a 750 mm traffic cone, a steel bollard, a lit
+     * keep-left bollard (lit, as its sign is from inside), a litter bin and a bus stop flag on its pole.
+     */
+    public static final FurnitureBlock TRAFFIC_CONE = new FurnitureBlock(plastic(MapColor.ORANGE),
+            new double[] {1, 0, 1, 15, 1.5, 15}, new double[] {4.5, 1.5, 4.5, 11.5, 12, 11.5});
+    public static final FurnitureBlock BOLLARD = new FurnitureBlock(steel(0).mapColor(MapColor.BLACK), new double[] {5, 0, 5, 11, 15, 11});
+    public static final LitBollardBlock LIT_BOLLARD = new LitBollardBlock(plastic(MapColor.WHITE).luminance(state -> 10),
+            new double[] {3.5, 0, 4, 12.5, 19, 12});
+    public static final FacingFurnitureBlock LITTER_BIN = new FacingFurnitureBlock(steel(0).mapColor(MapColor.BLACK), new double[] {3.5, 0, 3.5, 12.5, 15, 12.5});
+    public static final BusStopFlagBlock BUS_STOP_FLAG = new BusStopFlagBlock(steel(0), new double[] {7, 0, 7, 9, 16, 9},
+            new double[] {8, 2, 7.5, 16, 15, 8.5});
 
     /** The blocks by name, in the creative tab's order. */
     private static final List<Named> BLOCKS = List.of(
@@ -78,6 +92,11 @@ public final class StratosBlocks {
             new Named("pedestrian_signal", PEDESTRIAN_SIGNAL),
             new Named("push_button", PUSH_BUTTON),
             new Named("signal_controller", SIGNAL_CONTROLLER));
+            new Named("traffic_cone", TRAFFIC_CONE),
+            new Named("bollard", BOLLARD),
+            new Named("lit_bollard", LIT_BOLLARD),
+            new Named("litter_bin", LITTER_BIN),
+            new Named("bus_stop_flag", BUS_STOP_FLAG));
 
     private record Named(String name, Block block) {
     }
@@ -121,6 +140,11 @@ public final class StratosBlocks {
     /** A sign or its post: thin metal, a pickaxe to drop it. */
     private static AbstractBlock.Settings metal() {
         return AbstractBlock.Settings.create().mapColor(MapColor.IRON_GRAY).requiresTool().strength(1.0F, 3.0F).sounds(BlockSoundGroup.METAL).nonOpaque();
+    }
+
+    /** Moulded plastic, a cone's or a lit bollard's shell: anything drops it, and it is soon broken. */
+    private static AbstractBlock.Settings plastic(MapColor colour) {
+        return AbstractBlock.Settings.create().mapColor(colour).strength(0.8F).sounds(BlockSoundGroup.WOOD).nonOpaque();
     }
 
     /** Like stone: a pickaxe to drop anything, its strength and sounds. */

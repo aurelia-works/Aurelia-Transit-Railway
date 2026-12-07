@@ -501,6 +501,9 @@
 		"stratos:traffic_signal",
 		"stratos:pedestrian_signal",
 		"stratos:push_button",
-		"stratos:signal_controller"
+		"stratos:signal_controller",
+		"stratos:bollard",
+		"stratos:litter_bin",
+		"stratos:bus_stop_flag"
 	]
 }

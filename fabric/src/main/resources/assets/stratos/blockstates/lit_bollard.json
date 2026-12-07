@@ -1,0 +1,64 @@
+{
+  "variants": {
+    "facing=north,keep=left,sunk=false": {
+      "model": "stratos:block/lit_bollard_keep_left"
+    },
+    "facing=north,keep=left,sunk=true": {
+      "model": "stratos:block/lit_bollard_keep_left_sunk"
+    },
+    "facing=north,keep=right,sunk=false": {
+      "model": "stratos:block/lit_bollard_keep_right"
+    },
+    "facing=north,keep=right,sunk=true": {
+      "model": "stratos:block/lit_bollard_keep_right_sunk"
+    },
+    "facing=east,keep=left,sunk=false": {
+      "model": "stratos:block/lit_bollard_keep_left",
+      "y": 90
+    },
+    "facing=east,keep=left,sunk=true": {
+      "model": "stratos:block/lit_bollard_keep_left_sunk",
+      "y": 90
+    },
+    "facing=east,keep=right,sunk=false": {
+      "model": "stratos:block/lit_bollard_keep_right",
+      "y": 90
+    },
+    "facing=east,keep=right,sunk=true": {
+      "model": "stratos:block/lit_bollard_keep_right_sunk",
+      "y": 90
+    },
+    "facing=south,keep=left,sunk=false": {
+      "model": "stratos:block/lit_bollard_keep_left",
+      "y": 180
+    },
+    "facing=south,keep=left,sunk=true": {
+      "model": "stratos:block/lit_bollard_keep_left_sunk",
+      "y": 180
+    },
+    "facing=south,keep=right,sunk=false": {
+      "model": "stratos:block/lit_bollard_keep_right",
+      "y": 180
+    },
+    "facing=south,keep=right,sunk=true": {
+      "model": "stratos:block/lit_bollard_keep_right_sunk",
+      "y": 180
+    },
+    "facing=west,keep=left,sunk=false": {
+      "model": "stratos:block/lit_bollard_keep_left",
+      "y": 270
+    },
+    "facing=west,keep=left,sunk=true": {
+      "model": "stratos:block/lit_bollard_keep_left_sunk",
+      "y": 270
+    },
+    "facing=west,keep=right,sunk=false": {
+      "model": "stratos:block/lit_bollard_keep_right",
+      "y": 270
+    },
+    "facing=west,keep=right,sunk=true": {
+      "model": "stratos:block/lit_bollard_keep_right_sunk",
+      "y": 270
+    }
+  }
+}
