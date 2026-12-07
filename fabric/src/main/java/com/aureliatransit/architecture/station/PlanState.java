@@ -544,6 +544,37 @@ abstract class PlanState {
 		return u == band.uMin() && band.trackLeft() || u == band.uMax() && band.trackRight();
 	}
 
+	/**
+	 * True when nothing may stand at u: closer than {@link StationGeometry#EDGE_CLEARANCE} cells to a boarding edge, so the
+	 * edge cell and the one beside it stay free to walk and wait on (real platforms keep about 2 m clear of the edge). A
+	 * platform too narrow to keep that much keeps only its edge cells free.
+	 */
+	static boolean inEdgeZone(TrackLayout.PlatformBand band, int u) {
+		final int clearance = keepsEdgeClearance(band) ? StationGeometry.EDGE_CLEARANCE : 1;
+		return band.trackLeft() && u - band.uMin() < clearance || band.trackRight() && band.uMax() - u < clearance;
+	}
+
+	/** True when a platform still has a cell {@link StationGeometry#EDGE_CLEARANCE} or more from every boarding edge. */
+	static boolean keepsEdgeClearance(TrackLayout.PlatformBand band) {
+		final int edges = (band.trackLeft() ? 1 : 0) + (band.trackRight() ? 1 : 0);
+		return band.width() >= edges * StationGeometry.EDGE_CLEARANCE + 1;
+	}
+
+	/**
+	 * Keeps a lift's landing free at one stop: {@code rows} rows in front of its doors (the door row at {@code vDoor}, the car
+	 * on the {@code out} side), across the car's two columns, from the floor to head height. Real lifts open onto a clear
+	 * landing (about 1.5 m square at least), so whatever is planned later (a column, a screen, a bench) goes elsewhere.
+	 */
+	void keepLandingClear(int c0, int stop, int vDoor, int out, int rows) {
+		for (int c = c0; c <= c0 + 1; c++) {
+			for (int k = 1; k <= rows; k++) {
+				for (int y = stop; y <= stop + 2; y++) {
+					keepClear(c, y, vDoor - k * out);
+				}
+			}
+		}
+	}
+
 	/** The platform in column u, or null. */
 	TrackLayout.PlatformBand bandAt(int u) {
 		for (final TrackLayout.PlatformBand band : layout.platforms()) {

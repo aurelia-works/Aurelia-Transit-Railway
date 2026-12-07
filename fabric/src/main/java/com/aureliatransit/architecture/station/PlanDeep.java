@@ -373,6 +373,10 @@ abstract class PlanDeep extends PlanUnderground {
 				}
 			}
 		}
+		// and nothing planned after this stands there either
+		for (final int stop : stops) {
+			keepLandingClear(c0, stop, vD, out, LANDING_ROWS);
+		}
 		// the void: the car with its pit (the door row is planned blocks, doors and wall)
 		carve.box(c0, low - 1, Math.min(vD + out, vD + 2 * out), c1, top, Math.max(vD + out, vD + 2 * out));
 		// the track fixed to the inside of one side wall, in the car's back row

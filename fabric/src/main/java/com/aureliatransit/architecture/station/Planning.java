@@ -67,14 +67,14 @@ final class Planning extends PlanAirport {
 					// or a walkway fill the middle column, the one beside it
 					final int middle = (band.uMin() + band.uMax()) / 2;
 					for (final int u : new int[]{middle, middle + 1, middle - 1}) {
-						if (!isEdge(band, u) && u >= band.uMin() && u <= band.uMax() && signRow(band, u, LocalDir.MINUS_U, n)) {
+						if (!inEdgeZone(band, u) && u >= band.uMin() && u <= band.uMax() && signRow(band, u, LocalDir.MINUS_U, n)) {
 							break rows;
 						}
 					}
 				} else if (!signBeside(band)) {
 					// against the back, else a column further in where the back is walled (an underpass stair, a building)
 					final int step = towardTrack(band) == LocalDir.PLUS_U ? 1 : -1;
-					for (int u = backColumn(band), k = 0; k < 3 && !isEdge(band, u) && u >= band.uMin() && u <= band.uMax(); u += step, k++) {
+					for (int u = backColumn(band), k = 0; k < 3 && !inEdgeZone(band, u) && u >= band.uMin() && u <= band.uMax(); u += step, k++) {
 						if (signRow(band, u, towardTrack(band), n)) {
 							break rows;
 						}
@@ -1310,14 +1310,15 @@ final class Planning extends PlanAirport {
 						placed = put(Role.FIXTURE, inner, y, row, towardTrack.opposite(), CCTV, "kind=wall");
 					}
 				}
-				// a bored tube or an open platform: a camera on its own three-block post at the back, clear of the edge
+				// a bored tube or an open platform: a camera on its own three-block post at the back, clear of the edge (an
+				// island's back is its other edge, so there the post stands in the middle)
 				for (int dv : new int[]{0, 2, -2, 4, -4}) {
 					final int row = v + dv;
 					if (placed || row < band.vFrom() + 1 || row > band.vTo() - 1 || nearStairs(band, row)) {
 						continue;
 					}
-					final int u = back + (band.trackRight() ? 1 : -1);
-					if (isEdge(band, u)) {
+					final int u = band.island() ? middle : back + (band.trackRight() ? 1 : -1);
+					if (inEdgeZone(band, u)) {
 						continue;
 					}
 					if (freeColumn(u, StationGeometry.WALK_Y, StationGeometry.WALK_Y + 2, row) && !taken(u, StationGeometry.WALK_Y + 3, row)) {

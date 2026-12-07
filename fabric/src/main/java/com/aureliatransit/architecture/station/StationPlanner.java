@@ -253,6 +253,8 @@ public final class StationPlanner {
 	static final int TRAVELATOR_PLATFORM = 72;
 	/** Cells of platform kept clear in front of a stair or escalator foot (about 4.5 m of queuing space). */
 	static final int STAIR_APPROACH = 5;
+	/** Rows of free floor kept in front of a lift's doors at every stop (about 2 m: room to wheel out and turn). */
+	static final int LANDING_ROWS = 2;
 
 	/** One announcement speaker per this many blocks of platform. */
 	static final int SPEAKER_SPACING = 32;

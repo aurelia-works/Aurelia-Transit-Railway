@@ -179,7 +179,6 @@ abstract class PlanLifts extends PlanBuilding {
 				}
 			}
 			for (int y = low; y <= low + 2; y++) {
-				keepClear(c, y, vD - o);
 				if (backDoor) {
 					// three rows: a roof column just past the landing would still stand in the way of whoever steps out
 					for (int k = 1; k <= 3; k++) {
@@ -195,6 +194,7 @@ abstract class PlanLifts extends PlanBuilding {
 			}
 		}
 		for (final int stop : new int[]{low, high}) {
+			keepLandingClear(c0, stop, vD, o, LANDING_ROWS);
 			for (int c = c0; c <= c1; c++) {
 				final String side = c == cT ? "side=left" : "side=right";
 				put(Role.LIFT, c, stop, vD, in, StylePalette.MTR_LIFT_DOOR, "half=lower," + side + ",unlocked=true");

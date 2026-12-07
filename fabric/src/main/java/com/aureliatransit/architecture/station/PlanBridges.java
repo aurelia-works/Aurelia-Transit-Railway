@@ -161,7 +161,8 @@ abstract class PlanBridges extends PlanConcourse {
 			if (site.plateau(band)) {
 				continue;
 			}
-			for (final int uPier : bridgePierLines(band)) {
+			for (final int line : bridgePierLines(band)) {
+				final int uPier = besideLanding(band, line, vB);
 				for (int y = StationGeometry.WALK_Y; y < StationGeometry.UPPER_FLOOR_Y; y++) {
 					put(Role.BRIDGE_PIER, uPier, y, vB, LocalDir.PLUS_V, b.pier());
 				}
@@ -786,5 +787,23 @@ abstract class PlanBridges extends PlanConcourse {
 				}
 			}
 		}
+	}
+
+	/**
+	 * Where a pier on pier line {@code line} stands at row {@code v}: on the line, unless a lift's landing is kept clear there,
+	 * when it steps aside across the platform to the nearest free cell (a pier two cells out of a lift's doors stood in the way of
+	 * everyone stepping out).
+	 */
+	int besideLanding(TrackLayout.PlatformBand band, int line, int v) {
+		if (!cleared(line, StationGeometry.WALK_Y, v)) {
+			return line;
+		}
+		for (final int d : new int[]{1, -1, 2, -2}) {
+			final int u = line + d;
+			if (u >= band.uMin() && u <= band.uMax() && !isEdge(band, u) && freeColumn(u, StationGeometry.WALK_Y, StationGeometry.UPPER_FLOOR_Y - 1, v)) {
+				return u;
+			}
+		}
+		return line;
 	}
 }
