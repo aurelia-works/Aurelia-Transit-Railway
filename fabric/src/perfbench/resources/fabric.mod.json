@@ -11,7 +11,8 @@
 			"org.mtr.perfbench.PassengerShots",
 			"org.mtr.perfbench.PassengerDemoClient",
 			"org.mtr.perfbench.VisualShots",
-			"org.mtr.perfbench.DevScreenshots"
+			"org.mtr.perfbench.DevScreenshots",
+			"org.mtr.perfbench.DevStratos"
 		]
 	},
 	"depends": {

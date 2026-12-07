@@ -118,6 +118,60 @@ class WorldTasksSwitchTest {
         assertEquals(DrivingSide.RHT, RoadsModule.roads(this.operations.records()).get(this.road).drivingSide());
     }
 
+    /**
+     * Add-on fix 02: a side set outside the hub (the game rule, by command or on the Edit Game Rules screen) re-lays every
+     * player's roads for it, each under its author, as the override does. The side the world has when the server starts
+     * re-lays nothing, so an old world loads unchanged.
+     */
+    @Test
+    void aSideSetByTheGameRuleRelaysEveryPlayersRoads() {
+        EditorServer server = server(node -> true);
+        server.trafficSide(true);
+        tickUntil(server, () -> false, 50);
+        assertEquals(DrivingSide.LHT, RoadsModule.roads(this.operations.records()).get(this.road).drivingSide(), "the side at start changes no road");
+
+        server.sideChanged(false);
+        server.sideChanged(true);
+        tickUntil(server, () -> RoadsModule.roads(this.operations.records()).get(this.road).drivingSide() == DrivingSide.RHT, 4000);
+        assertEquals(DrivingSide.RHT, RoadsModule.roads(this.operations.records()).get(this.road).drivingSide());
+        assertEquals(ALICE, this.operations.records().get(this.operations.records().size() - 1).author(), "filed as her operation, which she can undo");
+    }
+
+    /** A hub switch while a game-rule switch runs stops it, so the roads end on the hub's side, which the world keeps. */
+    @Test
+    void aHubSwitchStopsTheGameRulesSwitch() {
+        EditorServer server = server(node -> true);
+        server.sideChanged(true);
+        this.sent.clear();
+        server.receive(OPERATOR, Messages.encode(new Message.TaskRequest(4, Protocol.TASK_DRIVE_LEFT_ALL, Optional.empty())));
+        tickUntil(server, () -> this.sent.stream().anyMatch(Message.TaskResult.class::isInstance), 4000);
+        tickUntil(server, () -> false, 200);
+        assertEquals(DrivingSide.LHT, RoadsModule.roads(this.operations.records()).get(this.road).drivingSide());
+        assertEquals(false, this.sides.get(this.sides.size() - 1), "the world keeps the hub's side");
+    }
+
+    /** The same, with the game rule's rebuild of the road sent but not yet applied when the hub's switch comes. */
+    @Test
+    void aHubSwitchWaitsForTheGameRulesRebuildInFlight() {
+        EditorServer server = server(node -> true);
+        server.sideChanged(true);
+        server.tick();
+        server.tick();
+        this.sent.clear();
+        server.receive(OPERATOR, Messages.encode(new Message.TaskRequest(5, Protocol.TASK_DRIVE_LEFT_ALL, Optional.empty())));
+        tickUntil(server, () -> this.sent.stream().anyMatch(Message.TaskResult.class::isInstance), 4000);
+        tickUntil(server, () -> false, 200);
+        assertEquals(DrivingSide.LHT, RoadsModule.roads(this.operations.records()).get(this.road).drivingSide());
+    }
+
+    private void tickUntil(EditorServer server, java.util.function.BooleanSupplier done, int ticks) {
+        for (int tick = 0; tick < ticks && !done.getAsBoolean(); tick++) {
+            server.tick();
+            this.operations.scheduler().tick(this.world, 50_000_000, () -> this.world.now);
+            this.operations.afterTick().forEach(server::finished);
+        }
+    }
+
     /** A server that lets a player do what {@code allowed} says, with {@link #OPERATOR} joined and editing. */
     private EditorServer server(java.util.function.Predicate<String> allowed) {
         EditorServer server = new EditorServer(new EditorServer.ServerInfo("0.1.0", "stratos 0.1.0", 3465, 1, EditorLimits.NONE),

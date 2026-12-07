@@ -172,6 +172,8 @@ public final class ApplyJob {
     private boolean refuseNothing;
     private int toWrite;
     private int manualEdits;
+    /** Road nodes taken away that an MTR rail had joined since: MTR cut the player's track there (add-on fix 03). */
+    private int joinedNodesRemoved;
 
     public ApplyJob(BlockPlan plan) {
         this(plan, null, Guard.NONE);
@@ -401,8 +403,13 @@ public final class ApplyJob {
                                     return this.status;
                                 }
                                 this.skipped.add(new BlockChange(block.x(), block.y(), block.z(), old, block.state()));
+                            } else if (block.data() == null && MtrNodes.sameNode(old, block.state())) {
+                                // The same node goes back: one the player's MTR rail joined stays joined (add-on fix 03).
                             } else if (!old.equals(block.state()) || block.data() != null) {
                                 boolean newState = !old.equals(block.state());
+                                if (want != null && newState && MtrNodes.joinedSince(old, want.state()) && !MtrNodes.isNode(block.state())) {
+                                    this.joinedNodesRemoved++;
+                                }
                                 // A block entity's data is read only where there is one (F-1+).
                                 String oldData = world.hasBlockEntity(block.x(), block.y(), block.z()) ? world.blockEntityData(block.x(), block.y(), block.z())
                                         : null;
@@ -809,6 +816,11 @@ public final class ApplyJob {
      */
     public int manualEdits() {
         return this.manualEdits;
+    }
+
+    /** How many road nodes this job took away that an MTR rail had joined since they were placed (add-on fix 03). */
+    public int joinedNodesRemoved() {
+        return this.joinedNodesRemoved;
     }
 
     /** How many blocks {@link Guard#SKIP_CHANGED} has left alone so far ({@link #skipped}). */

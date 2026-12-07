@@ -391,6 +391,7 @@
   "stratos.reject.driving_side_mismatch": "This world's traffic keeps %s, but this road is for the other side, so nothing was changed. If the world just switched sides, wait for its roads to be switched, then try again.",
   "stratos.reject.not_your_road": "This is another player's road. Editing other players' roads comes later.",
   "stratos.notice.track_not_built": "The road is placed, but %1$s of its %2$s lanes got no hidden track. The log says why.",
+  "stratos.notice.track_cut": "Your own MTR track was cut where it met this road, at %s of its nodes.",
   "stratos.notice.track_not_removed": "Undone, but the hidden track of %1$s of %2$s lanes couldn't be removed, so it is still there. The log says why.",
   "stratos.notice.repaired": "Stratos repaired this world after a crash. Edits rolled back: %1$s. Edits completed: %2$s.",
   "stratos.notice.repaired_attention": "Stratos repaired this world after a crash. Edits rolled back: %1$s. Edits completed: %2$s. Not fully repaired: %3$s (the log says what).",
