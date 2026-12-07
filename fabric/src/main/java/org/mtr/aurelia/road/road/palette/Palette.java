@@ -35,6 +35,12 @@ import org.mtr.aurelia.road.road.raster.Column;
 public final class Palette implements BlockPalette {
     /** Hex digits of the SHA-256 in a snapshot id. */
     public static final int SNAPSHOT_HEX = 12;
+    /**
+     * The running game's DataVersion. Palette files name states of 1.20.1 ({@link PaletteFile#DATA_VERSION}), but once the
+     * game has resolved them they are its states, so the plans made with them are for its DataVersion (3700 on 1.20.4),
+     * which is what the world checks before applying them. Snapshots keep the file's DataVersion, so their ids don't change.
+     */
+    private static volatile int gameDataVersion = PaletteFile.DATA_VERSION;
 
     private final String id;
     private final Optional<String> name;
@@ -168,9 +174,15 @@ public final class Palette implements BlockPalette {
         return StrictJson.compact(toFile(true).toJson(true));
     }
 
+    /** Sets {@link #gameDataVersion}: called once when the mod starts, with the game's DataVersion. */
+    public static void setGameDataVersion(int dataVersion) {
+        gameDataVersion = dataVersion;
+    }
+
+    /** The DataVersion plans made with this palette are for: the running game's. */
     @Override
     public int dataVersion() {
-        return this.dataVersion;
+        return gameDataVersion;
     }
 
     @Override

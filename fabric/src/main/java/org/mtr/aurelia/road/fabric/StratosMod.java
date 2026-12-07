@@ -33,6 +33,8 @@ public final class StratosMod {
             LOGGER.warn("[stratos] the standalone Stratos mod is installed, so ATR's own roads are off");
             return;
         }
+        // Plans are checked against the world's DataVersion before they're applied: stamp them with this game's, not 1.20.1's
+        org.mtr.aurelia.road.road.palette.Palette.setGameDataVersion(net.minecraft.SharedConstants.getGameVersion().getSaveVersion().getId());
         StratosBlocks.register(); // before the palettes are read: the Stratos UK palette names these blocks
         ApplyService.register();
         GamePalettes.register();

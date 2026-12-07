@@ -173,4 +173,21 @@ class PaletteTest {
         assertEquals(Optional.of(BuiltInPalettes.provisional()), pinned.byId("vanilla"), "as placed, before R-9");
         assertThrows(IllegalArgumentException.class, () -> Palettes.of(List.of(test, test), List.of()));
     }
+
+    @Test
+    void plansCarryTheRunningGamesDataVersionAndSnapshotsStayThe120OneFormat() throws PaletteException {
+        // 12-07: on 1.20.4 (DataVersion 3700) every road was refused with DATA_VERSION, because plans took 1.20.1's 3465 from the palette
+        String snapshot = BuiltInPalettes.stratosUs().snapshotJson();
+        String snapshotId = BuiltInPalettes.stratosUs().snapshotId();
+        Palette.setGameDataVersion(3700);
+        try {
+            assertEquals(3700, BuiltInPalettes.stratosUs().dataVersion(), "plans are stamped with the game the states are for");
+            assertEquals(3700, Palette.read(BuiltInPalettes.stratosUs().json(), "test").dataVersion(), "a palette the server sent, on the client");
+            assertEquals(snapshot, BuiltInPalettes.stratosUs().snapshotJson(), "a world's palette snapshot doesn't change");
+            assertEquals(snapshotId, BuiltInPalettes.stratosUs().snapshotId());
+        } finally {
+            Palette.setGameDataVersion(PaletteFile.DATA_VERSION);
+        }
+        assertEquals(PaletteFile.DATA_VERSION, BuiltInPalettes.stratosUs().dataVersion());
+    }
 }
