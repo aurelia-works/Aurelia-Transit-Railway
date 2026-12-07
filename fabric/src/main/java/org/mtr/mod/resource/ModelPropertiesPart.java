@@ -36,6 +36,11 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 	private final int displayColorInt;
 	private double modelYOffset;
 	private boolean pantographMoves;
+	/**
+	 * ATR seats: this part's element boxes in the part's own coordinates, kept from {@link #writeCache} for
+	 * {@link #aureliaSeatPlacements}. Empty for OBJ models.
+	 */
+	private ObjectArrayList<Box> aureliaElementBoxes = new ObjectArrayList<>();
 
 	private static final int LINE_PADDING = 2;
 	/** A speed in blocks per millisecond times 1000 (to metres per second) times 3.6. */
@@ -144,6 +149,8 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 				modelDisplayParts.add(displayParts);
 			}
 		});
+
+		aureliaElementBoxes = new ObjectArrayList<>(mutableBox.getAll());
 
 		if (isPantograph()) {
 			pantographMoves = true;
@@ -663,6 +670,30 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 		}
 
 		return new ObjectIntImmutablePair<>(QueuedRenderLayer.EXTERIOR, light);
+	}
+
+	/**
+	 * ATR seats: when this part is a seat ({@link org.mtr.aurelia.ride.SeatSpots#isSeatPart}), hands over each placement in car
+	 * coordinates (blocks, +Z towards the back of the car): the whole box, the element boxes, and whether it is flipped.
+	 */
+	public void aureliaSeatPlacements(org.mtr.aurelia.ride.SeatSpots.Builder builder) {
+		if (!org.mtr.aurelia.ride.SeatSpots.isSeatPart(names)) {
+			return;
+		}
+		for (final PartDetails partDetails : partDetailsList) {
+			final double[] elements = new double[aureliaElementBoxes.size() * 6];
+			for (int i = 0; i < aureliaElementBoxes.size(); i++) {
+				final Box element = addBox(aureliaElementBoxes.get(i), partDetails.x, partDetails.y, partDetails.z, partDetails.flipped);
+				elements[i * 6] = element.getMinXMapped();
+				elements[i * 6 + 1] = element.getMinYMapped();
+				elements[i * 6 + 2] = element.getMinZMapped();
+				elements[i * 6 + 3] = element.getMaxXMapped();
+				elements[i * 6 + 4] = element.getMaxYMapped();
+				elements[i * 6 + 5] = element.getMaxZMapped();
+			}
+			final Box box = partDetails.box;
+			builder.add(box.getMinXMapped(), box.getMinYMapped(), box.getMinZMapped(), box.getMaxXMapped(), box.getMaxYMapped(), box.getMaxZMapped(), elements, partDetails.flipped);
+		}
 	}
 
 	private static Box addBox(Box box, double x, double y, double z, boolean flipped) {
