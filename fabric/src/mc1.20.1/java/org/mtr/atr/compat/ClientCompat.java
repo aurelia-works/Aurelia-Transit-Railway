@@ -5,6 +5,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.Element;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.client.texture.Sprite;
 import net.minecraft.client.gui.widget.TexturedButtonWidget;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
@@ -35,5 +36,15 @@ public final class ClientCompat {
 
 	public static String playerUuid() {
 		return MinecraftClient.getInstance().getSession().getUuid();
+	}
+
+	/** {@code sprite}'s atlas U at {@code fraction} (0 to 1) across it. 1.20.1 takes 0 to 16 pixels here; 1.20.2+ takes 0 to 1. */
+	public static float spriteU(Sprite sprite, float fraction) {
+		return sprite.getFrameU(fraction * 16);
+	}
+
+	/** {@code sprite}'s atlas V at {@code fraction} (0 to 1) down it. */
+	public static float spriteV(Sprite sprite, float fraction) {
+		return sprite.getFrameV(fraction * 16);
 	}
 }
