@@ -23,6 +23,7 @@ import org.mtr.aurelia.road.ops.BlockPlan;
 import org.mtr.aurelia.road.ops.WorldLimits;
 import org.mtr.aurelia.road.proto.Digest;
 import org.mtr.aurelia.road.proto.EditorClient;
+import org.mtr.aurelia.road.proto.EditorServer;
 import org.mtr.aurelia.road.proto.Message;
 import org.mtr.aurelia.road.proto.Message.ApplyProgress;
 import org.mtr.aurelia.road.proto.Message.ApplyState;
@@ -339,7 +340,9 @@ public final class StratosEditorClient {
             UNDO_REQUESTS.remove(result.requestId());
             UNDO_REDO_LISTENERS.forEach(listener -> listener.accept(undo, result));
             if (!result.ok()) {
-                show(reason(result.reasonCode().orElse("UNKNOWN"), Map.of()), false, true);
+                String code = result.reasonCode().orElse("UNKNOWN");
+                // an undo or redo refused for want of a permission is refused for stratos.undo; the result doesn't name it
+                show(reason(code, code.equals(Protocol.PERMISSION_DENIED) ? Map.of("node", EditorServer.NODE_UNDO) : Map.of()), false, true);
             } else if (undo && result.keptByHand() > 0) {
                 show(Text.translatable("stratos.undo.done_kept", result.keptByHand()), false, false);
             } else {

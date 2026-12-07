@@ -15,7 +15,7 @@ import org.mtr.aurelia.client.ui.AureliaUiSettings;
 
 /**
  * A small card that pops up above the hotbar when you tap at a gate or card reader: green with the station, the fare and
- * your balance, red when there is not enough money. It reads MTR's own tap messages, so the numbers are MTR's, and takes
+ * your balance, red when there is not enough money. It reads MTR's own tap messages (and ATR's distance-fare ones), so the numbers are the server's, and takes
  * their place above the hotbar. The "Tap pop-up at gates" Look switch turns it off and brings the plain line back.
  */
 public final class TapToast {
@@ -72,6 +72,13 @@ public final class TapToast {
 		switch (content.getKey()) {
 			case "gui.mtr.enter_barrier" -> show(Kind.IN, station(arg(args, 0)), Text.translatable("gui.aurelia.tap.balance", money(arg(args, 1))));
 			case "gui.mtr.exit_barrier" -> show(Kind.OUT, station(arg(args, 0)), Text.translatable("gui.aurelia.tap.fare_balance", money(arg(args, 1)), money(arg(args, 2))));
+			case "gui.aurelia.fare.entered" -> show(Kind.IN, arg(args, 0), Text.translatable("gui.aurelia.tap.balance", money(arg(args, 1))));
+			case "gui.aurelia.fare.entered_max" -> {
+				final Text toGoal = FareQuoteClient.tapInLine(arg(args, 0));
+				show(Kind.IN, arg(args, 0), toGoal != null ? toGoal : Text.translatable("gui.aurelia.tap.max_fare", money(arg(args, 2)), money(arg(args, 1))));
+			}
+			case "gui.aurelia.fare.exited" -> show(Kind.OUT, arg(args, 0), Text.translatable("gui.aurelia.tap.distance_fare", arg(args, 1), money(arg(args, 2)), money(arg(args, 3))));
+			case "gui.aurelia.fare.exited_capped" -> show(Kind.OUT, arg(args, 0), Text.translatable("gui.aurelia.tap.capped_fare", money(arg(args, 1)), money(arg(args, 2))));
 			case "gui.mtr.insufficient_balance" -> show(Kind.LOW, "", Text.translatable("gui.aurelia.tap.low_hint", money(arg(args, 0))));
 			case "gui.mtr.already_entered" -> show(Kind.ALREADY_IN, "", Text.translatable("gui.aurelia.tap.already_in_hint"));
 			case "gui.mtr.already_exited" -> show(Kind.NO_RECORD, "", Text.translatable("gui.aurelia.tap.no_record_hint"));

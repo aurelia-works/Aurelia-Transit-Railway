@@ -13,6 +13,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
 import org.mtr.aurelia.road.geom.BlockStep;
@@ -32,12 +33,14 @@ import org.mtr.aurelia.road.road.junction.JunctionSnap;
 import org.mtr.aurelia.road.road.junction.JunctionTemplate;
 import org.mtr.aurelia.road.road.junction.JunctionTemplates;
 import org.mtr.aurelia.road.road.junction.PlacedJunction;
+import org.mtr.aurelia.road.road.line.LineChords;
 import org.mtr.aurelia.road.road.nodes.MtrNodes;
 import org.mtr.aurelia.road.road.palette.Palette;
 import org.mtr.aurelia.road.road.raster.Column;
 import org.mtr.aurelia.road.road.raster.Rasteriser;
 import org.mtr.aurelia.road.road.raster.RoadPiece;
 import org.mtr.aurelia.road.road.raster.SurfaceFit;
+import org.mtr.aurelia.road.road.signal.TrafficSignals;
 import org.mtr.aurelia.road.road.solve.LaneNode;
 import org.mtr.aurelia.road.road.solve.LaneNodes;
 import org.mtr.aurelia.road.road.solve.LaneRail;
@@ -523,9 +526,14 @@ public final class RoadPlanner {
             return refused(WORLD_LIMIT, Map.of());
         }
         Map<BlockXZ, Column> columns = new LinkedHashMap<>();
+        int turns = at.get().quarterTurns();
         JunctionFootprint.columns(template.get()).forEach((local, column) -> {
             BlockStep world = at.get().world(local.dx(), local.dz());
-            columns.put(new BlockXZ(world.dx(), world.dz()), column);
+            // A give-way line's chord is in the template's frame: turned with the junction, it stays across its arm.
+            Column turned = column.chord().isPresent() && turns != 0
+                    ? column.painted(column.paint(), OptionalInt.of(LineChords.rotateQuarterClockwise(column.chord().getAsInt(), turns)))
+                    : column;
+            columns.put(new BlockXZ(world.dx(), world.dz()), turned);
         });
         Set<BlockXZ> crossings = new HashSet<>();
         JunctionFootprint.crossings(template.get()).forEach(local -> {
@@ -539,6 +547,9 @@ public final class RoadPlanner {
             nodes.add(new LaneNode(1, node.x(), node.y(), node.z(), node.heading()));
         }
         plan = withNodeAids(plan, nodes, palette.get(), params.nodeAids());
+        plan = TrafficSignals.junction(plan, params, at.get(), palette.get());
+        plan = StreetFurniture.junction(plan, params, at.get(), palette.get());
+        plan = RoadMarkings.junction(plan, params, at.get(), palette.get());
         for (BlockPlan.Block block : plan.blocks()) {
             if (!limits.contains(block.x(), block.y(), block.z())) {
                 return new Outcome(PlanResult.refused(WORLD_LIMIT), wantShape ? Optional.of(plan) : Optional.empty());
@@ -627,12 +638,16 @@ public final class RoadPlanner {
         try {
             RoadProfile drawn = params.barrier() && palette.barriers() ? profile.withCentralBarrier() : profile;
             RoadProfile painted = drawn.forCountry(palette.centreLine(), palette.dash());
-            plan = Rasteriser.plan(rasterPieces(painted, pieces, params.dashes()), palette, limits.minY(), limits.maxY(), params.crossings());
+            List<RoadPiece> raster = rasterPieces(painted, pieces, params.dashes());
+            plan = Rasteriser.plan(raster, palette, limits.minY(), limits.maxY(), params.crossings());
             plan = BarrierJoins.join(plan);
             if (params.stripLights()) {
                 plan = StripLights.add(plan);
             }
             plan = RoadSigns.add(plan, params, profile, palette);
+            plan = TrafficSignals.road(plan, params, palette);
+            plan = StreetFurniture.road(plan, params, palette);
+            plan = RoadMarkings.road(plan, params, profile, raster, palette);
         } catch (Rasteriser.StaggeredLaneEnds staggered) {
             return refused(LANE_ENDS_STAGGERED, Map.of()); // upstream BUG-2
         }
@@ -658,6 +673,17 @@ public final class RoadPlanner {
         } else if (params.stop().isPresent()) {
             return refused(STOP_NOT_HERE, Map.of());
         }
+        Optional<List<Ramps.Placed>> ramps = Ramps.placed(params);
+        if (ramps.isEmpty() || !ramps.get().isEmpty() && pieces.size() != 1) {
+            return refused(Ramps.RAMP_NOT_HERE, Map.of("taper", Integer.toString(Ramps.taperLength(profile))));
+        }
+        if (!ramps.get().isEmpty()) { // slip road ramps: the paved wedge beside the highway, and their nodes
+            plan = overlaid(plan, Rasteriser.junction(Ramps.wedges(params, profile, ramps.get()), Set.of(), start.y() + 1, palette, limits.minY(),
+                    limits.maxY()));
+            List<LaneNode> rampNodes = Ramps.nodes(ramps.get());
+            plan = withNodeColumns(plan, rampNodes, palette, limits);
+            plan = withNodeAids(plan, rampNodes, palette, params.nodeAids());
+        }
         boolean outside = heightOutside;
         for (BlockPlan.Block block : plan.blocks()) {
             if (outside || !limits.contains(block.x(), block.y(), block.z())) {
@@ -670,10 +696,21 @@ public final class RoadPlanner {
         }
         List<SideEffect> track = new ArrayList<>();
         if (params.nodeAids() == RoadPlanParams.NodeAids.TRACK) {
-            track.addAll(track(params, profile, pieces));
+            track.addAll(Ramps.track(track(params, profile, pieces), ramps.get(), params.speedOr(profile.group().trackSpeed())));
         }
         track.addAll(median.rails());
         return new Outcome(PlanResult.planned(plan, warnings, List.copyOf(track)), Optional.empty());
+    }
+
+    /** {@code under} with {@code over} laid on it: where {@code over} has a column, it replaces {@code under}'s. */
+    private static BlockPlan overlaid(BlockPlan under, BlockPlan over) {
+        Set<Long> covered = new HashSet<>();
+        over.blocks().forEach(block -> covered.add(BlockChange.positionKey(block.x(), 0, block.z())));
+        BlockPlan.Builder plan = BlockPlan.builder(under.dataVersion());
+        under.blocks().stream().filter(block -> !covered.contains(BlockChange.positionKey(block.x(), 0, block.z())))
+                .forEach(block -> plan.set(block.x(), block.y(), block.z(), block.state(), block.data()));
+        over.blocks().forEach(block -> plan.set(block.x(), block.y(), block.z(), block.state(), block.data()));
+        return plan.build();
     }
 
     /**
@@ -733,7 +770,7 @@ public final class RoadPlanner {
                 LaneNode a = new LaneNode(rail.number(), rail.start().x(), rail.start().y(), rail.start().z(), rail.start().heading());
                 LaneNode b = new LaneNode(rail.number(), rail.end().x(), rail.end().y(), rail.end().z(), rail.end().heading());
                 int fromA = direction == Lane.Direction.AGAINST_REFERENCE ? 0 : speed;
-                int fromB = direction == Lane.Direction.WITH_REFERENCE ? 0 : speed;
+                int fromB = direction == Lane.Direction.WITH_REFERENCE || direction == Lane.Direction.FORWARD ? 0 : speed;
                 rails.add(new SideEffect.TrackRail(a.x(), a.nodeY(), a.z(), a.mtrFacing(), b.x(), b.nodeY(), b.z(), b.mtrFacing(), fromA, fromB, shape,
                         radius));
             }

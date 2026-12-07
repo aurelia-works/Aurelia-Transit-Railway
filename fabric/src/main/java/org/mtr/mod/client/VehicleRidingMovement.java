@@ -456,4 +456,36 @@ public class VehicleRidingMovement {
 	public static void requestAureliaDoors() {
 		aureliaDoorRequest = true;
 	}
+
+	/**
+	 * ATR seats: moves the rider to a spot in the car they stand in (car coordinates, +Z towards the back). The next frame's
+	 * step keeps them on the floor, and the new spot goes to the server on the next tick.
+	 *
+	 * @return {@code false} when the player is not riding that car, or is on a gangway
+	 */
+	public static boolean aureliaSitAt(long vehicleId, int carNumber, double x, double z) {
+		if (ridingVehicleId == 0 || ridingVehicleId != vehicleId || isOnGangway || ridingVehicleCarNumber != carNumber) {
+			return false;
+		}
+		ridingVehicleX = x;
+		ridingVehicleZ = z;
+		sendPositionUpdateTime = System.currentTimeMillis();
+		return true;
+	}
+
+	/**
+	 * ATR seats: the vehicle the player rides, or 0 when not riding or on a gangway.
+	 */
+	public static long aureliaRidingVehicleId() {
+		return isOnGangway ? 0 : ridingVehicleId;
+	}
+
+	/**
+	 * ATR seats: the car the player stands in and where, as car number, x, y and z in car coordinates, or {@code null} when not
+	 * riding or on a gangway.
+	 */
+	@Nullable
+	public static double[] aureliaRidingSpot() {
+		return ridingVehicleId == 0 || isOnGangway ? null : new double[]{ridingVehicleCarNumber, ridingVehicleX, ridingVehicleY, ridingVehicleZ};
+	}
 }

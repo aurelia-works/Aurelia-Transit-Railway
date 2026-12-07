@@ -771,7 +771,9 @@ abstract class PlanBridges extends PlanConcourse {
 			}
 		}
 		// the corridor: floor, walls (open where a stair leaves), ceiling with lights, end walls; dug clear inside
-		extraHeadroom.add(new Box(uA, floorY + 1, vU - 1, uB, floorY + 3, vU + 1));
+		final Box corridor = new Box(uA, floorY + 1, vU - 1, uB, floorY + 3, vU + 1);
+		extraHeadroom.add(corridor);
+		passages.add(corridor);
 		for (int u = uA - 1; u <= uB + 1; u++) {
 			final boolean end = u == uA - 1 || u == uB + 1;
 			for (int v = vU - 2; v <= vU + 2; v++) {

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (planned as 1.2.0, 4.0.5+atr.1.2.0, on 2 December)
+## 1.1.0 (4.0.5+atr.1.1.0), Minecraft 1.20.1 and 1.20.4, Fabric
 
 ### Added
 - Road paint fades in patches where wheels cross it, and asphalt shows some worn and patched blocks. Switch: "Paint wear" on the hub's Preview settings (As painted, Light, Worn), Light by default. Drawing only: the paint in the world is unchanged.
@@ -36,6 +36,9 @@
 - The map fills unexplored squares from saved chunks (#163), and the dashboard map shows the whole explored world (#160).
 - The Resource Pack Creator page, with Blender (glTF Binary and OBJ) and Blockbench model import; it works offline (#184).
 
+- A jar for Minecraft 1.20.4 beside the 1.20.1 one, built from the same code; each release attaches both (#242).
+- The Aurelia panel opens on a home page: a greeting with your name and a clock (game time or the real clock, a switch in Looks › Screen look), and eight tiles: Trains, Sound, Looks, Build, Passengers, Map, Tools and Timetable. Each tile has its group's switch and a cog that opens that group's settings window. ATR screens grow in when they open (the same switch turns it off), On/Off buttons are slide switches, sliders show their value as a bar, and long text wraps (#243).
+
 ### Changed
 - Timetabled trains leave at the same minutes each hour and catch up at the end of the line (#140).
 - Trains slow down gently on uphill track (#139).
@@ -52,7 +55,10 @@
 - The neural announcer voice is English only (#155).
 - Performance: no per-tick reflection, idle simulator tasks or per-row list sorts (#164).
 - A station on a hillside or over a deep dip levels its ground instead of being refused, and one undo puts back both the ground and the station. Chests, signs and other blocks with contents are built over, and undo returns them with their contents (#201).
-- The Aurelia panel lists seven groups (Trains, Sound, Look, Build, Passengers, Map, Tools) instead of seventeen tabs (#205).
+- The Aurelia panel's seventeen tabs became groups with their own settings windows, reached from the panel's home page (#205, #243).
+- 3D rails are drawn from buffers built once per 16 by 16 block area instead of piece by piece every frame, for a higher frame rate on busy networks. Switch: "Draw rails piece by piece every frame" in the Aurelia panel goes back to the old drawing (#238).
+- Lighter network traffic: a respawn in the same dimension no longer resends that world's road paint, and depot schedules go to the player who joins instead of to everyone (#239).
+- AureliaMap, ATR's BlueMap-based map, moved to its own repository, aurelia-works/aureliamap. Nothing changes in game: ATR still serves the map's live layer (#241).
 - Booth windows, airport desks, baggage belts, the windsock, apron floodlights and CCTV cameras get real shapes. Operator station signs carry generic marks instead of real logos (#203).
 
 ### Removed
@@ -66,7 +72,12 @@
 
 ### Fixed
 - Rail nodes placed in an MTR 4.0.5 world keep their angle when the world opens in ATR. Before, each one loaded turned 11.25 degrees, and a new rail joined to it bent. In a world already opened by an ATR build since 7 November (1.1.0 included), nodes may have been saved at the wrong angle and stay that way: place such a node again or run its rail again to fix it.
-- Undoing or deleting a Stratos road removes its rail nodes even after you ran an MTR rail from one; the rail at that node goes with it. Before, those nodes were left behind.
+- Undoing or deleting a Stratos road removes its rail nodes even after you ran an MTR rail from one; the rail at that node goes with it. A rebuild that puts the same node back keeps your joined track. Before, those nodes were left behind (#247).
+- Coupled trains come back coupled in every dimension after a load, not only in the first dimension to tick. Before, one dimension's cleanup could also delete another dimension's saved couplings (#239).
+- An autosave no longer misses a coupling change made while the simulation is running (#239).
+- On Minecraft 1.20.4, the licence and credit files load without path errors; their text is unchanged (#242).
+- With MAGIC installed, the dashboard opens in ATR's 4.1 layout instead of the old one, and MAGIC's button sits in the bottom bar after ATR's two icons (#245).
+- Changing the driving side by game rule re-lays the roads already built, and a switch from the hub stops a running game-rule switch so the roads end on the hub's side (#246).
 - MTR 4.0.6's fixes: vehicles no longer snap or jump while syncing, and the Class 345 and Class 377 have their new sounds (#143).
 - A reverse escalator runs down, and board text fits its window (#129).
 - Pressing Esc twice on the dashboard no longer crashes the game (#130).
@@ -82,24 +93,22 @@
 - Station Studio's Build it builds the station the page shows, not an older pending plan, and the airport page leaves the wrench on its airport page (#209).
 - The dashboard's Resource Pack Creator opens a working creator again: it was an empty page in every ATR jar (#184).
 
-## 1.1.0 public beta (4.0.5+atr.1.1.0), Minecraft 1.20.1, Fabric
+### From the 1.1.0 beta builds (never released on their own)
 
-Public beta. Back up your world before trying it.
-
-### Added
+#### Added
 - The wrench builds bridges along a laid rail: box-girder viaducts on bearings, steel trusses, brick arch viaducts, cable-stayed and suspension spans, tunnel portals, and overhead-line masts with wire. Tower and pylon lamps flash at night (#115).
 - Jet bridges dock at the A320 and A350 front door, so you can walk onto the plane. Planes taxi in nose first and are pushed back off the stand, and taxiway curves get smooth yellow lines (#115).
 - Stations can have up to 32 tracks, the real-station presets use their real track counts, and preset templates can be edited (#116).
 - One transit dashboard for rail, road, boat, cable car and plane replaces the separate train, bus and car screens. The old dashboard items still load (#117).
 - Station descriptions can be up to 2400 characters, numbers can be written as words ("twenty four"), and Studio keeps the words typed after a preset name (#123).
 
-### Changed
+#### Changed
 - Escalators have brushed-steel side panels under the handrail, from the deck up to the rail and round the curved ends. This applies to every MTR escalator, including ones already placed in a world (#126).
 - A station building takes its size from real stations with the same number of platformed tracks: up to 3 gets a small block, 4 or 5 a city building, 6 or more a grand one (#112). Dutch 4-track halls are grand again, and landmark fronts follow their photos more closely (#118).
 - Station Studio has a new layout: one navigation bar, a seed board with locks and quick presets, a grouped camera bar and a tidier checks panel (#119). Screen readers hear counts and status changes, and the labels are plainer (#125).
 - Deep stations follow their real depth and length: Angel is 27 m deep, Canary Wharf is full length (#120).
 
-### Fixed
+#### Fixed
 - The airport entrance canopy stands on columns on the footway, never in the road, and the car park rows start at the car park's own edge (#124).
 - The dashboard opens on dedicated servers (#117).
 - The Controls screen lists the ATR wrench, menu, panel and riding keys under an "Aurelia Transit Railway" heading instead of a raw key name (#127).
@@ -111,7 +120,7 @@ Public beta. Back up your world before trying it.
 - Metallic steel panels: plain, dark, perforated, galvanised and brushed.
 - On-train next-stop and arriving announcements can use voice packs, with the old AureliaEX clips kept as a fallback and the system voice for missing station names.
 - Voice-pack format documented in `docs/VOICE_PACKS.md`.
-- Passenger demo: `/atr_passengers demo [count]` fills the nearest MTR platform with waiting passengers and `/atr_passenger_draw on` shows the figures in game. See `docs/PASSENGER_DEMO.md`.
+- Passenger demo: `/atr_passengers demo [count]` fills the nearest MTR platform with waiting passengers and `/atr_passenger_draw on` shows the figures in game.
 - Passengers are drawn as varied people: 24 painted passenger skins, different heights, phones, bags, suitcases and idle movement. The panel's Figures button switches between People, Solid boxes and Outlines. People walk to a train's real doors and through them when boarding and getting off; the panel sets how many walk per train.
 - Passengers now show as solid people standing on the platform, with size, colour and outline switches on the panel, and people on a platform with no route no longer disappear.
 - Platform door markers sit where the doors of the longest train stop (#98).

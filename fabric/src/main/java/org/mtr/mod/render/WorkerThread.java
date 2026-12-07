@@ -10,6 +10,7 @@ import org.mtr.mapping.holder.MinecraftClient;
 import org.mtr.mapping.mapper.MinecraftClientHelper;
 import org.mtr.mod.CustomThread;
 import org.mtr.mod.Init;
+import org.mtr.mod.config.Config;
 
 import java.util.function.Consumer;
 
@@ -27,11 +28,16 @@ public final class WorkerThread extends CustomThread {
 	private final ObjectArrayList<Consumer<OcclusionCullingInstance>> occlusionQueueMisc = new ObjectArrayList<>();
 	private final ObjectArrayList<Consumer<OcclusionCullingInstance>> occlusionQueueRail = new ObjectArrayList<>();
 	private final ObjectArrayList<Runnable> dynamicTextureQueue = new ObjectArrayList<>();
+	/** Woken when a frame ends, so the occlusion results a frame asked for are ready for the next one. */
+	private final Object frameSignal = new Object();
+	private boolean frameEnded;
+	/** Longest wait for a frame's end, so dynamic textures still get made while no world is drawn. */
+	private static final int FRAME_WAIT_MILLIS = 50;
 
 	@Override
 	protected void runTick() {
 		try {
-			Thread.sleep(10); // Give the CPU a little break
+			pause(); // Give the CPU a little break
 		} catch (InterruptedException e) {
 		}
 
@@ -79,6 +85,31 @@ public final class WorkerThread extends CustomThread {
 
 	public void scheduleDynamicTextures(Runnable runnable) {
 		dynamicTextureQueue.add(runnable);
+	}
+
+	/** Called when a frame ends (render thread). */
+	public void frameEnded() {
+		synchronized (frameSignal) {
+			frameEnded = true;
+			frameSignal.notifyAll();
+		}
+	}
+
+	/**
+	 * MTR sleeps 10 ms between ticks; with "Skip trains hidden behind blocks" on, the thread waits for the end of the next frame
+	 * instead. Dynamic textures waiting keep the 10 ms pace, so a low frame rate does not slow them down.
+	 */
+	private void pause() throws InterruptedException {
+		if (!Config.getClient().getCullHiddenTrains() || !dynamicTextureQueue.isEmpty()) {
+			Thread.sleep(10);
+			return;
+		}
+		synchronized (frameSignal) {
+			if (!frameEnded) {
+				frameSignal.wait(FRAME_WAIT_MILLIS);
+			}
+			frameEnded = false;
+		}
 	}
 
 	private void updateInstance() {

@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "sunk=false": {
+      "model": "stratos:block/bollard"
+    },
+    "sunk=true": {
+      "model": "stratos:block/bollard_sunk"
+    }
+  }
+}

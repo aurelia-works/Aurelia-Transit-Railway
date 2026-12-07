@@ -29,7 +29,6 @@ import org.mtr.mod.screen.DashboardScreen;
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Consumer;
 
 /**
  * Client coordinator for the unified Transit Dashboard:
@@ -138,18 +137,6 @@ public final class UnifiedDashboardClient {
 			buttons.add(new ModeTabButton(slot.bounds(), slot.mode(), activeMode, currentScreen, () -> switchMode(client, currentScreen, slot.mode())));
 		}
 		return buttons;
-	}
-
-	public static void attachModeButtons(
-			MinecraftClient client,
-			Screen currentScreen,
-			DashboardMode activeMode,
-			DashboardLayout layout,
-			Consumer<ButtonWidget> addWidget
-	) {
-		for (final ModeTabButton button : createModeButtons(client, currentScreen, activeMode, layout)) {
-			addWidget.accept(button);
-		}
 	}
 
 	public static DashboardMode modeOfDashboardScreen(@Nullable Screen screen) {

@@ -2,7 +2,6 @@ package org.mtr.aurelia.route;
 
 import org.mtr.core.data.Route;
 import org.mtr.core.data.RoutePlatformData;
-import org.mtr.mod.client.MinecraftClientData;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -10,8 +9,7 @@ import java.util.List;
 /**
  * The live view over {@link RoutePathCache}: one cached visit list per route, built from the dashboard route (stop
  * order and platform ids) plus this client's route-control data (choices, waypoints). Reads happen on explicit UI
- * actions only (route screens); the version folds in the loaded rail count, so rails changing rebuilds the path on
- * next read. Nothing here runs per frame or per tick.
+ * actions only (route screens). Nothing here runs per frame or per tick.
  */
 public final class RouteControlStore {
 
@@ -20,7 +18,7 @@ public final class RouteControlStore {
 	private RouteControlStore() {
 	}
 
-	/** The cached visits for a route; computes once per route/control/rail version, never per frame. */
+	/** The cached visits for a route; computes once per route/control version, never per frame. */
 	public static List<RouteControl.Visit> visits(Route route, RouteControl control) {
 		final List<Long> stops = new ArrayList<>();
 		if (route != null) {
@@ -47,7 +45,6 @@ public final class RouteControlStore {
 			version = version * 31 + stop;
 		}
 		version = version * 31 + stops.size();
-		version = version * 31 + MinecraftClientData.getInstance().positionsToRail.size();
 		return version;
 	}
 }

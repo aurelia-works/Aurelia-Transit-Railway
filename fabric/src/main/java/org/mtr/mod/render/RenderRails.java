@@ -2,6 +2,8 @@ package org.mtr.mod.render;
 
 import com.logisticscraft.occlusionculling.OcclusionCullingInstance;
 import com.logisticscraft.occlusionculling.util.Vec3d;
+import org.mtr.aurelia.render.FarView;
+import org.mtr.aurelia.render.ViewCulling;
 import org.mtr.aurelia.render.rail.RailCellSkip;
 import org.mtr.aurelia.render.rail.RailDrawCache;
 import org.mtr.core.data.Rail;
@@ -9,6 +11,7 @@ import org.mtr.core.data.TransportMode;
 import org.mtr.core.tool.Angle;
 import org.mtr.core.tool.Utilities;
 import org.mtr.core.tool.Vector;
+import org.mtr.libraries.it.unimi.dsi.fastutil.doubles.DoubleArrayList;
 import org.mtr.libraries.it.unimi.dsi.fastutil.doubles.DoubleDoubleImmutablePair;
 import org.mtr.libraries.it.unimi.dsi.fastutil.ints.IntArrayList;
 import org.mtr.libraries.it.unimi.dsi.fastutil.longs.LongArrayList;
@@ -104,6 +107,8 @@ public class RenderRails implements IGui {
 				railsToRender.add(railWrapper.getRail());
 			}
 		});
+		// "Skip off-screen trains and tracks" (a new method, so MTR's lambda above keeps its code)
+		dropOffScreenRails(railsToRender);
 
 		// Ghost rails (when holding brush)
 		final ObjectArraySet<Rail> hoverRails = new ObjectArraySet<>();
@@ -362,12 +367,13 @@ public class RenderRails implements IGui {
 		final Camera camera = MinecraftClient.getInstance().getGameRendererMapped().getCamera();
 		final Vector3d cameraPosition = camera.getPos();
 		final int minecraftRenderDistance = MinecraftClientHelper.getRenderDistance() * 16;
-		final int railViewChunks = Config.getClient().getRailViewChunks();
-		// The setting can shorten the normal pass too, so a low value also saves the near rail cost
-		final int renderDistance = railViewChunks > 0 ? Math.min(minecraftRenderDistance, railViewChunks * 16) : minecraftRenderDistance;
+		// The setting (or the far land's distance with Far tracks: Auto) can shorten the normal pass too, so a low value also saves the near rail cost
+		final int railViewBlocks = FarView.railViewBlocks();
+		final int renderDistance = railViewBlocks > 0 ? Math.min(minecraftRenderDistance, railViewBlocks) : minecraftRenderDistance;
 
-		// Leaves out the pieces RailDrawCache drew from vertex buffers (same type, so MTR's lambda below keeps its signature)
-		final RenderRailWithBlockPos pieceCallback = railDrawSkip == null ? callback : new SkipCachedCells(callback, railDrawSkip);
+		// Leaves out the pieces RailDrawCache drew from vertex buffers, and counts the rest for the perf numbers (same type, so
+		// MTR's lambda below keeps its signature)
+		final RenderRailWithBlockPos pieceCallback = new CountPieces(railDrawSkip == null ? callback : new SkipCachedCells(callback, railDrawSkip));
 
 		rail.railMath.render((x1, z1, x2, z2, x3, z3, x4, z4, y1, y2) -> {
 			final BlockPos blockPos = Init.newBlockPos(x1, y1 + LIGHT_REFERENCE_OFFSET, z1);
@@ -379,11 +385,8 @@ public class RenderRails implements IGui {
 			if (distanceToCamera <= renderDistance) {
 				if (distanceToCamera < 32) {
 					pieceCallback.renderRail(blockPos, x1, z1, x2, z2, x3, z3, x4, z4, y1, y2);
-				} else {
-					final Vector3d rotatedVector = new Vector3d(x1, y1, z1).subtract(cameraPosition).rotateY((float) Math.toRadians(camera.getYaw())).rotateX((float) Math.toRadians(camera.getPitch()));
-					if (rotatedVector.getZMapped() > 0) {
-						pieceCallback.renderRail(blockPos, x1, z1, x2, z2, x3, z3, x4, z4, y1, y2);
-					}
+				} else if (pieceInView(camera, x1, z1, x2, z2, x3, z3, x4, z4, y1, y2)) {
+					pieceCallback.renderRail(blockPos, x1, z1, x2, z2, x3, z3, x4, z4, y1, y2);
 				}
 			}
 		}, interval, offsetRadius1, offsetRadius2);
@@ -598,6 +601,52 @@ public class RenderRails implements IGui {
 		}
 	}
 
+	/** A whole rail outside the view ("Skip off-screen trains and tracks"); false whenever that culling does not apply. */
+	private static boolean railOffScreen(MinecraftClientData.RailWrapper railWrapper) {
+		return ViewCulling.railOffScreen(railWrapper.startVector.x, railWrapper.startVector.y, railWrapper.startVector.z, railWrapper.endVector.x, railWrapper.endVector.y, railWrapper.endVector.z);
+	}
+
+	/** Takes the rails wholly outside the view out of the list; does nothing when that culling does not apply. */
+	private static void dropOffScreenRails(ObjectArrayList<Rail> rails) {
+		if (!ViewCulling.active()) {
+			return;
+		}
+		for (int i = rails.size() - 1; i >= 0; i--) {
+			final Rail rail = rails.get(i);
+			if (ViewCulling.railOffScreen(rail.railMath.minX, rail.railMath.minY, rail.railMath.minZ, rail.railMath.maxX, rail.railMath.maxY, rail.railMath.maxZ)) {
+				rails.remove(i);
+			}
+		}
+	}
+
+	/**
+	 * Whether a rail piece 32 blocks or more from the camera is drawn. With off-screen culling it is tested against the view
+	 * frustum; otherwise (switch off, or a shadow pass) MTR's own test is kept: the piece's start is in front of the camera.
+	 */
+	private static boolean pieceInView(Camera camera, double x1, double z1, double x2, double z2, double x3, double z3, double x4, double z4, double y1, double y2) {
+		if (ViewCulling.active()) {
+			return !ViewCulling.railPieceOffScreen(x1, z1, x2, z2, x3, z3, x4, z4, y1, y2);
+		}
+		final Vector3d rotatedVector = new Vector3d(x1, y1, z1).subtract(camera.getPos()).rotateY((float) Math.toRadians(camera.getYaw())).rotateX((float) Math.toRadians(camera.getPitch()));
+		return rotatedVector.getZMapped() > 0;
+	}
+
+	/** Counts the rail pieces handed on for drawing ({@link MtrFrameStats#railPiece()}). */
+	private static final class CountPieces implements RenderRailWithBlockPos {
+
+		private final RenderRailWithBlockPos callback;
+
+		private CountPieces(RenderRailWithBlockPos callback) {
+			this.callback = callback;
+		}
+
+		@Override
+		public void renderRail(BlockPos blockPos, double x1, double z1, double x2, double z2, double x3, double z3, double x4, double z4, double y1, double y2) {
+			MtrFrameStats.INSTANCE.railPiece();
+			callback.renderRail(blockPos, x1, z1, x2, z2, x3, z3, x4, z4, y1, y2);
+		}
+	}
+
 	/**
 	 * Rails past Minecraft's render distance up to the player's rail view distance, as flat textured quads that keep the
 	 * 2D rail's width, texture and colour: no rail model is requested. The pass reaches {@link RailLod#FAR_VIEW_OVERLAP}
@@ -606,11 +655,13 @@ public class RenderRails implements IGui {
 	 */
 	private static void renderFarRails(boolean holdingRailRelated) {
 		final Client client = Config.getClient();
-		if (!client.getFarDetail() || client.getRailViewChunks() <= 0 || MainRenderer.renderingShadows()) {
+		// With Far tracks: Auto and a far land mod, the far land's distance (at most FarView.MAX_BLOCKS); else the slider
+		final int railViewChunks = FarView.railViewChunks();
+		if (!client.getFarDetail() || railViewChunks <= 0 || MainRenderer.renderingShadows()) {
 			return;
 		}
 		final int minecraftChunks = MinecraftClientHelper.getRenderDistance();
-		if (client.getRailViewChunks() <= minecraftChunks) {
+		if (railViewChunks <= minecraftChunks) {
 			return;
 		}
 		final ClientWorld clientWorld = MinecraftClient.getInstance().getWorldMapped();
@@ -623,18 +674,19 @@ public class RenderRails implements IGui {
 		final double forwardX = -Math.sin(yawRadians);
 		final double forwardZ = Math.cos(yawRadians);
 		final double nearDistance = minecraftChunks * 16.0 - RailLod.FAR_VIEW_OVERLAP;
-		final double farDistance = client.getRailViewChunks() * 16.0;
+		final double farDistance = railViewChunks * 16.0;
 		// Far pieces can be outside the loaded chunks, where there is no light data; use the camera's light there
 		final int cameraLight = getRailLight(clientWorld, Init.newBlockPos(cameraPosition.getXMapped(), cameraPosition.getYMapped(), cameraPosition.getZMapped()));
 		final ObjectArrayList<Rail> farRails = new ObjectArrayList<>();
+		final DoubleArrayList farRailNearest = new DoubleArrayList();
 		MinecraftClientData.getInstance().railWrapperList.values().forEach(railWrapper -> {
 			final double nearest = RailLod.boxDistance(cameraPosition.getXMapped(), cameraPosition.getZMapped(), railWrapper.startVector.x, railWrapper.startVector.z, railWrapper.endVector.x, railWrapper.endVector.z);
 			final double farthest = RailLod.farthestBoxDistance(cameraPosition.getXMapped(), cameraPosition.getZMapped(), railWrapper.startVector.x, railWrapper.startVector.z, railWrapper.endVector.x, railWrapper.endVector.z);
-			if (nearest <= farDistance && farthest > nearDistance) {
+			if (nearest <= farDistance && farthest > nearDistance && !railOffScreen(railWrapper)) {
 				farRails.add(railWrapper.getRail());
+				farRailNearest.add(nearest);
 			}
 		});
-		final int railViewChunks = client.getRailViewChunks();
 		for (int i = 0; i < farRails.size(); i++) {
 			final Rail rail = farRails.get(i);
 			if (!RailLod.drawnInFarView(!rail.getStyles().isEmpty(), holdingRailRelated)) {
@@ -690,11 +742,13 @@ public class RenderRails implements IGui {
 					v2 = 0.3125F;
 					scrollV = true;
 			}
-			MainRenderer.scheduleRender(texture, false, QueuedRenderLayer.EXTERIOR, (graphicsHolder, offset) -> renderFarRailPieces(graphicsHolder, offset, clientWorld, rail, cameraPosition, forwardX, forwardZ, cameraLight, minecraftChunks, railViewChunks, halfWidth, yOffset, u1, v1, u2, v2, scrollV, holdingRailRelated));
+			// Past the old far limit (64 chunks) a rail is drawn with wider spacing: at that distance a piece is a few pixels
+			final double interval = farRailNearest.getDouble(i) > FarView.OLD_MAX_BLOCKS ? RailLod.FAR_VIEW_INTERVAL_BEYOND : RailLod.FAR_VIEW_INTERVAL;
+			MainRenderer.scheduleRender(texture, false, QueuedRenderLayer.EXTERIOR, (graphicsHolder, offset) -> renderFarRailPieces(graphicsHolder, offset, clientWorld, rail, cameraPosition, forwardX, forwardZ, cameraLight, minecraftChunks, railViewChunks, halfWidth, yOffset, u1, v1, u2, v2, scrollV, holdingRailRelated, interval));
 		}
 	}
 
-	private static void renderFarRailPieces(GraphicsHolder graphicsHolder, Vector3d offset, ClientWorld clientWorld, Rail rail, Vector3d cameraPosition, double forwardX, double forwardZ, int cameraLight, int minecraftChunks, int railViewChunks, float halfWidth, float yOffset, float u1, float v1, float u2, float v2, boolean scrollV, boolean holdingRailRelated) {
+	private static void renderFarRailPieces(GraphicsHolder graphicsHolder, Vector3d offset, ClientWorld clientWorld, Rail rail, Vector3d cameraPosition, double forwardX, double forwardZ, int cameraLight, int minecraftChunks, int railViewChunks, float halfWidth, float yOffset, float u1, float v1, float u2, float v2, boolean scrollV, boolean holdingRailRelated, double interval) {
 		final int color = holdingRailRelated ? RailType.getRailColor(rail) : ARGB_WHITE;
 		rail.railMath.render((x1, z1, x2, z2, x3, z3, x4, z4, y1, y2) -> {
 			final double differenceX = x1 - cameraPosition.getXMapped();
@@ -706,11 +760,12 @@ public class RenderRails implements IGui {
 				final double yStart = y1 + yOffset + FAR_VIEW_Y_OFFSET;
 				final double yEnd = y2 + yOffset + FAR_VIEW_Y_OFFSET;
 				final BlockPos blockPos = Init.newBlockPos(x1, y1 + LIGHT_REFERENCE_OFFSET, z1);
+				MtrFrameStats.INSTANCE.railPiece();
 				final int light = clientWorld.getChunkManager().isChunkLoaded(blockPos.getX() >> 4, blockPos.getZ() >> 4) ? getRailLight(clientWorld, blockPos) : cameraLight;
 				IDrawing.drawTexture(graphicsHolder, x1, yStart, z1, x2, yStart + SMALL_OFFSET, z2, x3, yEnd, z3, x4, yEnd + SMALL_OFFSET, z4, offset, u1, vStart, u2, vEnd, Direction.UP, color, light);
 				IDrawing.drawTexture(graphicsHolder, x2, yStart + SMALL_OFFSET, z2, x1, yStart, z1, x4, yEnd + SMALL_OFFSET, z4, x3, yEnd, z3, offset, u1, vStart, u2, vEnd, Direction.UP, color, light);
 			}
-		}, RailLod.FAR_VIEW_INTERVAL, -halfWidth, halfWidth);
+		}, interval, -halfWidth, halfWidth);
 	}
 
 	/** The node at {@code pos}: the loaded block when it is a node, else the node remembered there while its chunk was loaded. */

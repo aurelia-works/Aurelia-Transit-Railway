@@ -1,9 +1,9 @@
 # Aurelia Transit Railway (Modrinth and CurseForge page text)
 
-**Summary (one line):** A maintained Minecraft Transit Railway for 1.20.1 that plans and builds whole stations, airports and roads. Drop-in for MTR 4.0.5.
+**Summary (one line):** A maintained Minecraft Transit Railway for 1.20.1 and 1.20.4 that plans and builds whole stations, airports and roads. Drop-in for MTR 4.0.5.
 
 ## Body
-Aurelia Transit Railway (ATR) is a maintained fork of [Minecraft Transit Railway](https://modrinth.com/mod/minecraft-transit-railway) 4.0.5 for **Minecraft 1.20.1 on Fabric**. MTR moved on to 1.21; ATR keeps 1.20.1 going.
+Aurelia Transit Railway (ATR) is a maintained fork of [Minecraft Transit Railway](https://modrinth.com/mod/minecraft-transit-railway) 4.0.5 for **Minecraft 1.20.1 and 1.20.4 on Fabric**. MTR moved on to 1.21; ATR keeps 1.20.1 and 1.20.4 going.
 
 **English only for now.** The mod's text and its announcer voices are in English. In another game language, announcements use your computer's own voice.
 
@@ -16,7 +16,7 @@ Take out the MTR jar and put ATR in its place. The mod id is still `mtr`, so you
 - **Passengers**: people wait on the platforms, ride to any station the network reaches and change trains on the way.
 - **Trains**: express trains go first at junctions, clock-face timetables, AWS and TPWS, MTR 4.1's train picker, per-train rail sounds and dyeable PIDS.
 - **Announcer**: three downloadable English voices, Isabella, Lewis and Michael. Nothing extra goes in the jar.
-- **Aurelia panel** (**M**): every switch in one screen, in seven groups.
+- **Aurelia panel** (**M**): a home page of eight tiles, each with its switch and a settings window.
 - **Rail Builder**: one smart tool for quicker builds, and sit or stand while riding.
 - **Station blocks**: Aurelia Transit Architecture's station, airport and wayfinding blocks are inside the jar.
 - **Map** (**N**): lines, stations and how busy they are, homes and landmarks.
@@ -25,9 +25,9 @@ Take out the MTR jar and put ATR in its place. The mod id is still `mtr`, so you
 
 ### Notes
 - Station designs copy real stations so you can build them. Operator signs use generic marks, not real logos. Nothing here is endorsed by any operator.
-- Fabric 1.20.1 only. Needs Fabric Loader 0.20.1 or newer and Fabric API.
+- Fabric only, Minecraft 1.20.1 or 1.20.4: pick the jar for your version. Needs Fabric Loader 0.20.1 or newer and Fabric API for that version.
 - Based on Minecraft Transit Railway by jonafanho, MIT licensed.
 
 Source and issues: https://github.com/aurelia-works/Aurelia-Transit-Railway
 
-**Version:** 1.2.0 (`4.0.5+atr.1.2.0`), Minecraft 1.20.1, Fabric.
+**Version:** 1.1.0 (`4.0.5+atr.1.1.0`), Minecraft 1.20.1 and 1.20.4, Fabric.

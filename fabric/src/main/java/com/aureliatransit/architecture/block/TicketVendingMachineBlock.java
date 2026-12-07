@@ -14,6 +14,7 @@ import net.minecraft.item.ItemPlacementContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.state.StateManager;
+import net.minecraft.text.Text;
 import net.minecraft.state.property.EnumProperty;
 import net.minecraft.state.property.Properties;
 import net.minecraft.util.ActionResult;
@@ -28,18 +29,28 @@ import net.minecraft.world.WorldAccess;
 import net.minecraft.world.WorldEvents;
 import net.minecraft.world.WorldView;
 import org.jetbrains.annotations.Nullable;
+import org.mtr.aurelia.ride.SeatBookingSync;
 
 import java.util.Map;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 /**
  * ATA's ticket vending machine, two blocks tall like a real one (lower/upper {@link #HALF}, handled like a vanilla door):
  * the ledge, card reader and ticket tray below, the touch screen and lit header above, each half with its own hitbox so
  * the whole machine can be clicked. Using either half opens MTR's own ticket machine screen, so it sells the same tickets
- * and tops up the same balance as MTR's machine; without MTR fares it is a prop. No block entity, no ticking.
+ * and tops up the same balance as MTR's machine; without MTR fares it is a prop. Sneak-using it books a seat when a line takes
+ * seat bookings. No block entity, no ticking.
  */
 public class TicketVendingMachineBlock extends FacingShapedBlock {
 
 	public static final EnumProperty<DoubleBlockHalf> HALF = Properties.DOUBLE_BLOCK_HALF;
+
+	/** Opens the seat booking screen for the machine at this position; set by the client. */
+	@Nullable
+	public static Consumer<BlockPos> openSeatBooking;
+	/** Whether any line takes seat bookings, as this client last heard; set by the client. */
+	public static BooleanSupplier seatBookingLines = () -> false;
 
 	private final Map<Direction, VoxelShape> upperShapes;
 
@@ -120,11 +131,24 @@ public class TicketVendingMachineBlock extends FacingShapedBlock {
 
 	@Override
 	public ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, Hand hand, BlockHitResult hit) {
-		if (player.getStackInHand(hand).getItem() instanceof BlockItem || !MtrFareContract.available()) {
+		if (player.getStackInHand(hand).getItem() instanceof BlockItem) {
+			return ActionResult.PASS;
+		}
+		// sneak-use books a seat, where any line takes bookings (the client knows the lines from the server's sync)
+		if (player.isSneaking() && (world.isClient ? openSeatBooking != null && seatBookingLines.getAsBoolean() : SeatBookingSync.anyLine())) {
+			if (world.isClient) {
+				openSeatBooking.accept(state.get(HALF) == DoubleBlockHalf.UPPER ? pos.down() : pos);
+			}
+			return ActionResult.success(world.isClient);
+		}
+		if (!MtrFareContract.available()) {
 			return ActionResult.PASS;
 		}
 		if (!world.isClient && player instanceof ServerPlayerEntity serverPlayer) {
 			MtrFareContract.openTicketMachine(world, serverPlayer);
+			if (SeatBookingSync.anyLine()) {
+				serverPlayer.sendMessage(Text.translatable("gui.aurelia.booking.hint"), true);
+			}
 		}
 		return ActionResult.success(world.isClient);
 	}

@@ -7,6 +7,7 @@ package org.mtr.atr.mixin;
 import org.mtr.mapping.holder.BlockPos;
 import org.mtr.mapping.holder.ClientWorld;
 import org.mtr.mapping.holder.LightType;
+import org.mtr.aurelia.render.FarView;
 import org.mtr.mod.config.Client;
 import org.mtr.mod.config.Config;
 import org.spongepowered.asm.mixin.Mixin;
@@ -27,7 +28,7 @@ public abstract class UnloadedChunkLightMixin {
 	@Inject(method = "getLightLevel", at = @At("HEAD"), cancellable = true)
 	private void atr$lightInUnloadedChunks(LightType lightType, BlockPos blockPos, CallbackInfoReturnable<Integer> callbackInfoReturnable) {
 		final Client client = Config.getClient();
-		if (!client.getFarDetail() || client.getTrainViewChunks() <= 0 && client.getRailViewChunks() <= 0) {
+		if (!client.getFarDetail() || client.getTrainViewChunks() <= 0 && FarView.railViewBlocks() <= 0) {
 			return;
 		}
 		final net.minecraft.client.world.ClientWorld world = ((ClientWorld) (Object) this).data;

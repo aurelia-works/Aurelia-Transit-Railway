@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Optional;
 import org.mtr.aurelia.road.road.line.LineChords;
 import org.mtr.aurelia.road.road.line.LineKind;
+import org.mtr.aurelia.road.road.line.RoadGlyph;
 import org.mtr.aurelia.road.road.palette.BuiltInPalettes;
 import org.mtr.aurelia.road.road.palette.Family;
 import org.mtr.aurelia.road.road.palette.Palette;
@@ -26,7 +27,9 @@ import org.mtr.aurelia.road.road.palette.PaletteRole;
  *   <li><b>Lines:</b> a white line block becomes the Vanilla palette's white marking (smooth quartz) where the line's
  *       centre runs through the block itself, and its surface where only the paint's edge reaches in, so a line comes out
  *       a block wide, as the Vanilla palette paints its dashes. A yellow line block likewise becomes yellow concrete, or a
- *       smooth sandstone slab at half height (vanilla has no yellow slab).</li>
+ *       smooth sandstone slab at half height (vanilla has no yellow slab). Road markings ({@link RoadGlyph}): a zebra
+ *       stripe bakes as a white line does, red bus lane surfacing (and a word on it) as polished granite, and words and
+ *       box hatching as the plain surface.</li>
  * </ul>
  * Every block in Stratos's namespace is a Stratos block ({@link #isStratos}); one this Stratos doesn't know has no vanilla
  * block and stays. Pure: states are strings, properties in any order.
@@ -97,6 +100,17 @@ public final class BakeMap {
                         }
                         return kind.paint().equals("white") ? vanilla.family(PaletteRole.MARKING_WHITE) : Optional.of(YELLOW);
                     }
+                }
+                Optional<RoadGlyph> glyph = RoadGlyph.byId(name);
+                if (glyph.isPresent()) {
+                    // A road marking: a zebra's stripe as a white line's, red bus lane surfacing (and a word on it) as red
+                    // granite, the rest the plain surface (vanilla blocks can't draw a word or a box's hatching).
+                    return switch (glyph.get()) {
+                        case ZEBRA -> painted(number(properties.get(Family.CHORD), -1)) ? vanilla.family(PaletteRole.MARKING_WHITE)
+                                : vanilla.family(PaletteRole.SURFACE);
+                        case BUS_LANE_RED -> Optional.of(GRANITE);
+                        default -> "red".equals(properties.get("ground")) ? Optional.of(GRANITE) : vanilla.family(PaletteRole.SURFACE);
+                    };
                 }
                 return Optional.empty();
             }

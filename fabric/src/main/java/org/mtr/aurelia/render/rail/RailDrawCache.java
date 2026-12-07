@@ -3,6 +3,7 @@ package org.mtr.aurelia.render.rail;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import org.joml.Matrix4f;
 import org.mtr.aurelia.client.AureliaClient;
+import org.mtr.aurelia.render.FarView;
 import org.mtr.aurelia.road.fabric.client.compat.IrisCompat;
 import org.mtr.core.data.Rail;
 import org.mtr.core.data.RailMath;
@@ -170,8 +171,8 @@ public final class RailDrawCache {
 		simpleChunks = client.getRailLod() ? client.getRailSimpleChunks() : 0;
 		farChunks = client.getRailLod() ? client.getRailFarChunks() : 0;
 		final int minecraftRenderDistance = MinecraftClientHelper.getRenderDistance() * 16;
-		final int railViewChunks = client.getRailViewChunks();
-		renderDistance = railViewChunks > 0 ? Math.min(minecraftRenderDistance, railViewChunks * 16) : minecraftRenderDistance;
+		final int railViewBlocks = FarView.railViewBlocks();
+		renderDistance = railViewBlocks > 0 ? Math.min(minecraftRenderDistance, railViewBlocks) : minecraftRenderDistance;
 		final Camera camera = MinecraftClient.getInstance().getGameRendererMapped().getCamera();
 		cameraPosition = camera.getPos();
 		cameraYaw = camera.getYaw();

@@ -43,6 +43,8 @@ import org.mtr.aurelia.client.PassengerRenderer;
 import org.mtr.aurelia.client.RailToolSettings;
 import org.mtr.aurelia.client.RideClient;
 import org.mtr.aurelia.client.RideInfoBox;
+import org.mtr.aurelia.client.TrainScreens;
+import org.mtr.aurelia.client.DoorWarnings;
 import org.mtr.aurelia.client.ScriptingHandshake;
 import org.mtr.aurelia.client.TrainView;
 import org.mtr.aurelia.pack.AureliaPacks;
@@ -153,7 +155,7 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 	private int windowFromX;
 	private int windowFromY;
 
-	private sealed interface Row permits Toggle, Distance {
+	private sealed interface Row permits Toggle, Distance, Readout {
 		String key();
 	}
 
@@ -161,6 +163,10 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 	}
 
 	private record Distance(String key, int max, IntSupplier get, IntConsumer set) implements Row {
+	}
+
+	/** A value shown where a row's switch would be, read every frame; nothing to press. */
+	private record Readout(String key, Supplier<Text> value) implements Row {
 	}
 
 	/**
@@ -203,6 +209,7 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 			new Toggle("options.mtr.cheap_shadows", config::getCheapShadows, config::toggleCheapShadows),
 			new Toggle("options.mtr.rail_lod", config::getRailLod, config::toggleRailLod),
 			new Toggle("options.mtr.rail_draw_per_frame", RailDrawSettings::perFrame, RailDrawSettings::togglePerFrame),
+			new Toggle("options.mtr.brush_hover_info", org.mtr.aurelia.track.client.BrushToolsClient::hoverInfo, org.mtr.aurelia.track.client.BrushToolsClient::toggleHoverInfo),
 			new Distance("options.mtr.rail_simple_chunks", Client.RAIL_SIMPLE_CHUNKS_MAX, config::getRailSimpleChunks, config::setRailSimpleChunks),
 			new Distance("options.mtr.rail_far_chunks", Client.RAIL_FAR_CHUNKS_MAX, config::getRailFarChunks, config::setRailFarChunks),
 			new Toggle("options.mtr.shader_pack_fast_path", config::getShaderPackFastPath, config::toggleShaderPackFastPath),
@@ -211,14 +218,23 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 			new Toggle("options.mtr.train_lod", config::getTrainLod, config::toggleTrainLod),
 			new Distance("options.mtr.train_interior_chunks", Client.TRAIN_INTERIOR_CHUNKS_MAX, config::getTrainInteriorChunks, config::setTrainInteriorChunks),
 			new Distance("options.mtr.train_box_chunks", Client.TRAIN_BOX_CHUNKS_MAX, config::getTrainBoxChunks, config::setTrainBoxChunks),
+			new Distance("options.mtr.train_gone_chunks", Client.TRAIN_GONE_CHUNKS_MAX, config::getTrainGoneChunks, config::setTrainGoneChunks),
+			new Toggle("options.mtr.train_night_lights", config::getTrainNightLights, config::toggleTrainNightLights),
+			new Distance("options.mtr.train_night_lights_chunks", Client.TRAIN_NIGHT_LIGHTS_CHUNKS_MAX, config::getTrainNightLightsChunks, config::setTrainNightLightsChunks),
 			new Toggle("options.mtr.faster_model_loading", config::getFasterModelLoading, config::toggleFasterModelLoading),
 			new Toggle("options.mtr.background_model_loading", config::getBackgroundModelLoading, config::toggleBackgroundModelLoading),
 			new Toggle("options.mtr.free_unused_models", config::getFreeUnusedModels, config::toggleFreeUnusedModels),
 			new Distance("options.mtr.rail_view_chunks", Client.RAIL_VIEW_CHUNKS_MAX, config::getRailViewChunks, config::setRailViewChunks),
 			new Distance("options.mtr.train_view_chunks", Client.TRAIN_VIEW_CHUNKS_MAX, config::getTrainViewChunks, config::setTrainViewChunks),
 			new Toggle("options.mtr.far_detail", config::getFarDetail, config::toggleFarDetail),
+			new Toggle("options.mtr.cull_off_screen", config::getCullOffScreen, config::toggleCullOffScreen),
+			new Toggle("options.mtr.cull_hidden_trains", config::getCullHiddenTrains, config::toggleCullHiddenTrains),
+			new Toggle("options.mtr.far_tracks_auto", config::getFarTracksAuto, config::toggleFarTracksAuto),
+			new Readout("options.mtr.far_view_detected", () -> org.mtr.aurelia.render.FarView.detectedBlocks() > 0 ? Text.translatable("options.mtr.far_view_detected.blocks", org.mtr.aurelia.render.FarView.detectedBlocks()) : Text.translatable("options.mtr.far_view_detected.none")),
 			new Distance("options.mtr.block_entity_warn", Client.BLOCK_ENTITY_WARN_MAX, config::getBlockEntityWarn, config::setBlockEntityWarn),
-			new Toggle("options.mtr.aurelia_block_look", org.mtr.aurelia.client.AureliaLookPack::enabled, org.mtr.aurelia.client.AureliaLookPack::toggle)
+			new Toggle("options.mtr.aurelia_block_look", org.mtr.aurelia.client.AureliaLookPack::enabled, org.mtr.aurelia.client.AureliaLookPack::toggle),
+			new Toggle("options.mtr.train_lamps", org.mtr.aurelia.client.TrainLamps::lamps, org.mtr.aurelia.client.TrainLamps::toggleLamps),
+			new Toggle("options.mtr.cabin_glow", org.mtr.aurelia.client.TrainLamps::cabin, org.mtr.aurelia.client.TrainLamps::toggleCabin)
 	);
 
 	private Tab tab;
@@ -237,7 +253,7 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 	@Nullable
 	private org.mtr.aurelia.client.voice.VoiceInstaller.Status voiceShownStatus;
 	private int voiceShownPercent = -1;
-	private static final int TRAIN_SOUND_ROWS = 15;
+	private static final int TRAIN_SOUND_ROWS = 17;
 	/** The Architecture tab's rows: studio, the four wrench modes, give wrench, action bar, hologram switches and build pace (operators). */
 	private int architectureFirst;
 	private static final int ARCHITECTURE_ROWS = 12;
@@ -497,6 +513,14 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 				value -> Text.translatable("gui.aurelia.voice.speed", String.format(java.util.Locale.ROOT, "%.2f", value))));
 		voiceAction = addDrawableChild(ButtonWidget.builder(voiceActionLabel(), b -> voiceAction()).dimensions(left, top + ROW * 7, BUTTON_WIDTH, 20).build());
 		voiceAction.setTooltip(Tooltip.of(Text.translatable("gui.aurelia.voice.action.tooltip")));
+		addDrawableChild(ButtonWidget.builder(recordedLabel(), b -> {
+			Announcer.setRecorded(!Announcer.recorded());
+			b.setMessage(recordedLabel());
+		}).dimensions(left, top + ROW * 8, BUTTON_WIDTH, 20).build()).setTooltip(Tooltip.of(Text.translatable("gui.aurelia.tools.announcer.recorded.tooltip")));
+	}
+
+	private static Text recordedLabel() {
+		return Text.translatable("gui.aurelia.tools.announcer.recorded", ScreenTexts.onOrOff(Announcer.recorded()));
 	}
 
 	/** Computer's voice, then each of our voices for the game's language, round again. */
@@ -598,6 +622,30 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 			RideInfoBox.setImperial(!RideInfoBox.imperial());
 			b.setMessage(unitsLabel());
 		}).dimensions(left, top + ROW * 6, BUTTON_WIDTH, 20).build()).setTooltip(Tooltip.of(Text.translatable("gui.aurelia.riding.units.tooltip")));
+		addDrawableChild(ButtonWidget.builder(seatsLabel(), b -> {
+			RideClient.setSitInSeats(!RideClient.sitInSeats());
+			b.setMessage(seatsLabel());
+		}).dimensions(left, top + ROW * 7, BUTTON_WIDTH, 20).build()).setTooltip(Tooltip.of(Text.translatable("gui.aurelia.riding.seats.tooltip")));
+		addDrawableChild(ButtonWidget.builder(seatHighlightLabel(), b -> {
+			RideClient.setSeatHighlight(!RideClient.seatHighlight());
+			b.setMessage(seatHighlightLabel());
+		}).dimensions(left, top + ROW * 8, BUTTON_WIDTH, 20).build()).setTooltip(Tooltip.of(Text.translatable("gui.aurelia.riding.seat_highlight.tooltip")));
+		addDrawableChild(ButtonWidget.builder(trainScreensLabel(), b -> {
+			TrainScreens.setEnabled(!TrainScreens.enabled());
+			b.setMessage(trainScreensLabel());
+		}).dimensions(left, top + ROW * 9, BUTTON_WIDTH, 20).build()).setTooltip(Tooltip.of(Text.translatable("gui.aurelia.riding.train_screens.tooltip")));
+	}
+
+	private static Text seatsLabel() {
+		return Text.translatable("gui.aurelia.riding.seats", ScreenTexts.onOrOff(RideClient.sitInSeats()));
+	}
+
+	private static Text seatHighlightLabel() {
+		return Text.translatable("gui.aurelia.riding.seat_highlight", ScreenTexts.onOrOff(RideClient.seatHighlight()));
+	}
+
+	private static Text trainScreensLabel() {
+		return Text.translatable("gui.aurelia.riding.train_screens", ScreenTexts.onOrOff(TrainScreens.enabled()));
 	}
 
 	private static Text unitsLabel() {
@@ -693,6 +741,26 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 			addDrawableChild(new RangeSlider(left, trainSoundY(14), 0, 1, 0.05, config::getFlangeVolume, config::setFlangeVolume,
 					volume -> volume == 0 ? Text.translatable("gui.aurelia.train_sound.flange_volume.off") : Text.translatable("gui.aurelia.train_sound.flange_volume", Math.round(volume * 100))));
 		}
+		if (trainSoundRow(15)) {
+			addDrawableChild(ButtonWidget.builder(doorsClosingBeepsLabel(), b -> {
+				DoorWarnings.setBeeps(!DoorWarnings.beeps());
+				b.setMessage(doorsClosingBeepsLabel());
+			}).dimensions(left, trainSoundY(15), BUTTON_WIDTH, 20).build()).setTooltip(Tooltip.of(Text.translatable("gui.aurelia.train_sound.doors_closing_beeps.tooltip")));
+		}
+		if (trainSoundRow(16)) {
+			addDrawableChild(ButtonWidget.builder(doorLightsLabel(), b -> {
+				DoorWarnings.setLights(!DoorWarnings.lights());
+				b.setMessage(doorLightsLabel());
+			}).dimensions(left, trainSoundY(16), BUTTON_WIDTH, 20).build()).setTooltip(Tooltip.of(Text.translatable("gui.aurelia.train_sound.door_lights.tooltip")));
+		}
+	}
+
+	private static Text doorsClosingBeepsLabel() {
+		return Text.translatable("gui.aurelia.train_sound.doors_closing_beeps", ScreenTexts.onOrOff(DoorWarnings.beeps()));
+	}
+
+	private static Text doorLightsLabel() {
+		return Text.translatable("gui.aurelia.train_sound.door_lights", ScreenTexts.onOrOff(DoorWarnings.lights()));
 	}
 
 	private boolean trainSoundRow(int row) {
@@ -1424,6 +1492,9 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 					context.fill(contentLeft, y - 2, contentRight, y + 22, ROW_STRIPE);
 				}
 				context.drawTextWithShadow(textRenderer, fitted(Text.translatable(renderingRows.get(i).key()), labelRoom), contentLeft + 6, y + 6, 0xFFFFFF);
+				if (renderingRows.get(i) instanceof Readout readout) {
+					context.drawTextWithShadow(textRenderer, fitted(readout.value().get(), VALUE_WIDTH), contentRight - VALUE_WIDTH, y + 6, 0xAAAAAA);
+				}
 			}
 			scrollLine(context, firstRow, visibleRows(), renderingRows.size());
 		} else if (tab == Tab.PASSENGERS) {

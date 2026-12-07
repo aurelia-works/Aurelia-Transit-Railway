@@ -9,10 +9,12 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import org.mtr.aurelia.road.proto.EditorServer;
 
 /**
- * Who holds a Stratos permission node (editor-protocol §7), by operator level alone: {@link #ADMIN_LEVEL} for
- * {@code stratos.limits.bypass} and {@code stratos.admin}, so that operators still have the limits, and
- * {@link #EDIT_LEVEL} for the rest. The singleplayer world's owner holds every node, so cheats needn't be on. Stratos
- * asked a permissions mod first; ATR checks op levels only, so it needs no permissions library.
+ * Who holds a Stratos permission node (editor-protocol §7). Only two kinds of player may build with Stratos (Jah,
+ * 2026-12-03): the host of a singleplayer world, who holds every node so cheats needn't be on, and operators, by level:
+ * {@link #ADMIN_LEVEL} for {@code stratos.limits.bypass} and {@code stratos.admin}, so that level-2 operators still have
+ * the limits, and {@link #EDIT_LEVEL} for the rest. Nothing else counts: not creative mode, not a config, not what the
+ * client says. The server asks this for every request, so a client that hides nothing is still refused. ATR asks no
+ * permissions mod, so none can hand the nodes to a player who isn't an operator.
  */
 public final class StratosPermissions {
     /** The operator level each node needs. */
@@ -28,10 +30,18 @@ public final class StratosPermissions {
     /** Whether {@code player} holds {@code node}. */
     public static boolean has(ServerPlayerEntity player, String node) {
         MinecraftServer server = player.getServer();
-        if (server != null && server.isHost(player.getGameProfile())) {
-            return true;
+        if (server == null) {
+            return false;
         }
-        return player.hasPermissionLevel(level(node));
+        return allows(server.isHost(player.getGameProfile()), server.getPermissionLevel(player.getGameProfile()), node);
+    }
+
+    /**
+     * The rule itself: whether a player holds {@code node} who is (or isn't) the singleplayer world's host and has
+     * {@code operatorLevel} (0 for a player who isn't an operator). Game mode is not part of it.
+     */
+    public static boolean allows(boolean host, int operatorLevel, String node) {
+        return host || operatorLevel >= level(node);
     }
 
     /** The operator level {@code node} needs. */

@@ -14,7 +14,6 @@ import org.mtr.mod.block.BlockSignalBase;
 import org.mtr.mod.client.MinecraftClientData;
 import org.mtr.mod.data.VehicleExtension;
 
-import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -169,25 +168,5 @@ public final class PathSignals {
 	/** The index MTR uses for the rail under the front of the train. */
 	public static int headIndex(VehicleExtension vehicle) {
 		return Utilities.getIndexFromConditionalList(vehicle.vehicleExtraData.immutablePath, vehicle.getRailProgress() - 1);
-	}
-
-	/** The next dwell path the front of the train will stop at, found the same way MTR finds its stopping point. */
-	@Nullable
-	public static PathData stopPath(VehicleExtension vehicle) {
-		final List<PathData> path = vehicle.vehicleExtraData.immutablePath;
-		final int headIndex = headIndex(vehicle);
-		final double railProgress = vehicle.getRailProgress();
-		for (int i = Math.min(path.size() - 1, headIndex + 1); i >= 0; i--) {
-			final PathData pathData = path.get(i);
-			if (i <= headIndex) {
-				if (pathData.getEndDistance() <= railProgress - vehicle.vehicleExtraData.getTotalVehicleLength() || pathData.getSavedRailBaseId() == vehicle.vehicleExtraData.getSidingId()) {
-					break;
-				}
-				if (pathData.getDwellTime() > 0) {
-					return pathData;
-				}
-			}
-		}
-		return null;
 	}
 }

@@ -27,6 +27,28 @@ public final class AnnouncerVoice {
 		}
 	}
 
+	/**
+	 * Says {@code text} in a line style's own voice when our voice is switched on and downloaded, so a sentence that mixes
+	 * the style's recorded phrases with station names sounds like one speaker; otherwise as {@link #say(String)}.
+	 */
+	public static void say(String text, String style) {
+		final VoiceCatalog.Voice voice = styleVoice(style);
+		if (voice == null || text == null || text.isBlank()) {
+			say(text);
+			return;
+		}
+		NeuralVoice.say(voice, VoiceSettings.speed(), text, volume(), () -> MinecraftClient.getInstance().execute(() -> Narrator.getNarrator().say(text, true)));
+	}
+
+	/** The style's voice when our own voice is on and ready to speak it, else null. */
+	public static VoiceCatalog.Voice styleVoice(String style) {
+		if (current() == null) {
+			return null;
+		}
+		final VoiceCatalog.Voice voice = VoiceCatalog.forStyle(style);
+		return voice != null && NeuralVoice.ready(voice) ? voice : null;
+	}
+
 	/** Whether our own voice will speak, so ATA can speak even where the computer has no voice. */
 	public static boolean oursReady() {
 		return NeuralVoice.ready(current());

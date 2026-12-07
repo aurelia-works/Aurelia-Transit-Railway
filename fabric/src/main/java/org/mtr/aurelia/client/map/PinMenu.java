@@ -7,7 +7,8 @@ import net.minecraft.text.Text;
 
 /**
  * The small menu a right-click opens on a map view: set home here, add a landmark here (asks its name), or remove the
- * pin under the cursor. Each view keeps one; it closes on any click.
+ * pin under the cursor. A landmark also offers teleporting to it (operators and the single-player host). Each view keeps
+ * one; it closes on any click.
  */
 public final class PinMenu {
 
@@ -19,11 +20,12 @@ public final class PinMenu {
 	private static final int SET_HOME = 0;
 	private static final int ADD_LANDMARK = 1;
 	private static final int REMOVE = 2;
+	private static final int TELEPORT = 3;
 	private static final Text SET_HOME_TEXT = Text.translatable("gui.aurelia.map.pin.set_home");
 	private static final Text ADD_LANDMARK_TEXT = Text.translatable("gui.aurelia.map.pin.add_landmark");
 
-	private final int[] actions = new int[3];
-	private final Text[] labels = new Text[3];
+	private final int[] actions = new int[4];
+	private final Text[] labels = new Text[4];
 	private int count;
 	private boolean open;
 	private int menuX;
@@ -48,10 +50,13 @@ public final class PinMenu {
 		count = 0;
 		add(SET_HOME, SET_HOME_TEXT);
 		add(ADD_LANDMARK, ADD_LANDMARK_TEXT);
-		if (pin == MapPinLayer.HOME) {
-			add(REMOVE, Text.translatable("gui.aurelia.map.pin.remove", MapPinLayer.HOME_LABEL));
-		} else if (pin >= 0 && pin < MapPins.landmarks().size()) {
-			add(REMOVE, Text.translatable("gui.aurelia.map.pin.remove", MapPins.landmarks().get(pin).name()));
+		final Text pinName = pin == MapPinLayer.HOME ? MapPinLayer.HOME_LABEL
+				: pin >= 0 && pin < MapPins.landmarks().size() ? Text.literal(MapPins.landmarks().get(pin).name()) : null;
+		if (pinName != null) {
+			if (pin != MapPinLayer.HOME && MapPins.canTeleport()) {
+				add(TELEPORT, Text.translatable("gui.aurelia.map.pin.teleport", pinName));
+			}
+			add(REMOVE, Text.translatable("gui.aurelia.map.pin.remove", pinName));
 		}
 		final TextRenderer text = MinecraftClient.getInstance().textRenderer;
 		menuWidth = 0;
@@ -122,6 +127,11 @@ public final class PinMenu {
 			case ADD_LANDMARK -> {
 				final MinecraftClient client = MinecraftClient.getInstance();
 				client.setScreen(new PinNameScreen(client.currentScreen, worldX, worldZ));
+			}
+			case TELEPORT -> {
+				if (pin >= 0 && pin < MapPins.landmarks().size()) {
+					MapPins.teleport(MapPins.landmarks().get(pin));
+				}
 			}
 			case REMOVE -> {
 				if (pin == MapPinLayer.HOME) {

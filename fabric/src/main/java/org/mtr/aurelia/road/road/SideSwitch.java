@@ -42,11 +42,12 @@ public final class SideSwitch {
     /**
      * Road {@code id}, standing among {@code placed}, for {@code side}: the same road with that side and, for a junction, the
      * mirrored twin on the same blocks ({@link JunctionSide}); the ends of a road drawn onto a junction's arm name the arm's
-     * port as it stands now. Empty when there is no such road, or no twin for a junction.
+     * port as it stands now. Empty when there is no such road, or no twin for a junction, or the road has slip road
+     * ramps: their slip roads run one way, so traffic on the other side would meet them head on.
      */
     public static Optional<RoadPlanParams> converted(UUID id, Map<UUID, RoadPlanParams> placed, RoadPlanParams.DrivingSide side) {
         RoadPlanParams road = placed.get(id);
-        if (road == null) {
+        if (road == null || !road.ramps().isEmpty()) {
             return Optional.empty();
         }
         if (road.tool() == RoadPlanParams.Tool.JUNCTION) {

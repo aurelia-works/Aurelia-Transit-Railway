@@ -17,6 +17,7 @@ import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
 import org.mtr.aurelia.road.geom.Heading;
+import org.mtr.aurelia.road.road.Ramps;
 import org.mtr.aurelia.road.road.RoadJoins;
 import org.mtr.aurelia.road.road.RoadPlanParams;
 
@@ -87,8 +88,11 @@ public final class RoadGraph {
             }
             RoadPlanParams.End start = params.ends().get(0);
             RoadPlanParams.End end = params.ends().get(1);
-            List<Port> two = List.of(new Port(id, 0, start.x(), start.y(), start.z(), start.heading().opposite(), params.profileId()),
-                    new Port(id, 1, end.x(), end.y(), end.z(), end.heading(), params.profileId()));
+            List<Port> two = new ArrayList<>(List.of(new Port(id, 0, start.x(), start.y(), start.z(), start.heading().opposite(), params.profileId()),
+                    new Port(id, 1, end.x(), end.y(), end.z(), end.heading(), params.profileId())));
+            for (RoadJoins.Port ramp : Ramps.ports(params)) { // slip road ramps, from port 2
+                two.add(new Port(id, ramp.index(), ramp.x(), ramp.y(), ramp.z(), ramp.outgoing(), ramp.profileId()));
+            }
             this.ports.put(id, two);
             this.rank.put(id, this.rank.size());
             two.forEach(port -> this.chunks.computeIfAbsent(chunkKey(port.x() >> 4, port.z() >> 4), key -> new ArrayList<>()).add(port));
@@ -102,8 +106,8 @@ public final class RoadGraph {
                         && otherIndex.getAsInt() - RoadJoins.ARM_PORTS < this.arms.get(other.get()).size()) {
                     this.onArms.add(new Join(id, i, other.get(), otherIndex.getAsInt() - RoadJoins.ARM_PORTS)); // G-11: drawn onto an arm
                 }
-                if (other.isPresent() && !other.get().equals(id) && otherIndex.isPresent() && otherIndex.getAsInt() <= 1
-                        && this.ports.containsKey(other.get())) {
+                if (other.isPresent() && !other.get().equals(id) && otherIndex.isPresent() && this.ports.containsKey(other.get())
+                        && otherIndex.getAsInt() < this.ports.get(other.get()).size()) {
                     this.joins.add(new Join(id, i, other.get(), otherIndex.getAsInt()));
                 }
             }

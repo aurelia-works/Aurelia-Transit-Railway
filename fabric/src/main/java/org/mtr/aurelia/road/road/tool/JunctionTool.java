@@ -15,8 +15,11 @@ import java.util.Optional;
 import java.util.Set;
 import org.mtr.aurelia.road.proto.PlanResult;
 import org.mtr.aurelia.road.road.RoadPlanParams;
+import org.mtr.aurelia.road.road.RoadProfile;
+import org.mtr.aurelia.road.road.RoadProfiles;
 import org.mtr.aurelia.road.road.RoadPlanner;
 import org.mtr.aurelia.road.road.RoadsModule;
+import org.mtr.aurelia.road.road.graph.RoadGraph;
 import org.mtr.aurelia.road.road.junction.JunctionSnap;
 import org.mtr.aurelia.road.road.junction.JunctionTemplate;
 import org.mtr.aurelia.road.road.junction.JunctionTemplates;
@@ -54,6 +57,8 @@ import org.mtr.aurelia.road.tool.ToolState;
 public final class JunctionTool implements Tool {
     public static final String ID = "roads.junction";
     /** The kinds, in the order the shape key steps through them. */
+    /** The road tools' layout is a slip road, which a junction takes only on a T's stem, at a slip road's end. */
+    public static final String SLIP_JUNCTION = "SLIP_JUNCTION";
     public static final List<String> KINDS = List.of(JunctionTemplates.T_JUNCTION, JunctionTemplates.CROSSROADS, JunctionTemplates.ROUNDABOUT);
 
     private final RoadSettings settings;
@@ -118,11 +123,37 @@ public final class JunctionTool implements Tool {
         return KINDS.get(kind).equals(JunctionTemplates.ROUNDABOUT) ? JunctionTemplates.RING_RADII : JunctionTemplates.CORNER_RADII;
     }
 
-    /** The template chosen, in the road tools' layout on every arm; empty when that layout has no one lane each way. */
+    /**
+     * The template chosen, in the road tools' layout on every arm; empty when that layout has no one lane each way. A
+     * T-junction aimed at a slip road's free end takes it on its stem, one way: traffic turns off the slip road when its
+     * end is there and onto it when its start is. Its major road is in the road tools' layout, or a City street when
+     * that is a slip road.
+     */
     private Optional<JunctionTemplate> template() {
         String id = kind();
+        Optional<RoadGraph.Port> slip = slipEnd();
+        if (slip.isPresent()) {
+            RoadProfile layout = this.settings.profile();
+            String major = layout.group().oneWay() ? RoadProfiles.CITY_17.id() : layout.id();
+            return JunctionTemplates.slipTee(size(), major, slip.get().profileId(), slip.get().index() == 1, this.settings.drivingSide());
+        }
         return JunctionTemplates.of(id, size(), Collections.nCopies(JunctionTemplates.armCount(id), this.settings.profile().id()),
                 this.settings.drivingSide());
+    }
+
+    /** The arm that takes the aimed road end: a slip road's goes on the stem; otherwise attack picks it. */
+    private int arm(JunctionTemplate template) {
+        return slipEnd().isPresent() ? JunctionTemplates.STEM : StrictMath.floorMod(this.turn, template.arms().size());
+    }
+
+    /** The free slip road end a T-junction is aimed at, which its stem takes; empty for any other aim or kind. */
+    private Optional<RoadGraph.Port> slipEnd() {
+        if (this.aim.isEmpty() || !kind().equals(JunctionTemplates.T_JUNCTION)) {
+            return Optional.empty();
+        }
+        Target at = this.aim.get();
+        return JunctionSnap.nearestFreeEnd(this.joins.graph(), at.x(), at.y(), at.z())
+                .filter(port -> RoadProfiles.byId(port.profileId()).map(profile -> profile.group().oneWay()).orElse(false));
     }
 
     /** Where the junction goes, as a request: snapped onto a road end near the aim, or on the aimed block. */
@@ -133,7 +164,7 @@ public final class JunctionTool implements Tool {
         }
         Target at = this.aim.get();
         int arms = template.get().arms().size();
-        JunctionSnap.Result snap = JunctionSnap.snap(template.get(), this.joins.graph(), at.x(), at.y(), at.z(), StrictMath.floorMod(this.turn, arms));
+        JunctionSnap.Result snap = JunctionSnap.snap(template.get(), this.joins.graph(), at.x(), at.y(), at.z(), arm(template.get()));
         RoadPlanParams params;
         if (snap instanceof JunctionSnap.Placed placed) {
             params = placed.params();
@@ -143,7 +174,7 @@ public final class JunctionTool implements Tool {
             params = new PlacedJunction(template.get(), at.x(), at.y() + this.raise, at.z(), StrictMath.floorMod(this.turn, 4))
                     .params(Collections.nCopies(arms, Optional.empty()));
         }
-        return Optional.of(params.withPalette(this.settings.palette().id()).withNodeAids(this.settings.nodeAids()));
+        return Optional.of(this.settings.marked(this.settings.furnished(this.settings.signalled(params.withPalette(this.settings.palette().id()).withNodeAids(this.settings.nodeAids())))));
     }
 
     /** The planner's answer for {@link #params()}, once it has arrived. */
@@ -262,11 +293,11 @@ public final class JunctionTool implements Tool {
         if (this.notSent == null && this.aim.isPresent()) {
             Optional<JunctionTemplate> template = template();
             if (template.isEmpty()) {
-                return Optional.of(Notice.reason(Level.ERROR, RoadPlanner.UNKNOWN_JUNCTION, Map.of()));
+                boolean slipLayout = this.settings.profile().group().oneWay();
+                return Optional.of(Notice.reason(Level.ERROR, slipLayout ? SLIP_JUNCTION : RoadPlanner.UNKNOWN_JUNCTION, Map.of()));
             }
             Target at = this.aim.get();
-            JunctionSnap.Result snap = JunctionSnap.snap(template.get(), this.joins.graph(), at.x(), at.y(), at.z(),
-                    StrictMath.floorMod(this.turn, template.get().arms().size()));
+            JunctionSnap.Result snap = JunctionSnap.snap(template.get(), this.joins.graph(), at.x(), at.y(), at.z(), arm(template.get()));
             if (snap instanceof JunctionSnap.Refused refused && !refused.code().equals(JunctionSnap.NO_ROAD_END)) {
                 return Optional.of(Notice.reason(Level.ERROR, refused.code(), Map.of()));
             }

@@ -85,6 +85,10 @@ public final class AureliaClient implements ClientModInitializer {
 			final java.util.Map<Long, org.mtr.mod.data.DepotOptions.Flags> read = org.mtr.mod.data.DepotOptions.read(buf);
 			client.execute(() -> org.mtr.mod.data.DepotOptions.setClient(read));
 		});
+		net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(org.mtr.aurelia.line.LineStylesSync.SYNC, (client, handler, buf, response) -> {
+			final java.util.Map<String, org.mtr.aurelia.line.LineStyle> read = org.mtr.aurelia.line.LineStyles.read(buf);
+			client.execute(() -> org.mtr.aurelia.line.LineStyles.setClient(read));
+		});
 		net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(org.mtr.mod.data.DepotSchedulesSync.SYNC, (client, handler, buf, response) -> {
 			final java.util.Map<Long, org.mtr.mod.data.DepotSchedulesSync.Summary> read = org.mtr.mod.data.DepotSchedulesSync.read(buf);
 			client.execute(() -> org.mtr.mod.data.DepotSchedulesSync.setClient(read));
@@ -98,6 +102,7 @@ public final class AureliaClient implements ClientModInitializer {
 			});
 		});
 		RideClient.register();
+		SeatBookingClient.register();
 		RideInfoBox.register();
 		PassengerClient.register();
 		EngineClient.register();
@@ -108,16 +113,23 @@ public final class AureliaClient implements ClientModInitializer {
 		org.mtr.aurelia.render.rail.RailDrawCache.register();
 		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(client -> org.mtr.aurelia.config.AureliaSettings.flush());
 		TapToast.register();
+		FareQuoteClient.register();
 		org.mtr.aurelia.dashboard.DashboardSettings.load(FabricLoader.getInstance().getConfigDir());
 		org.mtr.aurelia.dashboard.UnifiedDashboardClient.register();
 		org.mtr.aurelia.dashboard.Dashboard41.register();
+		org.mtr.aurelia.dashboard.StationTeleport.register();
 		org.mtr.aurelia.route.RouteControlSettings.load();
 		org.mtr.aurelia.sound.SoundProfileStore.load(FabricLoader.getInstance().getConfigDir());
 		org.mtr.aurelia.client.voice.VoiceSettings.load(FabricLoader.getInstance().getConfigDir());
 		org.mtr.aurelia.sound.SoundProfileReloadListener.register();
 		PassengerRenderer.register();
+		TrainScreens.register();
+		DoorWarnings.register();
+		DoorLights.register();
+		TrainLamps.register();
 		ClientOperators.register();
 		ZipClient.register();
+		org.mtr.aurelia.track.client.BrushToolsClient.register();
 		org.mtr.aurelia.client.map.MapClient.register();
 		ZipCableRenderer.register();
 		org.mtr.aurelia.driving.DriverClient.register();

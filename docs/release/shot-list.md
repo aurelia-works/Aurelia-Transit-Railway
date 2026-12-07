@@ -1,4 +1,4 @@
-# 1.2.0 beta: shot list and trailer outline
+# 1.1.0: shot list and trailer outline
 
 Film with the AureliaShaders pack, at golden hour or clear midday, with the HUD hidden (F1). 16:9, 1920×1080 or larger. Use a creative world with trains running and passengers on.
 
@@ -27,6 +27,6 @@ Film with the AureliaShaders pack, at golden hour or clear midday, with the HUD 
 | 36–44 s | Roads: a highway, bus lanes, a rural junction | Aerial glide along the road |
 | 44–52 s | Passengers board, then the train leaves the platform | Platform level, then pan to follow the train out |
 | 52–57 s | Airport: plane at the jet bridge, then taxiing on a curve | Low apron angle, then a high tracking shot |
-| 57–60 s | End card: "Aurelia Transit Railway 1.2.0, drop-in for MTR 4.0.5, Minecraft 1.20.1 Fabric, English only for now" | Static |
+| 57–60 s | End card: "Aurelia Transit Railway 1.1.0, drop-in for MTR 4.0.5, Minecraft 1.20.1 Fabric, English only for now" | Static |
 
 Operator signs in shots show generic marks, not real logos.

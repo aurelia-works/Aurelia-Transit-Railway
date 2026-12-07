@@ -50,6 +50,17 @@ public enum LineKind {
         return this == WHITE || this == WHITE_WIDE ? "white" : "yellow";
     }
 
+    /** The kind whose block is {@code id} ({@link #id()}, with or without Stratos's namespace), if any. */
+    public static java.util.Optional<LineKind> byId(String id) {
+        String name = id.startsWith("stratos:") ? id.substring("stratos:".length()) : id;
+        for (LineKind kind : values()) {
+            if (kind.id().equals(name)) {
+                return java.util.Optional.of(kind);
+            }
+        }
+        return java.util.Optional.empty();
+    }
+
     public List<Stripe> stripes() {
         return this.stripes;
     }

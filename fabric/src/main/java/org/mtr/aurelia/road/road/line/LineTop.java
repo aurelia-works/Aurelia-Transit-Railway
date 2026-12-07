@@ -37,6 +37,11 @@ public final class LineTop {
 
     /** The top's pieces for {@code kind} painted along {@code chord}. */
     public static List<Piece> pieces(LineKind kind, int chord) {
+        return pieces(kind.stripes(), chord);
+    }
+
+    /** The top's pieces for {@code stripes} painted along {@code chord}: a line's, or a zebra stripe's ({@code RoadGlyph}). */
+    public static List<Piece> pieces(List<LineKind.Stripe> stripes, int chord) {
         double[] ends = LineChords.ends(chord);
         double dx = ends[2] - ends[0];
         double dz = ends[3] - ends[1];
@@ -45,7 +50,7 @@ public final class LineTop {
         double nx = dz / length;
         double nz = -dx / length;
         List<Double> cuts = new ArrayList<>();
-        for (LineKind.Stripe stripe : kind.stripes()) {
+        for (LineKind.Stripe stripe : stripes) {
             cuts.add(stripe.offset() - stripe.width() / 2);
             cuts.add(stripe.offset() + stripe.width() / 2);
         }

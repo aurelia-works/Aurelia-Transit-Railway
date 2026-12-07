@@ -359,14 +359,34 @@ abstract class PlanFurniture extends PlanRoofs {
 		return from < stretches.get(0)[0] || to > stretches.get(stretches.size() - 1)[1];
 	}
 
+	/**
+	 * The planned blocks at height {@code y} on this platform, looked up cell by cell over its rectangle: a platform is a small
+	 * part of a big station's cells, and scanning them all for each screen, speaker and help point was most of its planning time.
+	 */
+	private List<PlannedBlock> inBand(TrackLayout.PlatformBand band, int y) {
+		final List<PlannedBlock> blocks = new ArrayList<>();
+		for (int u = band.uMin(); u <= band.uMax(); u++) {
+			for (int v = band.vFrom(); v <= band.vTo(); v++) {
+				final PlannedBlock block = cells.get(new Cell(u, y, v));
+				if (block != null) {
+					blocks.add(block);
+				}
+			}
+		}
+		return blocks;
+	}
+
 	/** True within two cells (each way) of a travelator step on this platform, so furniture never crowds the walkway. */
 	boolean nearTravelator(TrackLayout.PlatformBand band, int u, int v) {
 		// between an island's side lanes the middle strip is meant for furniture: a walkway each side of it is enough
 		final int reach = hasSideLanes(band) ? 1 : 2;
-		for (final PlannedBlock block : cells.values()) {
-			if (block.role() == Role.ESCALATOR && block.y() == StationGeometry.PLATFORM_Y && band.contains(block.u(), block.v())
-					&& Math.abs(block.v() - v) <= 2 && Math.abs(block.u() - u) <= reach) {
-				return true;
+		// looked up cell by cell: scanning every planned cell here was 40% of a big station's planning time
+		for (int du = -reach; du <= reach; du++) {
+			for (int dv = -2; dv <= 2; dv++) {
+				final PlannedBlock block = cells.get(new Cell(u + du, StationGeometry.PLATFORM_Y, v + dv));
+				if (block != null && block.role() == Role.ESCALATOR && band.contains(block.u(), block.v())) {
+					return true;
+				}
 			}
 		}
 		return false;
@@ -406,7 +426,7 @@ abstract class PlanFurniture extends PlanRoofs {
 			fence(uGate, StationGeometry.WALK_Y, v, LocalDir.PLUS_U);
 		}
 		// departure boards hung from the ceiling over the gates, facing the way in
-		for (int v = vEntr - 1; v <= vEntr + 1; v++) {
+		for (int v = vEntr - 1; v <= vEntr + 1 && spec.features().departureBoards(); v++) {
 			if (taken(uGate, StationGeometry.UPPER_FLOOR_Y, v)) {
 				for (int y = StationGeometry.UPPER_FLOOR_Y - 2; y < StationGeometry.UPPER_FLOOR_Y; y++) {
 					put(Role.FIXTURE, uGate, y, v, LocalDir.MINUS_U, "aurelia_transit_architecture:concourse_board");
@@ -462,8 +482,10 @@ abstract class PlanFurniture extends PlanRoofs {
 		put(Role.FIXTURE, uS + 1, 4, vEntr, LocalDir.PLUS_U, "aurelia_transit_architecture:wall_digital_clock");
 		// no MTR name board over the door (the entrance's own lettering names it) and no MTR tactile map, which plays music
 		// to anyone near it (Jah, 10-22)
-		put(Role.FIXTURE, (uS + uP) / 2, StationGeometry.UPPER_WALK_Y + 1, vS + 1, LocalDir.PLUS_V,
-				"aurelia_transit_architecture:concourse_board");
+		if (spec.features().departureBoards()) {
+			put(Role.FIXTURE, (uS + uP) / 2, StationGeometry.UPPER_WALK_Y + 1, vS + 1, LocalDir.PLUS_V,
+					"aurelia_transit_architecture:concourse_board");
+		}
 	}
 
 	/** Cells between Utrecht Centraal's white tree columns in its hall. */
@@ -614,7 +636,7 @@ abstract class PlanFurniture extends PlanRoofs {
 		final int open = Math.min(uS + HALL_OPEN_DEPTH, uGate - 2);
 		final int mid = (uS + uGate) / 2;
 		final int boardU = mid > open ? mid : (open + uGate) / 2;
-		boolean hung = boardU > uS + 1;
+		boolean hung = boardU > uS + 1 && spec.features().departureBoards();
 		for (int v = vEntr - 1; v <= vEntr + 1 && hung; v++) {
 			hung = taken(boardU, sign + 1, v) && !taken(boardU, sign, v) && !taken(boardU, sign - 1, v);
 		}
@@ -807,7 +829,9 @@ abstract class PlanFurniture extends PlanRoofs {
 			put(corner ? Role.BIN : Role.BENCH, uS + 1, y, v, LocalDir.PLUS_U, corner ? palette.blockId(Role.BIN) : b.bench());
 			put(corner ? Role.BIN : Role.BENCH, uP - 1, y, v, LocalDir.MINUS_U, corner ? palette.blockId(Role.BIN) : b.bench());
 		}
-		put(Role.FIXTURE, door, y + 1, endWall, towardDoor, "aurelia_transit_architecture:concourse_board");
+		if (spec.features().departureBoards()) {
+			put(Role.FIXTURE, door, y + 1, endWall, towardDoor, "aurelia_transit_architecture:concourse_board");
+		}
 		put(Role.FIXTURE, door, StationGeometry.BUILDING_ROOF_Y - 1, (lo + hi) / 2, towardDoor,
 				"aurelia_transit_architecture:hanging_digital_clock");
 		return new int[]{from, to};
@@ -854,8 +878,8 @@ abstract class PlanFurniture extends PlanRoofs {
 	boolean helpUnderScreen(TrackLayout.PlatformBand band, int target) {
 		final int y = StationGeometry.WALK_Y + 1;
 		final List<PlannedBlock> screens = new ArrayList<>();
-		for (final PlannedBlock block : cells.values()) {
-			if (block.blockId().equals(PIDS) && block.y() == y + 1 && block.state().contains(ON_ARM) && band.contains(block.u(), block.v())) {
+		for (final PlannedBlock block : inBand(band, y + 1)) {
+			if (block.blockId().equals(PIDS) && block.state().contains(ON_ARM)) {
 				screens.add(block);
 			}
 		}
@@ -1017,8 +1041,8 @@ abstract class PlanFurniture extends PlanRoofs {
 
 	boolean screenBetweenColumns(TrackLayout.PlatformBand band, int target, int y) {
 		final Map<Integer, List<Integer>> rows = new TreeMap<>();
-		for (final PlannedBlock block : cells.values()) {
-			if (block.role() == Role.COLUMN && block.y() == StationGeometry.WALK_Y && band.contains(block.u(), block.v())) {
+		for (final PlannedBlock block : inBand(band, StationGeometry.WALK_Y)) {
+			if (block.role() == Role.COLUMN) {
 				rows.computeIfAbsent(block.v(), v -> new ArrayList<>()).add(block.u());
 			}
 		}
@@ -1089,8 +1113,8 @@ abstract class PlanFurniture extends PlanRoofs {
 	boolean screenOnColumn(TrackLayout.PlatformBand band, int target) {
 		final int y = StationGeometry.WALK_Y + 2;
 		final List<Cell> posts = new ArrayList<>();
-		for (final PlannedBlock block : cells.values()) {
-			if (block.role() == Role.COLUMN && block.y() == StationGeometry.WALK_Y && band.contains(block.u(), block.v())) {
+		for (final PlannedBlock block : inBand(band, StationGeometry.WALK_Y)) {
+			if (block.role() == Role.COLUMN) {
 				posts.add(new Cell(block.u(), block.y(), block.v()));
 			}
 		}
@@ -1131,7 +1155,7 @@ abstract class PlanFurniture extends PlanRoofs {
 	 * platform is not (on St Pancras's and West Kowloon's 15-wide side platforms a screen stood 13-14 from its track and showed
 	 * nothing).
 	 */
-	private boolean inScreenReach(int u) {
+	boolean inScreenReach(int u) {
 		for (final TrackLayout.Track track : layout.tracks()) {
 			if (Math.abs(u - track.u()) <= NearestPlatformProvider.SEARCH_RADIUS) {
 				return true;
@@ -1147,9 +1171,8 @@ abstract class PlanFurniture extends PlanRoofs {
 	 */
 	boolean screenOnPost(TrackLayout.PlatformBand band, int target) {
 		final List<Cell> posts = new ArrayList<>();
-		for (final PlannedBlock block : cells.values()) {
-			final boolean post = block.role() == Role.COLUMN || block.role() == Role.LAMP || block.blockId().equals(LAMP_POLE);
-			if (post && block.y() == StationGeometry.WALK_Y && band.contains(block.u(), block.v())) {
+		for (final PlannedBlock block : inBand(band, StationGeometry.WALK_Y)) {
+			if (block.role() == Role.COLUMN || block.role() == Role.LAMP || block.blockId().equals(LAMP_POLE)) {
 				posts.add(new Cell(block.u(), block.y(), block.v()));
 			}
 		}
@@ -1247,9 +1270,8 @@ abstract class PlanFurniture extends PlanRoofs {
 	 */
 	boolean onPost(TrackLayout.PlatformBand band, int target, int y, String blockId) {
 		final List<Cell> posts = new ArrayList<>();
-		for (final PlannedBlock block : cells.values()) {
-			final boolean post = block.role() == Role.COLUMN || block.role() == Role.LAMP || block.blockId().equals(LAMP_POLE);
-			if (post && block.y() == StationGeometry.WALK_Y && band.contains(block.u(), block.v())) {
+		for (final PlannedBlock block : inBand(band, StationGeometry.WALK_Y)) {
+			if (block.role() == Role.COLUMN || block.role() == Role.LAMP || block.blockId().equals(LAMP_POLE)) {
 				posts.add(new Cell(block.u(), block.y(), block.v()));
 			}
 		}

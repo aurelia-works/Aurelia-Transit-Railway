@@ -74,7 +74,7 @@ public class WayfindingPlateBlock extends FacingShapedBlock implements BlockEnti
 	@Override
 	public ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, Hand hand, BlockHitResult hit) {
 		final boolean brush = MtrBrush.held(player, hand) && player.canModifyBlocks();
-		if (!brush && (spec.kind() != WayfindingPanelKind.TERMINAL || player.getStackInHand(hand).getItem() instanceof BlockItem)) {
+		if (spec.kind().automatic() || !brush && (spec.kind() != WayfindingPanelKind.TERMINAL || player.getStackInHand(hand).getItem() instanceof BlockItem)) {
 			return ActionResult.PASS;
 		}
 		if (world.isClient) {

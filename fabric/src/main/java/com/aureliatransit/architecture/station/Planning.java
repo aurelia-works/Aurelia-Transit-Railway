@@ -14,7 +14,7 @@ import static com.aureliatransit.architecture.station.StationPlanner.*;
  * One layer of {@link Planning}: the layers extend one another in order, from {@code PlanState} down to {@code Planning}, and
  * share one set of planned cells.
  */
-final class Planning extends PlanAirport {
+final class Planning extends PlanLineSigns {
 
 	Planning(StationSpec spec) {
 		super(spec);
@@ -1214,6 +1214,7 @@ final class Planning extends PlanAirport {
 		}
 		supports.addAll(extraSupport);
 		headroom.addAll(extraHeadroom);
+		envelopes.addAll(extraEnvelopes);
 		return new StationPlan(spec, layout, swapped(blocks), envelopes, headroom, holes.isEmpty() ? supports : without(supports, holes),
 				spec.options().swapped(palette.blockId(Role.FOUNDATION)), skipped, skippedByBlock);
 	}

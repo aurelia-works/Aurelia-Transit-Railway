@@ -14,6 +14,7 @@ import java.util.concurrent.CancellationException;
 import org.mtr.aurelia.road.geom.BlockStep;
 import org.mtr.aurelia.road.road.Band;
 import org.mtr.aurelia.road.road.LineMarking;
+import org.mtr.aurelia.road.road.RoadPlanParams;
 import org.mtr.aurelia.road.road.RoadProfile;
 import org.mtr.aurelia.road.road.RoadProfiles;
 import org.mtr.aurelia.road.road.Section;
@@ -61,7 +62,7 @@ public final class JunctionFootprint {
     }
 
     /** One arm, in the template's frame: its way out, its port's distance from the centre, its carriageway and its outer sections. */
-    private record Arm(double ux, double uz, double length, double half, List<Section> outer, boolean minor, int lane) {
+    private record Arm(double ux, double uz, double length, double half, List<Section> outer, boolean minor, int lane, RoadPlanParams.Junction.Flow flow) {
         double along(double x, double z) {
             return x * this.ux + z * this.uz;
         }
@@ -238,15 +239,16 @@ public final class JunctionFootprint {
             double ux = arm.x() / length;
             double uz = arm.z() / length;
             boolean minor = roundabout || minor(template.templateId(), i);
-            JunctionTemplate.Node entry = template.nodes().get(arm.entry());
+            // A one-way arm's one lane is on its reference line, so its side is 0 whichever node it has.
+            JunctionTemplate.Node entry = template.nodes().get(arm.entry() != JunctionTemplate.Arm.NO_NODE ? arm.entry() : arm.exit());
             int lane = (int) StrictMath.round(entry.x() * -uz + entry.z() * ux); // the entry lane's side: + right, − left
-            arms.add(new Arm(ux, uz, length, carriageway(profile) / 2.0, outer(profile), minor, lane));
+            arms.add(new Arm(ux, uz, length, carriageway(profile) / 2.0, outer(profile), minor, lane, arm.flow()));
         }
         return arms;
     }
 
     /** The arms that give way: a T-junction's stem (its third arm), and a crossroads' north and south arms. */
-    static boolean minor(String templateId, int arm) {
+    public static boolean minor(String templateId, int arm) {
         return switch (templateId) {
             case JunctionTemplates.T_JUNCTION -> arm == 2;
             case JunctionTemplates.CROSSROADS -> arm == 1 || arm == 3;
@@ -305,23 +307,26 @@ public final class JunctionFootprint {
         return corners;
     }
 
-    /** Paints the give-way lines: across each minor arm's entry lane, on the first row of it outside the road it joins. */
+    /**
+     * Paints the give-way lines: across each minor arm's entry lane, on the first row of it outside the road it joins. A
+     * one-way arm that takes traffic in has its one lane across the whole carriageway; one that lets traffic out has none.
+     */
     private static void giveWay(List<Arm> arms, boolean roundabout, double outerRing, Map<BlockStep, Column> columns) {
         for (Arm arm : arms) {
-            if (!arm.minor()) {
+            if (!arm.minor() || arm.flow() == RoadPlanParams.Junction.Flow.OUT) {
                 continue;
             }
+            boolean whole = arm.flow() == RoadPlanParams.Junction.Flow.IN;
             int lane = arm.lane();
-            double mouth = roundabout ? StrictMath.sqrt(StrictMath.max(0, outerRing * outerRing - lane * lane)) : -innerReach(arm, arms);
-            int row = (int) StrictMath.floor(mouth) + 1;
+            int row = mouthRow(arm, arms, roundabout, outerRing);
             int ix = (int) StrictMath.round(arm.ux());
             int iz = (int) StrictMath.round(arm.uz());
             boolean acrossX = iz != 0; // the line runs across the arm: east–west on a north–south arm
             int chord = acrossX ? LineChords.index(LineChords.WEST, LineChords.snap(0.5), LineChords.EAST, LineChords.snap(0.5))
                     : LineChords.index(LineChords.NORTH, LineChords.snap(0.5), LineChords.SOUTH, LineChords.snap(0.5));
             int sign = lane >= 0 ? 1 : -1;
-            for (int across = 0; across < arm.half(); across++) {
-                if (across % 2 != 0) {
+            for (int across = whole ? -(int) arm.half() : 0; across < arm.half(); across++) {
+                if (StrictMath.floorMod(across, 2) != 0) {
                     continue; // one block on, one off
                 }
                 int s = sign * across;
@@ -332,6 +337,37 @@ public final class JunctionFootprint {
                 }
             }
         }
+    }
+
+    /** The first row of {@code arm} outside the road or ring it joins: where its give-way line is. */
+    private static int mouthRow(Arm arm, List<Arm> arms, boolean roundabout, double outerRing) {
+        int lane = arm.lane();
+        double mouth = roundabout ? StrictMath.sqrt(StrictMath.max(0, outerRing * outerRing - lane * lane)) : -innerReach(arm, arms);
+        return (int) StrictMath.floor(mouth) + 1;
+    }
+
+    /**
+     * Where an arm meets the junction, in the template's frame (road markings brief): its way out ({@code ux, uz}, a
+     * cardinal step), the first row outside the road or ring it joins ({@code row}, where a minor arm's give-way line is),
+     * its entry lane's centre across it ({@code lane}, + on the right leaving the junction), its carriageway's half width,
+     * and whether it gives way.
+     */
+    public record Mouth(int arm, int ux, int uz, int row, int lane, double half, boolean minor) {
+    }
+
+    /** Each arm's {@link Mouth}, in arm order. */
+    public static List<Mouth> mouths(JunctionTemplate template) {
+        boolean roundabout = template.templateId().equals(JunctionTemplates.ROUNDABOUT);
+        List<Arm> arms = arms(template, roundabout);
+        double laneHalf = arms.isEmpty() ? 2.5 : laneWidth(template.arms().get(0).profileId()) / 2.0;
+        double outerRing = roundabout ? template.size() + laneHalf : 0;
+        List<Mouth> mouths = new ArrayList<>();
+        for (int i = 0; i < arms.size(); i++) {
+            Arm arm = arms.get(i);
+            mouths.add(new Mouth(i, (int) StrictMath.round(arm.ux()), (int) StrictMath.round(arm.uz()), mouthRow(arm, arms, roundabout, outerRing), arm.lane(),
+                    arm.half(), arm.minor()));
+        }
+        return mouths;
     }
 
     /** The band at {@code d} blocks out from the carriageway's edge across {@code outer} (kerb, footway…), or none past them. */

@@ -42,6 +42,12 @@ public final class VoiceCatalog {
 			kokoro("michael", "Michael", "en", 16, "", "lexicon-us-en.txt")
 	);
 
+	/**
+	 * The voice of each line style ({@code org.mtr.aurelia.line.LineStyle} ids): its recorded phrases in the jar were made with
+	 * this voice ({@code tools/voice/make_announcer_clips.py}), and it says the station names when the player has it downloaded.
+	 */
+	public static final java.util.Map<String, String> STYLE_VOICES = java.util.Map.of("uk", "isabella", "eu", "lewis", "us", "michael");
+
 	/** The line the Sound tab's "Test voice" button says, per language. */
 	public static final java.util.Map<String, String> SAMPLES = java.util.Map.of(
 			"en", "The next station is Clapham Junction. Please mind the gap between the train and the platform."
@@ -74,6 +80,11 @@ public final class VoiceCatalog {
 			}
 		}
 		return voices;
+	}
+
+	/** The voice of a line style, or null for none. */
+	public static Voice forStyle(String style) {
+		return style == null ? null : byId(STYLE_VOICES.get(style));
 	}
 
 	public static Voice byId(String id) {

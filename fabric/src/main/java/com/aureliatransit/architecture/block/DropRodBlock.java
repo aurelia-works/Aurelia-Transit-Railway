@@ -1,5 +1,6 @@
 package com.aureliatransit.architecture.block;
 
+import com.aureliatransit.architecture.block.wayfinding.WayfindingSignBlock;
 import com.aureliatransit.architecture.live.PidsBlock;
 import com.aureliatransit.architecture.registry.WayfindingBlocks;
 import net.minecraft.block.Block;
@@ -118,6 +119,10 @@ public class DropRodBlock extends Block {
 		// a hanging sign's stubs are where a one-block screen's are
 		if (below.isOf(WayfindingBlocks.HANGING_WAYFINDING_SIGN)) {
 			return state.with(FACING, facing).with(HANGER, Hanger.BOTH);
+		}
+		// the line signs drop the stub on a side joined to the next block of the row (x 3-4 on the left, 12-13 on the right)
+		if (below.isOf(WayfindingBlocks.LINE_DIAGRAM) || below.isOf(WayfindingBlocks.NEXT_STATIONS_SIGN) || below.isOf(WayfindingBlocks.NEXT_TRAIN_DISPLAY)) {
+			return state.with(FACING, facing).with(HANGER, Hanger.of(!below.get(WayfindingSignBlock.LEFT), !below.get(WayfindingSignBlock.RIGHT)));
 		}
 		return state.with(HANGER, Hanger.NONE);
 	}

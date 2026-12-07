@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "facing=north,sunk=false": {
+      "model": "stratos:block/litter_bin"
+    },
+    "facing=north,sunk=true": {
+      "model": "stratos:block/litter_bin_sunk"
+    },
+    "facing=east,sunk=false": {
+      "model": "stratos:block/litter_bin",
+      "y": 90
+    },
+    "facing=east,sunk=true": {
+      "model": "stratos:block/litter_bin_sunk",
+      "y": 90
+    },
+    "facing=south,sunk=false": {
+      "model": "stratos:block/litter_bin",
+      "y": 180
+    },
+    "facing=south,sunk=true": {
+      "model": "stratos:block/litter_bin_sunk",
+      "y": 180
+    },
+    "facing=west,sunk=false": {
+      "model": "stratos:block/litter_bin",
+      "y": 270
+    },
+    "facing=west,sunk=true": {
+      "model": "stratos:block/litter_bin_sunk",
+      "y": 270
+    }
+  }
+}
