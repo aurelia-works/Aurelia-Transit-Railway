@@ -309,15 +309,22 @@ final class BoardBuilder {
 		final int c = b.style.text();
 		b.put(DisplayStyle.ordinal(n), Font.LED, left, y, 1, c);
 		b.put(hhmm(scheduled(s)), Font.LED, timeX, y, 1, c);
-		final String status = b.approaching(s) ? Tr.t("board_approaching") : ukStatus(s);
+		final String status = b.approaching(s) ? Tr.t("board_approaching") : ukStatus(s, b.now);
 		final float statusW = b.w(status, Font.LED, 1);
 		b.put(status, Font.LED, right - statusW, y, 1, c);
 		b.put(b.trim(b.place(s.destination()), Font.LED, 1, right - statusW - 6 - destX), Font.LED, destX, y, 1, c);
 	}
 
-	private static String ukStatus(ServiceSnapshot s) {
+	/**
+	 * "On time", "Exp 14:32" for a late train still on its way, or "Delayed" for a late train standing at the platform:
+	 * its doors are held for the crowd, so its expected time keeps moving and a clock time would be wrong a moment later.
+	 */
+	private static String ukStatus(ServiceSnapshot s, long now) {
 		final int delay = DepartureText.delayMinutes(s);
-		return delay > 0 ? Tr.t("board_expected", hhmm(expected(s))) : Tr.t("board_on_time");
+		if (delay <= 0) {
+			return Tr.t("board_on_time");
+		}
+		return s.arrivalMillis() <= now ? Tr.t("board_delayed") : Tr.t("board_expected", hhmm(expected(s)));
 	}
 
 	/** "Calling at:" standing still, the stops scrolling through the rest of the line. */
@@ -395,7 +402,7 @@ final class BoardBuilder {
 				b.put(hhmm(scheduled(s)), Font.LED, left, y, 1, c);
 				b.put(b.trim(b.place(b.arrivals ? s.origin() : s.destination()), Font.LED, 1, platX - 6 - destX), Font.LED, destX, y, 1, c);
 				b.put(b.trim(s.platformName(), Font.LED, 1, platW + 4), Font.LED, platX, y, 1, c);
-				final String status = ukStatus(s);
+				final String status = ukStatus(s, b.now);
 				b.put(status, Font.LED, right - b.w(status, Font.LED, 1), y, 1, c);
 				y += LED_LINE;
 			}
