@@ -1,6 +1,12 @@
 package org.mtr.aurelia.client.map;
 
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.network.PacketByteBuf;
 import org.mtr.aurelia.client.AureliaClient;
+import org.mtr.aurelia.client.ClientOperators;
+import org.mtr.aurelia.dashboard.PinTeleport;
 import org.mtr.libraries.com.google.gson.JsonArray;
 import org.mtr.libraries.com.google.gson.JsonElement;
 import org.mtr.libraries.com.google.gson.JsonObject;
@@ -67,6 +73,23 @@ public final class MapPins {
 			LANDMARKS.remove(index);
 			save();
 		}
+	}
+
+	/** Whether landmarks offer Teleport: the server's rule ({@link PinTeleport#isAllowed}) as this client sees it, and a server that has ATR. */
+	public static boolean canTeleport() {
+		return ClientOperators.isOperator(MinecraftClient.getInstance()) && ClientPlayNetworking.canSend(PinTeleport.TELEPORT);
+	}
+
+	/** Asks the server to move this player onto {@code pin} (it picks the height), then closes the open screen. */
+	public static void teleport(Pin pin) {
+		if (!canTeleport()) {
+			return;
+		}
+		final PacketByteBuf buf = PacketByteBufs.create();
+		buf.writeInt(pin.x());
+		buf.writeInt(pin.z());
+		ClientPlayNetworking.send(PinTeleport.TELEPORT, buf);
+		MinecraftClient.getInstance().setScreen(null);
 	}
 
 	/** Loads the pins of the map in {@code mapFolder}; null forgets them (no world). */

@@ -24,4 +24,7 @@ public interface Dashboard41Access {
 
 	/** Centres the map on a world position, keeping the zoom. */
 	void atr$centerMap(double x, double z);
+
+	/** MTR's station, route or depot list on the left, in either layout. */
+	org.mtr.mod.screen.DashboardList atr$dashboardList();
 }

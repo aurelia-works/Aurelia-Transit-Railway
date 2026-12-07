@@ -43,6 +43,9 @@ public final class Dashboard41 {
 	private static final int ROW_HOVER = 0x40FFFFFF;
 	private static final int TEXT = 0xFFFFFFFF;
 	private static final int TEXT_DIM = 0xFF9AA3AE;
+	private static final int CHIP = 0xFF2E6BD8;
+	private static final int CHIP_HOVER = 0xFF4A86F0;
+	private static final Text TELEPORT = Text.translatable("gui.aurelia.dashboard41.teleport");
 	private static final String PANEL_BUTTON_KEY = "gui.aurelia.dashboard_button";
 	private static final String ARCHITECTURE_BUTTON_KEY = "gui.aurelia.panel.tab.architecture";
 
@@ -85,7 +88,11 @@ public final class Dashboard41 {
 				if (pin == null) {
 					return true;
 				}
-				access.atr$centerMap(pin.x() + 0.5, pin.z() + 0.5);
+				if (access.atr$pinTab() == PINS_LANDMARKS && onTeleport(mouseX)) {
+					MapPins.teleport(pin);
+				} else {
+					access.atr$centerMap(pin.x() + 0.5, pin.z() + 0.5);
+				}
 				return false;
 			});
 		});
@@ -318,8 +325,16 @@ public final class Dashboard41 {
 				context.fill(0, y, PANEL - 1, y + ROW, ROW_HOVER);
 			}
 			final String coords = pin.x() + ", " + pin.z();
-			final int coordsWidth = font.getWidth(coords);
 			final String name = pin.name().isEmpty() ? coords : pin.name();
+			// a hovered landmark trades its coordinates for a Teleport chip; a click there teleports, anywhere else centres the map
+			if (pin == hovered && tab == PINS_LANDMARKS && MapPins.canTeleport()) {
+				final int chipLeft = teleportLeft();
+				context.fill(chipLeft, y + 3, PANEL - PAD, y + ROW - 3, onTeleport(mouseX) ? CHIP_HOVER : CHIP);
+				context.drawTextWithShadow(font, TELEPORT, chipLeft + PAD / 2, y + (ROW - 8) / 2, TEXT);
+				context.drawTextWithShadow(font, font.trimToWidth(name, chipLeft - PAD * 2), PAD, y + (ROW - 8) / 2, TEXT);
+				continue;
+			}
+			final int coordsWidth = font.getWidth(coords);
 			context.drawTextWithShadow(font, font.trimToWidth(name, PANEL - PAD * 3 - coordsWidth), PAD, y + (ROW - 8) / 2, TEXT);
 			if (!pin.name().isEmpty()) {
 				context.drawTextWithShadow(font, coords, PANEL - PAD - coordsWidth, y + (ROW - 8) / 2, TEXT_DIM);
@@ -328,6 +343,16 @@ public final class Dashboard41 {
 		if (shown < pins.size()) {
 			context.drawTextWithShadow(font, Text.translatable("gui.aurelia.dashboard41.more", pins.size() - shown), PAD, top + shown * ROW + (ROW - 8) / 2, TEXT_DIM);
 		}
+	}
+
+	/** Left edge of a row's Teleport chip, which ends {@link #PAD} before the panel's edge. */
+	private static int teleportLeft() {
+		return PANEL - PAD - textWidth(TELEPORT) - PAD;
+	}
+
+	/** Whether {@code mouseX} is over the Teleport chip of a landmark row (the row itself is checked by {@link #pinAt}). */
+	private static boolean onTeleport(double mouseX) {
+		return MapPins.canTeleport() && mouseX >= teleportLeft() && mouseX < PANEL - PAD;
 	}
 
 	private static int rowsTop() {
