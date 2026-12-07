@@ -421,12 +421,10 @@ abstract class PlanFurniture extends PlanRoofs {
 				case INFO_KIOSK -> kiosk(unit.uMin(), y, unit.vMin(), unit.front());
 				case PILLAR -> put(Role.FIXTURE, unit.uMin(), y, unit.vMin(), unit.front(), "aurelia_transit_architecture:information_pillar");
 				case OFFICE -> shopUnit(fitUnit(unit, ConcourseFit.Kind.KIOSK), y, office(region, unit.name()), true, b);
-				case COUNTER -> shopUnit(fitUnit(unit, ConcourseFit.Kind.KIOSK), y,
-						new String[]{unit.name(), "minecraft:barrel", "minecraft:barrel", PlanFitOut.KIOSK_FASCIA}, true, b);
+				case COUNTER -> shopUnit(fitUnit(unit, ConcourseFit.Kind.KIOSK), y, Shop.KIOSK.named(unit.name()), true, b);
 				case SHOP -> {
-					final String[] kind = PlanFitOut.SHOPS.get(shop++ % PlanFitOut.SHOPS.size());
-					shopUnit(fitUnit(unit, ConcourseFit.Kind.SHOP), y,
-							unit.name().isEmpty() ? kind : new String[]{unit.name(), kind[1], kind[2], kind[3]}, false, b);
+					final Shop kind = Shop.KINDS.get(shop++ % Shop.KINDS.size());
+					shopUnit(fitUnit(unit, ConcourseFit.Kind.SHOP), y, unit.name().isEmpty() ? kind : kind.named(unit.name()), false, b);
 				}
 			}
 		}
@@ -714,17 +712,17 @@ abstract class PlanFurniture extends PlanRoofs {
 	}
 
 	/** A ticket office's name, back shelves and fascia: NS yellow, DB red, JR green, a British office's red. */
-	private static String[] office(HallZones.Region region, String name) {
+	private static Shop office(HallZones.Region region, String name) {
 		final String fascia = switch (region) {
-			case DUTCH -> "minecraft:yellow_concrete";
-			case GERMAN, BRITISH -> "minecraft:red_concrete";
-			case JAPANESE -> "minecraft:lime_concrete";
+			case DUTCH -> Shop.YELLOW;
+			case GERMAN, BRITISH -> Shop.RED;
+			case JAPANESE -> Shop.GREEN;
 		};
-		return new String[]{name, "minecraft:barrel", "minecraft:bookshelf", fascia};
+		return new Shop(name, Shop.FILE_SHELF, fascia);
 	}
 
 	/** See {@link PlanFitOut#shopUnit}. */
-	abstract void shopUnit(ConcourseFit.Unit unit, int y, String[] shop, boolean counter, StylePalette.Building b);
+	abstract void shopUnit(ConcourseFit.Unit unit, int y, Shop shop, boolean counter, StylePalette.Building b);
 
 	/** Seats in a {@link #seatRow} row, a bin at its far end. */
 	static final int SEAT_ROW = 3;

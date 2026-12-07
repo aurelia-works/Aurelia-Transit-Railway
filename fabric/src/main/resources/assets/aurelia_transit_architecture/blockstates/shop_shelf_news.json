@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "aurelia_transit_architecture:block/shop_shelf_news"
+    },
+    "facing=east": {
+      "model": "aurelia_transit_architecture:block/shop_shelf_news",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "aurelia_transit_architecture:block/shop_shelf_news",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "aurelia_transit_architecture:block/shop_shelf_news",
+      "y": 270
+    }
+  }
+}
