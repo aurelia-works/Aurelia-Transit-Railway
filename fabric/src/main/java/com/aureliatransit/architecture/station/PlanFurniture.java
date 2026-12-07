@@ -314,11 +314,21 @@ abstract class PlanFurniture extends PlanRoofs {
 		}
 	}
 
-	/** True when the two cells in front of a two-seat bench at (u, v) and (u, v + 1) are free to sit facing. */
+	/**
+	 * True when nothing stands in the two cells in front of a two-seat bench at (u, v) and (u, v + 1). Walking space kept
+	 * clear (a landing, a stair's headroom) and a boarding marker on the floor are fine to face: only a column, a wall or a
+	 * fixture an arm's length away is not.
+	 */
 	boolean seatRoom(int u, int v, LocalDir front) {
 		final int du = front == LocalDir.PLUS_U ? 1 : front == LocalDir.MINUS_U ? -1 : 0;
 		final int dv = front == LocalDir.PLUS_V ? 1 : front == LocalDir.MINUS_V ? -1 : 0;
-		return !taken(u + du, StationGeometry.WALK_Y, v + dv) && !taken(u + du, StationGeometry.WALK_Y, v + 1 + dv);
+		return floorOnly(u + du, v + dv) && floorOnly(u + du, v + 1 + dv);
+	}
+
+	/** True when the walking cell at (u, v) is empty or holds only a boarding marker laid on the floor. */
+	boolean floorOnly(int u, int v) {
+		final PlannedBlock block = at(u, StationGeometry.WALK_Y, v);
+		return block == null || block.blockId().equals(BOARDING_MARKER);
 	}
 
 	/** The free walking cell of an island nearest to u0 at v, clear of the edges (lower u wins ties); -1 if there is none. */
