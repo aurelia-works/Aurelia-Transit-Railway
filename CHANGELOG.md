@@ -2,6 +2,9 @@
 
 ## 1.1.0 (4.0.5+atr.1.1.0), Minecraft 1.20.1 and 1.20.4, Fabric
 
+### Hotfix
+- The game no longer crashes at launch when Joban Client Mod is installed. Same version number; replace the jar.
+
 ### Added
 - Road paint fades in patches where wheels cross it, and asphalt shows some worn and patched blocks. Switch: "Paint wear" on the hub's Preview settings (As painted, Light, Worn), Light by default. Drawing only: the paint in the world is unchanged.
 - While you draw a road curve, two rings on the ground show the tightest turn it may take; the ring on the turning side goes red when the curve is too tight to build. Switch: "Tightest turn" on the hub's Preview settings, on by default.
