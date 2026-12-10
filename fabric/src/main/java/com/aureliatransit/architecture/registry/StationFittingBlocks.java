@@ -29,6 +29,10 @@ public final class StationFittingBlocks {
 	/** An enamel lamp shade on a drop rod, lit underneath: a glass hall's lights at night. Static light, no ticking. */
 	public static final Block HALL_PENDANT_LAMP = ModBlocks.register("hall_pendant_lamp", BlockFamily.ARCHITECTURE, RenderKind.SOLID,
 			new ShapedBlock(ModBlocks.metal().nonOpaque().luminance(state -> 15), box(3, 7, 3, 13, 16, 13)), TIP + "hall_pendant_lamp");
+	/** The hall pendant lamp glowing violet underneath. */
+	public static final Block VIOLET_HALL_PENDANT_LAMP = ModBlocks.register("violet_hall_pendant_lamp", BlockFamily.ARCHITECTURE,
+			RenderKind.SOLID, new ShapedBlock(ModBlocks.metal().nonOpaque().luminance(state -> 15), box(3, 7, 3, 13, 16, 13)),
+			TIP + "violet_hall_pendant_lamp");
 
 	private StationFittingBlocks() {
 	}
