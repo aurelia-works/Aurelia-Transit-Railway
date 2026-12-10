@@ -208,12 +208,31 @@ final class AdScreenScreen extends Screen {
 		for (final Path path : paths) {
 			status = tr("uploading", path.getFileName().toString());
 			AdImageCache.upload(path, pos, slide -> {
+				if (saved) {
+					addAfterClose(slide);
+					return;
+				}
 				if (!slides.contains(slide)) {
 					addSlide(slide);
 				}
 				status = tr("uploaded", path.getFileName().toString());
 			}, error -> status = Text.literal(error));
 		}
+	}
+
+	/** An upload that finished after the editor closed: add it to what the screen has now and save that. */
+	private void addAfterClose(String slide) {
+		if (screen.isRemoved()) {
+			return;
+		}
+		final AdScreenConfig current = screen.config();
+		if (current.slides().contains(slide) || current.slides().size() >= AdScreenConfig.MAX_SLIDES) {
+			return;
+		}
+		final List<String> grown = new ArrayList<>(current.slides());
+		grown.add(slide);
+		final AdScreenConfig config = new AdScreenConfig(grown, current.width(), current.height(), current.seconds(), current.glow()).sanitized();
+		ClientPlayNetworking.send(LiveSystems.UPDATE_AD_SCREEN, LiveSystems.writeAdScreenUpdate(pos, config));
 	}
 
 	private static Text onOff(String key, boolean on) {

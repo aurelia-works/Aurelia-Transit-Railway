@@ -102,7 +102,15 @@ public final class AdImageCache {
 	static void setWebPictures(boolean on) {
 		webPictures = on;
 		saveSettings();
-		ENTRIES.keySet().removeIf(slide -> !slide.startsWith(AdScreenConfig.UPLOAD));
+		ENTRIES.entrySet().removeIf(entry -> {
+			if (entry.getKey().startsWith(AdScreenConfig.UPLOAD)) {
+				return false;
+			}
+			if (entry.getValue().picture != null) {
+				MinecraftClient.getInstance().getTextureManager().destroyTexture(entry.getValue().picture.texture());
+			}
+			return true;
+		});
 	}
 
 	/** The picture for a slide, or null while it loads, failed, or is a web link with web pictures off. */

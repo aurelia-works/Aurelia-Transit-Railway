@@ -6,6 +6,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HashMap;
@@ -134,7 +135,10 @@ public final class AdImages {
 			Files.createDirectories(folder);
 			final Path target = folder.resolve(hash + ".png");
 			if (!Files.exists(target)) {
-				Files.write(target, png);
+				// write beside it, then move into place, so a crash never leaves a half-written picture under the hash
+				final Path temporary = folder.resolve(hash + ".png.part");
+				Files.write(temporary, png);
+				Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
 			}
 		} catch (IOException e) {
 			AureliaTransitArchitecture.LOGGER.warn("Could not store an ad screen picture", e);
@@ -163,6 +167,10 @@ public final class AdImages {
 			}
 			png = Files.readAllBytes(file);
 		} catch (IOException e) {
+			return;
+		}
+		if (!hash.equals(sha256(png))) {
+			AureliaTransitArchitecture.LOGGER.warn("Ad screen picture {} does not match its hash; not sent", file);
 			return;
 		}
 		for (int offset = 0; offset < png.length; offset += DOWNLOAD_CHUNK) {
