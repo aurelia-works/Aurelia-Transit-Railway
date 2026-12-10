@@ -2,6 +2,7 @@ package com.aureliatransit.architecture.registry;
 
 import com.aureliatransit.architecture.block.ClockBlock;
 import com.aureliatransit.architecture.block.FacingShapedBlock;
+import com.aureliatransit.architecture.block.HologramClockBlock;
 import com.aureliatransit.architecture.block.Placement;
 import net.minecraft.block.Block;
 import net.minecraft.util.shape.VoxelShape;
@@ -36,6 +37,8 @@ public final class InteractiveBlocks {
 	public static final Block WALL_DIGITAL_CLOCK = ModBlocks.register("wall_digital_clock", BlockFamily.PASSENGER_INFO, RenderKind.CUTOUT,
 			new ClockBlock(ModBlocks.metal().luminance(state -> 8), Placement.TOWARD_PLAYER, WALL_CLOCK,
 					new ClockBlock.Face(false, 8, 12, 6, 13, -1)), TIP_WALL, TIP_CLOCK);
+	public static final Block HOLOGRAM_CLOCK = ModBlocks.register("hologram_clock", BlockFamily.PASSENGER_INFO, RenderKind.CUTOUT,
+			new HologramClockBlock(ModBlocks.metal().luminance(state -> 10).nonOpaque()), TIP_CLOCK);
 	public static final Block STATION_ANALOG_CLOCK = ModBlocks.register("station_analog_clock", BlockFamily.PASSENGER_INFO, RenderKind.CUTOUT,
 			new ClockBlock(ModBlocks.metal().luminance(state -> 4), Placement.TOWARD_PLAYER, ANALOG_CLOCK,
 					new ClockBlock.Face(true, 8, 12, 12, 13, -1)), TIP_WALL, TIP_CLOCK);
