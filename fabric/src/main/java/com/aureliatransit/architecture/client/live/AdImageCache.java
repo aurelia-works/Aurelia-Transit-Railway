@@ -271,9 +271,12 @@ public final class AdImageCache {
 			throw new IOException("link has no host");
 		}
 		for (final InetAddress address : InetAddress.getAllByName(host)) {
-			final boolean uniqueLocalV6 = address.getAddress().length == 16 && (address.getAddress()[0] & 0xFE) == 0xFC;
+			final byte[] raw = address.getAddress();
+			final boolean uniqueLocalV6 = raw.length == 16 && (raw[0] & 0xFE) == 0xFC;
+			final boolean thisNetwork = raw.length == 4 && raw[0] == 0;                                   // 0.0.0.0/8
+			final boolean carrierNat = raw.length == 4 && (raw[0] & 0xFF) == 100 && (raw[1] & 0xC0) == 64;   // 100.64.0.0/10
 			if (address.isLoopbackAddress() || address.isSiteLocalAddress() || address.isLinkLocalAddress() || address.isAnyLocalAddress()
-					|| address.isMulticastAddress() || uniqueLocalV6) {
+					|| address.isMulticastAddress() || uniqueLocalV6 || thisNetwork || carrierNat) {
 				throw new IOException("links to this computer or the local network are not loaded");
 			}
 		}
