@@ -1,6 +1,8 @@
 package com.aureliatransit.architecture.registry;
 
 import com.aureliatransit.architecture.AureliaTransitArchitecture;
+import com.aureliatransit.architecture.live.AdScreenBlock;
+import com.aureliatransit.architecture.live.AdScreenBlockEntity;
 import com.aureliatransit.architecture.live.DisplayKind;
 import com.aureliatransit.architecture.live.PidsBlock;
 import com.aureliatransit.architecture.live.PidsBlockEntity;
@@ -26,6 +28,7 @@ public final class LiveBlocks {
 	private static final String TIP_LIVE_HANGING = TIP + "live_hanging";
 	private static final String TIP_LIVE_FREE = TIP + "live_free";
 	private static final String TIP_SPEAKER = TIP + "live_speaker";
+	private static final String TIP_AD_SCREEN = TIP + "ad_screen";
 
 	public static final Block PLATFORM_CIS = ModBlocks.register("platform_cis", BlockFamily.PASSENGER_INFO, RenderKind.CUTOUT,
 			new PidsBlock(ModBlocks.metal().luminance(state -> 8), DisplayKind.CIS, false, 12.5F, 0, box(0, 0, 12, 16, 16, 16)),
@@ -48,6 +51,9 @@ public final class LiveBlocks {
 	public static final Block CEILING_SPEAKER = ModBlocks.register("ceiling_speaker", BlockFamily.PASSENGER_INFO, RenderKind.CUTOUT,
 			new SpeakerBlock(ModBlocks.metal(), box(3, 14, 3, 13, 16, 13)),
 			TIP_SPEAKER);
+	public static final Block AD_SCREEN = ModBlocks.register("ad_screen", BlockFamily.PASSENGER_INFO, RenderKind.CUTOUT,
+			new AdScreenBlock(ModBlocks.metal().luminance(state -> 6).nonOpaque(), 14.5F, box(0, 0, 14, 16, 16, 16)),
+			TIP_AD_SCREEN);
 
 	public static final BlockEntityType<PidsBlockEntity> PIDS_ENTITY = Registry.register(
 			Registries.BLOCK_ENTITY_TYPE,
@@ -58,6 +64,11 @@ public final class LiveBlocks {
 			Registries.BLOCK_ENTITY_TYPE,
 			AureliaTransitArchitecture.id("live_speaker"),
 			BlockEntityType.Builder.create(SpeakerBlockEntity::new, WALL_SPEAKER, CEILING_SPEAKER).build(null)
+	);
+	public static final BlockEntityType<AdScreenBlockEntity> AD_SCREEN_ENTITY = Registry.register(
+			Registries.BLOCK_ENTITY_TYPE,
+			AureliaTransitArchitecture.id("ad_screen"),
+			BlockEntityType.Builder.create(AdScreenBlockEntity::new, AD_SCREEN).build(null)
 	);
 
 	private LiveBlocks() {

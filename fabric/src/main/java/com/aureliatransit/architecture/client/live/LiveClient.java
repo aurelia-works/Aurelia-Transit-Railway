@@ -3,6 +3,8 @@ package com.aureliatransit.architecture.client.live;
 import com.aureliatransit.architecture.AureliaTransitArchitecture;
 import com.aureliatransit.architecture.block.wayfinding.HelpPointBlock;
 import com.aureliatransit.architecture.live.LiveDebug;
+import com.aureliatransit.architecture.live.AdScreenBlock;
+import com.aureliatransit.architecture.live.AdScreenBlockEntity;
 import com.aureliatransit.architecture.live.PidsBlock;
 import com.aureliatransit.architecture.live.PidsBlockEntity;
 import com.aureliatransit.architecture.live.SpeakerBlock;
@@ -59,12 +61,20 @@ public final class LiveClient {
 		}
 
 		BlockEntityRendererFactories.register(LiveBlocks.PIDS_ENTITY, PidsRenderer::new);
+		BlockEntityRendererFactories.register(LiveBlocks.AD_SCREEN_ENTITY, AdScreenRenderer::new);
+		AdImageCache.init();
 		BlockEntityRendererFactories.register(com.aureliatransit.architecture.registry.ModBlockEntities.TRAIN_EDGE, TrainEdgeRenderer::new);
 
 		PidsBlock.openEditor = pos -> {
 			final MinecraftClient client = MinecraftClient.getInstance();
 			if (client.world != null && client.world.getBlockEntity(pos) instanceof PidsBlockEntity display) {
 				client.setScreen(new PidsScreen(pos, display));
+			}
+		};
+		AdScreenBlock.openEditor = pos -> {
+			final MinecraftClient client = MinecraftClient.getInstance();
+			if (client.world != null && client.world.getBlockEntity(pos) instanceof AdScreenBlockEntity screen) {
+				client.setScreen(new AdScreenScreen(pos, screen));
 			}
 		};
 		SpeakerBlock.openEditor = pos -> {
