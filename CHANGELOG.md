@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.1 (4.0.5+atr.1.1.1), Minecraft 1.20.1 and 1.20.4, Fabric
+
+### Added
+- Hologram Clock: a floating digital clock that turns to face whoever looks at it (Passenger Info tab).
+- Violet Canopy Light and Violet Hall Pendant Lamp.
+
+### Changed
+- Station boards (PIDS) join up to 32 blocks wide instead of 16, so a long concourse board is one screen.
+
 ## 1.1.0 (4.0.5+atr.1.1.0), Minecraft 1.20.1 and 1.20.4, Fabric
 
 ### Hotfix
