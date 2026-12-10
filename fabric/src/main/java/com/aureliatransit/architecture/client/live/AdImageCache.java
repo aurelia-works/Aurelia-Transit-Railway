@@ -13,7 +13,11 @@ import java.io.InputStream;
 import java.io.Reader;
 import java.io.Writer;
 import java.net.URI;
+import java.net.InetAddress;
 import java.net.http.HttpClient;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.Collections;
 import java.util.Iterator;
 import javax.imageio.ImageReadParam;
@@ -73,7 +77,14 @@ public final class AdImageCache {
 		thread.setDaemon(true);
 		return thread;
 	});
-	private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).followRedirects(HttpClient.Redirect.NORMAL).build();
+	private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).followRedirects(HttpClient.Redirect.NEVER).build();
+	/** Closes a web download that is still running after its deadline, so a slow server cannot hold a worker. */
+	private static final ScheduledExecutorService DEADLINES = Executors.newSingleThreadScheduledExecutor(runnable -> {
+		final Thread thread = new Thread(runnable, "Aurelia ad picture deadlines");
+		thread.setDaemon(true);
+		return thread;
+	});
+	private static final int WEB_DEADLINE_SECONDS = 30;
 	private static boolean webPictures = true;
 	private static int nextTexture;
 
@@ -158,10 +169,19 @@ public final class AdImageCache {
 		} else {
 			WORKERS.execute(() -> {
 				try {
-					final HttpRequest request = HttpRequest.newBuilder(URI.create(slide)).timeout(Duration.ofSeconds(15))
+					final URI uri = URI.create(slide);
+					refusePrivateHost(uri);
+					final HttpRequest request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(15))
 							.header("User-Agent", "Minecraft AureliaTransitRailway ad screen").GET().build();
 					final HttpResponse<InputStream> response = HTTP.send(request, HttpResponse.BodyHandlers.ofInputStream());
-					try (InputStream body = response.body()) {
+					final InputStream stream = response.body();
+					final ScheduledFuture<?> deadline = DEADLINES.schedule(() -> {
+						try {
+							stream.close();
+						} catch (IOException ignored) {
+						}
+					}, WEB_DEADLINE_SECONDS, TimeUnit.SECONDS);
+					try (InputStream body = stream) {
 						if (response.statusCode() != 200) {
 							throw new IOException("HTTP " + response.statusCode());
 						}
@@ -170,6 +190,8 @@ public final class AdImageCache {
 							throw new IOException("picture larger than " + MAX_WEB_BYTES + " bytes");
 						}
 						register(slide, entry, toPng(bytes, MAX_SIDE));
+					} finally {
+						deadline.cancel(false);
 					}
 				} catch (Exception e) {
 					AureliaTransitArchitecture.LOGGER.info("Ad screen picture {} did not load: {}", slide, e.getMessage());
@@ -239,6 +261,24 @@ public final class AdImageCache {
 	}
 
 	/** Any picture ImageIO reads (PNG, JPEG, GIF's first frame, BMP) to a PNG no larger than {@code maxSide}. */
+	/**
+	 * Web links are chosen by other players, so they may only reach the public internet: not this computer, its local
+	 * network, or link-local addresses. Redirects are not followed, so the checked host is the one that answers.
+	 */
+	private static void refusePrivateHost(URI uri) throws IOException {
+		final String host = uri.getHost();
+		if (host == null) {
+			throw new IOException("link has no host");
+		}
+		for (final InetAddress address : InetAddress.getAllByName(host)) {
+			final boolean uniqueLocalV6 = address.getAddress().length == 16 && (address.getAddress()[0] & 0xFE) == 0xFC;
+			if (address.isLoopbackAddress() || address.isSiteLocalAddress() || address.isLinkLocalAddress() || address.isAnyLocalAddress()
+					|| address.isMulticastAddress() || uniqueLocalV6) {
+				throw new IOException("links to this computer or the local network are not loaded");
+			}
+		}
+	}
+
 	static byte[] toPng(byte[] bytes, int maxSide) throws IOException {
 		final BufferedImage source;
 		try (ImageInputStream input = ImageIO.createImageInputStream(new ByteArrayInputStream(bytes))) {

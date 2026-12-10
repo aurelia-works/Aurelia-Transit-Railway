@@ -41,10 +41,35 @@ public final class AdImages {
 	public static final int UPLOAD_CHUNK = 30_000;
 	public static final int DOWNLOAD_CHUNK = 512 * 1024;
 	private static final long REQUEST_COOLDOWN_MS = 5_000;
+	/** New pictures one player may add per hour; repeats of a stored picture don't count. */
+	private static final int UPLOADS_PER_HOUR = 32;
+	/** Bytes the server sends one player per minute; a full screen's worth of pictures fits many times over. */
+	private static final long SEND_BUDGET_PER_MINUTE = 64L * 1024 * 1024;
 	private static final byte[] PNG_SIGNATURE = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
 
 	private static final Map<UUID, Pending> PENDING = new ConcurrentHashMap<>();
 	private static final Map<UUID, Map<String, Long>> LAST_REQUEST = new ConcurrentHashMap<>();
+	private static final Map<UUID, Window> UPLOADS = new ConcurrentHashMap<>();
+	private static final Map<UUID, Window> SENT = new ConcurrentHashMap<>();
+
+	/** A count that resets when its window runs out. */
+	private static final class Window {
+		long start;
+		long used;
+
+		boolean take(long amount, long limit, long windowMs) {
+			final long now = System.currentTimeMillis();
+			if (now - start >= windowMs) {
+				start = now;
+				used = 0;
+			}
+			if (used + amount > limit) {
+				return false;
+			}
+			used += amount;
+			return true;
+		}
+	}
 
 	private AdImages() {
 	}
@@ -82,6 +107,7 @@ public final class AdImages {
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
 			PENDING.remove(handler.player.getUuid());
 			LAST_REQUEST.remove(handler.player.getUuid());
+			SENT.remove(handler.player.getUuid());
 		});
 	}
 
@@ -107,7 +133,8 @@ public final class AdImages {
 
 	private static void receivePart(MinecraftServer server, ServerPlayerEntity player, String hash, int total, int offset, BlockPos pos, byte[] bytes) {
 		final UUID id = player.getUuid();
-		if (!AdScreenConfig.validHash(hash) || total <= 0 || total > MAX_BYTES || !EditValidation.canEdit(player, pos)) {
+		if (!AdScreenConfig.validHash(hash) || total <= 0 || total > MAX_BYTES || !EditValidation.canEdit(player, pos)
+				|| !(player.getServerWorld().getBlockEntity(pos) instanceof AdScreenBlockEntity)) {
 			PENDING.remove(id);
 			return;
 		}
@@ -135,6 +162,11 @@ public final class AdImages {
 			Files.createDirectories(folder);
 			final Path target = folder.resolve(hash + ".png");
 			if (!Files.exists(target)) {
+				// UPLOADS is kept across reconnects on purpose, so leaving and rejoining does not reset the quota
+				if (!UPLOADS.computeIfAbsent(id, key -> new Window()).take(1, UPLOADS_PER_HOUR, 3_600_000L)) {
+					AureliaTransitArchitecture.LOGGER.warn("Ad screen upload from {} refused: more than {} new pictures this hour", player.getName().getString(), UPLOADS_PER_HOUR);
+					return;
+				}
 				// write beside it, then move into place, so a crash never leaves a half-written picture under the hash
 				final Path temporary = folder.resolve(hash + ".png.part");
 				Files.write(temporary, png);
@@ -167,6 +199,9 @@ public final class AdImages {
 			}
 			png = Files.readAllBytes(file);
 		} catch (IOException e) {
+			return;
+		}
+		if (!SENT.computeIfAbsent(player.getUuid(), key -> new Window()).take(png.length, SEND_BUDGET_PER_MINUTE, 60_000L)) {
 			return;
 		}
 		if (!hash.equals(sha256(png))) {
