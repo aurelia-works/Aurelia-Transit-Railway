@@ -5,6 +5,7 @@
 ### Added
 - Hologram Clock: a floating digital clock that turns to face whoever looks at it (Passenger Info tab).
 - Violet Canopy Light and Violet Hall Pendant Lamp.
+- Ad Screen: a slideshow of pictures up to 16x16 blocks. Add pictures from your computer (choose them, or drag them from Finder onto the editor) or paste web links. Uploaded pictures are saved with the world. "Web pictures" in the editor turns web links off on your computer.
 
 ### Changed
 - Station boards (PIDS) join up to 32 blocks wide instead of 16, so a long concourse board is one screen.
