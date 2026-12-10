@@ -248,6 +248,7 @@
 		"aurelia_transit_architecture:hanging_platform_pids",
 		"aurelia_transit_architecture:concourse_board",
 		"aurelia_transit_architecture:wall_speaker",
+		"aurelia_transit_architecture:ad_screen",
 		"aurelia_transit_architecture:ceiling_speaker",
 		"aurelia_transit_architecture:hanging_digital_clock",
 		"aurelia_transit_architecture:hologram_clock",
