@@ -648,7 +648,8 @@ public final class StationBuildJob {
 	 */
 	private BlockState postProcessAsPlanned(BlockState state, BlockPos pos) {
 		// Rods only read down. The layer below is complete, so it has the display joins missing from the raw plan.
-		if (state.getBlock() instanceof DropRodBlock) {
+		// A rebuild can retain a legacy rod with stale hangers. Keep its planned state authoritative there.
+		if (mode == Mode.BUILD && state.getBlock() instanceof DropRodBlock) {
 			final BlockPos below = pos.down();
 			return state.getStateForNeighborUpdate(Direction.DOWN, world.getBlockState(below), world, pos, below);
 		}
