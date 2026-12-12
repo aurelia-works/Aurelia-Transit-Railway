@@ -1,9 +1,14 @@
 package com.aureliatransit.architecture.gametest;
 
 import com.aureliatransit.architecture.AureliaTransitArchitecture;
+import com.aureliatransit.architecture.block.DropRodBlock;
 import com.aureliatransit.architecture.live.AdScreenBlockEntity;
 import com.aureliatransit.architecture.network.EditValidation;
 import com.aureliatransit.architecture.registry.LiveBlocks;
+import com.aureliatransit.architecture.station.Heading;
+import com.aureliatransit.architecture.station.Role;
+import com.aureliatransit.architecture.station.WorldOp;
+import com.aureliatransit.architecture.station.world.StationBuildJob;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.registry.Registries;
@@ -23,6 +28,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * Headless in-game checks for live block permissions and saved-world registry compatibility.
@@ -70,6 +76,32 @@ public class AureliaGameTests implements FabricGameTest {
 	private static final String REGISTRY_SNAPSHOT = "/atr/registry-snapshot.txt";
 	private static final String SNAPSHOT_BEGIN = "=== ATR REGISTRY SNAPSHOT BEGIN ===";
 	private static final String SNAPSHOT_END = "=== ATR REGISTRY SNAPSHOT END ===";
+
+	/** Each end of a joined display has one stub. Every rod in the column must follow that same stub. */
+	@GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE)
+	public void joinedDisplayHangers(TestContext context) {
+		final BlockPos start = context.getAbsolutePos(new BlockPos(1, 1, 1));
+		final List<WorldOp> ops = new ArrayList<>();
+		for (int x = 0; x < 2; x++) {
+			for (int y = 2; y >= 0; y--) {
+				final String id = y == 0 ? "hanging_platform_pids" : "drop_rod";
+				ops.add(new WorldOp(WorldOp.Kind.PLACE, start.getX() + x, start.getY() + y, start.getZ(),
+						Role.FIXTURE, AureliaTransitArchitecture.MOD_ID + ":" + id, Heading.NORTH, ""));
+			}
+		}
+		final StationBuildJob job = StationBuildJob.build(context.getWorld(), UUID.randomUUID(), ops, true, message -> {});
+		job.step(64);
+		if (!job.finished() || job.placed() != ops.size()) {
+			throw fail("Could not place joined display and rods");
+		}
+		for (int y = 1; y <= 2; y++) {
+			if (context.getWorld().getBlockState(start.up(y)).get(DropRodBlock.HANGER) != DropRodBlock.Hanger.LOW
+					|| context.getWorld().getBlockState(start.east().up(y)).get(DropRodBlock.HANGER) != DropRodBlock.Hanger.HIGH) {
+				throw fail("Wrong hangers above joined display at height " + y);
+			}
+		}
+		context.complete();
+	}
 
 	/**
 	 * A block, item, block entity type or entity type id that a world, config or add-on stores must never go, and a block
