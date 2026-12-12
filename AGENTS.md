@@ -4,7 +4,7 @@ Read by Claude Code (through `CLAUDE.md`), Codex, Gemini and other agents.
 
 Roles, handoffs and the paths that need Jahmeer's permission: [TEAM.md](TEAM.md).
 
-A fork of Minecraft Transit Railway 4.0.5 for Fabric 1.20.1. The mod id stays `mtr`, so MTR add-ons and worlds must keep working. The plan and what is open: `PLAN.md`.
+A fork of Minecraft Transit Railway 4.0.5 for Fabric 1.20.1 and 1.20.4. The mod id stays `mtr`, so MTR add-ons and worlds must keep working. The plan and what is open: `PLAN.md`.
 
 ## Commands
 - Build: `./gradlew setupFiles build -x test`. The jar lands in `build/release/`.
@@ -27,22 +27,14 @@ A fork of Minecraft Transit Railway 4.0.5 for Fabric 1.20.1. The mod id stays `m
 - Never skip, disable or weaken a test to make CI pass. Fix the code.
 - Run the affected test classes once when the change is done. CI runs the full suites.
 
-## Rule 2: subagents
-- One agent per bug, feature or refactor: those have surprises and need one agent that sees the whole thing.
-- Subagents fit only work that is the same shape for every chunk, with the input, steps and output known up front. The `verify-pr` reviewer is the standing exception.
-- Agents in parallel spend the usage limit several times faster, so the default is one.
-
 ## Pull requests
-- This repo is a GitHub fork of MTR (Minecraft-Transit-Railway). Every PR goes to `aurelia-works/Aurelia-Transit-Railway` with base `master`, never to MTR or its Transport-Simulation-Core. Open it with `gh pr create -R aurelia-works/Aurelia-Transit-Railway --base master` and give the PR's URL. Never hand out a `/pull/new/<branch>` link: on a fork GitHub aims it at MTR.
-- Never merge to `master` locally or push to it. A PR merges after green `ci-ok` and a reviewer's pass.
+- Target `aurelia-works/Aurelia-Transit-Railway` on `master`. Confirm the repository before opening the PR and return its URL. GitHub's branch comparison links may target upstream MTR. Never post there or to upstream Core.
+- Use T3 Code PR tools when available. The CLI equivalent is `gh pr create -R aurelia-works/Aurelia-Transit-Railway --base master`.
+- Never merge locally into `master` or push to it. Follow [TEAM.md](TEAM.md) for delegation and merge authority.
 
 ## CI
-- Two tiers. Fast: ATR's build and unit tests, and ATA's unit tests in 4 shards. Slow: the game tests (the registry guard and MTR's rail node tests).
-- Now: the merge queue is off, so every pull request runs both tiers and its `ci-ok` covers them.
-- Once master requires the merge queue and the repository variable `MERGE_QUEUE` is `on`, a pull request runs the fast tier only (unless it changes the build or CI) and the queue's `ci-ok` decides the merge.
-- A pull request that changes only Markdown, `docs/` or `archive/` skips the build and test jobs. Master always runs everything.
-- `ci-ok` is the one check that says a run is good. It fails when a job failed, was cancelled, or was skipped where that event should run it.
-- `evidence` wants four headings in the PR body: What changed, Testing, Risk, How to revert.
+- [CI](.github/workflows/ci.yml) defines build targets, four ATA shards, game tests, documentation skips and merge queue behavior. Check the actual event and `ci-ok` before merging.
+- Use the [evidence headings](.github/workflows/pr-evidence.yml) What changed, Testing, Risk and How to revert.
 
 ## How to work
 - One session, one task. One phase or fix per branch and PR; merge commits, never squash.
