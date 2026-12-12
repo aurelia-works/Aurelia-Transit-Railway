@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "side": "aurelia_transit_architecture:block/shop_fascia_pink",
+    "end": "aurelia_transit_architecture:block/shop_fascia_end"
+  }
+}

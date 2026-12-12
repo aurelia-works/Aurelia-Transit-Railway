@@ -285,18 +285,23 @@ abstract class PlanFurniture extends PlanRoofs {
 			final int first = StationSeed.benchStart(spec.seed(), PLATFORM_COLOURS.size());
 			for (int v = band.vFrom() + first; v <= band.vTo() - 1; v += 16, index++) {
 				final int u;
-				final LocalDir front;
+				LocalDir front;
 				if (band.island()) {
 					u = nearestFree(band, (band.uMin() + band.uMax()) / 2, v);
 					front = index % 2 == 0 ? LocalDir.MINUS_U : LocalDir.PLUS_U;
+					// a seat faces open platform, never a column or a wall an arm's length away: else it turns round
+					if (u >= 0 && !seatRoom(u, v, front)) {
+						front = front.opposite();
+					}
 				} else {
 					u = backColumn(band);
 					front = towardTrack(band);
 				}
-				// never by or under a stair flight or a travelator; a two-seat bench (two benches side by side) with a bin beside it
-				if (u < 0 || isEdge(band, u) || nearStairs(band, v) || nearStairs(band, v + 1)
+				// never by or under a stair flight or a travelator, never beside the edge, and with room in front to sit; a
+				// two-seat bench (two benches side by side) with a bin beside it
+				if (u < 0 || inEdgeZone(band, u) || nearStairs(band, v) || nearStairs(band, v + 1)
 						|| nearTravelator(band, u, v) || nearTravelator(band, u, v + 1) || pastTheLanes(band, v, v + 2)
-						|| taken(u, StationGeometry.WALK_Y, v) || taken(u, StationGeometry.WALK_Y, v + 1)) {
+						|| taken(u, StationGeometry.WALK_Y, v) || taken(u, StationGeometry.WALK_Y, v + 1) || !seatRoom(u, v, front)) {
 					continue;
 				}
 				put(Role.BENCH, u, StationGeometry.WALK_Y, v, front);
@@ -309,12 +314,29 @@ abstract class PlanFurniture extends PlanRoofs {
 		}
 	}
 
-	/** The free, non-edge walking cell of an island nearest to u0 at v (lower u wins ties); -1 if there is none. */
+	/**
+	 * True when nothing stands in the two cells in front of a two-seat bench at (u, v) and (u, v + 1). Walking space kept
+	 * clear (a landing, a stair's headroom) and a boarding marker on the floor are fine to face: only a column, a wall or a
+	 * fixture an arm's length away is not.
+	 */
+	boolean seatRoom(int u, int v, LocalDir front) {
+		final int du = front == LocalDir.PLUS_U ? 1 : front == LocalDir.MINUS_U ? -1 : 0;
+		final int dv = front == LocalDir.PLUS_V ? 1 : front == LocalDir.MINUS_V ? -1 : 0;
+		return floorOnly(u + du, v + dv) && floorOnly(u + du, v + 1 + dv);
+	}
+
+	/** True when the walking cell at (u, v) is empty or holds only a boarding marker laid on the floor. */
+	boolean floorOnly(int u, int v) {
+		final PlannedBlock block = at(u, StationGeometry.WALK_Y, v);
+		return block == null || block.blockId().equals(BOARDING_MARKER);
+	}
+
+	/** The free walking cell of an island nearest to u0 at v, clear of the edges (lower u wins ties); -1 if there is none. */
 	int nearestFree(TrackLayout.PlatformBand band, int u0, int v) {
 		for (int d = 0; d <= band.width(); d++) {
 			for (int sign = -1; sign <= 1; sign += 2) {
 				final int u = u0 + sign * d;
-				if (u >= band.uMin() && u <= band.uMax() && !isEdge(band, u) && !taken(u, StationGeometry.WALK_Y, v)) {
+				if (u >= band.uMin() && u <= band.uMax() && !inEdgeZone(band, u) && !taken(u, StationGeometry.WALK_Y, v)) {
 					return u;
 				}
 				if (d == 0) {
@@ -429,12 +451,10 @@ abstract class PlanFurniture extends PlanRoofs {
 				case INFO_KIOSK -> kiosk(unit.uMin(), y, unit.vMin(), unit.front());
 				case PILLAR -> put(Role.FIXTURE, unit.uMin(), y, unit.vMin(), unit.front(), "aurelia_transit_architecture:information_pillar");
 				case OFFICE -> shopUnit(fitUnit(unit, ConcourseFit.Kind.KIOSK), y, office(region, unit.name()), true, b);
-				case COUNTER -> shopUnit(fitUnit(unit, ConcourseFit.Kind.KIOSK), y,
-						new String[]{unit.name(), "minecraft:barrel", "minecraft:barrel", PlanFitOut.KIOSK_FASCIA}, true, b);
+				case COUNTER -> shopUnit(fitUnit(unit, ConcourseFit.Kind.KIOSK), y, Shop.KIOSK.named(unit.name()), true, b);
 				case SHOP -> {
-					final String[] kind = PlanFitOut.SHOPS.get(shop++ % PlanFitOut.SHOPS.size());
-					shopUnit(fitUnit(unit, ConcourseFit.Kind.SHOP), y,
-							unit.name().isEmpty() ? kind : new String[]{unit.name(), kind[1], kind[2], kind[3]}, false, b);
+					final Shop kind = Shop.KINDS.get(shop++ % Shop.KINDS.size());
+					shopUnit(fitUnit(unit, ConcourseFit.Kind.SHOP), y, unit.name().isEmpty() ? kind : kind.named(unit.name()), false, b);
 				}
 			}
 		}
@@ -724,17 +744,17 @@ abstract class PlanFurniture extends PlanRoofs {
 	}
 
 	/** A ticket office's name, back shelves and fascia: NS yellow, DB red, JR green, a British office's red. */
-	private static String[] office(HallZones.Region region, String name) {
+	private static Shop office(HallZones.Region region, String name) {
 		final String fascia = switch (region) {
-			case DUTCH -> "minecraft:yellow_concrete";
-			case GERMAN, BRITISH -> "minecraft:red_concrete";
-			case JAPANESE -> "minecraft:lime_concrete";
+			case DUTCH -> Shop.YELLOW;
+			case GERMAN, BRITISH -> Shop.RED;
+			case JAPANESE -> Shop.GREEN;
 		};
-		return new String[]{name, "minecraft:barrel", "minecraft:bookshelf", fascia};
+		return new Shop(name, Shop.FILE_SHELF, fascia);
 	}
 
 	/** See {@link PlanFitOut#shopUnit}. */
-	abstract void shopUnit(ConcourseFit.Unit unit, int y, String[] shop, boolean counter, StylePalette.Building b);
+	abstract void shopUnit(ConcourseFit.Unit unit, int y, Shop shop, boolean counter, StylePalette.Building b);
 
 	/** Seats in a {@link #seatRow} row, a bin at its far end. */
 	static final int SEAT_ROW = 3;
@@ -1159,7 +1179,7 @@ abstract class PlanFurniture extends PlanRoofs {
 		posts.sort(Comparator.comparingInt((Cell post) -> Math.abs(post.v() - target)).thenComparingInt(Cell::v).thenComparingInt(Cell::u));
 		final int middle = (band.uMin() + band.uMax()) / 2;
 		for (final Cell post : posts) {
-			if (isEdge(band, post.u())) {
+			if (inEdgeZone(band, post.u())) {
 				continue;
 			}
 			for (final LocalDir side : new LocalDir[]{LocalDir.PLUS_V, LocalDir.MINUS_V}) {
@@ -1170,7 +1190,7 @@ abstract class PlanFurniture extends PlanRoofs {
 				final int toward = post.u() <= middle ? 1 : -1;
 				for (final int step : new int[]{toward, -toward}) {
 					final int other = post.u() + step;
-					if (!band.contains(other, v) || isEdge(band, other) || !inScreenReach(post.u()) || !inScreenReach(other)
+					if (!band.contains(other, v) || inEdgeZone(band, other) || !inScreenReach(post.u()) || !inScreenReach(other)
 							|| taken(post.u(), StationGeometry.WALK_Y, v)
 							|| taken(other, StationGeometry.WALK_Y, v)) {
 						continue;
@@ -1183,7 +1203,7 @@ abstract class PlanFurniture extends PlanRoofs {
 		}
 		// a platform too narrow for two blocks side by side still gets one standing screen rather than none
 		for (final Cell post : posts) {
-			if (isEdge(band, post.u())) {
+			if (inEdgeZone(band, post.u())) {
 				continue;
 			}
 			for (final LocalDir side : new LocalDir[]{LocalDir.PLUS_V, LocalDir.MINUS_V}) {
@@ -1215,7 +1235,7 @@ abstract class PlanFurniture extends PlanRoofs {
 				for (int k = 0; k < band.width(); k++) {
 					final int u = back + step * k;
 					if (u < band.uMin() || u > band.uMax() || u + step < band.uMin() || u + step > band.uMax()
-							|| isEdge(band, u) || isEdge(band, u + step) || !inScreenReach(u) || !inScreenReach(u + step)
+							|| inEdgeZone(band, u) || inEdgeZone(band, u + step) || !inScreenReach(u) || !inScreenReach(u + step)
 							|| taken(u, StationGeometry.WALK_Y, v) || taken(u, StationGeometry.WALK_Y + 1, v)
 							|| taken(u, StationGeometry.WALK_Y + 2, v) || taken(u + step, StationGeometry.WALK_Y + 2, v)) {
 						continue;
