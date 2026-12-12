@@ -2,6 +2,7 @@ package com.aureliatransit.architecture.station.world;
 
 import com.aureliatransit.architecture.AureliaTransitArchitecture;
 import com.aureliatransit.architecture.block.BridgeMemberBlock;
+import com.aureliatransit.architecture.block.DropRodBlock;
 import com.aureliatransit.architecture.block.TextSignBlock;
 import com.aureliatransit.architecture.block.entity.BridgeMemberBlockEntity;
 import com.aureliatransit.architecture.block.entity.TextSignBlockEntity;
@@ -646,6 +647,11 @@ public final class StationBuildJob {
 	 * is placed.
 	 */
 	private BlockState postProcessAsPlanned(BlockState state, BlockPos pos) {
+		// Rods only read down. The layer below is complete, so it has the display joins missing from the raw plan.
+		if (state.getBlock() instanceof DropRodBlock) {
+			final BlockPos below = pos.down();
+			return state.getStateForNeighborUpdate(Direction.DOWN, world.getBlockState(below), world, pos, below);
+		}
 		// MTR's escalator reads its step or handrail partner from the world, not the neighbour it is given; it is shaped once
 		// the station is finished (escalators())
 		if (part(state.getBlock()) == Part.ESCALATOR) {
