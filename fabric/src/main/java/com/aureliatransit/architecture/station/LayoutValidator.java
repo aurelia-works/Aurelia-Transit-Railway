@@ -79,6 +79,7 @@ public final class LayoutValidator {
 
 		private final StationPlan plan;
 		private final TrackLayout layout;
+		private final List<Integer> levels;
 		private final Map<Cell, List<PlannedBlock>> cells = new HashMap<>();
 		/** A deep station's sub-surface box ({@link SubSurface}), checked on its own plan; null without one. */
 		private final Box subSurface;
@@ -86,6 +87,7 @@ public final class LayoutValidator {
 		Check(StationPlan plan) {
 			this.plan = plan;
 			this.layout = plan.layout();
+			this.levels = layout.levels();
 			final SubSurface sub = SubSurface.of(plan.spec());
 			this.subSurface = sub == null ? null : sub.footprint();
 			for (final PlannedBlock block : plan.blocks()) {
@@ -296,7 +298,7 @@ public final class LayoutValidator {
 		 */
 		private int levelAt(int u, int y, int v) {
 			int found = StationGeometry.PLATFORM_Y;
-			for (final int level : layout.levels()) {
+			for (final int level : levels) {
 				if (level < y && isPlatformFloor(u, level, v)) {
 					found = level;
 				}
@@ -307,8 +309,11 @@ public final class LayoutValidator {
 		List<Violation> headroom() {
 			final List<Violation> found = new ArrayList<>();
 			for (final PlannedBlock block : plan.blocks()) {
+				if (!block.role().roofPart()) {
+					continue;
+				}
 				final int level = levelAt(block.u(), block.y(), block.v());
-				if (block.role().roofPart() && block.y() < level + StationGeometry.MIN_ROOF_Y
+				if (block.y() < level + StationGeometry.MIN_ROOF_Y
 						&& isPlatformFloor(block.u(), level, block.v())) {
 					found.add(at(Violation.Kind.HEADROOM, block,
 							where(block) + " is below the headroom limit y=" + StationGeometry.MIN_ROOF_Y + " over a platform"));
@@ -320,11 +325,11 @@ public final class LayoutValidator {
 		List<Violation> edgeClearway() {
 			final List<Violation> found = new ArrayList<>();
 			for (final PlannedBlock block : plan.blocks()) {
-				if (block.role() == Role.RAILING && platformEnd(block.u(), block.v())) {
+				if (!block.role().obstructsWalkway() || block.role() == Role.RAILING && platformEnd(block.u(), block.v())) {
 					continue; // the fence across a platform's end runs to the edge, so nobody steps off onto the tracks there
 				}
 				final int level = levelAt(block.u(), block.y(), block.v());
-				if (block.role().obstructsWalkway() && block.y() >= level + StationGeometry.WALK_Y
+				if (block.y() >= level + StationGeometry.WALK_Y
 						&& block.y() <= level + StationGeometry.WALK_Y + StationGeometry.HEADROOM - 1
 						&& has(block.u(), level, block.v(), Role.PLATFORM_EDGE)) {
 					found.add(at(Violation.Kind.EDGE_CLEARWAY, block, where(block) + " stands on a platform edge"));
@@ -382,7 +387,7 @@ public final class LayoutValidator {
 			for (final PlannedBlock block : sorted) {
 				final boolean gap = !out.isEmpty() && block.y() > out.get(out.size() - 1).get(out.get(out.size() - 1).size() - 1).y() + 1;
 				if (out.isEmpty() || gap && block.y() - StationGeometry.WALK_Y != StationGeometry.PLATFORM_Y
-						&& layout.levels().contains(block.y() - StationGeometry.WALK_Y)) {
+						&& levels.contains(block.y() - StationGeometry.WALK_Y)) {
 					out.add(new ArrayList<>());
 				}
 				out.get(out.size() - 1).add(block);
