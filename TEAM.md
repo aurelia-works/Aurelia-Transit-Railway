@@ -4,13 +4,13 @@
 
 ## Ownership and handoff
 
-One owner carries a change through reproduction, implementation and proof. Keep concurrent builders in separate worktrees, at most two. Check current ownership before editing. When authorized, delegate repeatable work with known inputs and outputs or independent review. Keep each bug, feature or refactor with one owner.
+One owner carries a change through reproduction, implementation and proof. Use separate worktrees for concurrent builders (maximum two). Check current ownership before editing. When authorized, delegate repeatable work with known inputs and outputs or independent review. Keep each bug, feature or refactor with one owner.
 
-For a feature, record the agreed behavior in `SPEC.md`. Give the next owner the goal, branch, scope, exclusions, acceptance check and expected result. Keep hashes, remaining work, failures and a resume command in `HANDOFF.md`. Dispatchers file tasks only. Documentation workers edit only `README.md`, `CHANGELOG.md` and `lang/` translations.
+Record feature behavior in `SPEC.md`. The agreed acceptance check must pass before completion or merge. Hand off goal, branch, scope, exclusions, acceptance check and result. Keep hashes, next steps, failures and resume command in `HANDOFF.md`. Dispatchers file tasks only. Documentation workers edit only `README.md`, `CHANGELOG.md` and `lang/` translations.
 
 ## Independent review
 
-- Give a fresh read-only reviewer the request, base and head commits, diff, tests and evidence. In T3 Code prefer GPT-6.2 Sol when available and authorized. A model preference grants no new permission.
+- Give a fresh read-only reviewer the request, base and head commits, diff, tests and evidence. In T3 Code prefer GPT-6.2 Sol when available and authorized.
 - Try to break the change. Report severity (1–3), reproduction, impact and any unverified claims. Record PASS or FAIL with evidence against the exact head. A push needs a fresh verdict. Escalate after three rounds.
 - For gameplay changes verify a build and launch with no new errors. For other changes name the affected test classes and `DropInSignaturesTest`. Follow the documentation exception in [CI](.github/workflows/ci.yml).
 - Jahmeer controls merges. An agent may merge only with explicit authorization covering that PR, independent PASS, green `ci-ok`, all required checks and reviews, and no outstanding objections. Recheck the head immediately before merging. Never bypass protections.
