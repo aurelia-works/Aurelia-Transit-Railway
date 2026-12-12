@@ -161,7 +161,16 @@ abstract class PlanBridges extends PlanConcourse {
 			if (site.plateau(band)) {
 				continue;
 			}
+			final StationLayout.Lift lift = site.platformLift(band, layout);
 			for (final int uPier : piersBesideLandings(band, vB)) {
+				if (lift != null && cleared(lift.c0(), StationGeometry.WALK_Y, vB) && inEdgeZone(band, uPier)
+						&& (uPier == lift.c0() - 1 || uPier == lift.c0() + 2)) {
+					// The shaft corner carries a short bracket above the landing instead of a post in the boarding lane.
+					for (int d = 0; d < Math.abs(lift.doorV() - vB); d++) {
+						put(Role.BRIDGE_PIER, uPier, StationGeometry.UPPER_FLOOR_Y - 1, vB + d * lift.out(), LocalDir.PLUS_V, b.pier());
+					}
+					continue;
+				}
 				for (int y = StationGeometry.WALK_Y; y < StationGeometry.UPPER_FLOOR_Y; y++) {
 					put(Role.BRIDGE_PIER, uPier, y, vB, LocalDir.PLUS_V, b.pier());
 				}
@@ -404,8 +413,9 @@ abstract class PlanBridges extends PlanConcourse {
 				supports.add(band.equals(site.street()) ? band.uMax() : band.uMin());
 				continue;
 			}
-			for (final int u : bridgePierLines(band)) {
-				if (line || has(u, StationGeometry.UPPER_FLOOR_Y - 1, vRow, Role.BRIDGE_PIER)) {
+			// Count the actual supports. A lift can split a nominal pier into two at different columns.
+			for (int u = band.uMin(); u <= band.uMax(); u++) {
+				if (has(u, StationGeometry.UPPER_FLOOR_Y - 1, vRow, Role.BRIDGE_PIER)) {
 					supports.add(u);
 				}
 			}
