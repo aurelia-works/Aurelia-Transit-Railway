@@ -43,7 +43,8 @@ public class PidsBlock extends FacingShapedBlock implements BlockEntityProvider 
 	 * whenever the block behind does not fill the face the screen's back is on (a pole, a post, a fence); see {@link #onArm}.
 	 */
 	public static final BooleanProperty ARM = BooleanProperty.of("arm");
-	public static final int MAX_WIDTH = 16;
+	/** A hall-wide concourse board runs 20+ blocks (Jah 2026-12-08: a 21-wide board split into two screens at 16). */
+	public static final int MAX_WIDTH = 32;
 	public static final int MAX_HEIGHT = 8;
 
 	/**

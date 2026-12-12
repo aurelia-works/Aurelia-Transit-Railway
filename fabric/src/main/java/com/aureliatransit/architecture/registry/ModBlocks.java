@@ -219,6 +219,9 @@ public final class ModBlocks {
 			new GlassFacingBlock(glass(), Placement.TOWARD_PLAYER, PLATE));
 	public static final Block CANOPY_LIGHT = register("canopy_light", BlockFamily.ARCHITECTURE, RenderKind.SOLID,
 			new FacingShapedBlock(metal().luminance(state -> 15), Placement.TOWARD_PLAYER, PLATE));
+	/** The canopy light behind a violet diffuser: a hall's night colour, where white light would read as any station. */
+	public static final Block VIOLET_CANOPY_LIGHT = register("violet_canopy_light", BlockFamily.ARCHITECTURE, RenderKind.SOLID,
+			new FacingShapedBlock(metal().luminance(state -> 15), Placement.TOWARD_PLAYER, PLATE));
 
 	// ---- Catenary --------------------------------------------------------------------------------------------------
 

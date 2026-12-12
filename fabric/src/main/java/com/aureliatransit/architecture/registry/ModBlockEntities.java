@@ -3,12 +3,14 @@ package com.aureliatransit.architecture.registry;
 import com.aureliatransit.architecture.AureliaTransitArchitecture;
 import com.aureliatransit.architecture.block.ClockBlock;
 import com.aureliatransit.architecture.block.DeparturesBoardBlock;
+import com.aureliatransit.architecture.block.HologramClockBlock;
 import com.aureliatransit.architecture.block.InfoDisplayBlock;
 import com.aureliatransit.architecture.block.JetBridgeBlock;
 import com.aureliatransit.architecture.block.TextSignBlock;
 import com.aureliatransit.architecture.block.entity.BridgeMemberBlockEntity;
 import com.aureliatransit.architecture.block.entity.ClockBlockEntity;
 import com.aureliatransit.architecture.block.entity.DeparturesBoardBlockEntity;
+import com.aureliatransit.architecture.block.entity.HologramClockBlockEntity;
 import com.aureliatransit.architecture.block.entity.InfoDisplayBlockEntity;
 import com.aureliatransit.architecture.block.entity.JetBridgeBlockEntity;
 import com.aureliatransit.architecture.block.elevated.TrainEdgeBlock;
@@ -39,6 +41,12 @@ public final class ModBlockEntities {
 			Registries.BLOCK_ENTITY_TYPE,
 			AureliaTransitArchitecture.id("clock"),
 			BlockEntityType.Builder.create(ClockBlockEntity::new, blocks(block -> block instanceof ClockBlock)).build(null)
+	);
+
+	public static final BlockEntityType<HologramClockBlockEntity> HOLOGRAM_CLOCK = Registry.register(
+			Registries.BLOCK_ENTITY_TYPE,
+			AureliaTransitArchitecture.id("hologram_clock"),
+			BlockEntityType.Builder.create(HologramClockBlockEntity::new, blocks(block -> block instanceof HologramClockBlock)).build(null)
 	);
 
 	public static final BlockEntityType<JetBridgeBlockEntity> JET_BRIDGE = Registry.register(

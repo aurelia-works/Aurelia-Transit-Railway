@@ -25,6 +25,7 @@ public final class InteractiveClient {
 		BlockEntityRendererFactories.register(ModBlockEntities.TEXT_SIGN, TextSignBlockEntityRenderer::new);
 		BlockEntityRendererFactories.register(ModBlockEntities.INFO_DISPLAY, InfoDisplayRenderer::new);
 		BlockEntityRendererFactories.register(ModBlockEntities.CLOCK, ClockRenderer::new);
+		BlockEntityRendererFactories.register(ModBlockEntities.HOLOGRAM_CLOCK, HologramClockRenderer::new);
 		EntityRendererRegistry.register(InteractiveEntities.SEAT, EmptyEntityRenderer::new);
 		InfoDisplayBlock.openEditor = InteractiveClient::openInfoEditor;
 	}

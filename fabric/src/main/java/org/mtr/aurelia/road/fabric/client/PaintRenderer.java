@@ -373,7 +373,7 @@ public final class PaintRenderer {
                 float[] at = uv.at(corner[0], corner[1]);
                 float shade = PaintWear.brightness(pos.getX() + corner[0], pos.getZ() + corner[1], wear);
                 start(builder);
-                builder.vertex(ox + corner[0], y, oz + corner[1], shade, shade, shade, 1, sprite.getFrameU(at[0] * 16), sprite.getFrameV(at[1] * 16),
+                builder.vertex(ox + corner[0], y, oz + corner[1], shade, shade, shade, 1, org.mtr.atr.compat.ClientCompat.spriteU(sprite, at[0]), org.mtr.atr.compat.ClientCompat.spriteV(sprite, at[1]),
                         OverlayTexture.DEFAULT_UV, light, 0, 1, 0);
             }
         }
@@ -402,7 +402,7 @@ public final class PaintRenderer {
                         float z = (float) piece.z()[corner];
                         float shade = PaintWear.brightness(pos.getX() + x, pos.getZ() + z, wear);
                         start(builder);
-                        builder.vertex(ox + x, y, oz + z, shade, shade, shade, 1, sprite.getFrameU(x * 16), sprite.getFrameV(z * 16),
+                        builder.vertex(ox + x, y, oz + z, shade, shade, shade, 1, org.mtr.atr.compat.ClientCompat.spriteU(sprite, x), org.mtr.atr.compat.ClientCompat.spriteV(sprite, z),
                                 OverlayTexture.DEFAULT_UV, light, 0, 1, 0);
                     }
                 }

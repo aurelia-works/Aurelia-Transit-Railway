@@ -1,8 +1,10 @@
 package com.aureliatransit.architecture.station;
 
+import org.mtr.libraries.it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import org.mtr.libraries.it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -161,7 +163,8 @@ public final class StationAudit {
 		private final StationPlan plan;
 		private final StationSpec spec;
 		private final TrackLayout layout;
-		private final Map<Long, PlannedBlock> cells = new HashMap<>();
+		/** First block index at each occupied cell. Overlaps are reported separately by LayoutValidator. */
+		private final Long2IntOpenHashMap cells;
 		private final List<Check> checks = new ArrayList<>();
 		private final List<Face> faces = new ArrayList<>();
 		private final List<Access> access = new ArrayList<>();
@@ -174,13 +177,17 @@ public final class StationAudit {
 			this.plan = plan;
 			this.spec = plan.spec();
 			this.layout = plan.layout();
-			for (final PlannedBlock block : plan.blocks()) {
-				cells.putIfAbsent(key(block.u(), block.y(), block.v()), block);
+			cells = new Long2IntOpenHashMap(plan.blocks().size());
+			cells.defaultReturnValue(-1);
+			for (int i = 0; i < plan.blocks().size(); i++) {
+				final PlannedBlock block = plan.blocks().get(i);
+				cells.putIfAbsent(key(block.u(), block.y(), block.v()), i);
 			}
 		}
 
 		private PlannedBlock at(int u, int y, int v) {
-			return cells.get(key(u, y, v));
+			final int index = cells.get(key(u, y, v));
+			return index < 0 ? null : plan.blocks().get(index);
 		}
 
 		private boolean has(int u, int y, int v, Role role) {
@@ -364,8 +371,8 @@ public final class StationAudit {
 
 		private void roof() {
 			// a roof part over an open platform's cell, or any cover over a roofed platform's cell
-			final Set<Long> roofed = new HashSet<>();
-			final Set<Long> roofPart = new HashSet<>();
+			final LongOpenHashSet roofed = new LongOpenHashSet();
+			final LongOpenHashSet roofPart = new LongOpenHashSet();
 			for (final PlannedBlock block : plan.blocks()) {
 				if (block.y() > StationGeometry.WALK_Y) {
 					if (block.role().covers()) {
@@ -444,9 +451,10 @@ public final class StationAudit {
 			int tooLow = 0;
 			PlannedBlock example = null;
 			final int top = plan.maxY();
+			final List<Integer> levels = layout.levels();
 			for (final PlannedBlock block : plan.blocks()) {
 				final Role role = block.role();
-				if (!layout.levels().contains(block.y()) && block.y() != StationGeometry.UPPER_FLOOR_Y
+				if (!levels.contains(block.y()) && block.y() != StationGeometry.UPPER_FLOOR_Y
 						|| !(role.flatFloor() || role == Role.RAMP_LOWER || role == Role.RAMP_UPPER)
 						|| !standableAt(block.u(), block.y() + 1, block.v())) {
 					continue;
@@ -1474,16 +1482,10 @@ public final class StationAudit {
 		}
 
 		private void grounded() {
-			// the plan's cells as sorted keys, joined[i] once cell i is joined to the ground: memory goes with the blocks, not with their
-			// bounds (a dense grid over a real-size airport's bounds ran the unit tests out of heap, 10-27)
-			final long[] keys = new long[cells.size()];
-			int n = 0;
-			for (final long key : cells.keySet()) {
-				keys[n++] = key;
-			}
-			Arrays.sort(keys);
-			final boolean[] joined = new boolean[keys.length];
-			final int[] queue = new int[keys.length];
+			// Visit each occupied cell once, using the same sparse index as the other checks. A dense grid over a
+			// real-size airport's bounds ran the unit tests out of heap (10-27).
+			final boolean[] joined = new boolean[plan.blocks().size()];
+			final int[] queue = new int[cells.size()];
 			int head = 0;
 			int tail = 0;
 			int uLo = Integer.MAX_VALUE, uHi = Integer.MIN_VALUE, vLo = Integer.MAX_VALUE, vHi = Integer.MIN_VALUE;
@@ -1498,7 +1500,7 @@ public final class StationAudit {
 				final int y = area.yMin() >= 0 ? area.yMin() + 1 : StationGeometry.PLATFORM_Y;
 				for (int u = Math.max(area.uMin(), uLo); u <= Math.min(area.uMax(), uHi); u++) {
 					for (int v = Math.max(area.vMin(), vLo); v <= Math.min(area.vMax(), vHi); v++) {
-						final int i = Arrays.binarySearch(keys, key(u, y, v));
+						final int i = cells.get(key(u, y, v));
 						if (i >= 0 && !joined[i]) {
 							joined[i] = true;
 							queue[tail++] = i;
@@ -1507,13 +1509,8 @@ public final class StationAudit {
 				}
 			}
 			// faces and edges join, corners do not: the 18 neighbours with one or two axes moved
-			final long offset = 1 << 20;
-			final long mask = (1L << 21) - 1;
 			while (head < tail) {
-				final long key = keys[queue[head++]];
-				final int u = (int) ((key >>> 42) - offset);
-				final int cy = (int) (((key >>> 21) & mask) - offset);
-				final int v = (int) ((key & mask) - offset);
+				final PlannedBlock block = plan.blocks().get(queue[head++]);
 				for (int du = -1; du <= 1; du++) {
 					for (int dy = -1; dy <= 1; dy++) {
 						for (int dv = -1; dv <= 1; dv++) {
@@ -1521,7 +1518,7 @@ public final class StationAudit {
 							if (moved == 0 || moved == 3) {
 								continue;
 							}
-							final int i = Arrays.binarySearch(keys, key(u + du, cy + dy, v + dv));
+							final int i = cells.get(key(block.u() + du, block.y() + dy, block.v() + dv));
 							if (i >= 0 && !joined[i]) {
 								joined[i] = true;
 								queue[tail++] = i;
@@ -1533,7 +1530,7 @@ public final class StationAudit {
 			int floating = 0;
 			PlannedBlock example = null;
 			for (final PlannedBlock block : plan.blocks()) {
-				if (!joined[Arrays.binarySearch(keys, key(block.u(), block.y(), block.v()))]) {
+				if (!joined[cells.get(key(block.u(), block.y(), block.v()))]) {
 					floating++;
 					if (example == null) {
 						example = block;

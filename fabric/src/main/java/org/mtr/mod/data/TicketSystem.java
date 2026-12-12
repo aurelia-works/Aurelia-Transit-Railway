@@ -177,12 +177,15 @@ public class TicketSystem {
 			player.sendMessage(TranslationProvider.GUI_MTR_ALREADY_EXITED.getText(), true);
 			return false;
 		} else {
+			// Joban Client Mod captures the locals up to fare and finalFare at incrementPlayerScore, so ATR's own locals come after them
+			final long fare;
+			final long finalFare;
 			final long zoneFare = BASE_FARE + ZONE_FARE * (Math.abs(station.getZone1() - decodeZone(entryZone1)) + Math.abs(station.getZone2() - decodeZone(entryZone2)) + Math.abs(station.getZone3() - decodeZone(entryZone3)));
 			// ATR: by distance ridden where stations have no zones, then the daily cap
 			final org.mtr.aurelia.fare.AtrFares.Quote quote = entered ? org.mtr.aurelia.fare.AtrFares.exitQuote(player, station, decodeZone(entryZone1), decodeZone(entryZone2), decodeZone(entryZone3), zoneFare) : null;
-			final long fare = quote == null ? zoneFare : quote.fare();
+			fare = quote == null ? zoneFare : quote.fare();
 			final long concessionFare = isConcessionary(player) ? (long) Math.ceil(fare / 2F) : fare;
-			final long finalFare = entered ? org.mtr.aurelia.fare.AtrFares.chargeToday(world, player, concessionFare) : EVASION_FINE;
+			finalFare = entered ? org.mtr.aurelia.fare.AtrFares.chargeToday(world, player, concessionFare) : EVASION_FINE;
 			setPlayerScore(world, player, ENTRY_ZONE_1_OBJECTIVE, ENTRY_ZONE_1_TITLE, 0);
 			setPlayerScore(world, player, ENTRY_ZONE_2_OBJECTIVE, ENTRY_ZONE_2_TITLE, 0);
 			setPlayerScore(world, player, ENTRY_ZONE_3_OBJECTIVE, ENTRY_ZONE_3_TITLE, 0);
