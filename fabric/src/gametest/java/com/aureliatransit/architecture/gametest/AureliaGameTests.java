@@ -1,14 +1,21 @@
 package com.aureliatransit.architecture.gametest;
 
 import com.aureliatransit.architecture.AureliaTransitArchitecture;
+import com.aureliatransit.architecture.live.AdScreenBlockEntity;
+import com.aureliatransit.architecture.network.EditValidation;
+import com.aureliatransit.architecture.registry.LiveBlocks;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.registry.Registries;
+import net.minecraft.server.OperatorEntry;
+import net.minecraft.server.OperatorList;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.state.property.Property;
 import net.minecraft.test.GameTest;
 import net.minecraft.test.GameTestException;
 import net.minecraft.test.TestContext;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.BlockPos;
 
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -18,10 +25,42 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Headless in-game test, run with {@code ./gradlew runGameTest}: the registry guard, so no id or block state value a saved
- * world or add-on stores is ever removed.
+ * Headless in-game checks for live block permissions and saved-world registry compatibility.
  */
 public class AureliaGameTests implements FabricGameTest {
+
+	@GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE)
+	public void adScreensRejectOrdinaryBuilders(TestContext context) {
+		final BlockPos local = new BlockPos(2, 2, 2);
+		context.setBlockState(local, LiveBlocks.AD_SCREEN);
+		final BlockPos pos = context.getAbsolutePos(local);
+		final ServerPlayerEntity player = context.createMockCreativeServerPlayerInWorld();
+		final OperatorList ops = context.getWorld().getServer().getPlayerManager().getOpList();
+		try {
+			player.refreshPositionAndAngles(pos.getX() + 0.5, pos.getY(), pos.getZ() - 1.5, 0, 0);
+			if (!EditValidation.canEdit(player, pos)) {
+				throw fail("Expected an ordinary creative builder within reach of the ad screen");
+			}
+			if (AdScreenBlockEntity.editableBy(player, pos) != null) {
+				throw fail("Creative mode alone allowed an ad change or upload");
+			}
+			if (!context.getWorld().getBlockEntity(pos).copyItemDataRequiresOperator()) {
+				throw fail("Placing a copied block can change the ad without operator permission");
+			}
+			ops.add(new OperatorEntry(player.getGameProfile(), 2, false));
+			if (AdScreenBlockEntity.editableBy(player, pos) == null) {
+				throw fail("A nearby operator could not edit an ad screen");
+			}
+			ops.remove(player.getGameProfile());
+			if (AdScreenBlockEntity.editableBy(player, pos) != null) {
+				throw fail("A former operator retained ad editing rights");
+			}
+		} finally {
+			ops.remove(player.getGameProfile());
+			context.getWorld().getServer().getPlayerManager().remove(player);
+		}
+		context.complete();
+	}
 
 	// ---- registry guard ---------------------------------------------------------------------------------------------
 

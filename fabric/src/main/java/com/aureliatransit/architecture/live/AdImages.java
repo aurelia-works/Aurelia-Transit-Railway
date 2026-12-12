@@ -1,7 +1,6 @@
 package com.aureliatransit.architecture.live;
 
 import com.aureliatransit.architecture.AureliaTransitArchitecture;
-import com.aureliatransit.architecture.network.EditValidation;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -133,8 +132,7 @@ public final class AdImages {
 
 	private static void receivePart(MinecraftServer server, ServerPlayerEntity player, String hash, int total, int offset, BlockPos pos, byte[] bytes) {
 		final UUID id = player.getUuid();
-		if (!AdScreenConfig.validHash(hash) || total <= 0 || total > MAX_BYTES || !EditValidation.canEdit(player, pos)
-				|| !(player.getServerWorld().getBlockEntity(pos) instanceof AdScreenBlockEntity)) {
+		if (!AdScreenConfig.validHash(hash) || total <= 0 || total > MAX_BYTES || AdScreenBlockEntity.editableBy(player, pos) == null) {
 			PENDING.remove(id);
 			return;
 		}
