@@ -181,7 +181,7 @@ public final class SeatBookingClient {
 			ride(true, riding);
 		} else if (boardedVehicle != 0) {
 			// A gangway reads as not riding for a moment, so only a while off the train counts as leaving it
-			offTicks = VehicleRidingMovement.isRidingAnyVehicle() ? 0 : offTicks + 1;
+			offTicks = VehicleRidingMovement.isRiding(boardedVehicle) ? 0 : offTicks + 1;
 			if (offTicks >= LEFT_TICKS) {
 				ride(false, boardedVehicle);
 				boardedVehicle = 0;
