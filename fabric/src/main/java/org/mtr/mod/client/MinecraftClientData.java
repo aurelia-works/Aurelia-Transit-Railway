@@ -14,6 +14,7 @@ import org.mtr.mod.Init;
 import org.mtr.mod.block.BlockNode;
 import org.mtr.mod.data.PersistentVehicleData;
 import org.mtr.mod.data.VehicleExtension;
+import org.mtr.mod.model.ModelLift1;
 import org.mtr.mod.screen.DashboardListItem;
 
 import javax.annotation.Nullable;
@@ -217,6 +218,8 @@ public final class MinecraftClientData extends ClientData {
 
 		public boolean shouldRender;
 		private Lift lift;
+		@Nullable
+		private ModelLift1 cabModel;
 
 		private LiftWrapper(Lift lift) {
 			this.lift = lift;
@@ -224,6 +227,17 @@ public final class MinecraftClientData extends ClientData {
 
 		public Lift getLift() {
 			return lift;
+		}
+
+		public ModelLift1 getCabModel() {
+			final int height = (int) Math.round(lift.getHeight() * 2);
+			final int width = (int) Math.round(lift.getWidth());
+			final int depth = (int) Math.round(lift.getDepth());
+			final boolean doubleSided = lift.getIsDoubleSided();
+			if (cabModel == null || !cabModel.matches(height, width, depth, doubleSided)) {
+				cabModel = new ModelLift1(height, width, depth, doubleSided);
+			}
+			return cabModel;
 		}
 	}
 

@@ -215,6 +215,10 @@ public class ModelLift1 extends ModelTrainBase {
 		buildModel();
 	}
 
+	public boolean matches(int height, int width, int depth, boolean doubleSided) {
+		return heightCount == height - 4 && this.width == width && this.depth == depth && isDoubleSided == doubleSided;
+	}
+
 	@Override
 	protected void render(GraphicsHolder graphicsHolder, RenderStage renderStage, int light, float doorLeftX, float doorRightX, float doorLeftZ, float doorRightZ, int currentCar, int trainCars, boolean head1IsFront, boolean renderDetails) {
 		for (int i = 0; i <= width; i++) {
