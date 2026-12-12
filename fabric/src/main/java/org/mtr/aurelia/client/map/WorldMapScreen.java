@@ -7,6 +7,7 @@ import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.OrderedText;
 import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
+import org.mtr.atr.compat.ClientCompat;
 import org.mtr.atr.compat.CompatScreen;
 import org.mtr.aurelia.client.ui.AureliaPalette;
 import org.mtr.aurelia.map.MapCamera;
@@ -109,6 +110,8 @@ public final class WorldMapScreen extends CompatScreen {
 
 	@Override
 	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+		// claims this frame's background, so super.render on 1.20.4 does not dim the map
+		ClientCompat.renderBackground(this, context, mouseX, mouseY, delta);
 		MapView.draw(context, 0, 0, width, height, camera);
 		ServerTiles.askInView(width, height, camera.centerX(), camera.centerZ(), camera.scale());
 		stations.draw(context, listLeft(), MARGIN, listHeight(), mouseX, mouseY);

@@ -8,6 +8,7 @@ import net.minecraft.client.sound.PositionedSoundInstance;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
+import org.mtr.atr.compat.ClientCompat;
 import org.mtr.atr.compat.CompatScreen;
 import org.mtr.aurelia.client.ui.AureliaChrome;
 import org.mtr.aurelia.client.ui.AureliaMotion;
@@ -119,6 +120,8 @@ public final class TrainPickerScreen extends CompatScreen {
 
 	@Override
 	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+		// claims this frame's background, so super.render on 1.20.4 does not dim everything drawn below
+		ClientCompat.renderBackground(this, context, mouseX, mouseY, delta);
 		renderBackdrop(context);
 		final float open = AureliaMotion.easeOut(AureliaMotion.progress(openedAt, OPEN_MILLIS));
 		context.getMatrices().push();
