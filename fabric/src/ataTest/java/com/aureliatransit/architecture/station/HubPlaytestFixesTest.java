@@ -30,7 +30,7 @@ class HubPlaytestFixesTest {
 			final StationLayout.Lift lift = site.platformLift(band, plan.layout());
 			assertTrue(lift != null);
 			for (final int u : new int[]{lift.c0() - 1, lift.c0() + 2}) {
-				assertFalse(plan.blocks().stream().anyMatch(b -> b.u() == u && b.v() == site.bridgeV() && b.role() == Role.BRIDGE_PIER
+				assertFalse(plan.blocks().stream().anyMatch(b -> b.u() == u && Math.abs(b.v() - site.bridgeV()) <= 2 && b.role() == Role.BRIDGE_PIER
 						&& b.y() < StationGeometry.WALK_Y + StationGeometry.HEADROOM), "pier beside lift at " + u);
 				assertTrue(plan.blocks().stream().anyMatch(b -> b.u() == u && b.v() == site.bridgeV() && b.role() == Role.BRIDGE_PIER
 						&& b.y() == StationGeometry.UPPER_FLOOR_Y - 1), "missing bracket at " + u);
