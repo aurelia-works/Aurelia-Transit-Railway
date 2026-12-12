@@ -1110,13 +1110,14 @@ public final class StudioApi {
 
 	/**
 	 * Where a passenger stands for the Passenger view: on the first platform near its start, in a cell with three clear blocks
-	 * above the floor (not in a column or a stair), looking along the platform.
+	 * above the floor (not in a column or a stair). Prefer eight clear blocks ahead, retaining the first standing spot on crowded platforms.
 	 */
-	private static String passenger(LocalFrame frame, TrackLayout layout, Map<Long, String> idAt) {
+	static String passenger(LocalFrame frame, TrackLayout layout, Map<Long, String> idAt) {
 		if (layout.platforms().isEmpty()) {
 			return "null";
 		}
 		final TrackLayout.PlatformBand band = layout.platforms().get(0);
+		String fallback = null;
 		final int middle = (band.uMin() + band.uMax()) / 2;
 		for (int v = 3; v < layout.platformLength() / 2; v++) {
 			for (int du = 0; du <= band.width(); du++) {
@@ -1127,12 +1128,20 @@ public final class StudioApi {
 				final int x = frame.x(u, v);
 				final int z = frame.z(u, v);
 				if (!idAt.containsKey(cell(x, 1, z)) && !idAt.containsKey(cell(x, 2, z)) && !idAt.containsKey(cell(x, 3, z))) {
-					return "{\"x\":" + x + ",\"z\":" + z + ",\"tx\":" + frame.x(u, layout.platformLength()) + ",\"tz\":"
+					final boolean clear = clearAhead(frame, u, v + 1, 2, Math.min(v + 8, layout.platformLength() - 1), idAt);
+					if (!clear && fallback != null) {
+						continue;
+					}
+					final String view = "{\"x\":" + x + ",\"z\":" + z + ",\"tx\":" + frame.x(u, layout.platformLength()) + ",\"tz\":"
 							+ frame.z(u, layout.platformLength()) + "}";
+					if (clear) {
+						return view;
+					}
+					fallback = view;
 				}
 			}
 		}
-		return "null";
+		return fallback == null ? "null" : fallback;
 	}
 
 	/**
