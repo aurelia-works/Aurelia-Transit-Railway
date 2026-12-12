@@ -1,12 +1,14 @@
 package org.mtr.aurelia.track.client;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.network.PacketByteBuf;
@@ -45,8 +47,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The brush's extra modes, on the client. The pick-block key (middle click) cycles the mode while holding the brush, shown
- * on the action bar:
+ * The brush's extra modes, on the client. The "Brush mode" key (no key until the player sets one in Controls) cycles the
+ * mode while holding the brush, shown on the action bar:
  * <ul>
  * <li>MTR's own: the brush as it always was (right-click a node for the rail shape screen, sneak + right-click for the
  * last styles). This is the mode a new game starts in.</li>
@@ -80,11 +82,13 @@ public final class BrushToolsClient {
 	private static boolean hoverInfo = true;
 	private static List<Text> hoverLines = Collections.emptyList();
 	private static int ticks;
+	private static KeyBinding modeKey;
 
 	private BrushToolsClient() {
 	}
 
 	public static void register() {
+		modeKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.aurelia.brush_mode", InputUtil.UNKNOWN_KEY.getCode(), "key.categories.mtr"));
 		ClientTickEvents.START_CLIENT_TICK.register(BrushToolsClient::startTick);
 		ClientTickEvents.END_CLIENT_TICK.register(BrushToolsClient::endTick);
 		UseBlockCallback.EVENT.register(BrushToolsClient::useBlock);
@@ -107,7 +111,6 @@ public final class BrushToolsClient {
 		}
 	}
 
-	/** Before the game reads its keys: so the pick-block key changes the brush mode instead of picking a block. */
 	private static void startTick(MinecraftClient client) {
 		final PlayerEntity player = client.player;
 		if (player == null || client.currentScreen != null) {
@@ -115,8 +118,8 @@ public final class BrushToolsClient {
 			return;
 		}
 		final boolean brush = holdsBrush(player);
-		if (brush) {
-			while (client.options.pickItemKey.wasPressed()) {
+		while (modeKey.wasPressed()) {
+			if (brush) {
 				cycle(client, player);
 			}
 		}
@@ -147,7 +150,7 @@ public final class BrushToolsClient {
 	private static void cycle(MinecraftClient client, PlayerEntity player) {
 		mode = Mode.values()[(mode.ordinal() + 1) % Mode.values().length];
 		stretchStart = null;
-		player.sendMessage(Text.translatable("message.aurelia_transit_architecture.brush.mode." + mode.name().toLowerCase(Locale.ROOT), client.options.pickItemKey.getBoundKeyLocalizedText()).formatted(Formatting.AQUA), true);
+		player.sendMessage(Text.translatable("message.aurelia_transit_architecture.brush.mode." + mode.name().toLowerCase(Locale.ROOT), modeKey.getBoundKeyLocalizedText()).formatted(Formatting.AQUA), true);
 	}
 
 	/** Clicks on a node with the brush in one of the extra modes; MTR's own mode is left to MTR. */

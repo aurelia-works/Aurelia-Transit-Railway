@@ -649,6 +649,7 @@
 	"gui.aurelia.fare.zones_mode.distance": "Distance everywhere",
 	"gui.aurelia.fare.zones_mode.zones": "Zones everywhere",
 	"key.aurelia.wrench_mode": "Switch ATR wrench mode",
+	"key.aurelia.brush_mode": "Switch brush mode",
 	"key.aurelia.atr_menu": "Open the ATR panel",
 	"gui.aurelia.passengers.enabled": "Passengers: %s",
 	"gui.aurelia.passengers.tooltip": "Passengers appear on platforms, board trains going to their station and get off there. They are plain records on the server, not mobs. On in new worlds; an older world keeps them off until you turn them on.",
