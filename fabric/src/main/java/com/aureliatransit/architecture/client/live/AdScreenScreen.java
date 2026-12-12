@@ -1,6 +1,7 @@
 package com.aureliatransit.architecture.client.live;
 
 import com.aureliatransit.architecture.AureliaTransitArchitecture;
+import org.mtr.aurelia.client.ClientOperators;
 import org.mtr.aurelia.client.ui.AureliaPalette;
 import com.aureliatransit.architecture.live.AdScreenBlockEntity;
 import com.aureliatransit.architecture.live.AdScreenConfig;
@@ -46,6 +47,7 @@ final class AdScreenScreen extends Screen {
 	private TextFieldWidget linkField;
 	private final List<ClickableWidget> rowWidgets = new ArrayList<>();
 	private boolean saved;
+	private boolean editable;
 
 	AdScreenScreen(BlockPos pos, AdScreenBlockEntity screen) {
 		super(tr("title"));
@@ -75,6 +77,12 @@ final class AdScreenScreen extends Screen {
 	protected void init() {
 		final int x = left();
 		int y = top();
+		editable = ClientOperators.isOperator(client);
+		addDrawableChild(ButtonWidget.builder(ScreenTexts.DONE, button -> close()).dimensions(width / 2 - 100, height - 28, 200, 20).build());
+		if (!editable) {
+			addWebToggle(width / 2 - PANEL / 4, height / 2);
+			return;
+		}
 		final int quarter = PANEL / 4;
 		addDrawableChild(ButtonWidget.builder(tr("width", pictureWidth), button -> {
 			pictureWidth = next(SIZES, pictureWidth);
@@ -100,12 +108,15 @@ final class AdScreenScreen extends Screen {
 		addDrawableChild(ButtonWidget.builder(tr("add"), button -> addLink()).dimensions(x + PANEL - 60, y, 60, 20).build());
 		y += 24;
 		addDrawableChild(ButtonWidget.builder(tr("choose"), button -> chooseFiles()).dimensions(x, y, PANEL / 2 - 2, 20).build());
+		addWebToggle(x + PANEL / 2, y);
+		refreshRows();
+	}
+
+	private void addWebToggle(int x, int y) {
 		addDrawableChild(ButtonWidget.builder(onOff("web", AdImageCache.webPictures()), button -> {
 			AdImageCache.setWebPictures(!AdImageCache.webPictures());
 			button.setMessage(onOff("web", AdImageCache.webPictures()));
-		}).dimensions(x + PANEL / 2, y, PANEL / 2, 20).build());
-		refreshRows();
-		addDrawableChild(ButtonWidget.builder(ScreenTexts.DONE, button -> close()).dimensions(width / 2 - 100, height - 28, 200, 20).build());
+		}).dimensions(x, y, PANEL / 2, 20).build());
 	}
 
 	private int rowsTop() {
@@ -205,6 +216,9 @@ final class AdScreenScreen extends Screen {
 	}
 
 	private void uploadAll(List<Path> paths) {
+		if (!editable || !ClientOperators.isOperator(client)) {
+			return;
+		}
 		for (final Path path : paths) {
 			status = tr("uploading", path.getFileName().toString());
 			AdImageCache.upload(path, pos, slide -> {
@@ -222,7 +236,7 @@ final class AdScreenScreen extends Screen {
 
 	/** An upload that finished after the editor closed: add it to what the screen has now and save that. */
 	private void addAfterClose(String slide) {
-		if (screen.isRemoved()) {
+		if (screen.isRemoved() || !ClientOperators.isOperator(client)) {
 			return;
 		}
 		final AdScreenConfig current = screen.config();
@@ -265,7 +279,7 @@ final class AdScreenScreen extends Screen {
 
 	@Override
 	public void removed() {
-		if (saved || screen.isRemoved()) {
+		if (saved || !editable || screen.isRemoved() || !ClientOperators.isOperator(client)) {
 			return;
 		}
 		saved = true;
@@ -285,6 +299,10 @@ final class AdScreenScreen extends Screen {
 		ClientCompat.renderBackground(this, context, mouseX, mouseY, delta);
 		context.drawCenteredTextWithShadow(textRenderer, title, width / 2, top() - 16, AureliaPalette.TEXT);
 		super.render(context, mouseX, mouseY, delta);
+		if (!editable) {
+			context.drawCenteredTextWithShadow(textRenderer, tr("read_only"), width / 2, height / 2 - 16, AureliaPalette.TEXT_DIM);
+			return;
+		}
 		final int x = left();
 		final int y = rowsTop();
 		context.drawTextWithShadow(textRenderer, tr("slides", slides.size(), AdScreenConfig.MAX_SLIDES), x, y - 12, AureliaPalette.TEXT_DIM);

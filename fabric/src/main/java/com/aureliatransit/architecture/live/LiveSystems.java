@@ -55,7 +55,8 @@ public final class LiveSystems {
 				return;
 			}
 			server.execute(() -> {
-				if (EditValidation.canEdit(player, pos) && player.getServerWorld().getBlockEntity(pos) instanceof AdScreenBlockEntity screen) {
+				final AdScreenBlockEntity screen = AdScreenBlockEntity.editableBy(player, pos);
+				if (screen != null) {
 					screen.setConfig(config);
 				}
 			});
