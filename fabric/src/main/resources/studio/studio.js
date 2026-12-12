@@ -1490,7 +1490,7 @@
 		return textures.get(path);
 	}
 
-	function material(path, roleColor, glow) {
+	function material({ path, roleColor, glow, repeat }) {
 		const useTex = $("textures").checked && path;
 		const time = TIMES[sky.time];
 		const lit = shaded();
@@ -1523,7 +1523,13 @@
 			}
 			materials.set(key, m);
 		}
-		return materials.get(key);
+		const result = materials.get(key);
+		// Pavement and grass decals use world UVs, including after textures are turned back on.
+		if (repeat && result.map && result.map.wrapS !== THREE.RepeatWrapping) {
+			result.map.wrapS = result.map.wrapT = THREE.RepeatWrapping;
+			result.map.needsUpdate = true;
+		}
+		return result;
 	}
 
 	// ---- time of day and shaders ------------------------------------------------------------------------------------------
@@ -1767,15 +1773,9 @@
 			geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
 			geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
 			geo.computeVertexNormals();
-			const m = material(path, color, false);
-			if (world && m.map) {
-				m.map.wrapS = m.map.wrapT = THREE.RepeatWrapping;
-				if (m.map.image) {
-					m.map.needsUpdate = true;
-				}
-			}
-			const mesh = new THREE.Mesh(geo, m);
-			mesh.userData = { layer: LAYER_OF.PLATFORM_SURFACE || "structure" };
+			const surface = { path, roleColor: color, glow: false, repeat: world };
+			const mesh = new THREE.Mesh(geo, material(surface));
+			mesh.userData = { layer: LAYER_OF.PLATFORM_SURFACE || "structure", surface };
 			mesh.frustumCulled = false;
 			station.add(mesh);
 			meshes.push(mesh);
@@ -1976,11 +1976,14 @@
 		streetTop = underground ? plan.built.streetY + 1 : 0;
 		for (const m of meshes) {
 			station.remove(m);
+			if (m.isInstancedMesh) {
+				m.dispose(); // instance buffers belong to the mesh, not its geometry
+			}
 			m.geometry.dispose();
 		}
 		meshes = [];
 		paddleAt = new Map();
-		materials.clear();
+		disposeMaterials();
 		const cells = plan.cells;
 		const byModel = new Map();
 		bounds = new THREE.Box3();
@@ -2010,7 +2013,8 @@
 			}
 			const nudge = nudgeOf(entry);
 			for (const [texPath, geo] of modelGeometry(entry.model)) {
-				const mesh = new THREE.InstancedMesh(geo, material(texPath, roleColour(role), glow), list.length);
+				const surface = { path: texPath, roleColor: roleColour(role), glow };
+				const mesh = new THREE.InstancedMesh(geo, material(surface), list.length);
 				list.forEach((at, n) => {
 					matrix.makeTranslation(cells[at] + nudge.x, cells[at + 1], cells[at + 2] + nudge.z);
 					mesh.setMatrixAt(n, matrix);
@@ -2028,7 +2032,7 @@
 					const move = axis === "x" ? ex : ez;
 					list.forEach((at, n) => paddleAt.set(cellKey(cells[at], cells[at + 1], cells[at + 2]), { mesh, n: n, axis, dir, move }));
 				}
-				mesh.userData = { model: index, cells: list, layer };
+				mesh.userData = { model: index, cells: list, layer, surface };
 				mesh.frustumCulled = false;
 				station.add(mesh);
 				meshes.push(mesh);
@@ -2517,17 +2521,32 @@
 	$("cut").addEventListener("change", updateCut);
 	$("cutAt").addEventListener("input", updateCut);
 	$("faces").addEventListener("change", draw);
-	$("textures").addEventListener("change", () => current && showPlan(current));
+	function disposeMaterials() {
+		for (const m of materials.values()) {
+			m.dispose();
+		}
+		materials.clear();
+	}
+
+	// Lighting and texture switches only change surfaces. Keep the geometry, instance matrices and walk state.
+	function refreshMaterials() {
+		disposeMaterials();
+		for (const mesh of meshes) {
+			mesh.material = material(mesh.userData.surface);
+		}
+		applyLook();
+		// showPlan sizes the floor after lighting when walking or looking into an underground station.
+		if (walk || wasUnderground) {
+			sizeGround();
+		}
+	}
+
+	$("textures").addEventListener("change", refreshMaterials);
 	$("smoothEdges").addEventListener("change", () => current && showPlan(current));
-	// materials depend on the time and on shaders (plain or lit), so a change redraws the station
 	for (const b of document.querySelectorAll("[data-time]")) {
 		b.addEventListener("click", () => {
 			sky.time = b.dataset.time;
-			if (current) {
-				showPlan(current);
-			} else {
-				applyLook();
-			}
+			refreshMaterials();
 		});
 	}
 	$("shaders").addEventListener("change", () => {
@@ -2535,11 +2554,7 @@
 		if (sky.shaders && !sky.time) {
 			sky.time = "day";
 		}
-		if (current) {
-			showPlan(current);
-		} else {
-			applyLook();
-		}
+		refreshMaterials();
 	});
 	function syncZoomLayout() {
 		const rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
