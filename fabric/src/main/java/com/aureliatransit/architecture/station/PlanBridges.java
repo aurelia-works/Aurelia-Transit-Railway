@@ -161,7 +161,16 @@ abstract class PlanBridges extends PlanConcourse {
 			if (site.plateau(band)) {
 				continue;
 			}
-			for (final int uPier : bridgePierLines(band)) {
+			final StationLayout.Lift lift = site.platformLift(band, layout);
+			for (final int uPier : piersBesideLandings(band, vB)) {
+				if (lift != null && cleared(lift.c0(), StationGeometry.WALK_Y, vB) && inEdgeZone(band, uPier)
+						&& (uPier == lift.c0() - 1 || uPier == lift.c0() + 2)) {
+					// The shaft corner carries a short bracket above the landing instead of a post in the boarding lane.
+					for (int d = 0; d < Math.abs(lift.doorV() - vB); d++) {
+						put(Role.BRIDGE_PIER, uPier, StationGeometry.UPPER_FLOOR_Y - 1, vB + d * lift.out(), LocalDir.PLUS_V, b.pier());
+					}
+					continue;
+				}
 				for (int y = StationGeometry.WALK_Y; y < StationGeometry.UPPER_FLOOR_Y; y++) {
 					put(Role.BRIDGE_PIER, uPier, y, vB, LocalDir.PLUS_V, b.pier());
 				}
@@ -404,8 +413,9 @@ abstract class PlanBridges extends PlanConcourse {
 				supports.add(band.equals(site.street()) ? band.uMax() : band.uMin());
 				continue;
 			}
-			for (final int u : bridgePierLines(band)) {
-				if (line || has(u, StationGeometry.UPPER_FLOOR_Y - 1, vRow, Role.BRIDGE_PIER)) {
+			// Count the actual supports. A lift can split a nominal pier into two at different columns.
+			for (int u = band.uMin(); u <= band.uMax(); u++) {
+				if (has(u, StationGeometry.UPPER_FLOOR_Y - 1, vRow, Role.BRIDGE_PIER)) {
 					supports.add(u);
 				}
 			}
@@ -788,5 +798,31 @@ abstract class PlanBridges extends PlanConcourse {
 				}
 			}
 		}
+	}
+
+	/**
+	 * The pier lines of a platform at row {@code v}, except where a lift's landing is kept clear on a line: there the pier
+	 * splits into two, one on each side of the landing (a pier two cells out of a lift's doors stood in the way of everyone
+	 * stepping out, and a single pier moved aside would leave the deck too long a span on its other side).
+	 */
+	List<Integer> piersBesideLandings(TrackLayout.PlatformBand band, int v) {
+		final List<Integer> piers = new ArrayList<>();
+		for (final int line : bridgePierLines(band)) {
+			if (!cleared(line, StationGeometry.WALK_Y, v)) {
+				piers.add(line);
+				continue;
+			}
+			// the first free cell past the landing on each side (a landing is two cells wide)
+			for (final int step : new int[]{-1, 1}) {
+				int u = line + step;
+				while (cleared(u, StationGeometry.WALK_Y, v) && Math.abs(u - line) < 3) {
+					u += step;
+				}
+				if (u >= band.uMin() && u <= band.uMax() && !isEdge(band, u) && freeColumn(u, StationGeometry.WALK_Y, StationGeometry.UPPER_FLOOR_Y - 1, v)) {
+					piers.add(u);
+				}
+			}
+		}
+		return piers;
 	}
 }

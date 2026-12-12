@@ -455,7 +455,7 @@ abstract class PlanConcourse extends PlanHead {
 					}
 				}
 				if (!door) {
-					put(Role.FIXTURE, wall - side, 1, v, side < 0 ? LocalDir.PLUS_U : LocalDir.MINUS_U, "minecraft:barrel");
+					put(Role.FIXTURE, wall - side, 1, v, side < 0 ? LocalDir.PLUS_U : LocalDir.MINUS_U, Shop.SNACK_SHELF);
 				}
 			}
 			a = bEnd + 2;
@@ -499,7 +499,7 @@ abstract class PlanConcourse extends PlanHead {
 	void toilets(int u, int v, StylePalette.Building b) {
 		room(u, u + 4, v, v + 4, ata("metro_pale_concrete"), u, v + 2, 1);
 		for (final int w : new int[]{v + 1, v + 3}) {
-			put(Role.FIXTURE, u + 3, 1, w, LocalDir.MINUS_U, "minecraft:cauldron");
+			put(Role.FIXTURE, u + 3, 1, w, LocalDir.MINUS_U, Shop.WASH_BASIN);
 		}
 	}
 
@@ -515,7 +515,7 @@ abstract class PlanConcourse extends PlanHead {
 		}
 		room(u, u + 4, v, vb, b.interiorWall(), u, doorV, 2);
 		for (int w = v + 1; w < vb; w++) {
-			put(Role.FIXTURE, u + 3, 1, w, LocalDir.MINUS_U, "minecraft:barrel");
+			put(Role.FIXTURE, u + 3, 1, w, LocalDir.MINUS_U, Shop.NEWS_SHELF);
 		}
 		put(Role.WALL, u + 1, 1, v + 1, LocalDir.MINUS_U, b.trim());
 	}

@@ -1866,7 +1866,7 @@ abstract class PlanAirport extends PlanFitOut {
 				continue;
 			}
 			shopUnit(new ConcourseFit.Unit(ConcourseFit.Kind.SHOP, uMin, vMin, u1 - 1, vMax, LocalDir.MINUS_U), StationGeometry.WALK_Y,
-					SHOPS.get(shop % SHOPS.size()), false, palette.building());
+					Shop.KINDS.get(shop % Shop.KINDS.size()), false, palette.building());
 			shop++;
 		}
 	}

@@ -20,6 +20,7 @@ import com.aureliatransit.architecture.registry.StationBlocksNlBe;
 import com.aureliatransit.architecture.registry.StationBlocksDeIt;
 import com.aureliatransit.architecture.registry.StationBlocksUk;
 import com.aureliatransit.architecture.registry.AirportBlocks;
+import com.aureliatransit.architecture.registry.ShopBlocks;
 import com.aureliatransit.architecture.registry.StationBlocksOperators;
 import com.aureliatransit.architecture.registry.StationFittingBlocks;
 import com.aureliatransit.architecture.registry.MetalBlocks;
@@ -60,6 +61,7 @@ public final class AureliaTransitArchitecture implements ModInitializer {
 		MetroBlocks.init();
 		MetalBlocks.init();
 		AirportBlocks.init();
+		ShopBlocks.init();
 		ModBlockEntities.init();
 		ModItems.init();
 	}

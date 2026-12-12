@@ -19,19 +19,6 @@ abstract class PlanFitOut extends PlanLandmark {
 		super(spec);
 	}
 
-	/** Shop names over the units' fronts, in turn: what each one's back shelves hold, low and high, and its fascia's colour. */
-	static final List<String[]> SHOPS = List.of(
-			new String[]{"Coffee", "minecraft:smoker", "minecraft:barrel", "minecraft:green_concrete"},
-			new String[]{"Bakery", "minecraft:barrel", "minecraft:hay_block", "minecraft:orange_concrete"},
-			new String[]{"Books & News", "minecraft:bookshelf", "minecraft:bookshelf", "minecraft:blue_concrete"},
-			new String[]{"Flowers", "minecraft:moss_block", "minecraft:potted_flowering_azalea_bush", "minecraft:pink_concrete"});
-
-	/** A kiosk's fascia. */
-	static final String KIOSK_FASCIA = "minecraft:yellow_concrete";
-
-	/** A kiosk: its name, what its back shelves hold and its fascia. */
-	static final String[] KIOSK_SHOP = {"Kiosk", "minecraft:barrel", "minecraft:barrel", KIOSK_FASCIA};
-
 	static final String SHOP_SIGN = "aurelia_transit_architecture:wall_wayfinding_sign";
 
 	/**
@@ -100,12 +87,12 @@ abstract class PlanFitOut extends PlanLandmark {
 	 * and the fascia.
 	 */
 	@Override
-	void shopUnit(ConcourseFit.Unit unit, int y, String[] shop, boolean counter, StylePalette.Building b) {
+	void shopUnit(ConcourseFit.Unit unit, int y, Shop shop, boolean counter, StylePalette.Building b) {
 		final LocalDir front = unit.front();
 		final int du = ConcourseFit.du(front);
 		final int dv = ConcourseFit.dv(front);
 		final int length = unit.length();
-		final String fascia = shop[3];
+		final String fascia = shop.fascia();
 		for (int u = unit.uMin(); u <= unit.uMax(); u++) {
 			for (int v = unit.vMin(); v <= unit.vMax(); v++) {
 				final int i = along(unit, u, v);
@@ -131,8 +118,8 @@ abstract class PlanFitOut extends PlanLandmark {
 						}
 					}
 				} else if (atBack) {
-					put(Role.FIXTURE, u, y, v, front, shop[1]);
-					put(Role.FIXTURE, u, y + 1, v, front, shop[2]);
+					put(Role.FIXTURE, u, y, v, front, shop.shelf());
+					put(Role.FIXTURE, u, y + 1, v, front, shop.shelf());
 				} else if (!counter && i == length - 2 && !unit.contains(u + 2 * du, v + 2 * dv)) {
 					// the counter, beside the doorway just inside the glass
 					put(Role.WALL, u, y, v, front, b.trim());
@@ -143,7 +130,7 @@ abstract class PlanFitOut extends PlanLandmark {
 		for (int u = unit.uMin(); u <= unit.uMax(); u++) {
 			for (int v = unit.vMin(); v <= unit.vMax(); v++) {
 				if (along(unit, u, v) == length / 2 && !unit.contains(u + du, v + dv)) {
-					putText(Role.FIXTURE, u + du, y + 3, v + dv, front, SHOP_SIGN, "NONE:" + shop[0]);
+					putText(Role.FIXTURE, u + du, y + 3, v + dv, front, SHOP_SIGN, "NONE:" + shop.name());
 				}
 			}
 		}
@@ -751,7 +738,7 @@ abstract class PlanFitOut extends PlanLandmark {
 				case SEATS -> seats(unit, y, b);
 				default -> {
 					final boolean kiosk = unit.kind() == ConcourseFit.Kind.KIOSK;
-					shopUnit(unit, y, kiosk ? KIOSK_SHOP : SHOPS.get(shop++ % SHOPS.size()), kiosk, b);
+					shopUnit(unit, y, kiosk ? Shop.KIOSK : Shop.KINDS.get(shop++ % Shop.KINDS.size()), kiosk, b);
 				}
 			}
 		}

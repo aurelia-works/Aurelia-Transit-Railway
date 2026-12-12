@@ -78,7 +78,10 @@ abstract class PlanStairs extends PlanFurniture {
 			if (u < band.uMin() || u > band.uMax() || isEdge(band, u) || flight.columns().contains(u)) {
 				continue;
 			}
-			for (int y = StationGeometry.WALK_Y; y < StationGeometry.UPPER_FLOOR_Y; y++) {
+			// Where the flight abuts a narrow lift landing, hang the trim from the deck above the boarding lane.
+			final int base = inEdgeZone(band, u) && site.platformLift(band, layout) != null
+					? StationGeometry.UPPER_FLOOR_Y - 1 : StationGeometry.WALK_Y;
+			for (int y = base; y < StationGeometry.UPPER_FLOOR_Y; y++) {
 				if (!taken(u, y, flight.wallV())) {
 					put(Role.BRIDGE_PIER, u, y, flight.wallV(), LocalDir.PLUS_V, b.pier());
 				}

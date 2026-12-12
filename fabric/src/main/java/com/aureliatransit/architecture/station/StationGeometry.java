@@ -78,6 +78,11 @@ public final class StationGeometry {
 	public static final int COLUMN_SPACING = 8;
 	/** A roof cell must be within this many cells (along u and along v) of a column top or a beam carried by columns. */
 	public static final int MAX_CANTILEVER = 4;
+	/**
+	 * Cells kept free of furniture beside a boarding edge, the edge cell included: a seat, bin, screen stand or post stands
+	 * this many cells in or more, so about 2 m along the edge stays clear to wait and walk on.
+	 */
+	public static final int EDGE_CLEARANCE = 2;
 	/** Longest beam between two neighbouring columns on one beam line. */
 	public static final int MAX_BEAM_SPAN = 12;
 	/** Ramp cells beyond each platform end for step-free access (lower half, upper half). */
