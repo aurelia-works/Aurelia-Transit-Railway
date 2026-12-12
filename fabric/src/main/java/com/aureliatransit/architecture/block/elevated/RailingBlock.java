@@ -64,8 +64,8 @@ public abstract class RailingBlock<K extends Enum<K> & StringIdentifiable> exten
 	/** A railing's collision: a block and a half, so nobody jumps over it (a jump clears about 1.25). */
 	static final double COLLISION_HEIGHT = 24;
 	/** A rail along the north side, as drawn (post and rails within 3 px of the face), and as it stops players. */
-	private static final Map<Direction, VoxelShape> EDGE_OUTLINES = Shapes.horizontalMap(Shapes.box(0, 0, 0, 16, 15, 3));
-	private static final Map<Direction, VoxelShape> EDGE_COLLISIONS = Shapes.horizontalMap(Shapes.box(0, 0, 0, 16, COLLISION_HEIGHT, 2));
+	private static final VoxelShape[] EDGE_OUTLINES = edgeShapes(Shapes.box(0, 0, 0, 16, 15, 3));
+	private static final VoxelShape[] EDGE_COLLISIONS = edgeShapes(Shapes.box(0, 0, 0, 16, COLLISION_HEIGHT, 2));
 
 	private final String id;
 	private final Class<K> kinds;
@@ -181,16 +181,29 @@ public abstract class RailingBlock<K extends Enum<K> & StringIdentifiable> exten
 		return state;
 	}
 
-	private VoxelShape build(BlockState state, Map<K, VoxelShape> postShapes, Map<K, Map<Direction, VoxelShape>> armShapes) {
-		final Map<Direction, VoxelShape> edges = postShapes == posts ? EDGE_OUTLINES : EDGE_COLLISIONS;
-		VoxelShape edged = null;
-		for (final Direction direction : Direction.Type.HORIZONTAL) {
-			if (state.get(edge(direction))) {
-				edged = edged == null ? edges.get(direction) : union(edged, edges.get(direction));
+	// Edge rails ignore the style, centre connections and decorative corner. Share the 15 nonempty combinations.
+	private static VoxelShape[] edgeShapes(VoxelShape north) {
+		final Map<Direction, VoxelShape> edges = Shapes.horizontalMap(north);
+		final VoxelShape[] shapes = new VoxelShape[16];
+		for (int mask = 1; mask < shapes.length; mask++) {
+			for (final Direction direction : Direction.Type.HORIZONTAL) {
+				if ((mask & (1 << direction.getHorizontal())) != 0) {
+					shapes[mask] = shapes[mask] == null ? edges.get(direction) : Shapes.union(shapes[mask], edges.get(direction));
+				}
 			}
 		}
-		if (edged != null) {
-			return edged;
+		return shapes;
+	}
+
+	private VoxelShape build(BlockState state, Map<K, VoxelShape> postShapes, Map<K, Map<Direction, VoxelShape>> armShapes) {
+		int mask = 0;
+		for (final Direction direction : Direction.Type.HORIZONTAL) {
+			if (state.get(edge(direction))) {
+				mask |= 1 << direction.getHorizontal();
+			}
+		}
+		if (mask != 0) {
+			return (postShapes == posts ? EDGE_OUTLINES : EDGE_COLLISIONS)[mask];
 		}
 		final K kind = state.get(kindProperty());
 		VoxelShape shape = postShapes.get(kind);
