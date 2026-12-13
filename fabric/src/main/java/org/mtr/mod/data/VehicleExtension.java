@@ -1,5 +1,6 @@
 package org.mtr.mod.data;
 
+import org.mtr.aurelia.announce.StationName;
 import org.mtr.core.data.*;
 import org.mtr.core.operation.VehicleUpdate;
 import org.mtr.core.serializer.JsonReader;
@@ -364,7 +365,7 @@ public class VehicleExtension extends Vehicle implements Utilities {
 	}
 
 	private static String formatRouteName(String routeName) {
-		return routeName.split("\\|\\|")[0];
+		return StationName.routeName(routeName);
 	}
 
 	private static String getInterchangeText(ObjectArrayList<String> names) {

@@ -98,7 +98,7 @@ public abstract class ModelTrainBase extends EntityModelExtension<EntityAbstract
 			if (renderDetails) {
 				final VehicleExtension vehicle = data instanceof VehicleExtension ? (VehicleExtension) data : null;
 				if (vehicle != null) {
-					final String[] routeSplit = vehicle.vehicleExtraData.getThisRouteName().split("\\|\\|");
+					final String[] routeSplit = vehicle.vehicleExtraData.getThisRouteName().split("\\|\\|", 3);
 					renderTextDisplays(
 							storedMatrixTransformationsNew,
 							vehicle.vehicleExtraData.getThisRouteColor(),

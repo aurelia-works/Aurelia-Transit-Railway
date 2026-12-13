@@ -52,8 +52,12 @@ public record StationName(String english, String cjk, String slug) {
 		return slug.substring(start, end);
 	}
 
-	/** MTR's route name rule ({@code VehicleExtension.formatRouteName}): only the part before "||" is spoken. */
+	/** MTR stores the optional route number after the first double pipe. */
 	public static String routeName(String raw) {
-		return raw == null ? "" : raw.split("\\|\\|")[0];
+		if (raw == null) {
+			return "";
+		}
+		final int separator = raw.indexOf("||");
+		return separator < 0 ? raw : raw.substring(0, separator);
 	}
 }

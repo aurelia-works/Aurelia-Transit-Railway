@@ -190,7 +190,8 @@ public class RenderRailwaySign<T extends BlockRailwaySign.BlockEntity> extends B
 				if (!simplifiedRoute.getName().isEmpty()) {
 					final int color = simplifiedRoute.getColor();
 					if (!addedColors.contains(color) && selectedIds.contains(color) && simplifiedRoute.getPlatforms().stream().anyMatch(simplifiedRoutePlatform -> platformIds.contains(simplifiedRoutePlatform.getPlatformId()))) {
-						selectedRoutesSorted.add(new IntObjectImmutablePair<>(color, simplifiedRoute.getName().split("\\|\\|")[0]));
+						final String[] routeParts = simplifiedRoute.getName().split("\\|\\|");
+						selectedRoutesSorted.add(new IntObjectImmutablePair<>(color, routeParts.length == 0 ? "" : routeParts[0]));
 						addedColors.add(color);
 					}
 				}
