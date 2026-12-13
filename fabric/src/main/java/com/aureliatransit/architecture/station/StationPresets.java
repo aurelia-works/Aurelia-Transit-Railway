@@ -88,7 +88,7 @@ public final class StationPresets {
 			// an underground station (Enviro, 10-20): Berlin's U8 at Rosenthaler Platz, one island in an orange-tiled box with
 			// stairs at both ends straight up to the street
 			new Preset("rosenthaler_platz", BuildingStyle.NONE,
-					"two track berlin underground station, island platform, 130 long, 12 wide platforms, escalators, named Rosenthaler Platz"),
+					"two track berlin underground station, island platform, 130 m long, 12 wide platforms, escalators, named Rosenthaler Platz"),
 			// deep stations (research 10-20, docs/research): Angel is a bored tube 27 m down (41 blocks at 1.5 blocks a metre) with
 			// escalators only ("no ramps": no lift); Canary Wharf and Vijzelgracht are cut-and-cover boxes (24 m and 26 m, 36 and
 			// 39 blocks) with lifts. Lengths are the most the generator builds (Canary Wharf's 265 m is capped at 300 blocks);
