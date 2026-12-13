@@ -1,5 +1,6 @@
 package org.mtr.mod.render;
 
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import org.mtr.core.data.InterchangeColorsForStationName;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.Object2ObjectArrayMap;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
@@ -29,6 +30,7 @@ public class MainRenderer extends EntityRenderer<EntityRendering> implements IGu
 
 	private static long timerMillis;
 	private static long lastRenderedMillis;
+	private static boolean renderedCameraEntity;
 
 	public static final WorkerThread WORKER_THREAD = new WorkerThread();
 
@@ -57,8 +59,29 @@ public class MainRenderer extends EntityRenderer<EntityRendering> implements IGu
 		super(argument);
 	}
 
+	public static void beforeEntities(WorldRenderContext context) {
+		renderedCameraEntity = false;
+	}
+
+	// Vanilla skips entities in unbuilt sections. This camera entity also advances the passenger's position.
+	public static void afterEntities(WorldRenderContext context) {
+		if (renderedCameraEntity || !VehicleRidingMovement.isRidingAnyVehicle() || context.consumers() == null) {
+			return;
+		}
+		for (final net.minecraft.entity.Entity entity : context.world().getEntities()) {
+			if (entity instanceof EntityRendering) {
+				final var dispatcher = net.minecraft.client.MinecraftClient.getInstance().getEntityRenderDispatcher();
+				final float delta = context.tickDelta();
+				final var offset = entity.getLerpedPos(delta).subtract(context.camera().getPos());
+				dispatcher.render(entity, offset.x, offset.y, offset.z, entity.getYaw(), delta, context.matrixStack(), context.consumers(), dispatcher.getLight(entity, delta));
+				return;
+			}
+		}
+	}
+
 	@Override
 	public void render(EntityRendering entityRendering, float yaw, float tickDelta, GraphicsHolder graphicsHolder, int i) {
+		renderedCameraEntity = true;
 		if (Config.getClient().getCheapShadows()) {
 			SHADOW_PASS.begin();
 		}
