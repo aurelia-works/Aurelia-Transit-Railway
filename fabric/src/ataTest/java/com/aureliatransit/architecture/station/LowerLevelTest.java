@@ -30,7 +30,18 @@ class LowerLevelTest {
 	}
 
 	@Test
-	void aLowerLevelIsLeftOutWhereItCannotComeUpYet() {
-		assertEquals(null, SubSurface.of(StationDescriptionParser.parse("4 track station, island platforms, lower level").spec()));
+	void aGroundLevelStationCarriesALowerLevelClearOfItsFootbridge() {
+		// beside a station at ground level the box crosses a quarter of the way along, its stairs past the platforms' sides
+		for (final String words : new String[]{"4 track station, island platforms, 200 long, lower level", "2 track station, side platforms, 100 long, lower level of 2 tracks",
+				"8 track terminus, four island platforms, 200 long, lower level"}) {
+			final StationSpec spec = StationDescriptionParser.parse(words).spec();
+			final SubSurface lower = SubSurface.of(spec);
+			assertNotNull(lower, words);
+			final StationPlan plan = StationPlanner.plan(spec);
+			assertEquals(List.of(), LayoutValidator.validate(plan), words);
+			final StationAudit.Result report = StationAudit.audit(plan);
+			assertTrue(report.buildable(), words + " " + report.problems());
+			assertEquals(spec.trackCount() + lower.spec().trackCount(), plan.trackEnvelopes().size(), words);
+		}
 	}
 }

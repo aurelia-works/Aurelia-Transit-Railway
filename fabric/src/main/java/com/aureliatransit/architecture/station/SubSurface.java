@@ -33,6 +33,9 @@ public record SubSurface(StationSpec spec, int du, int dy, int dv) {
 	/** Rows kept between the box's wall nearest the escalator shaft and the shaft's head. */
 	static final int SHAFT_GAP = 3;
 
+	/** Rows a lower level's box keeps clear of a ground-level station's footbridge and its lifts. */
+	static final int BRIDGE_CLEAR = 6;
+
 	/** A lower level's platform length: the box runs across the station above, out past its sides. */
 	static final int LOWER_LENGTH = 200;
 
@@ -74,7 +77,12 @@ public record SubSurface(StationSpec spec, int du, int dy, int dv) {
 		final TrackLayout box = StationGeometry.layout(spec);
 		final TrackLayout main = StationGeometry.layout(host);
 		final int du = (main.width() - 1) / 2 - (box.vMin() + box.vMax()) / 2;
-		final int dv = (main.vMin() + main.vMax()) / 2 + (box.width() - 1) / 2;
+		// under a deck it crosses the middle; beside a station at ground level the middle is the street entrance and footbridge, so
+		// it crosses a quarter of the way along, where its stairs come up on open ground past the platforms' sides
+		final int across = host.options().raised() ? (main.vMin() + main.vMax()) / 2
+				: Math.max(main.vMin() + box.width() / 2, Math.min(main.vMin() + (main.vMax() - main.vMin()) / 4,
+						StationLayout.of(host, main).bridgeV() - box.width() / 2 - BRIDGE_CLEAR));
+		final int dv = across + (box.width() - 1) / 2;
 		// the box's street floor on the ground's top: under a deck the street the hall stands on, else the row under the rails
 		final int ground = host.options().raised() ? -host.options().deckRise() : -1;
 		return new SubSurface(spec, du, ground - StationGeometry.UPPER_FLOOR_Y, dv);

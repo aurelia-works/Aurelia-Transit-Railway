@@ -2730,10 +2730,6 @@ public final class StationDescriptionParser {
 				warn("a deep station's second line is its \"sub-surface level\"; the lower level is left out");
 				return;
 			}
-			if (!options.raised()) {
-				warn("a lower level is built under an elevated station for now (its stairs come up under the deck); left out");
-				return;
-			}
 			final int tracks = lowerTracks == 0 ? DEFAULT_LOWER_TRACKS
 					: Math.max(StationOptions.MIN_LOWER_TRACKS, Math.min(StationOptions.MAX_LOWER_TRACKS, lowerTracks));
 			if (lowerTracks != 0 && tracks != lowerTracks) {
