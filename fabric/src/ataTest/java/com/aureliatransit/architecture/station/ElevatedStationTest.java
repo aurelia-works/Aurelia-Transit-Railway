@@ -27,4 +27,17 @@ class ElevatedStationTest {
 			assertTrue(access.stream().allMatch(c -> c.status() == StationAudit.Status.PASS), words + " " + access);
 		}
 	}
+
+	@Test
+	void anElevatedTerminusEndsEveryTrackAtBuffersOnItsDeck() {
+		// "elevated terminus" warned "not built yet" and built a through station; a column stood in its stair's opening (12-13)
+		for (final String words : new String[]{"2 track elevated terminus, island platform, step-free", "3 track elevated terminus, island and side platforms"}) {
+			final var result = StationDescriptionParser.parse(words);
+			assertTrue(result.warnings().stream().noneMatch(w -> w.contains("not built yet") || w.contains("no station building")), words + " " + result.warnings());
+			final StationPlan plan = StationPlanner.plan(result.spec());
+			assertTrue(plan.layout().tracks().stream().allMatch(t -> plan.layout().deadEnd(t)), words);
+			assertEquals(List.of(), LayoutValidator.validate(plan), words);
+			assertTrue(StationAudit.audit(plan).buildable(), words + " " + StationAudit.audit(plan).problems());
+		}
+	}
 }

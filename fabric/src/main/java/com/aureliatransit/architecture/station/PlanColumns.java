@@ -164,6 +164,12 @@ abstract class PlanColumns extends PlanMovingWalks {
 		return positions;
 	}
 
+	/** True where a stair's opening cuts through the platform at {@code u, v}: no floor for a column to stand on. */
+	private boolean noFloor(int u, int v) {
+		final Cell cell = new Cell(u, StationGeometry.PLATFORM_Y, v);
+		return holes.contains(cell) || air.contains(cell);
+	}
+
 	/** Column v for one column line: the platform's spacing minus cells where stairs, railings or piers stand, with gaps of at most 9. */
 	List<Integer> columnVForLine(TrackLayout.PlatformBand band, int line) {
 		if (!site.bridge() && !spec.options().raised()) {
@@ -177,7 +183,7 @@ abstract class PlanColumns extends PlanMovingWalks {
 			boolean clash = false;
 			for (final int u : lines) {
 				// a median station's stair comes up through the island: no floor there to stand on
-				clash = holes.contains(new Cell(u, StationGeometry.PLATFORM_Y, v));
+				clash = noFloor(u, v);
 				for (int y = StationGeometry.WALK_Y; y <= top && !clash; y++) {
 					if (taken(u, y, v)) {
 						clash = true;
@@ -212,7 +218,9 @@ abstract class PlanColumns extends PlanMovingWalks {
 				}
 				boolean clash = false;
 				for (final int u : lines) {
-					for (int y = StationGeometry.WALK_Y; y <= top; y++) {
+					// a stair's opening through the platform has no floor for a column to stand on
+					clash = noFloor(u, mid);
+					for (int y = StationGeometry.WALK_Y; y <= top && !clash; y++) {
 						if (taken(u, y, mid)) {
 							clash = true;
 							break;
@@ -266,7 +274,7 @@ abstract class PlanColumns extends PlanMovingWalks {
 				}
 				boolean free = true;
 				for (final int u : lines) {
-					free &= !holes.contains(new Cell(u, StationGeometry.PLATFORM_Y, v));
+					free &= !noFloor(u, v);
 					for (int y = StationGeometry.PLATFORM_Y; y <= top && free; y++) {
 						free = !taken(u, y, v) || y == StationGeometry.PLATFORM_Y && at(u, y, v) != null;
 					}
