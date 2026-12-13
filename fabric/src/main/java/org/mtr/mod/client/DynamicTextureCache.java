@@ -1,5 +1,6 @@
 package org.mtr.mod.client;
 
+import org.mtr.aurelia.client.SystemFontFallback;
 import org.mtr.core.servlet.MessageQueue;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.Object2LongArrayMap;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
@@ -34,6 +35,8 @@ public class DynamicTextureCache implements IGui {
 	private final ObjectOpenHashSet<String> generatingResources = new ObjectOpenHashSet<>();
 	private final MessageQueue<Runnable> resourceRegistryQueue = new MessageQueue<>();
 	private final Object2LongArrayMap<Identifier> deletedResources = new Object2LongArrayMap<>();
+	/** Installed fonts for characters the bundled fonts cannot draw, looked up once per character instead of once per use. */
+	private final SystemFontFallback systemFontFallback = new SystemFontFallback();
 
 	public static DynamicTextureCache instance = new DynamicTextureCache();
 
@@ -52,6 +55,7 @@ public class DynamicTextureCache implements IGui {
 	public void reload() {
 		font = null;
 		fontCjk = null;
+		systemFontFallback.clear();
 		refresh();
 	}
 
@@ -177,13 +181,7 @@ public class DynamicTextureCache implements IGui {
 				} else if (fontCjkSized.canDisplay(character)) {
 					newFont = fontCjkSized;
 				} else {
-					Font defaultFont = null;
-					for (final Font testFont : GraphicsEnvironment.getLocalGraphicsEnvironment().getAllFonts()) {
-						if (testFont.canDisplay(character)) {
-							defaultFont = testFont;
-							break;
-						}
-					}
+					final Font defaultFont = systemFontFallback.find(character);
 					newFont = (defaultFont == null ? new Font(null) : defaultFont).deriveFont(Font.PLAIN, newFontSize);
 				}
 				textWidths[index] += newFont.getStringBounds(textSplit[index].substring(characterIndex, characterIndex + 1), context).getBounds().width;
