@@ -549,9 +549,9 @@
 		}
 	}
 
-	/** What the length slider sets: every boarding edge, one block a metre. */
+	/** What the length slider sets: every boarding edge, at 1.5 blocks a metre (StationGeometry.BLOCKS_PER_METRE). */
 	function lengthNote(length) {
-		return "Every boarding edge is " + length + " m long";
+		return "Every boarding edge is " + Math.round(length / 1.5) + " m long";
 	}
 
 	let timer = 0;
