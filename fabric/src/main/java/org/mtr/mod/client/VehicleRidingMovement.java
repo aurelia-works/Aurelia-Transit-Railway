@@ -141,6 +141,7 @@ public class VehicleRidingMovement {
 					ridingSidingId = sidingId;
 					ridingVehicleId = vehicleId;
 					ridingVehicleCarNumber = carNumber;
+					ridingVehicleCarNumberCacheOld = carNumber;
 					ridingVehicleX = x;
 					ridingVehicleY = y;
 					ridingVehicleZ = z;
