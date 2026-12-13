@@ -377,7 +377,6 @@ public final class InitClient {
 			lastMillis = System.currentTimeMillis();
 			gameMillis = 0;
 			lastUpdatePacketMillis = 0;
-			lastRequestPosition = null;
 			DynamicTextureCache.instance.refresh();
 
 			// Clientside webserver for locally hosting the online system map
@@ -525,7 +524,7 @@ public final class InitClient {
 		lastRequestPosition = cameraPosition;
 		lastRequestMillis = millis;
 
-		// No speed to measure on the first request or after a long pause
+		// No speed to measure on the first request, after a long pause, or in a new world (game time starts again from 0 there)
 		if (previousPosition == null || elapsedMillis <= 0 || elapsedMillis > 5000) {
 			return 0;
 		}
