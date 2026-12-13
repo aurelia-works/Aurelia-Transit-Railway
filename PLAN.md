@@ -2,6 +2,18 @@
 
 Phase statuses are as of 2026-11-26. Jah's scope decisions of 2026-11-24 are applied below. The brief for the run to V1 is Jah's `ATR-GOAL.md`, which is not in the repo. The long per-phase notes of finished phases are in this file's git history.
 
+## ATR 1.2 product direction · December 12, 2026
+
+ATR is a creative transportation sandbox for Minecraft. Players should be able to build a network quickly, then customize it in depth. Develop an independent ecosystem while keeping MTR worlds, add-ons and resource packs working.
+
+- Use one construction engine. Studio, Stratos and in-game tools should pass the same inputs to the same planner. A preview and its build must agree on geometry, materials and orientation.
+- Give first-time builders useful defaults and expose advanced controls on demand. Recommend settings automatically for the hardware and respect manual overrides.
+- Let players invent their own railways. Offer guidance on realism without blocking unconventional layouts. Prevent destructive writes and validate technical limits before changing a world.
+- Favor fewer, complete vehicles and tools. Judge vehicles by riding them, including working doors, displays, pantographs, animations and sound. Judge scale by frame times, memory and chunk readiness during sustained journeys.
+- Isolate experiments and leave them off by default. Retire redundant features while preserving registered IDs and existing data. Migrate only when necessary, after testing old saves, mixed versions where supported, and rollback on copies.
+
+Feature freeze is December 19. The December 20 target is a playable candidate. Public release still requires approval. See [team responsibilities](TEAM.md#atr-12-responsibilities) for the work split.
+
 ## What ATR is
 - A drop-in replacement for MTR 4.0.5 on Minecraft 1.20.1 Fabric: mod id `mtr`, block and item ids, the save format and the 4.0.5 methods add-ons hook (`DropInSignaturesTest`) never change. 1.20.1 first; from the release after 1.2.0 each release also has a 1.20.4 jar.
 - Generators for stations, airports, bridges, earthworks and rails. Stations and airports should look like real ones, not like valid block plans.

@@ -8,6 +8,17 @@ One owner carries a change through reproduction, implementation and proof. Use s
 
 Record feature behavior in `SPEC.md`. The agreed acceptance check must pass before completion or merge. Hand off goal, branch, scope, exclusions, acceptance check and result. Keep hashes, next steps, failures and resume command in `HANDOFF.md`. Dispatchers file tasks only. Documentation workers edit only `README.md`, `CHANGELOG.md` and `lang/` translations.
 
+## ATR 1.2 responsibilities
+
+| Owner | Scope |
+| --- | --- |
+| Astra | Streaming, Simulation Core, runtime stability, hardware scaling, GPU instancing, vehicle behavior, displays, pantographs, animation, passenger systems, add-on compatibility and the Studio–Stratos connection |
+| Claude | Architecture, station construction and preset fidelity, fare gates, Blender models, base fleet modernization and visual quality |
+
+Use separate worktrees. Coordinate changes to shared files before editing. Claude owns the station planner and model assets. Astra consumes the existing plan and asset formats. Share the recipe, seed, orientation and expected blocks for construction changes. For fleet changes, share the vehicle ID, part names, pivots, display surfaces and expected movement. Agree on format changes before either side depends on them.
+
+On a shared machine, reserve heavy builds, game runs, renders and benchmarks one at a time. Both builders use the same local lock directory, `~/atr-checks/atr12-heavy.lock`. Acquire it with atomic `mkdir`, write the owner, process ID and task in `owner`, then release it on exit. If occupied, check the owner and continue light work. Never interrupt another run. Mute the test profile and preserve the original system volume.
+
 ## Independent review
 
 - Give a fresh read-only reviewer the request, base and head commits, diff, tests and evidence. In T3 Code prefer GPT-6.2 Sol when available and authorized.
