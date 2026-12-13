@@ -46,6 +46,17 @@ final class ScrollClip {
 		return count;
 	}
 
+	/**
+	 * How visible a whole glyph from {@code a} to {@code b} is when it cannot be cut: 0 unless it lies wholly inside the
+	 * window, else the lower of its two ends' {@link #alpha}.
+	 */
+	static float wholeGlyphAlpha(float a, float b, float x0, float x1, float fade) {
+		if (a < x0 || b > x1 || b <= a) {
+			return 0;
+		}
+		return Math.min(alpha(a, x0, x1, fade), alpha(b, x0, x1, fade));
+	}
+
 	/** How visible a point at {@code x} is: 0 outside the window, rising to 1 over {@code fade} units inside each edge. */
 	static float alpha(float x, float x0, float x1, float fade) {
 		if (x < x0 || x > x1) {
