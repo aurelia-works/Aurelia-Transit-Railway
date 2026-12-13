@@ -26,6 +26,9 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 # Ideographs, kana, bopomofo, punctuation, latin. No Hangul syllables.
+# 3, because argparse already exits with 2 on a usage error.
+STRICT_EXIT = 3
+
 UNICODES = (
 	"U+0000-036F,U+0370-03FF,U+0400-052F,U+1E00-1EFF,U+2000-206F,U+2070-209F,"
 	"U+20A0-20CF,U+2100-214F,U+2150-218F,U+2190-21FF,U+2200-22FF,U+2300-23FF,"
@@ -247,7 +250,7 @@ def main(argv=None):
 	parser.add_argument(
 		"--strict",
 		action="store_true",
-		help="exit non-zero when a needed tool is missing or a run fails (also on with ATR_SLIM_STRICT=1)",
+		help="exit with code 3 when a needed tool is missing or a run fails (also on with ATR_SLIM_STRICT=1)",
 	)
 	args = parser.parse_args(argv)
 	strict = args.strict or os.environ.get("ATR_SLIM_STRICT", "").strip().lower() in ("1", "true", "yes")
@@ -302,7 +305,7 @@ def main(argv=None):
 	print(f"slim_assets summary [{mode}]: font {font_status} | {png_part} | {ogg_part} | skipped: {skipped}", flush=True)
 	if strict and problems:
 		print("slim_assets --strict: the jar would depend on this machine's tools, stopping", file=sys.stderr)
-		return 2
+		return STRICT_EXIT
 	return 0
 
 
