@@ -12,6 +12,7 @@ import org.mtr.core.data.TransportMode;
 import org.mtr.core.tool.Angle;
 import org.mtr.core.tool.Utilities;
 import org.mtr.core.tool.Vector;
+import org.mtr.libraries.it.unimi.dsi.fastutil.booleans.BooleanArrayList;
 import org.mtr.libraries.it.unimi.dsi.fastutil.doubles.DoubleArrayList;
 import org.mtr.libraries.it.unimi.dsi.fastutil.doubles.DoubleDoubleImmutablePair;
 import org.mtr.libraries.it.unimi.dsi.fastutil.ints.IntArrayList;
@@ -680,12 +681,15 @@ public class RenderRails implements IGui {
 		final int cameraLight = getRailLight(clientWorld, Init.newBlockPos(cameraPosition.getXMapped(), cameraPosition.getYMapped(), cameraPosition.getZMapped()));
 		final ObjectArrayList<Rail> farRails = new ObjectArrayList<>();
 		final DoubleArrayList farRailNearest = new DoubleArrayList();
+		final BooleanArrayList farRailOnScreen = new BooleanArrayList();
 		MinecraftClientData.getInstance().railWrapperList.values().forEach(railWrapper -> {
 			final double nearest = RailLod.boxDistance(cameraPosition.getXMapped(), cameraPosition.getZMapped(), railWrapper.startVector.x, railWrapper.startVector.z, railWrapper.endVector.x, railWrapper.endVector.z);
 			final double farthest = RailLod.farthestBoxDistance(cameraPosition.getXMapped(), cameraPosition.getZMapped(), railWrapper.startVector.x, railWrapper.startVector.z, railWrapper.endVector.x, railWrapper.endVector.z);
-			if (nearest <= farDistance && farthest > nearDistance && !railOffScreen(railWrapper)) {
+			// Off-screen rails are kept too: the cache stores whole areas, so turning the camera does not change what an area holds
+			if (nearest <= farDistance && farthest > nearDistance) {
 				farRails.add(railWrapper.getRail());
 				farRailNearest.add(nearest);
+				farRailOnScreen.add(!railOffScreen(railWrapper));
 			}
 		});
 		// Coloured rails (while a rail-related item is held) stay on the per-frame path
@@ -695,7 +699,8 @@ public class RenderRails implements IGui {
 		final DoubleArrayList drawnIntervals = new DoubleArrayList();
 		for (int i = 0; i < farRails.size(); i++) {
 			final Rail rail = farRails.get(i);
-			if (!RailLod.drawnInFarView(!rail.getStyles().isEmpty(), holdingRailRelated)) {
+			final boolean onScreen = farRailOnScreen.getBoolean(i);
+			if (!RailLod.drawnInFarView(!rail.getStyles().isEmpty(), holdingRailRelated) || !onScreen && !cached) {
 				continue;
 			}
 			final Identifier texture;
@@ -753,6 +758,9 @@ public class RenderRails implements IGui {
 			final FarRailDrawCache.Strip strip = new FarRailDrawCache.Strip(texture, halfWidth, yOffset + (double) FAR_VIEW_Y_OFFSET, u1, v1, u2, v2, scrollV);
 			if (cached) {
 				FarRailDrawCache.offer(rail, interval, strip);
+			}
+			if (!onScreen) {
+				continue;
 			}
 			drawnRails.add(rail);
 			drawnStrips.add(strip);
