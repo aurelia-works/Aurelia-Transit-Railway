@@ -509,7 +509,9 @@ abstract class PlanDeep extends PlanUnderground {
 		// the box: one open volume from the platforms to the roof, with a mouth in each end wall over every track
 		carve.box(1, 1, vMin + 1, w - 2, d - 2, vMax - 1);
 		for (final TrackLayout.Track track : layout.tracks()) {
-			carve.box(track.u() - 1, StationGeometry.PLATFORM_Y, vMin, track.u() + 1, StationGeometry.ENVELOPE_HEIGHT - 1, vMax);
+			// a dead-end track (an underground terminus) has no mouth in the far end wall: its corridor stops in the box
+			carve.box(track.u() - 1, StationGeometry.PLATFORM_Y, vMin, track.u() + 1, StationGeometry.ENVELOPE_HEIGHT - 1,
+					layout.deadEnd(track) ? vMax - 1 : vMax);
 		}
 		// the floor between the tracks is the walkable level's open ground, not a floor to stand on
 		carve.box(layout.tracks().get(0).u() - 1, StationGeometry.PLATFORM_Y, vMin, layout.tracks().get(layout.tracks().size() - 1).u() + 1,
@@ -564,6 +566,10 @@ abstract class PlanDeep extends PlanUnderground {
 		extraHeadroom.addAll(carve.runs());
 		streetRails(carve, d);
 		boxFitOut(carve, d, ym, hs);
+		// an underground terminus (West Kowloon, Grand Central) carries its station building on the deck, over the box
+		if (spec.undergroundTerminus()) {
+			landmarkDeck(d - 1);
+		}
 	}
 
 	/** A wall cell round a track's mouth in an end wall. */
@@ -571,7 +577,8 @@ abstract class PlanDeep extends PlanUnderground {
 		if ((v != layout.vMin() && v != layout.vMax()) || y > StationGeometry.ENVELOPE_HEIGHT) {
 			return false;
 		}
-		return layout.tracks().stream().anyMatch(t -> Math.abs(u - t.u()) <= StationGeometry.ENVELOPE_HALF_WIDTH + 1);
+		return layout.tracks().stream().anyMatch(t -> Math.abs(u - t.u()) <= StationGeometry.ENVELOPE_HALF_WIDTH + 1
+				&& !(v == layout.vMax() && layout.deadEnd(t)));
 	}
 
 	/** An escalator bank of three escalators (two up, one down) on its own wedge of piers; see {@link #bank(Carve, int, int, int, int, int, LocalDir, boolean, int)}. */

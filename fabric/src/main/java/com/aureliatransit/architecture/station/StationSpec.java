@@ -136,6 +136,11 @@ public record StationSpec(int trackCount, PlatformLayout platformLayout, int pla
 		return !platforms.isEmpty();
 	}
 
+	/** A cut-and-cover box whose every platform is a bay, so every track ends at buffers in the box: an underground terminus. */
+	public boolean undergroundTerminus() {
+		return options.deepStation() && !options.type().tube() && listed() && platforms.stream().allMatch(PlatformSpec::bay);
+	}
+
 	private static void check(int value, int min, int max, String what) {
 		if (value < min || value > max) {
 			throw new IllegalArgumentException(what + " " + value + " outside " + min + ".." + max);
