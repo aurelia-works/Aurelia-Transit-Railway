@@ -1,5 +1,6 @@
 package org.mtr.mod.client;
 
+import org.mtr.aurelia.client.SystemFontFallback;
 import org.mtr.core.servlet.MessageQueue;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.Object2LongArrayMap;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
@@ -29,11 +30,15 @@ public class DynamicTextureCache implements IGui {
 
 	private Font font;
 	private Font fontCjk;
+	/** When {@link #tick()} next walks the textures for expired ones. */
+	private long nextExpiryCheckMillis;
 
 	private final Object2ObjectLinkedOpenHashMap<String, DynamicResource> dynamicResources = new Object2ObjectLinkedOpenHashMap<>();
 	private final ObjectOpenHashSet<String> generatingResources = new ObjectOpenHashSet<>();
 	private final MessageQueue<Runnable> resourceRegistryQueue = new MessageQueue<>();
 	private final Object2LongArrayMap<Identifier> deletedResources = new Object2LongArrayMap<>();
+	/** Installed fonts for characters the bundled fonts cannot draw, looked up once per character instead of once per use. */
+	private final SystemFontFallback systemFontFallback = new SystemFontFallback();
 
 	public static DynamicTextureCache instance = new DynamicTextureCache();
 
@@ -42,6 +47,8 @@ public class DynamicTextureCache implements IGui {
 	@SuppressWarnings("unused")
 	private static final int MAX_IMAGE_SIZE = 2048;
 	private static final int COOLDOWN_TIME = 10000; // Images not requested within the last 10 seconds will be unregistered
+	/** Textures expire after 10 seconds, so checking about once a second is enough; MTR checked every frame. */
+	private static final int EXPIRY_CHECK_INTERVAL = 1000;
 	private static final Identifier DEFAULT_BLACK_RESOURCE = new Identifier(Init.MOD_ID, "textures/block/black.png");
 	private static final Identifier DEFAULT_WHITE_RESOURCE = new Identifier(Init.MOD_ID, "textures/block/white.png");
 	private static final Identifier DEFAULT_TRANSPARENT_RESOURCE = new Identifier(Init.MOD_ID, "textures/block/transparent.png");
@@ -52,6 +59,7 @@ public class DynamicTextureCache implements IGui {
 	public void reload() {
 		font = null;
 		fontCjk = null;
+		systemFontFallback.clear();
 		refresh();
 	}
 
@@ -65,6 +73,13 @@ public class DynamicTextureCache implements IGui {
 	}
 
 	public void tick() {
+		final long nowMillis = System.currentTimeMillis();
+		// A clock set back far does not stop the checks
+		if (nowMillis < nextExpiryCheckMillis && nextExpiryCheckMillis - nowMillis <= EXPIRY_CHECK_INTERVAL) {
+			return;
+		}
+		nextExpiryCheckMillis = nowMillis + EXPIRY_CHECK_INTERVAL;
+
 		final ObjectArrayList<String> keysToRemove = new ObjectArrayList<>();
 		final long currentTimeMillis = System.currentTimeMillis();
 		dynamicResources.forEach((checkKey, checkDynamicResource) -> {
@@ -177,13 +192,7 @@ public class DynamicTextureCache implements IGui {
 				} else if (fontCjkSized.canDisplay(character)) {
 					newFont = fontCjkSized;
 				} else {
-					Font defaultFont = null;
-					for (final Font testFont : GraphicsEnvironment.getLocalGraphicsEnvironment().getAllFonts()) {
-						if (testFont.canDisplay(character)) {
-							defaultFont = testFont;
-							break;
-						}
-					}
+					final Font defaultFont = systemFontFallback.find(character);
 					newFont = (defaultFont == null ? new Font(null) : defaultFont).deriveFont(Font.PLAIN, newFontSize);
 				}
 				textWidths[index] += newFont.getStringBounds(textSplit[index].substring(characterIndex, characterIndex + 1), context).getBounds().width;
