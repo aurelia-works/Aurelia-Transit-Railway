@@ -405,9 +405,17 @@ abstract class PlanDeep extends PlanUnderground {
 				}
 			}
 		}
-		// and nothing planned after this stands there either
+		// and nothing planned after this stands there either; where no floor is planned under the landing (the street stop of a
+		// lift up from a deep station), it gets one, so the door never opens onto whatever the terrain happens to be
 		for (final int stop : stops) {
 			keepLandingClear(c0, stop, vD, out, LANDING_ROWS);
+			for (int c = c0; c <= c1; c++) {
+				for (int k = 1; k <= LANDING_ROWS; k++) {
+					if (at(c, stop - 1, vD - k * out) == null) {
+						put(Role.FLOOR, c, stop - 1, vD - k * out, LocalDir.PLUS_V, palette.building().floor());
+					}
+				}
+			}
 		}
 		// the void: the car with its pit (the door row is planned blocks, doors and wall)
 		carve.box(c0, low - 1, Math.min(vD + out, vD + 2 * out), c1, top, Math.max(vD + out, vD + 2 * out));
