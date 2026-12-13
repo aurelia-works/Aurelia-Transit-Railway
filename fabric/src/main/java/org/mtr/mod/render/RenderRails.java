@@ -4,6 +4,7 @@ import com.logisticscraft.occlusionculling.OcclusionCullingInstance;
 import com.logisticscraft.occlusionculling.util.Vec3d;
 import org.mtr.aurelia.render.FarView;
 import org.mtr.aurelia.render.ViewCulling;
+import org.mtr.aurelia.render.rail.FarRailDrawCache;
 import org.mtr.aurelia.render.rail.RailCellSkip;
 import org.mtr.aurelia.render.rail.RailDrawCache;
 import org.mtr.core.data.Rail;
@@ -687,6 +688,11 @@ public class RenderRails implements IGui {
 				farRailNearest.add(nearest);
 			}
 		});
+		// Coloured rails (while a rail-related item is held) stay on the per-frame path
+		final boolean cached = !holdingRailRelated && FarRailDrawCache.begin(clientWorld, cameraPosition, forwardX, forwardZ, minecraftChunks, nearDistance, farDistance, cameraLight);
+		final ObjectArrayList<Rail> drawnRails = new ObjectArrayList<>();
+		final ObjectArrayList<FarRailDrawCache.Strip> drawnStrips = new ObjectArrayList<>();
+		final DoubleArrayList drawnIntervals = new DoubleArrayList();
 		for (int i = 0; i < farRails.size(); i++) {
 			final Rail rail = farRails.get(i);
 			if (!RailLod.drawnInFarView(!rail.getStyles().isEmpty(), holdingRailRelated)) {
@@ -744,28 +750,51 @@ public class RenderRails implements IGui {
 			}
 			// Past the old far limit (64 chunks) a rail is drawn with wider spacing: at that distance a piece is a few pixels
 			final double interval = farRailNearest.getDouble(i) > FarView.OLD_MAX_BLOCKS ? RailLod.FAR_VIEW_INTERVAL_BEYOND : RailLod.FAR_VIEW_INTERVAL;
-			MainRenderer.scheduleRender(texture, false, QueuedRenderLayer.EXTERIOR, (graphicsHolder, offset) -> renderFarRailPieces(graphicsHolder, offset, clientWorld, rail, cameraPosition, forwardX, forwardZ, cameraLight, minecraftChunks, railViewChunks, halfWidth, yOffset, u1, v1, u2, v2, scrollV, holdingRailRelated, interval));
+			final FarRailDrawCache.Strip strip = new FarRailDrawCache.Strip(texture, halfWidth, yOffset + (double) FAR_VIEW_Y_OFFSET, u1, v1, u2, v2, scrollV);
+			if (cached) {
+				FarRailDrawCache.offer(rail, interval, strip);
+			}
+			drawnRails.add(rail);
+			drawnStrips.add(strip);
+			drawnIntervals.add(interval);
+		}
+
+		// What the cache draws from its buffers (or knows is not drawn) is left out of the per-frame drawing
+		final FarRailDrawCache.Frame cacheFrame = cached ? FarRailDrawCache.finish() : null;
+		for (int i = 0; i < drawnRails.size(); i++) {
+			final Rail rail = drawnRails.get(i);
+			if (cacheFrame != null && cacheFrame.skipsAll(rail)) {
+				continue;
+			}
+			final FarRailDrawCache.Strip strip = drawnStrips.get(i);
+			final double interval = drawnIntervals.getDouble(i);
+			MainRenderer.scheduleRender(strip.texture(), false, QueuedRenderLayer.EXTERIOR, (graphicsHolder, offset) -> renderFarRailPieces(graphicsHolder, offset, clientWorld, rail, cameraPosition, forwardX, forwardZ, cameraLight, minecraftChunks, railViewChunks, strip, holdingRailRelated, interval, cacheFrame));
 		}
 	}
 
-	private static void renderFarRailPieces(GraphicsHolder graphicsHolder, Vector3d offset, ClientWorld clientWorld, Rail rail, Vector3d cameraPosition, double forwardX, double forwardZ, int cameraLight, int minecraftChunks, int railViewChunks, float halfWidth, float yOffset, float u1, float v1, float u2, float v2, boolean scrollV, boolean holdingRailRelated, double interval) {
+	private static void renderFarRailPieces(GraphicsHolder graphicsHolder, Vector3d offset, ClientWorld clientWorld, Rail rail, Vector3d cameraPosition, double forwardX, double forwardZ, int cameraLight, int minecraftChunks, int railViewChunks, FarRailDrawCache.Strip strip, boolean holdingRailRelated, double interval, @Nullable FarRailDrawCache.Frame cacheFrame) {
 		final int color = holdingRailRelated ? RailType.getRailColor(rail) : ARGB_WHITE;
+		final float u1 = strip.u1();
+		final float u2 = strip.u2();
 		rail.railMath.render((x1, z1, x2, z2, x3, z3, x4, z4, y1, y2) -> {
+			if (cacheFrame != null && cacheFrame.skips(x1, z1)) {
+				return;
+			}
 			final double differenceX = x1 - cameraPosition.getXMapped();
 			final double differenceZ = z1 - cameraPosition.getZMapped();
 			if (differenceX * forwardX + differenceZ * forwardZ > 0 && RailLod.inFarView(Math.sqrt(differenceX * differenceX + differenceZ * differenceZ), minecraftChunks, railViewChunks, true, RailLod.FAR_VIEW_OVERLAP)) {
-				final float textureOffset = scrollV ? Math.floorMod((int) (x1 + z1), 4) * 0.25F : 0;
-				final float vStart = v1 + textureOffset;
-				final float vEnd = v2 + textureOffset;
-				final double yStart = y1 + yOffset + FAR_VIEW_Y_OFFSET;
-				final double yEnd = y2 + yOffset + FAR_VIEW_Y_OFFSET;
+				final float textureOffset = strip.scrollV() ? Math.floorMod((int) (x1 + z1), 4) * 0.25F : 0;
+				final float vStart = strip.v1() + textureOffset;
+				final float vEnd = strip.v2() + textureOffset;
+				final double yStart = y1 + strip.yOffset();
+				final double yEnd = y2 + strip.yOffset();
 				final BlockPos blockPos = Init.newBlockPos(x1, y1 + LIGHT_REFERENCE_OFFSET, z1);
 				MtrFrameStats.INSTANCE.railPiece();
 				final int light = clientWorld.getChunkManager().isChunkLoaded(blockPos.getX() >> 4, blockPos.getZ() >> 4) ? getRailLight(clientWorld, blockPos) : cameraLight;
 				IDrawing.drawTexture(graphicsHolder, x1, yStart, z1, x2, yStart + SMALL_OFFSET, z2, x3, yEnd, z3, x4, yEnd + SMALL_OFFSET, z4, offset, u1, vStart, u2, vEnd, Direction.UP, color, light);
 				IDrawing.drawTexture(graphicsHolder, x2, yStart + SMALL_OFFSET, z2, x1, yStart, z1, x4, yEnd + SMALL_OFFSET, z4, x3, yEnd, z3, offset, u1, vStart, u2, vEnd, Direction.UP, color, light);
 			}
-		}, interval, -halfWidth, halfWidth);
+		}, interval, -strip.halfWidth(), strip.halfWidth());
 	}
 
 	/** The node at {@code pos}: the loaded block when it is a node, else the node remembered there while its chunk was loaded. */

@@ -116,8 +116,11 @@ public final class RailDrawCache {
 	/** Frees every buffer while no world is loaded (the title screen, after leaving a world): RenderRails is not called then. */
 	public static void register() {
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
-			if (client.world == null && (!ENTRIES.isEmpty() || !TO_CLOSE.isEmpty())) {
-				freeAll();
+			if (client.world == null) {
+				if (!ENTRIES.isEmpty() || !TO_CLOSE.isEmpty()) {
+					freeAll();
+				}
+				FarRailDrawCache.freeAllIfUsed();
 			}
 		});
 	}
@@ -269,7 +272,7 @@ public final class RailDrawCache {
 	}
 
 	/** The rail's shape: a different value means its pieces moved. */
-	private static long signature(RailMath railMath) {
+	static long signature(RailMath railMath) {
 		final double length = railMath.getLength();
 		long hash = mix(17, length);
 		for (int i = 0; i <= 4; i++) {
