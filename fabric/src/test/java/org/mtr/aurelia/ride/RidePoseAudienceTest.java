@@ -57,4 +57,19 @@ public final class RidePoseAudienceTest {
 		Assertions.assertTrue(new RidePoseAudience(seatClaims, 0, 0, 2, seatVehicleId).includes(MATE, 300, 0, NOW));
 		Assertions.assertEquals(0, seatClaims.release(STRANGER));
 	}
+
+	@Test
+	public void aRiderDeniedANewSeatStillTellsFarSeatMatesTheOldOneIsFree() {
+		final UUID holder = new UUID(0, 3);
+		final SeatClaims seatClaims = new SeatClaims();
+		Assertions.assertTrue(seatClaims.claim(MATE, VEHICLE, 9, 3, NOW));
+		Assertions.assertTrue(seatClaims.claim(holder, VEHICLE, 2, 0, NOW));
+		Assertions.assertTrue(seatClaims.claim(STRANGER, VEHICLE, 1, 0, NOW));
+		// The rider asks for a held seat: denied, so the server lets the old seat go the same way as standing up
+		Assertions.assertFalse(seatClaims.claim(STRANGER, VEHICLE, 2, 0, NOW));
+		final long seatVehicleId = seatClaims.release(STRANGER);
+		Assertions.assertEquals(VEHICLE, seatVehicleId);
+		Assertions.assertTrue(new RidePoseAudience(seatClaims, 0, 0, 2, seatVehicleId).includes(MATE, 300, 0, NOW));
+		Assertions.assertNull(seatClaims.holder(VEHICLE, 1, 0, NOW));
+	}
 }
