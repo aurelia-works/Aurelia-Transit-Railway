@@ -31,7 +31,7 @@ public class VehicleRidingMovement {
 	private static double ridingVehicleY;
 	private static double ridingVehicleZ;
 	private static boolean isOnGangway;
-	private static int ridingVehicleCooldown;
+	private static float missingVehicleTicks;
 	private static float shiftHoldingTicks;
 
 	private static int ridingVehicleCarNumberCacheOld;
@@ -55,7 +55,8 @@ public class VehicleRidingMovement {
 
 	public static final int SEND_UPDATE_FREQUENCY = 1000;
 	private static final float VEHICLE_WALKING_SPEED_MULTIPLIER = 0.005F;
-	private static final int RIDING_COOLDOWN = 5;
+	// Allow one 500 ms nearby-data refresh plus five ticks for delivery.
+	private static final int MISSING_VEHICLE_TIMEOUT_TICKS = 15;
 	private static final int SHIFT_ACTIVATE_TICKS = 30;
 	private static final int DISMOUNT_PROGRESS_BAR_LENGTH = 30;
 
@@ -63,8 +64,8 @@ public class VehicleRidingMovement {
 		final MinecraftClient minecraftClient = MinecraftClient.getInstance();
 		final ItemDriverKey driverKey = getValidHoldingKey(ridingDepotId);
 
-		if (ridingVehicleCooldown < RIDING_COOLDOWN && shiftHoldingTicks < SHIFT_ACTIVATE_TICKS) {
-			ridingVehicleCooldown++;
+		if (missingVehicleTicks < MISSING_VEHICLE_TIMEOUT_TICKS && shiftHoldingTicks < SHIFT_ACTIVATE_TICKS) {
+			missingVehicleTicks += minecraftClient.getLastFrameDuration();
 		} else {
 			// If no vehicles are updating the player's position, dismount the player
 			stopRiding();
@@ -140,6 +141,7 @@ public class VehicleRidingMovement {
 					ridingDepotId = depotId;
 					ridingSidingId = sidingId;
 					ridingVehicleId = vehicleId;
+					missingVehicleTicks = 0;
 					ridingVehicleCarNumber = carNumber;
 					ridingVehicleCarNumberCacheOld = carNumber;
 					ridingVehicleX = x;
@@ -182,7 +184,7 @@ public class VehicleRidingMovement {
 		}
 
 		if (isRiding(vehicleId) && ridingVehicleCarNumber == carNumber) {
-			ridingVehicleCooldown = 0;
+			missingVehicleTicks = 0;
 			final double entityYawOld = EntityHelper.getYaw(new Entity(clientPlayerEntity.data));
 			final float speedMultiplier = millisElapsed * VEHICLE_WALKING_SPEED_MULTIPLIER * (clientPlayerEntity.isSprinting() ? 2 : 1);
 			// Calculate the relative motion inside vehicle (+Z towards back of vehicle, +/-X towards the left and right of the vehicle)
