@@ -1,6 +1,5 @@
 package org.mtr.mod.screen;
 
-import org.mtr.aurelia.announce.StationName;
 import org.mtr.core.data.Station;
 import org.mtr.libraries.it.unimi.dsi.fastutil.ints.IntAVLTreeSet;
 import org.mtr.libraries.it.unimi.dsi.fastutil.longs.LongAVLTreeSet;
@@ -81,7 +80,9 @@ public class RailwaySignScreen extends ScreenExtension implements IGui {
 			MinecraftClientData.getInstance().simplifiedRoutes.forEach(simplifiedRoute -> {
 				final int color = simplifiedRoute.getColor();
 				if (!addedColors.contains(color) && simplifiedRoute.getPlatforms().stream().anyMatch(simplifiedRoutePlatform -> platformIds.contains(simplifiedRoutePlatform.getPlatformId()))) {
-					routesForList.add(new DashboardListItem(color, StationName.routeName(simplifiedRoute.getName()), color));
+					final ObjectArraySet<DashboardListItem> routes = routesForList;
+					final String[] routeParts = simplifiedRoute.getName().split("\\|\\|");
+					routes.add(new DashboardListItem(color, routeParts.length == 0 ? "" : routeParts[0], color));
 					addedColors.add(color);
 				}
 			});
