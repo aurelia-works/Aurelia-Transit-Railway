@@ -13,7 +13,8 @@ class ElevatedStationTest {
 	@Test
 	void anElevatedStationStandsOnItsDeckAndEveryPlatformIsReachedStepFree() {
 		for (final String words : new String[]{"2 track elevated station, island platform", "6 track elevated station, three island platforms, 300 long",
-				"4 track elevated station, side platforms, island platform"}) {
+				"4 track elevated station, side platforms, island platform",
+				"six track elevated berlin station, three island platforms, 300 m long, 15 wide platforms, escalators, train shed"}) {
 			final var result = StationDescriptionParser.parse(words);
 			final StationSpec spec = result.spec();
 			assertTrue(spec.options().elevated(), words);
