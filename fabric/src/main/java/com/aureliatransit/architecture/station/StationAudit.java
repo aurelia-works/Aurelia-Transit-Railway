@@ -1009,7 +1009,8 @@ public final class StationAudit {
 		 * The paid area is sealed: with every fare gate and check-in lane shut, nobody walking in from the street (stepping up
 		 * kerbs, climbing stairs, riding lifts) reaches a platform's boarding edge. Walking along the tracks is left out: the
 		 * line has to stay open for the trains. Checked where the station has check-in poles with their lanes
-		 * (street entrances) and in every deep station, whose ticket hall's gate line is the only way down; surface stations whose
+		 * (street entrances), in every deep station, whose ticket hall's gate line is the only way down, and in every raised one, whose
+		 * hall under the deck is the only way up; surface stations whose
 		 * only fare line is a building's gate line are not checked yet, since closing their open platforms means fencing them with
 		 * glass, which is Jah's call (11-09). A leak is a warning, not a failure.
 		 */
@@ -1018,7 +1019,8 @@ public final class StationAudit {
 				pass(Topic.FARE_LINE, "Open fare line: anyone walks past the check-in poles, as asked");
 				return;
 			}
-			if (!spec.options().deepStation() && plan.blocks().stream().noneMatch(block -> block.blockId().equals(PlanPlatforms.CHECK_IN_LANE))) {
+			final boolean walked = spec.options().deepStation() || spec.options().raised();
+			if (!walked && plan.blocks().stream().noneMatch(block -> block.blockId().equals(PlanPlatforms.CHECK_IN_LANE))) {
 				// no check-in poles: gate lines in station buildings are not walked round yet (fencing open platforms is Jah's call)
 				return;
 			}
@@ -1026,12 +1028,16 @@ public final class StationAudit {
 			final List<Flight> openLifts = lifts;
 			final List<String> leaks = new ArrayList<>();
 			try {
-				if (spec.options().deepStation()) {
-					dyMin = -1;
-					dyMax = spec.options().streetDepth() + PlanDeep.HALL_HEIGHT + 2;
-					dvMin = layout.vMin();
-					dvMax = layout.vMax();
-					streetY = spec.options().streetDepth();
+				if (walked) {
+					if (spec.options().deepStation()) {
+						dyMin = -1;
+						dyMax = spec.options().streetDepth() + PlanDeep.HALL_HEIGHT + 2;
+						dvMin = layout.vMin();
+						dvMax = layout.vMax();
+						streetY = spec.options().streetDepth();
+					} else {
+						medianGrid();
+					}
 					final boolean[] seen = deepReach(true, deepLifts());
 					for (final TrackLayout.PlatformBand band : layout.platforms()) {
 						for (int u = band.uMin(); u <= band.uMax(); u++) {
@@ -1231,12 +1237,17 @@ public final class StationAudit {
 		 * stairs or (step-free) the lift. The same walk as a deep station's, with the street below the platforms.
 		 */
 		private void medianAccess() {
+			medianGrid();
+			walkedAccess();
+		}
+
+		/** The walk's grid for a raised station: from the street under the deck up to the platforms. */
+		private void medianGrid() {
 			streetY = -spec.options().deckRise() + 1;
 			dyMin = streetY - 2;
 			dyMax = StationGeometry.WALK_Y + StationGeometry.HEADROOM + 2;
 			dvMin = layout.vMin();
 			dvMax = layout.vMax();
-			walkedAccess();
 		}
 
 		/** Each platform's grade from the walk in the grid {@link #deepAccess} or {@link #medianAccess} set up. */
