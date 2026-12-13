@@ -108,6 +108,16 @@ abstract class PlanColumns extends PlanMovingWalks {
 			}
 			previous = line;
 		}
+		// an elevated deck's outer tracks run out to its parapets, past a girder's reach from the outer platforms: the shed
+		// stands on the parapets as well
+		if (spec.options().raised() && !lines.isEmpty()) {
+			if (lines.first() > StationGeometry.MAX_CANTILEVER) {
+				added.add(0);
+			}
+			if (layout.width() - 1 - lines.last() > StationGeometry.MAX_CANTILEVER) {
+				added.add(layout.width() - 1);
+			}
+		}
 		final int top = hallBeamY();
 		for (final int u : added) {
 			for (final int v : hallRows()) {

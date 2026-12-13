@@ -2,7 +2,9 @@ package com.aureliatransit.architecture.station;
 
 import static com.aureliatransit.architecture.station.StationPlanner.*;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * A median station (SEPTA's Spring Garden on the Market-Frankford Line, Jah 11-30): one island between two tracks in a highway's
@@ -286,6 +288,25 @@ abstract class PlanMedian extends PlanSubSurface {
 	 */
 	private void viaduct(int floor) {
 		final int w = layout.width();
+		// a hall roof's vault springs from the deck's edges: a column up each parapet to it at every hall row
+		final Set<Integer> rows = spec.roof() == RoofType.HALL ? new HashSet<>(hallRows()) : Set.of();
+		for (final int v : rows) {
+			for (final int u : new int[]{0, w - 1}) {
+				int low = StationGeometry.WALK_Y;
+				while (low <= StationGeometry.CANOPY_Y + 40 && !taken(u, low, v)) {
+					low++;
+				}
+				if (low > StationGeometry.CANOPY_Y + 40 || low == StationGeometry.WALK_Y || taken(u, StationGeometry.PLATFORM_Y, v)) {
+					continue;
+				}
+				// the column's foot is the parapet's own floor
+				put(Role.FLOOR, u, StationGeometry.PLATFORM_Y, v, LocalDir.PLUS_V, DECK_SLAB);
+				for (int y = StationGeometry.WALK_Y; y < low - 1; y++) {
+					put(Role.COLUMN, u, y, v, LocalDir.PLUS_V);
+				}
+				put(Role.COLUMN_CAP, u, low - 1, v, LocalDir.PLUS_V);
+			}
+		}
 		for (int v = layout.vMin(); v <= layout.vMax(); v++) {
 			for (int u = 0; u < w; u++) {
 				if (!taken(u, -1, v)) {
@@ -293,6 +314,14 @@ abstract class PlanMedian extends PlanSubSurface {
 				}
 				if (!taken(u, -2, v)) {
 					put(Role.BUILDING_ROOF, u, -2, v, LocalDir.PLUS_V, DECK_SLAB);
+				}
+			}
+			// the parapets: a concrete wall chest high along both edges, past the outer tracks' room
+			for (final int u : new int[]{0, w - 1}) {
+				for (int y = 0; y <= 1; y++) {
+					if (!taken(u, y, v)) {
+						put(Role.WALL, u, y, v, LocalDir.PLUS_V, DECK_SLAB);
+					}
 				}
 			}
 			// no bent where the abutment, the street and the hall already carry the deck

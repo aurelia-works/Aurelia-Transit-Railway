@@ -304,9 +304,10 @@ public final class StationGeometry {
 		}
 		final String bands = bandPattern(spec);
 		// room for a ballast shoulder and a cess path beside an outer track whose side is open (no street, building or box); a
-		// median station's tracks keep the same room to the highway's barriers, so it lines up with the road's median
-		final int cess = spec.options().median() ? MEDIAN_SIDE : cess(spec);
-		final int cessLeft = bands.charAt(0) == 'T' && (sideShift(spec) == 0 || spec.options().median()) ? cess : 0;
+		// median station's tracks keep the same room to the highway's barriers, so it lines up with the road's median; an
+		// elevated deck the same room to its parapets
+		final int cess = spec.options().raised() ? MEDIAN_SIDE : cess(spec);
+		final int cessLeft = bands.charAt(0) == 'T' && (sideShift(spec) == 0 || spec.options().raised()) ? cess : 0;
 		final int cessRight = bands.charAt(bands.length() - 1) == 'T' && !(spec.real().hallOverTracks() && streetEntrance(spec)) ? cess : 0;
 		final List<TrackLayout.Track> tracks = new ArrayList<>();
 		final List<TrackLayout.PlatformBand> platforms = new ArrayList<>();
