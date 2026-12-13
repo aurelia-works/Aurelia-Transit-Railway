@@ -2612,7 +2612,7 @@ public final class StationDescriptionParser {
 			}
 			terminus = false;
 			hub = false;
-			if (Boolean.TRUE.equals(building)) {
+			if (Boolean.TRUE.equals(building) && !boxTerminus) {
 				warn("a deep station has its ticket hall over the escalators, not a station building");
 			}
 			building = false;

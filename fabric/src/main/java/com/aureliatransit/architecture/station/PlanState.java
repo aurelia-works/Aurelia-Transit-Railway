@@ -45,6 +45,9 @@ abstract class PlanState {
 
 	abstract void landmarkSide();
 
+	/** Draws the real station's head sheet on the roof deck of an underground terminus, its floor at {@code deckFloor}. */
+	abstract void landmarkDeck(int deckFloor);
+
 	final StationSpec spec;
 
 	/** Not final: a stacked deep station moves its second bore over the first once the shared layers have planned it beside it. */

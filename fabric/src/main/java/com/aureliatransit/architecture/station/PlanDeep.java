@@ -564,6 +564,10 @@ abstract class PlanDeep extends PlanUnderground {
 		extraHeadroom.addAll(carve.runs());
 		streetRails(carve, d);
 		boxFitOut(carve, d, ym, hs);
+		// an underground terminus (West Kowloon, Grand Central) carries its station building on the deck, over the box
+		if (spec.undergroundTerminus()) {
+			landmarkDeck(d - 1);
+		}
 	}
 
 	/** A wall cell round a track's mouth in an end wall. */
