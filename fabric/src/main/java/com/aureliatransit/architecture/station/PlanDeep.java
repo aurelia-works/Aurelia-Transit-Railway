@@ -346,16 +346,6 @@ abstract class PlanDeep extends PlanUnderground {
 	}
 
 	/**
-	 * A lift (MTR's own, formed when the build ends from its column of stops, as {@link PlanLifts#shaft} does) dug through the
-	 * ground: a 2x2 car in the two rows past the door row, a track column in its back row fixed to the side wall, a pair of landing
-	 * doors and a call button at every stop of {@code stops} (walking levels, ascending), walls round it from the lowest stop to a
-	 * roof over the highest, and a pit under the car.
-	 *
-	 * @param c0   first column of the car (the second is {@code c0 + 1})
-	 * @param vD   the door row; the landing is the row before it, the car the two rows after it in {@code out}'s direction
-	 * @param out  +1 or -1: the way the shaft lies from its door row
-	 */
-	/**
 	 * The fare line at a lift's street doors (Jah 12-13: the audit walked from the street down the lift onto the platforms, round
 	 * the ticket hall's gates). The lift runs from the platforms straight up to the street, so its landing there is fenced in, with
 	 * a gate in and a gate out across its front, the way a street lift with its own fare control is.
@@ -381,6 +371,16 @@ abstract class PlanDeep extends PlanUnderground {
 		}
 	}
 
+	/**
+	 * A lift (MTR's own, formed when the build ends from its column of stops, as {@link PlanLifts#shaft} does) dug through the
+	 * ground: a 2x2 car in the two rows past the door row, a track column in its back row fixed to the side wall, a pair of landing
+	 * doors and a call button at every stop of {@code stops} (walking levels, ascending), walls round it from the lowest stop to a
+	 * roof over the highest, and a pit under the car.
+	 *
+	 * @param c0   first column of the car (the second is {@code c0 + 1})
+	 * @param vD   the door row; the landing is the row before it, the car the two rows after it in {@code out}'s direction
+	 * @param out  +1 or -1: the way the shaft lies from its door row
+	 */
 	void deepLift(Carve carve, int c0, int vD, int out, int[] stops, String wallId) {
 		final int c1 = c0 + 1;
 		final LocalDir in = out > 0 ? LocalDir.PLUS_V : LocalDir.MINUS_V;
