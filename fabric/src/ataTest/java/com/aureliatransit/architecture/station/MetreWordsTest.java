@@ -16,6 +16,8 @@ class MetreWordsTest {
 		assertEquals(StationGeometry.metres(130), spec("two track station, island platform, 130 m long, 8 m wide").platformLength());
 		assertEquals(StationGeometry.metres(8), spec("two track station, island platform, 130 m long, 8 m wide").platformWidth());
 		assertEquals(StationGeometry.metres(120), spec("two track station, length of 120 metres").platformLength());
+		// 400 m is 600 blocks: past the longest platform, so it is cut to that like a number of blocks would be
+		assertEquals(StationSpec.MAX_LENGTH, spec("two track station, 400 m long").platformLength());
 	}
 
 	@Test
