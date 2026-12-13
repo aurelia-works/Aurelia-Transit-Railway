@@ -49,8 +49,12 @@ public final class SeatClaims {
 		return true;
 	}
 
-	public synchronized void release(UUID uuid) {
-		claims.remove(uuid);
+	/**
+	 * @return the vehicle the player held a seat on, or 0
+	 */
+	public synchronized long release(UUID uuid) {
+		final Claim claim = claims.remove(uuid);
+		return claim == null ? 0 : claim.vehicleId;
 	}
 
 	/**
@@ -64,6 +68,14 @@ public final class SeatClaims {
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * Whether that player holds a seat on that vehicle.
+	 */
+	public synchronized boolean holdsSeatOn(UUID uuid, long vehicleId, long nowMillis) {
+		final Claim claim = claims.get(uuid);
+		return claim != null && claim.vehicleId == vehicleId && nowMillis - claim.millis <= RidePose.Others.EXPIRE_MILLIS;
 	}
 
 	@FunctionalInterface
