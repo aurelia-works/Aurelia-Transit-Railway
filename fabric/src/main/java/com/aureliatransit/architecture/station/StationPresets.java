@@ -50,8 +50,10 @@ public final class StationPresets {
 					"thirty-two track paris terminus, sixteen island platforms, 200 long, 15 wide platforms, train shed, named Paris Nord"),
 			new Preset("milan", BuildingStyle.MILAN,
 					"twenty-four track milan terminus, twelve island platforms, 240 long, 15 wide platforms, train shed, named Milano Centrale"),
+			// Berlin Hbf's upper (Stadtbahn) level: six tracks and three islands on a viaduct about 10 m over the street under the
+			// glass barrel vault, 321 m long (the most the generator builds is 300 m); the lower north-south level is not built yet
 			new Preset("berlin", BuildingStyle.BERLIN,
-					"six track berlin station, three island platforms, 300 long, 15 wide platforms, escalators, train shed, station building with footbridge, named Berlin Hbf"),
+					"six track elevated berlin station, three island platforms, 300 m long, 15 wide platforms, escalators, train shed, named Berlin Hbf"),
 			new Preset("hong_kong", BuildingStyle.HONG_KONG,
 					"fifteen track hong kong terminus, island and side platforms, 200 long, 15 wide platforms, glass hall roof, named West Kowloon"),
 			new Preset("beijing", BuildingStyle.BEIJING,
