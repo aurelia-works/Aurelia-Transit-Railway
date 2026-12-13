@@ -45,4 +45,16 @@ public final class RidePoseAudienceTest {
 		seatClaims.release(MATE);
 		Assertions.assertFalse(audience.includes(MATE, 300, 0, NOW));
 	}
+
+	@Test
+	public void aRiderStandingUpStillReachesFarSeatMates() {
+		final SeatClaims seatClaims = new SeatClaims();
+		Assertions.assertTrue(seatClaims.claim(MATE, VEHICLE, 9, 3, NOW));
+		Assertions.assertTrue(seatClaims.claim(STRANGER, VEHICLE, 1, 0, NOW));
+		// The rider's seat is let go first; the vehicle it was on still decides who hears that it is free
+		final long seatVehicleId = seatClaims.release(STRANGER);
+		Assertions.assertEquals(VEHICLE, seatVehicleId);
+		Assertions.assertTrue(new RidePoseAudience(seatClaims, 0, 0, 2, seatVehicleId).includes(MATE, 300, 0, NOW));
+		Assertions.assertEquals(0, seatClaims.release(STRANGER));
+	}
 }

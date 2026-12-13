@@ -63,11 +63,10 @@ public final class PacketRidePose extends PacketHandler {
 	public void runServer(MinecraftServer minecraftServer, ServerPlayerEntity serverPlayerEntity) {
 		final UUID sender = serverPlayerEntity.getUuid();
 		final int heldSeat = sitting && seat >= 0 && claimSeat(sender, serverPlayerEntity) ? seat : SeatClaims.NONE;
-		if (heldSeat == SeatClaims.NONE) {
-			SeatClaims.SERVER.release(sender);
-		}
+		// A rider who stands up still tells the seat mates on that vehicle, however far away, that the seat is free
+		final long seatVehicleId = heldSeat == SeatClaims.NONE ? SeatClaims.SERVER.release(sender) : vehicleId;
 		final PacketRidePose packet = new PacketRidePose(sender, sitting, vehicleId, car, heldSeat);
-		final RidePoseAudience audience = new RidePoseAudience(SeatClaims.SERVER, serverPlayerEntity.getX(), serverPlayerEntity.getZ(), minecraftServer.getPlayerManager().getViewDistance(), heldSeat >= 0 ? vehicleId : 0);
+		final RidePoseAudience audience = new RidePoseAudience(SeatClaims.SERVER, serverPlayerEntity.getX(), serverPlayerEntity.getZ(), minecraftServer.getPlayerManager().getViewDistance(), seatVehicleId);
 		final long now = System.currentTimeMillis();
 		MinecraftServerHelper.iteratePlayers(serverPlayerEntity.getServerWorld(), otherPlayer -> audience.includes(otherPlayer.getUuid(), otherPlayer.getX(), otherPlayer.getZ(), now), otherPlayer -> Init.REGISTRY.sendPacketToClient(otherPlayer, packet));
 	}
