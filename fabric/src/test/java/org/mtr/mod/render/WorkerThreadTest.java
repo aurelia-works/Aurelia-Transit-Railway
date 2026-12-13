@@ -1,10 +1,10 @@
-package org.mtr.aurelia.render;
+package org.mtr.mod.render;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
-import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -14,34 +14,38 @@ import static org.junit.jupiter.api.Assertions.assertNull;
  * The render thread queues dynamic textures while the worker thread takes them. MTR's unlocked {@code add} and
  * {@code remove(0)} on the same list lost tasks, ran some twice and threw, which left signs and PIDS blank until a refresh.
  */
-public final class WorkerQueuesTest {
+public final class WorkerThreadTest {
 
 	private static final int TASKS = 100_000;
 
 	@Test
 	@Timeout(30)
 	public void everyTaskRunsExactlyOnceWhileBothThreadsUseTheQueue() throws Exception {
-		final ObjectArrayList<Integer> queue = new ObjectArrayList<>();
+		final WorkerThread workerThread = new WorkerThread();
 		final int[] runs = new int[TASKS];
+		final AtomicInteger ran = new AtomicInteger();
 		final AtomicBoolean producerDone = new AtomicBoolean();
 		final AtomicReference<Throwable> failure = new AtomicReference<>();
 
 		final Thread producer = new Thread(() -> {
 			for (int i = 0; i < TASKS; i++) {
-				WorkerQueues.offer(queue, i, Integer.MAX_VALUE);
+				final int task = i;
+				workerThread.scheduleDynamicTextures(() -> {
+					runs[task]++;
+					ran.incrementAndGet();
+				});
 			}
 			producerDone.set(true);
 		});
 		final Thread consumer = new Thread(() -> {
 			try {
+				// Drains until the producer has finished and one more pass finds nothing left.
 				while (true) {
-					final Integer task = WorkerQueues.poll(queue);
-					if (task != null) {
-						runs[task]++;
-					} else if (producerDone.get() && WorkerQueues.isEmpty(queue)) {
+					final boolean done = producerDone.get();
+					final int before = ran.get();
+					workerThread.runDynamicTextures();
+					if (done && ran.get() == before) {
 						return;
-					} else {
-						Thread.onSpinWait();
 					}
 				}
 			} catch (Throwable e) {

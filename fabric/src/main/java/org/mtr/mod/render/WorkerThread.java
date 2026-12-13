@@ -129,7 +129,8 @@ public final class WorkerThread extends CustomThread {
 	}
 
 	/** Up to {@link #DYNAMIC_TEXTURES_PER_TICK} textures, stopping early once the tick's budget is spent. */
-	private void runDynamicTextures() {
+	/** Package-private for {@code WorkerThreadTest}. */
+	void runDynamicTextures() {
 		final long startNanos = System.nanoTime();
 		for (int i = 0; i < DYNAMIC_TEXTURES_PER_TICK && System.nanoTime() - startNanos < DYNAMIC_TEXTURE_BUDGET_NANOS; i++) {
 			final Runnable task = WorkerQueues.poll(dynamicTextureQueue);
