@@ -2,6 +2,7 @@ package org.mtr.mod.render;
 
 import com.logisticscraft.occlusionculling.DataProvider;
 import com.logisticscraft.occlusionculling.OcclusionCullingInstance;
+import org.mtr.aurelia.render.WorkerQueues;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.mtr.mapping.holder.BlockPos;
 import org.mtr.mapping.holder.BlockView;
@@ -33,6 +34,10 @@ public final class WorkerThread extends CustomThread {
 	private boolean frameEnded;
 	/** Longest wait for a frame's end, so dynamic textures still get made while no world is drawn. */
 	private static final int FRAME_WAIT_MILLIS = 50;
+	/** MTR made one dynamic texture per tick, so a station with 40 signs took about half a second to fill in. */
+	private static final int DYNAMIC_TEXTURES_PER_TICK = 4;
+	/** No further texture is started once a tick has spent this long on them, so occlusion results are not held up. */
+	private static final long DYNAMIC_TEXTURE_BUDGET_NANOS = 8_000_000;
 
 	@Override
 	protected void runTick() {
@@ -41,7 +46,7 @@ public final class WorkerThread extends CustomThread {
 		} catch (InterruptedException e) {
 		}
 
-		if (!occlusionQueueVehicle.isEmpty() || !occlusionQueueLift.isEmpty() || !occlusionQueueMisc.isEmpty() || !occlusionQueueRail.isEmpty()) {
+		if (!WorkerQueues.isEmpty(occlusionQueueVehicle) || !WorkerQueues.isEmpty(occlusionQueueLift) || !WorkerQueues.isEmpty(occlusionQueueMisc) || !WorkerQueues.isEmpty(occlusionQueueRail)) {
 			updateInstance();
 			occlusionCullingInstance.resetCache();
 			run(occlusionQueueVehicle, task -> task.accept(occlusionCullingInstance));
@@ -50,7 +55,7 @@ public final class WorkerThread extends CustomThread {
 			run(occlusionQueueMisc, task -> task.accept(occlusionCullingInstance));
 		}
 
-		run(dynamicTextureQueue, Runnable::run);
+		runDynamicTextures();
 	}
 
 	@Override
@@ -59,32 +64,24 @@ public final class WorkerThread extends CustomThread {
 	}
 
 	public void scheduleVehicles(Consumer<OcclusionCullingInstance> consumer) {
-		if (occlusionQueueVehicle.size() < MAX_QUEUE_SIZE) {
-			occlusionQueueVehicle.add(consumer);
-		}
+		WorkerQueues.offer(occlusionQueueVehicle, consumer, MAX_QUEUE_SIZE);
 	}
 
 	public void scheduleLifts(Consumer<OcclusionCullingInstance> consumer) {
-		if (occlusionQueueLift.size() < MAX_QUEUE_SIZE) {
-			occlusionQueueLift.add(consumer);
-		}
+		WorkerQueues.offer(occlusionQueueLift, consumer, MAX_QUEUE_SIZE);
 	}
 
 	@Deprecated
 	public void scheduleRails(Consumer<OcclusionCullingInstance> consumer) {
-		if (occlusionQueueMisc.size() < MAX_QUEUE_SIZE) {
-			occlusionQueueMisc.add(consumer);
-		}
+		WorkerQueues.offer(occlusionQueueMisc, consumer, MAX_QUEUE_SIZE);
 	}
 
 	public void scheduleMTRRails(Consumer<OcclusionCullingInstance> consumer) {
-		if (occlusionQueueRail.size() < MAX_QUEUE_SIZE) {
-			occlusionQueueRail.add(consumer);
-		}
+		WorkerQueues.offer(occlusionQueueRail, consumer, MAX_QUEUE_SIZE);
 	}
 
 	public void scheduleDynamicTextures(Runnable runnable) {
-		dynamicTextureQueue.add(runnable);
+		WorkerQueues.offer(dynamicTextureQueue, runnable, Integer.MAX_VALUE);
 	}
 
 	/** Called when a frame ends (render thread). */
@@ -100,7 +97,7 @@ public final class WorkerThread extends CustomThread {
 	 * instead. Dynamic textures waiting keep the 10 ms pace, so a low frame rate does not slow them down.
 	 */
 	private void pause() throws InterruptedException {
-		if (!Config.getClient().getCullHiddenTrains() || !dynamicTextureQueue.isEmpty()) {
+		if (!Config.getClient().getCullHiddenTrains() || !WorkerQueues.isEmpty(dynamicTextureQueue)) {
 			Thread.sleep(10);
 			return;
 		}
@@ -121,12 +118,26 @@ public final class WorkerThread extends CustomThread {
 	}
 
 	private static <T> void run(ObjectArrayList<T> queue, Consumer<T> consumer) {
-		if (!queue.isEmpty()) {
+		final T task = WorkerQueues.poll(queue);
+		if (task != null) {
 			try {
-				final T task = queue.remove(0);
-				if (task != null) {
-					consumer.accept(task);
-				}
+				consumer.accept(task);
+			} catch (Exception e) {
+				Init.LOGGER.error("", e);
+			}
+		}
+	}
+
+	/** Up to {@link #DYNAMIC_TEXTURES_PER_TICK} textures, stopping early once the tick's budget is spent. */
+	private void runDynamicTextures() {
+		final long startNanos = System.nanoTime();
+		for (int i = 0; i < DYNAMIC_TEXTURES_PER_TICK && System.nanoTime() - startNanos < DYNAMIC_TEXTURE_BUDGET_NANOS; i++) {
+			final Runnable task = WorkerQueues.poll(dynamicTextureQueue);
+			if (task == null) {
+				return;
+			}
+			try {
+				task.run();
 			} catch (Exception e) {
 				Init.LOGGER.error("", e);
 			}
