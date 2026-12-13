@@ -163,6 +163,8 @@ public final class StationAudit {
 		private final StationPlan plan;
 		private final StationSpec spec;
 		private final TrackLayout layout;
+		/** A lower level's box ({@link SubSurface#footprint}): its platforms are checked on the box's own plan; null without one. */
+		private final Box lower;
 		/** First block index at each occupied cell. Overlaps are reported separately by LayoutValidator. */
 		private final Long2IntOpenHashMap cells;
 		private final List<Check> checks = new ArrayList<>();
@@ -177,6 +179,8 @@ public final class StationAudit {
 			this.plan = plan;
 			this.spec = plan.spec();
 			this.layout = plan.layout();
+			final SubSurface sub = spec.options().lowerTracks() > 0 ? SubSurface.of(spec) : null;
+			this.lower = sub == null ? null : sub.footprint();
 			cells = new Long2IntOpenHashMap(plan.blocks().size());
 			cells.defaultReturnValue(-1);
 			for (int i = 0; i < plan.blocks().size(); i++) {
@@ -231,6 +235,11 @@ public final class StationAudit {
 			platformHeight();
 			realFit();
 			return size();
+		}
+
+		/** True for a block of the lower level's box. */
+		private boolean inLower(PlannedBlock block) {
+			return lower != null && lower.contains(block.u(), block.y(), block.v());
 		}
 
 		private void tracks() {
@@ -388,7 +397,7 @@ public final class StationAudit {
 			int openFloor = 0;
 			int openCovered = 0;
 			for (final PlannedBlock block : plan.blocks()) {
-				if (block.role().platformFloor()) {
+				if (block.role().platformFloor() && !inLower(block)) {
 					final TrackLayout.PlatformBand band = bandAt(block.u());
 					// the street entrance's paving is not a platform: no roof was asked for over it
 					if (band == null && StationGeometry.streetEntrance(spec) && (block.u() < StationGeometry.squareDepth(spec) + StationGeometry.streetWidth(spec)
@@ -1498,7 +1507,7 @@ public final class StationAudit {
 			}
 			for (final Box area : plan.supportAreas()) {
 				// a sub-surface box's ground is moved up with it, under the street (SubSurface); every other area carries y = 0
-				final int y = area.yMin() >= 0 ? area.yMin() + 1 : StationGeometry.PLATFORM_Y;
+				final int y = area.yMin() >= 0 || lower != null && lower.contains(area.uMin(), area.yMin(), area.vMin()) ? area.yMin() + 1 : StationGeometry.PLATFORM_Y;
 				for (int u = Math.max(area.uMin(), uLo); u <= Math.min(area.uMax(), uHi); u++) {
 					for (int v = Math.max(area.vMin(), vLo); v <= Math.min(area.vMax(), vHi); v++) {
 						final int i = cells.get(key(u, y, v));

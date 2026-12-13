@@ -33,8 +33,17 @@ public record SubSurface(StationSpec spec, int du, int dy, int dv) {
 	/** Rows kept between the box's wall nearest the escalator shaft and the shaft's head. */
 	static final int SHAFT_GAP = 3;
 
-	/** The box under this deep station's ticket hall, or null when the words asked for none. */
+	/** A lower level's platform length: the box runs across the station above, out past its sides. */
+	static final int LOWER_LENGTH = 200;
+
+	/**
+	 * The box under this deep station's ticket hall, or under the middle of any other station with a lower level ({@link
+	 * StationOptions#lowerTracks}); null when the words asked for neither.
+	 */
 	public static SubSurface of(StationSpec deep) {
+		if (deep.options().lowerTracks() > 0 && !deep.options().deepStation()) {
+			return lower(deep);
+		}
 		if (!deep.options().subSurface()) {
 			return null;
 		}
@@ -49,6 +58,26 @@ public record SubSurface(StationSpec spec, int du, int dy, int dv) {
 		// the box's wall nearest the shaft a few rows short of the shaft's head (PlanDeep#shaftTopV)
 		final int dv = -(deep.options().streetDepth() + 3) - SHAFT_GAP - 1;
 		return new SubSurface(spec, du, deep.options().streetDepth() - DEPTH, dv);
+	}
+
+	/**
+	 * A lower level: a cut-and-cover box of the second line's tracks, its middle under the middle of the station above, crossing it.
+	 * Its street is the station's ground: under an elevated or median station's deck, beside a station at ground level. The
+	 * station above keeps its own cells, so the box's stairs come up where the ground is free (under a deck, past the platforms'
+	 * sides) and its street pavilions stand only outside the station's footprint.
+	 */
+	private static SubSurface lower(StationSpec host) {
+		final int tracks = host.options().lowerTracks();
+		final String words = tracks + " track underground station, " + (tracks % 2 == 0 ? "island platforms" : "island and side platforms") + ", "
+				+ LOWER_LENGTH + " long" + (host.stepFree() ? ", step-free" : "");
+		final StationSpec spec = StationDescriptionParser.parse(words).spec().toBuilder().name(host.name()).build();
+		final TrackLayout box = StationGeometry.layout(spec);
+		final TrackLayout main = StationGeometry.layout(host);
+		final int du = (main.width() - 1) / 2 - (box.vMin() + box.vMax()) / 2;
+		final int dv = (main.vMin() + main.vMax()) / 2 + (box.width() - 1) / 2;
+		// the box's street floor on the ground's top: under a deck the street the hall stands on, else the row under the rails
+		final int ground = host.options().raised() ? -host.options().deckRise() : -1;
+		return new SubSurface(spec, du, ground - StationGeometry.UPPER_FLOOR_Y, dv);
 	}
 
 	/** The box's railway geometry in its own frame. */

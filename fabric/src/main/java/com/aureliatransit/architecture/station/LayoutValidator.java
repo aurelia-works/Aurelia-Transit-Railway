@@ -720,6 +720,10 @@ public final class LayoutValidator {
 			}
 			final Map<Long, TreeMap<Integer, PlannedBlock>> lines = new TreeMap<>();
 			for (final PlannedBlock block : plan.blocks()) {
+				// a lower level's decks are its own, checked on the box's own plan
+				if (inSubSurface(block)) {
+					continue;
+				}
 				// an escalator's top landing lies in the corridor's wall row and carries on its deck
 				if (block.role() == Role.BRIDGE_DECK || block.role() == Role.ESCALATOR && block.y() == StationGeometry.UPPER_FLOOR_Y
 						&& block.blockId().equals(StylePalette.MTR_ESCALATOR_STEP)) {

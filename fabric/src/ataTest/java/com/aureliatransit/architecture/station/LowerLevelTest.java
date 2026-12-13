@@ -1,0 +1,36 @@
+package com.aureliatransit.architecture.station;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+/** "lower level": a second line's box crossing under an elevated station (Berlin Hbf's two levels; 12-13). */
+class LowerLevelTest {
+
+	@Test
+	void anElevatedStationCarriesASecondLineCrossingUnderIt() {
+		for (final String words : new String[]{"six track elevated station, three island platforms, 300 m long, 15 wide platforms, train shed, lower level of eight tracks",
+				"4 track elevated station, island platforms, lower level of 3 tracks", "2 track elevated station, island platform, step-free, lower level"}) {
+			final StationSpec spec = StationDescriptionParser.parse(words).spec();
+			final SubSurface lower = SubSurface.of(spec);
+			assertNotNull(lower, words);
+			final StationPlan plan = StationPlanner.plan(spec);
+			assertEquals(List.of(), LayoutValidator.validate(plan), words);
+			final StationAudit.Result report = StationAudit.audit(plan);
+			assertTrue(report.buildable(), words + " " + report.problems());
+			// both lines' corridors are reserved
+			assertEquals(spec.trackCount() + lower.spec().trackCount(), plan.trackEnvelopes().size(), words);
+			// the box's stairs come up to the street under the deck
+			final int street = -spec.options().deckRise();
+			assertTrue(plan.blocks().stream().anyMatch(b -> b.role() == Role.STAIR && b.y() == street && lower.footprint().contains(b.u(), b.y(), b.v())), words);
+		}
+	}
+
+	@Test
+	void aLowerLevelIsLeftOutWhereItCannotComeUpYet() {
+		assertEquals(null, SubSurface.of(StationDescriptionParser.parse("4 track station, island platforms, lower level").spec()));
+	}
+}
