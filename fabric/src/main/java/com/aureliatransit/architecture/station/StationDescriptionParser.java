@@ -1027,6 +1027,10 @@ public final class StationDescriptionParser {
 			if (token.equals("box") && (at(i + 1).equals("station") || at(i + 1).equals("underground"))) {
 				return setDeep(UndergroundType.CUT_AND_COVER, i, i + 1, "box");
 			}
+			// "box terminus": the cut-and-cover box, its tracks ending at its far wall; "terminus" is read on its own
+			if (token.equals("box") && at(i + 1).equals("terminus")) {
+				return setDeep(UndergroundType.CUT_AND_COVER, i, i, "box");
+			}
 			final int[] num = numberAt(i);
 			if (num != null) {
 				final int n = num[0];
