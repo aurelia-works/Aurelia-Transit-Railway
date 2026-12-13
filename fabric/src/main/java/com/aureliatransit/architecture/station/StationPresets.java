@@ -69,8 +69,10 @@ public final class StationPresets {
 			// SEPTA's two Market-Frankford Line termini (research 10-20), at ground level (the generator builds no viaduct):
 			// Frankford's one island under a canopy with the transit centre at its end, and 69th Street's island and side
 			// platform in front of its brick hall; the bus loops beside them are not built
+			// Frankford itself is on the El's viaduct (12-13): an elevated terminus, its fare hall under the deck; the Transportation
+			// Center's own front does not stand under a deck yet
 			new Preset("frankford", BuildingStyle.MODERN,
-					"two track concrete terminus, island platform, 130 long, 12 wide platforms, glass canopy, city station building, named Frankford"),
+					"two track concrete elevated terminus, island platform, 130 long, 12 wide platforms, glass canopy, step-free, named Frankford"),
 			new Preset("sixty_ninth_street", BuildingStyle.AMSTERDAM,
 					"three track brick terminus, island and side platforms, 110 long, 12 wide platforms, glass canopy, city station building, named 69th Street"),
 			// SEPTA's Spring Garden (Jah 11-30): the Market-Frankford Line's island in I-95's rail median, on a deck over the cross
