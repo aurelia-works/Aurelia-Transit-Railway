@@ -81,6 +81,13 @@ public final class SeatBookingSync {
 			}
 		});
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> send(handler.getPlayer()));
+		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+			final UUID holder = handler.getPlayer().getUuid();
+			SeatClaims.SERVER.release(holder);
+			if (active.disconnected(holder)) {
+				sendAll(server);
+			}
+		});
 		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> register(dispatcher));
 		ServerPlayNetworking.registerGlobalReceiver(BOOK, (server, player, handler, buf, responseSender) -> {
 			final long vehicleId = buf.readLong();
