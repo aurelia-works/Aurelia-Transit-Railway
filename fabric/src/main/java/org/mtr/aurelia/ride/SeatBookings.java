@@ -23,7 +23,7 @@ public final class SeatBookings {
 
 	/** A booking nobody boards with lapses after this long. */
 	public static final long UNUSED_MILLIS = 30 * 60_000L;
-	/** And one whose holder never got off (logged out on board), after this long. */
+	/** Fallback if a connected client never reports getting off. */
 	public static final long ABOARD_MILLIS = 3 * 60 * 60_000L;
 	/** At most this many bookings each. */
 	public static final int PER_PLAYER = 4;
@@ -117,6 +117,11 @@ public final class SeatBookings {
 	 */
 	public boolean left(UUID holder, long vehicleId) {
 		return bookings.removeIf(booking -> booking.holder.equals(holder) && booking.vehicleId == vehicleId && booking.aboard);
+	}
+
+	/** A disconnected rider cannot send the normal departure packet. Keep tickets for later trains. */
+	boolean disconnected(UUID holder) {
+		return bookings.removeIf(booking -> booking.aboard && booking.holder.equals(holder));
 	}
 
 	/**
