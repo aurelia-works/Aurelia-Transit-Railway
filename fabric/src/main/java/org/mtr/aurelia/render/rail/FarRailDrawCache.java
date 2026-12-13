@@ -1,6 +1,7 @@
 package org.mtr.aurelia.render.rail;
 
 import org.mtr.aurelia.client.AureliaClient;
+import org.mtr.aurelia.render.ViewCulling;
 import org.mtr.aurelia.road.fabric.client.compat.IrisCompat;
 import org.mtr.core.data.Rail;
 import org.mtr.libraries.it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
@@ -192,7 +193,8 @@ public final class FarRailDrawCache {
 				}
 				area.lastDrawn = passMillis;
 				currentFrame.skippedAreas.add(area.key);
-				if (area.built != null && area.built.model != null) {
+				// Kept and left out of the per-frame path, but not drawn while it is wholly outside the view
+				if (area.built != null && area.built.model != null && !area.offScreen()) {
 					draws.add(new Draw(area.originX, area.originY, area.originZ, area.built.model));
 				}
 			}
@@ -446,6 +448,26 @@ public final class FarRailDrawCache {
 			}
 		}
 
+		/** Grows {@code box} ({@code minX, minY, minZ, maxX, maxY, maxZ}) to hold every piece in the area. */
+		private void extendBox(long areaKey, double[] box) {
+			for (int i = 0; i < pieceAreas.length; i++) {
+				if (pieceAreas[i] != areaKey) {
+					continue;
+				}
+				final int index = i * 10;
+				for (int corner = 0; corner < 4; corner++) {
+					box[0] = Math.min(box[0], pieces[index + corner * 2]);
+					box[2] = Math.min(box[2], pieces[index + corner * 2 + 1]);
+					box[3] = Math.max(box[3], pieces[index + corner * 2]);
+					box[5] = Math.max(box[5], pieces[index + corner * 2 + 1]);
+				}
+				final double yLow = Math.min(pieces[index + 8], pieces[index + 9]) + strip.yOffset();
+				final double yHigh = Math.max(pieces[index + 8], pieces[index + 9]) + strip.yOffset() + IGui.SMALL_OFFSET;
+				box[1] = Math.min(box[1], yLow);
+				box[4] = Math.max(box[4], yHigh);
+			}
+		}
+
 		private double lowestY(long areaKey) {
 			double lowest = Double.POSITIVE_INFINITY;
 			for (int i = 0; i < pieceAreas.length; i++) {
@@ -475,6 +497,8 @@ public final class FarRailDrawCache {
 		private boolean hasBuilt;
 		private long builtHash;
 		private int builtLight;
+		/** The built quads' box in world coordinates: {@code minX, minY, minZ, maxX, maxY, maxZ}. */
+		private final double[] builtBox = new double[6];
 		private long lastDrawn;
 
 		private Area(long key) {
@@ -510,8 +534,11 @@ public final class FarRailDrawCache {
 			}
 			originY = Double.isFinite(lowest) ? Math.floor(lowest) : 0;
 			final RailMeshBuilder builder = new RailMeshBuilder();
+			builtBox[0] = builtBox[1] = builtBox[2] = Double.POSITIVE_INFINITY;
+			builtBox[3] = builtBox[4] = builtBox[5] = Double.NEGATIVE_INFINITY;
 			for (final RailPieces railPieces : contributions) {
 				railPieces.addQuads(builder, this, cameraLight);
+				railPieces.extendBox(key, builtBox);
 			}
 			final RailMeshBuilder.Uploaded uploaded = builder.upload();
 			free();
@@ -519,6 +546,10 @@ public final class FarRailDrawCache {
 			hasBuilt = true;
 			builtHash = contentHash;
 			builtLight = cameraLight;
+		}
+
+		private boolean offScreen() {
+			return ViewCulling.railOffScreen(builtBox[0], builtBox[1], builtBox[2], builtBox[3], builtBox[4], builtBox[5]);
 		}
 
 		/** Hands the buffers to {@link #TO_CLOSE} (closed after the frame that may still draw them). */
