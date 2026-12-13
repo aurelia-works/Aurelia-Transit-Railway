@@ -1382,24 +1382,30 @@ public final class StationDescriptionParser {
 				j++;
 			}
 			final String word = at(j);
+			final int size = inBlocks(n, unit);
 			if (word.equals("long") || word.equals("length")) {
-				setLength(n, i);
+				setLength(size, i);
 				use(i, j);
 				return true;
 			}
 			if (word.equals("wide") || word.equals("width")) {
-				setWidth(n, i);
+				setWidth(size, i);
 				use(i, j);
 				return true;
 			}
 			// "300 blocks" alone is a length too, once it is long enough to be one
 			if (METRE_UNITS.contains(unit) || (unit.equals("blocks") || unit.equals("block")) && n >= StationSpec.MIN_LENGTH) {
-				setLength(n, i);
+				setLength(size, i);
 				use(i, end + 1);
 				return true;
 			}
 			use(i, end);
 			return true;
+		}
+
+		/** A size said with a metre unit in blocks at {@link StationGeometry#BLOCKS_PER_METRE}; a bare number or blocks as said. */
+		private static int inBlocks(int n, String unit) {
+			return METRE_UNITS.contains(unit) ? StationGeometry.metres(n) : n;
 		}
 
 		/** "length [of] <n> [unit]", "platform length 80", "width 5". */
@@ -1414,13 +1420,14 @@ public final class StationDescriptionParser {
 			}
 			final int n = num[0];
 			j = num[1];
+			final int size = inBlocks(n, at(j + 1));
 			if (UNITS.contains(at(j + 1))) {
 				j++;
 			}
 			if (isLength) {
-				setLength(n, i);
+				setLength(size, i);
 			} else {
-				setWidth(n, i);
+				setWidth(size, i);
 			}
 			use(i, j);
 			return true;
