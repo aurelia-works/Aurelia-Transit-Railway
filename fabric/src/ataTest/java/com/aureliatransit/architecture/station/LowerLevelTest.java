@@ -44,4 +44,14 @@ class LowerLevelTest {
 			assertEquals(spec.trackCount() + lower.spec().trackCount(), plan.trackEnvelopes().size(), words);
 		}
 	}
+
+	@Test
+	void theStreetOverALowerLevelsTracksIsNotTrack() {
+		// the box's tracks cross deep under the hall; its envelopes once made the ground beside a short station look like rails,
+		// so its platforms lost their step-free route (12-13)
+		final String words = "4 track station, island platforms, 120 long, lower level";
+		final List<StationAudit.Check> access = StationAudit.audit(StationPlanner.plan(StationDescriptionParser.parse(words).spec())).checks().stream()
+				.filter(c -> c.topic() == StationAudit.Topic.ACCESS).toList();
+		assertTrue(access.stream().allMatch(c -> c.status() == StationAudit.Status.PASS), words + " " + access);
+	}
 }

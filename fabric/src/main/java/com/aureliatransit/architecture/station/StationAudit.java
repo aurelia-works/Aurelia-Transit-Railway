@@ -551,6 +551,10 @@ public final class StationAudit {
 		 */
 		private boolean trackColumn(int u, int v) {
 			for (final Box envelope : plan.trackEnvelopes()) {
+				// a lower level's tracks run under the ground: the street above them is not track
+				if (envelope.yMax() < StationGeometry.PLATFORM_Y) {
+					continue;
+				}
 				// a track running through (to the footprint end) carries on one cell past it; one ending at buffers does not
 				if (u >= envelope.uMin() && u <= envelope.uMax() && v >= envelope.vMin() - 1 && v <= envelope.vMax() + (envelope.vMax() >= layout.vMax() ? 1 : 0)) {
 					return true;
