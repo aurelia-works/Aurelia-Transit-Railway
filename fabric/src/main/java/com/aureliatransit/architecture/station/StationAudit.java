@@ -931,7 +931,7 @@ public final class StationAudit {
 				deepAccess();
 				return;
 			}
-			if (spec.options().median()) {
+			if (spec.options().raised()) {
 				medianAccess();
 				return;
 			}

@@ -108,6 +108,16 @@ abstract class PlanColumns extends PlanMovingWalks {
 			}
 			previous = line;
 		}
+		// an elevated deck's outer tracks run out to its parapets, past a girder's reach from the outer platforms: the shed
+		// stands on the parapets as well
+		if (spec.options().raised() && !lines.isEmpty()) {
+			if (lines.first() > StationGeometry.MAX_CANTILEVER) {
+				added.add(0);
+			}
+			if (layout.width() - 1 - lines.last() > StationGeometry.MAX_CANTILEVER) {
+				added.add(layout.width() - 1);
+			}
+		}
 		final int top = hallBeamY();
 		for (final int u : added) {
 			for (final int v : hallRows()) {
@@ -156,7 +166,7 @@ abstract class PlanColumns extends PlanMovingWalks {
 
 	/** Column v for one column line: the platform's spacing minus cells where stairs, railings or piers stand, with gaps of at most 9. */
 	List<Integer> columnVForLine(TrackLayout.PlatformBand band, int line) {
-		if (!site.bridge() && !spec.options().median()) {
+		if (!site.bridge() && !spec.options().raised()) {
 			return canopyV(band);
 		}
 		// up to the roof cell over the cap: a sign or a stair there leaves the column carrying nothing
@@ -194,7 +204,9 @@ abstract class PlanColumns extends PlanMovingWalks {
 			int a = supports.get(i);
 			int b = supports.get(i + 1);
 			while (b - a > StationGeometry.MAX_BEAM_SPAN) {
-				int mid = (a + b) / 2;
+				// halve the gap, but never step more than a girder's span: a gap over twice the span (a column dropped beside a
+				// lift) left its first half unsupported
+				int mid = Math.min((a + b) / 2, a + StationGeometry.MAX_BEAM_SPAN);
 				if (mid <= a || mid >= b || !band.runs(mid)) {
 					break;
 				}
@@ -210,7 +222,7 @@ abstract class PlanColumns extends PlanMovingWalks {
 						break;
 					}
 				}
-				if (clash && spec.options().median()) {
+				if (clash && spec.options().raised()) {
 					// the median's stair takes the island's middle: stand the column on the nearest free row that still
 					// halves the gap
 					mid = freeRowNear(lines, a, b, mid, top);

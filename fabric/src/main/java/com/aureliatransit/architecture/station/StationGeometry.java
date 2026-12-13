@@ -304,9 +304,10 @@ public final class StationGeometry {
 		}
 		final String bands = bandPattern(spec);
 		// room for a ballast shoulder and a cess path beside an outer track whose side is open (no street, building or box); a
-		// median station's tracks keep the same room to the highway's barriers, so it lines up with the road's median
-		final int cess = spec.options().median() ? MEDIAN_SIDE : cess(spec);
-		final int cessLeft = bands.charAt(0) == 'T' && (sideShift(spec) == 0 || spec.options().median()) ? cess : 0;
+		// median station's tracks keep the same room to the highway's barriers, so it lines up with the road's median; an
+		// elevated deck the same room to its parapets
+		final int cess = spec.options().raised() ? MEDIAN_SIDE : cess(spec);
+		final int cessLeft = bands.charAt(0) == 'T' && (sideShift(spec) == 0 || spec.options().raised()) ? cess : 0;
 		final int cessRight = bands.charAt(bands.length() - 1) == 'T' && !(spec.real().hallOverTracks() && streetEntrance(spec)) ? cess : 0;
 		final List<TrackLayout.Track> tracks = new ArrayList<>();
 		final List<TrackLayout.PlatformBand> platforms = new ArrayList<>();
@@ -354,7 +355,7 @@ public final class StationGeometry {
 		// platforms never ramp down onto the tracks)
 		final int box = boxMargin(spec);
 		// a median station's island ends at its fences: the track beyond runs on in the highway's median, which is no way in
-		final int ramps = spec.options().deepStation() ? deepEndRows(spec) : spec.options().median() ? 0 : spec.stepFree() || box > 0 ? RAMP_LENGTH : 0;
+		final int ramps = spec.options().deepStation() ? deepEndRows(spec) : spec.options().raised() ? 0 : spec.stepFree() || box > 0 ? RAMP_LENGTH : 0;
 		final int access = spec.options().deepStation() ? accessRows(spec) : 0;
 		final int shift = sideShift(spec);
 		if (shift == 0) {

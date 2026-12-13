@@ -2,6 +2,10 @@ package com.aureliatransit.architecture.station;
 
 import static com.aureliatransit.architecture.station.StationPlanner.*;
 
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
 /**
  * A median station (SEPTA's Spring Garden on the Market-Frankford Line, Jah 11-30): one island between two tracks in a highway's
  * rail median, the highway carried on a deck over the cross street. Under the deck beside the street, at street level, is the
@@ -72,14 +76,29 @@ abstract class PlanMedian extends PlanSubSurface {
 		return liftDoor() + 6;
 	}
 
-	/** The median's first column (the road's barrier): the carriageway before it is the road's. */
+	/** The median's first column (the road's barrier): the carriageway before it is the road's. An elevated deck's first column. */
 	int medianFrom() {
-		return StationGeometry.MEDIAN_CARRIAGEWAY;
+		return elevated() ? 0 : StationGeometry.MEDIAN_CARRIAGEWAY;
 	}
 
-	/** The median's last column (the road's other barrier). */
+	/** The median's last column (the road's other barrier). An elevated deck's last column. */
 	int medianTo() {
-		return layout.width() - 1 - StationGeometry.MEDIAN_CARRIAGEWAY;
+		return layout.width() - 1 - (elevated() ? 0 : StationGeometry.MEDIAN_CARRIAGEWAY);
+	}
+
+	/** True for an elevated station: the whole station on the deck, piers under it, a stair and a lift up to every platform. */
+	boolean elevated() {
+		return spec.options().elevated();
+	}
+
+	/** The platforms the hall's stairs and lifts come up to: the median's one island, or every platform of an elevated deck. */
+	List<TrackLayout.PlatformBand> stairBands() {
+		return elevated() ? layout.platforms() : List.of(island());
+	}
+
+	/** True when this station's deck and hall are planned here: a median station's one island, or any elevated station. */
+	boolean deckStation() {
+		return elevated() || spec.options().median() && layout.platforms().size() == 1;
 	}
 
 	/** The island the stairs and the lift come up into. */
@@ -89,8 +108,12 @@ abstract class PlanMedian extends PlanSubSurface {
 
 	/** The stair's two columns: the island's middle, one in from its centre so a column line and the lift share the rest. */
 	int stairColumn() {
-		final TrackLayout.PlatformBand band = island();
-		return band.uMin() + 2;
+		return stairColumn(island());
+	}
+
+	/** A platform's stair columns: an island's as {@link #stairColumn()}, a side platform's against its back. */
+	static int stairColumn(TrackLayout.PlatformBand band) {
+		return band.island() || !band.trackLeft() ? band.uMin() + 2 : band.uMax() - 3;
 	}
 
 	/**
@@ -98,14 +121,21 @@ abstract class PlanMedian extends PlanSubSurface {
 	 * shafts open.
 	 */
 	void median() {
-		if (!spec.options().median() || layout.platforms().size() != 1) {
+		if (!deckStation()) {
 			return;
 		}
 		final StylePalette.Building b = palette.building();
 		final int floor = streetFloor();
 		final Carve carve = new Carve(new Box(medianFrom(), floor, layout.vMin(), medianTo(), StationGeometry.WALK_Y + 4, layout.vMax()));
+		for (final TrackLayout.PlatformBand band : stairBands()) {
+			stairAndLift(carve, stairColumn(band), b, floor);
+		}
+		extraHeadroom.addAll(carve.runs());
+	}
+
+	/** One platform's way up from the hall: the lift (step-free), then the stair behind it. */
+	private void stairAndLift(Carve carve, int c0, StylePalette.Building b, int floor) {
 		// the lift: doors at the hall's floor and the island's, the car rising through the deck
-		final int c0 = stairColumn();
 		if (spec.stepFree()) {
 			deepLift(carve, c0, liftDoor(), 1, new int[]{floor + 1, StationGeometry.WALK_Y}, b.pier());
 			// the car's pit under the hall's doors is the lift's, not the hall floor's
@@ -124,7 +154,6 @@ abstract class PlanMedian extends PlanSubSurface {
 			}
 		}
 		stairs(c0, b);
-		extraHeadroom.addAll(carve.runs());
 	}
 
 	/**
@@ -204,7 +233,7 @@ abstract class PlanMedian extends PlanSubSurface {
 	 * abutments, the opening dug under it, and the hall's shell and fit-out.
 	 */
 	void medianDeck() {
-		if (!spec.options().median() || layout.platforms().size() != 1) {
+		if (!deckStation()) {
 			return;
 		}
 		final StylePalette.Building b = palette.building();
@@ -243,6 +272,75 @@ abstract class PlanMedian extends PlanSubSurface {
 		// the street's opening, dug
 		extraHeadroom.add(new Box(0, floor + 1, STREET_FROM, w - 1, -3, streetTo()));
 		hall(b, floor);
+		if (elevated()) {
+			viaduct(floor);
+		}
+	}
+
+	/** Rows between an elevated deck's bents. */
+	static final int BENT_EVERY = 12;
+	/** Columns between the piers of one bent. */
+	static final int PIER_EVERY = 8;
+
+	/**
+	 * An elevated station's deck over the whole of its length, past the street and the hall: the track bed's layer and the
+	 * slab, carried every {@link #BENT_EVERY} rows by a bent (piers from the ground to a girder across under the slab).
+	 */
+	private void viaduct(int floor) {
+		final int w = layout.width();
+		// a hall roof's vault springs from the deck's edges: a column up each parapet to it at every hall row
+		final Set<Integer> rows = spec.roof() == RoofType.HALL ? new HashSet<>(hallRows()) : Set.of();
+		for (final int v : rows) {
+			for (final int u : new int[]{0, w - 1}) {
+				int low = StationGeometry.WALK_Y;
+				while (low <= StationGeometry.CANOPY_Y + 40 && !taken(u, low, v)) {
+					low++;
+				}
+				if (low > StationGeometry.CANOPY_Y + 40 || low == StationGeometry.WALK_Y || taken(u, StationGeometry.PLATFORM_Y, v)) {
+					continue;
+				}
+				// the column's foot is the parapet's own floor
+				put(Role.FLOOR, u, StationGeometry.PLATFORM_Y, v, LocalDir.PLUS_V, DECK_SLAB);
+				for (int y = StationGeometry.WALK_Y; y < low - 1; y++) {
+					put(Role.COLUMN, u, y, v, LocalDir.PLUS_V);
+				}
+				put(Role.COLUMN_CAP, u, low - 1, v, LocalDir.PLUS_V);
+			}
+		}
+		for (int v = layout.vMin(); v <= layout.vMax(); v++) {
+			for (int u = 0; u < w; u++) {
+				if (!taken(u, -1, v)) {
+					put(Role.TRACK_BED, u, -1, v, LocalDir.PLUS_V, DECK_SLAB);
+				}
+				if (!taken(u, -2, v)) {
+					put(Role.BUILDING_ROOF, u, -2, v, LocalDir.PLUS_V, DECK_SLAB);
+				}
+			}
+			// the parapets: a concrete wall chest high along both edges, past the outer tracks' room
+			for (final int u : new int[]{0, w - 1}) {
+				for (int y = 0; y <= 1; y++) {
+					if (!taken(u, y, v)) {
+						put(Role.WALL, u, y, v, LocalDir.PLUS_V, DECK_SLAB);
+					}
+				}
+			}
+			// no bent where the abutment, the street and the hall already carry the deck
+			if (Math.floorMod(v - layout.vMin(), BENT_EVERY) != 0 || v >= STREET_FROM - 1 && v <= hallBack()) {
+				continue;
+			}
+			for (int u = 0; u < w; u++) {
+				if (!taken(u, -3, v)) {
+					put(Role.BUILDING_ROOF, u, -3, v, LocalDir.PLUS_V, GIRDER);
+				}
+				if (u == 0 || u == w - 1 || u % PIER_EVERY == 0) {
+					for (int h = floor; h < -3; h++) {
+						if (!taken(u, h, v)) {
+							put(Role.WALL, u, h, v, LocalDir.PLUS_V, ABUTMENT);
+						}
+					}
+				}
+			}
+		}
 	}
 
 	/**
@@ -255,7 +353,8 @@ abstract class PlanMedian extends PlanSubSurface {
 		final int front = hallFront();
 		final int back = hallBack();
 		final int top = -3;
-		final int uc = stairColumn() + 1;
+		// the door, the gates and the name: in line with the median's stair, or in the middle of an elevated deck's hall
+		final int uc = elevated() ? (u0 + u1) / 2 : stairColumn() + 1;
 		final int doorHalf = 2;
 		final String tile = undergroundTile();
 		extraHeadroom.add(new Box(u0 + 1, floor + 1, front + 1, u1 - 1, top, back - 1));

@@ -2449,7 +2449,7 @@ public final class StationDescriptionParser {
 		private void medianDefaults() {
 			if (medianAt < 0) {
 				if (elevatedAt >= 0) {
-					warn("elevated stations are not built yet; building at ground level");
+					elevatedDefaults();
 				}
 				return;
 			}
@@ -2497,6 +2497,46 @@ public final class StationDescriptionParser {
 				length = MEDIAN_MIN_LENGTH;
 			}
 			options = options.withDeckRise(StationOptions.DEFAULT_DECK_RISE);
+		}
+
+		/**
+		 * "elevated": the whole station on a deck {@link StationOptions#DEFAULT_DECK_RISE} blocks over the ground, its fare hall
+		 * under the deck at street level and a stair (and a lift, step-free) from it up to every platform (Frankford, Berlin's
+		 * Stadtbahn level; Jah 12-13). Any tracks and platforms; each platform wide enough for its stair.
+		 */
+		private void elevatedDefaults() {
+			if (undergroundAt >= 0) {
+				warn("an elevated station stands on a deck over the ground; building it underground instead");
+				return;
+			}
+			if (terminus || hub) {
+				warn("an elevated terminus is not built yet; building a through station");
+				terminus = false;
+				hub = false;
+			}
+			if (Boolean.TRUE.equals(building) || Boolean.TRUE.equals(footbridge) || underpass || tram || mezzanine) {
+				warn("an elevated station is reached from its fare hall under the deck: no station building, footbridge, underpass, tram stop or mezzanine");
+			}
+			building = false;
+			footbridge = false;
+			underpass = false;
+			tram = false;
+			mezzanine = false;
+			if (narrow || small || width != null && width < MEDIAN_ISLAND) {
+				warn("an elevated station's platforms hold a stair from the hall; making them " + MEDIAN_ISLAND + " wide");
+				narrow = false;
+				small = false;
+				width = MEDIAN_ISLAND;
+			} else if (width == null && !wide) {
+				width = MEDIAN_ISLAND;
+			}
+			if (length == null) {
+				length = MEDIAN_LENGTH;
+			} else if (length < MEDIAN_MIN_LENGTH) {
+				warn("an elevated station's stairs come out " + MEDIAN_MIN_LENGTH + " along its deck; making it " + MEDIAN_MIN_LENGTH + " long");
+				length = MEDIAN_MIN_LENGTH;
+			}
+			options = options.withElevated(StationOptions.DEFAULT_DECK_RISE);
 		}
 
 		/**
@@ -2834,7 +2874,7 @@ public final class StationDescriptionParser {
 				if (footbridge == null) {
 					footbridge = true;
 					defaulted.add(sideEdge ? "footbridge (the platforms between the tracks need one)" : "footbridge with a street entrance (the platforms between the tracks need a way in)");
-				} else if (!footbridge && !(tram && !hub) && deepType == null && !options.median()) {
+				} else if (!footbridge && !(tram && !hub) && deepType == null && !options.raised()) {
 					warn("with no footbridge the platforms between the tracks are reached by walking across a track");
 				}
 			}

@@ -31,10 +31,13 @@ import java.util.Objects;
  * @param subSurface    "sub-surface level": a second, shallow cut-and-cover box just under the street for another line, crossing
  *                      the station under its ticket hall, its stairs up into the hall (Westminster's District and Circle, Jah 12-07);
  *                      planned by {@link SubSurface}
+ * @param elevated      "elevated": the whole station stands {@code deckRise} blocks up on a deck carried by piers, its fare hall
+ *                      under the deck on the ground, stairs and a lift up to every platform (Frankford, Berlin's Stadtbahn level;
+ *                      Jah 12-13); planned by {@link PlanMedian}
  */
 public record StationOptions(GateStyle gates, int entranceWidth, Map<String, String> swaps, boolean underground, String tile, String sheet,
 		UndergroundType type, int depth, AirportSpec airport, boolean openFareLine, List<DrawnTrack> drawn, List<DrawnShape> shapes,
-		boolean busStation, boolean lookSheet, int deckRise, boolean subSurface) {
+		boolean busStation, boolean lookSheet, int deckRise, boolean subSurface, boolean elevated) {
 
 	public static final int MIN_ENTRANCE = 3;
 	public static final int MAX_ENTRANCE = 9;
@@ -45,7 +48,7 @@ public record StationOptions(GateStyle gates, int entranceWidth, Map<String, Str
 	public static final int MIN_DECK_RISE = 8;
 	public static final int MAX_DECK_RISE = 16;
 	public static final int DEFAULT_DECK_RISE = 10;
-	public static final StationOptions DEFAULTS = new StationOptions(GateStyle.MTR, 0, Map.of(), false, "", "", UndergroundType.SHALLOW, 0, AirportSpec.NONE, false, List.of(), List.of(), false, false, 0, false);
+	public static final StationOptions DEFAULTS = new StationOptions(GateStyle.MTR, 0, Map.of(), false, "", "", UndergroundType.SHALLOW, 0, AirportSpec.NONE, false, List.of(), List.of(), false, false, 0, false, false);
 
 	public StationOptions {
 		Objects.requireNonNull(gates, "gates");
@@ -68,13 +71,16 @@ public record StationOptions(GateStyle gates, int entranceWidth, Map<String, Str
 		if (deckRise != 0 && (deckRise < MIN_DECK_RISE || deckRise > MAX_DECK_RISE)) {
 			throw new IllegalArgumentException("deckRise " + deckRise + " outside " + MIN_DECK_RISE + ".." + MAX_DECK_RISE);
 		}
+		if (elevated && deckRise == 0) {
+			throw new IllegalArgumentException("an elevated station needs a deck rise");
+		}
 	}
 
 	/** As before sub-surface levels: none. */
 	public StationOptions(GateStyle gates, int entranceWidth, Map<String, String> swaps, boolean underground, String tile, String sheet,
 			UndergroundType type, int depth, AirportSpec airport, boolean openFareLine, List<DrawnTrack> drawn, List<DrawnShape> shapes,
 			boolean busStation, boolean lookSheet, int deckRise) {
-		this(gates, entranceWidth, swaps, underground, tile, sheet, type, depth, airport, openFareLine, drawn, shapes, busStation, lookSheet, deckRise, false);
+		this(gates, entranceWidth, swaps, underground, tile, sheet, type, depth, airport, openFareLine, drawn, shapes, busStation, lookSheet, deckRise, false, false);
 	}
 
 	/** As before median stations: not one. */
@@ -104,67 +110,77 @@ public record StationOptions(GateStyle gates, int entranceWidth, Map<String, Str
 	}
 
 	public StationOptions withAirport(AirportSpec value) {
-		return new StationOptions(gates, entranceWidth, swaps, underground, tile, sheet, type, depth, value, openFareLine, drawn, shapes, busStation, lookSheet, deckRise, subSurface);
+		return new StationOptions(gates, entranceWidth, swaps, underground, tile, sheet, type, depth, value, openFareLine, drawn, shapes, busStation, lookSheet, deckRise, subSurface, elevated);
 	}
 
 	/** These options with a bus station in front of the entrance ({@code value}) or without one. */
 	public StationOptions withBusStation(boolean value) {
-		return new StationOptions(gates, entranceWidth, swaps, underground, tile, sheet, type, depth, airport, openFareLine, drawn, shapes, value, lookSheet, deckRise, subSurface);
+		return new StationOptions(gates, entranceWidth, swaps, underground, tile, sheet, type, depth, airport, openFareLine, drawn, shapes, value, lookSheet, deckRise, subSurface, elevated);
 	}
 
 	/** These options with the check-in poles left without lanes ({@code value}) or with them. */
 	public StationOptions withOpenFareLine(boolean value) {
-		return new StationOptions(gates, entranceWidth, swaps, underground, tile, sheet, type, depth, airport, value, drawn, shapes, busStation, lookSheet, deckRise, subSurface);
+		return new StationOptions(gates, entranceWidth, swaps, underground, tile, sheet, type, depth, airport, value, drawn, shapes, busStation, lookSheet, deckRise, subSurface, elevated);
 	}
 
 	/** These options with the sheet of the real station whose look the words name ({@code value}) as the building's shape. */
 	public StationOptions withLookSheet(String value) {
-		return new StationOptions(gates, entranceWidth, swaps, underground, tile, value, type, depth, airport, openFareLine, drawn, shapes, busStation, true, deckRise, subSurface);
+		return new StationOptions(gates, entranceWidth, swaps, underground, tile, value, type, depth, airport, openFareLine, drawn, shapes, busStation, true, deckRise, subSurface, elevated);
 	}
 
 	public StationOptions withSheet(String value) {
-		return new StationOptions(gates, entranceWidth, swaps, underground, tile, value, type, depth, airport, openFareLine, drawn, shapes, busStation, false, deckRise, subSurface);
+		return new StationOptions(gates, entranceWidth, swaps, underground, tile, value, type, depth, airport, openFareLine, drawn, shapes, busStation, false, deckRise, subSurface, elevated);
 	}
 
 	public StationOptions withGates(GateStyle value) {
-		return new StationOptions(value, entranceWidth, swaps, underground, tile, sheet, type, depth, airport, openFareLine, drawn, shapes, busStation, lookSheet, deckRise, subSurface);
+		return new StationOptions(value, entranceWidth, swaps, underground, tile, sheet, type, depth, airport, openFareLine, drawn, shapes, busStation, lookSheet, deckRise, subSurface, elevated);
 	}
 
 	public StationOptions withEntranceWidth(int value) {
-		return new StationOptions(gates, value, swaps, underground, tile, sheet, type, depth, airport, openFareLine, drawn, shapes, busStation, lookSheet, deckRise, subSurface);
+		return new StationOptions(gates, value, swaps, underground, tile, sheet, type, depth, airport, openFareLine, drawn, shapes, busStation, lookSheet, deckRise, subSurface, elevated);
 	}
 
 	public StationOptions withUnderground(boolean value) {
-		return new StationOptions(gates, entranceWidth, swaps, value, tile, sheet, type, depth, airport, openFareLine, drawn, shapes, busStation, lookSheet, deckRise, subSurface);
+		return new StationOptions(gates, entranceWidth, swaps, value, tile, sheet, type, depth, airport, openFareLine, drawn, shapes, busStation, lookSheet, deckRise, subSurface, elevated);
 	}
 
 	public StationOptions withTile(String value) {
-		return new StationOptions(gates, entranceWidth, swaps, underground, value, sheet, type, depth, airport, openFareLine, drawn, shapes, busStation, lookSheet, deckRise, subSurface);
+		return new StationOptions(gates, entranceWidth, swaps, underground, value, sheet, type, depth, airport, openFareLine, drawn, shapes, busStation, lookSheet, deckRise, subSurface, elevated);
 	}
 
 	/** These options as an underground station of {@code value}'s kind. */
 	public StationOptions withType(UndergroundType value) {
-		return new StationOptions(gates, entranceWidth, swaps, true, tile, sheet, value, depth, airport, openFareLine, drawn, shapes, busStation, lookSheet, deckRise, subSurface);
+		return new StationOptions(gates, entranceWidth, swaps, true, tile, sheet, value, depth, airport, openFareLine, drawn, shapes, busStation, lookSheet, deckRise, subSurface, elevated);
 	}
 
 	/** These options with the street {@code value} blocks above rail level (0 for the type's own). */
 	public StationOptions withDepth(int value) {
-		return new StationOptions(gates, entranceWidth, swaps, underground, tile, sheet, type, value, airport, openFareLine, drawn, shapes, busStation, lookSheet, deckRise, subSurface);
+		return new StationOptions(gates, entranceWidth, swaps, underground, tile, sheet, type, value, airport, openFareLine, drawn, shapes, busStation, lookSheet, deckRise, subSurface, elevated);
 	}
 
 	/** These options as a median station on a deck {@code value} blocks over the street ({@code 0}: not one). */
 	public StationOptions withDeckRise(int value) {
-		return new StationOptions(gates, entranceWidth, swaps, underground, tile, sheet, type, depth, airport, openFareLine, drawn, shapes, busStation, lookSheet, value, subSurface);
+		return new StationOptions(gates, entranceWidth, swaps, underground, tile, sheet, type, depth, airport, openFareLine, drawn, shapes, busStation, lookSheet, value, subSurface, elevated);
 	}
 
 	/** True for an island in a highway's median on a deck over the cross street, planned by {@link PlanMedian}. */
 	public boolean median() {
+		return deckRise > 0 && !elevated;
+	}
+
+	/** These options as an elevated station, its deck {@code rise} blocks over the ground. */
+	public StationOptions withElevated(int rise) {
+		return new StationOptions(gates, entranceWidth, swaps, underground, tile, sheet, type, depth, airport, openFareLine, drawn, shapes, busStation, lookSheet, rise, subSurface, true);
+	}
+
+	/** True for a station on a deck over the street (a median station or an elevated one), its fare hall under the deck. */
+	public boolean raised() {
 		return deckRise > 0;
 	}
 
 	/** These options with a sub-surface level ({@code value}) or without one. */
 	public StationOptions withSubSurface(boolean value) {
-		return new StationOptions(gates, entranceWidth, swaps, underground, tile, sheet, type, depth, airport, openFareLine, drawn, shapes, busStation, lookSheet, deckRise, value);
+		return new StationOptions(gates, entranceWidth, swaps, underground, tile, sheet, type, depth, airport, openFareLine, drawn, shapes, busStation, lookSheet, deckRise, value, elevated);
 	}
 
 	/** True for a deep underground station (bored tube or cut-and-cover), planned by {@link PlanDeep}. */
@@ -187,7 +203,7 @@ public record StationOptions(GateStyle gates, int entranceWidth, Map<String, Str
 		final Map<String, String> more = new LinkedHashMap<>(swaps);
 		more.remove(from);
 		more.put(from, to);
-		return new StationOptions(gates, entranceWidth, more, underground, tile, sheet, type, depth, airport, openFareLine, drawn, shapes, busStation, lookSheet, deckRise, subSurface);
+		return new StationOptions(gates, entranceWidth, more, underground, tile, sheet, type, depth, airport, openFareLine, drawn, shapes, busStation, lookSheet, deckRise, subSurface, elevated);
 	}
 
 	/** The block built for planned {@code blockId}: its swap, or itself. */
@@ -198,12 +214,12 @@ public record StationOptions(GateStyle gates, int entranceWidth, Map<String, Str
 
 	/** These options with the tracks drawn by hand. */
 	public StationOptions withDrawn(List<DrawnTrack> value) {
-		return new StationOptions(gates, entranceWidth, swaps, underground, tile, sheet, type, depth, airport, openFareLine, value, shapes, busStation, lookSheet, deckRise, subSurface);
+		return new StationOptions(gates, entranceWidth, swaps, underground, tile, sheet, type, depth, airport, openFareLine, value, shapes, busStation, lookSheet, deckRise, subSurface, elevated);
 	}
 
 	/** These options with the platforms and buildings drawn by hand. */
 	public StationOptions withShapes(List<DrawnShape> value) {
-		return new StationOptions(gates, entranceWidth, swaps, underground, tile, sheet, type, depth, airport, openFareLine, drawn, value, busStation, false, deckRise, subSurface);
+		return new StationOptions(gates, entranceWidth, swaps, underground, tile, sheet, type, depth, airport, openFareLine, drawn, value, busStation, false, deckRise, subSurface, elevated);
 	}
 
 	/** The fare gates of a gate line. */
