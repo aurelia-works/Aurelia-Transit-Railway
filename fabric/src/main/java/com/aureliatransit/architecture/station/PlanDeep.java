@@ -197,8 +197,10 @@ abstract class PlanDeep extends PlanUnderground {
 			if (stacked) {
 				// at the platforms' low end between the track bore and the shaft, a stop on each platform, over each other
 				deepLift(carve, a.uMin() + 1, -1, -1, new int[]{StationGeometry.WALK_Y, rise2 + StationGeometry.WALK_Y, d}, building.pier());
+				streetLiftGates(a.uMin() + 1, d, -1, -1);
 			} else {
 				deepLift(carve, uc + 4, -1, -1, new int[]{StationGeometry.WALK_Y, d}, building.pier());
+				streetLiftGates(uc + 4, d, -1, -1);
 			}
 		}
 		lineVoid(carve, d, hallFront, hallU0, hallU1, hallFrom, hallTo, building);
@@ -344,6 +346,32 @@ abstract class PlanDeep extends PlanUnderground {
 	}
 
 	/**
+	 * The fare line at a lift's street doors (Jah 12-13: the audit walked from the street down the lift onto the platforms, round
+	 * the ticket hall's gates). The lift runs from the platforms straight up to the street, so its landing there is fenced in, with
+	 * a gate in and a gate out across its front, the way a street lift with its own fare control is.
+	 *
+	 * @param c0  the car's first column, as {@link #deepLift}
+	 * @param d   the street's walking level, the lift's top stop
+	 * @param vD  the lift's door row
+	 * @param out the way the shaft lies from its door row; the landing and the street are the other way
+	 */
+	void streetLiftGates(int c0, int d, int vD, int out) {
+		final int row = vD - (LANDING_ROWS + 1) * out;
+		// people come in from the street, the side away from the doors
+		final LocalDir green = out > 0 ? LocalDir.MINUS_V : LocalDir.PLUS_V;
+		final LocalDir outward = green;
+		gate(c0, d, row, green, "kind=gate", false, outward);
+		gate(c0 + 1, d, row, green, "kind=gate", true, outward);
+		for (final int c : new int[]{c0 - 1, c0 + 2}) {
+			final LocalDir side = c < c0 ? LocalDir.MINUS_U : LocalDir.PLUS_U;
+			fence(c, d, row, outward);
+			for (int k = 1; k <= LANDING_ROWS; k++) {
+				fence(c, d, vD - k * out, side);
+			}
+		}
+	}
+
+	/**
 	 * A lift (MTR's own, formed when the build ends from its column of stops, as {@link PlanLifts#shaft} does) dug through the
 	 * ground: a 2x2 car in the two rows past the door row, a track column in its back row fixed to the side wall, a pair of landing
 	 * doors and a call button at every stop of {@code stops} (walking levels, ascending), walls round it from the lowest stop to a
@@ -377,9 +405,17 @@ abstract class PlanDeep extends PlanUnderground {
 				}
 			}
 		}
-		// and nothing planned after this stands there either
+		// and nothing planned after this stands there either; where no floor is planned under the landing (the street stop of a
+		// lift up from a deep station), it gets one, so the door never opens onto whatever the terrain happens to be
 		for (final int stop : stops) {
 			keepLandingClear(c0, stop, vD, out, LANDING_ROWS);
+			for (int c = c0; c <= c1; c++) {
+				for (int k = 1; k <= LANDING_ROWS; k++) {
+					if (at(c, stop - 1, vD - k * out) == null) {
+						put(Role.FLOOR, c, stop - 1, vD - k * out, LocalDir.PLUS_V, palette.building().floor());
+					}
+				}
+			}
 		}
 		// the void: the car with its pit (the door row is planned blocks, doors and wall)
 		carve.box(c0, low - 1, Math.min(vD + out, vD + 2 * out), c1, top, Math.max(vD + out, vD + 2 * out));
@@ -540,6 +576,7 @@ abstract class PlanDeep extends PlanUnderground {
 		for (final TrackLayout.PlatformBand band : layout.platforms()) {
 			final int c0 = band.uMin() + (band.width() - 2) / 2;
 			deepLift(carve, c0, (band.vFrom() + band.vTo()) / 2, 1, new int[]{StationGeometry.WALK_Y, d}, building.pier());
+			streetLiftGates(c0, d, (band.vFrom() + band.vTo()) / 2, 1);
 		}
 		final String floor = palette.blockId(Role.PLATFORM_SURFACE);
 		for (final Carve.Lining l : carve.joinedLining()) {
