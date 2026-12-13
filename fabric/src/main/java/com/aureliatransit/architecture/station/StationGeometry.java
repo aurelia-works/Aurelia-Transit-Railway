@@ -354,7 +354,7 @@ public final class StationGeometry {
 		// platforms never ramp down onto the tracks)
 		final int box = boxMargin(spec);
 		// a median station's island ends at its fences: the track beyond runs on in the highway's median, which is no way in
-		final int ramps = spec.options().deepStation() ? deepEndRows(spec) : spec.options().median() ? 0 : spec.stepFree() || box > 0 ? RAMP_LENGTH : 0;
+		final int ramps = spec.options().deepStation() ? deepEndRows(spec) : spec.options().raised() ? 0 : spec.stepFree() || box > 0 ? RAMP_LENGTH : 0;
 		final int access = spec.options().deepStation() ? accessRows(spec) : 0;
 		final int shift = sideShift(spec);
 		if (shift == 0) {

@@ -156,7 +156,7 @@ abstract class PlanColumns extends PlanMovingWalks {
 
 	/** Column v for one column line: the platform's spacing minus cells where stairs, railings or piers stand, with gaps of at most 9. */
 	List<Integer> columnVForLine(TrackLayout.PlatformBand band, int line) {
-		if (!site.bridge() && !spec.options().median()) {
+		if (!site.bridge() && !spec.options().raised()) {
 			return canopyV(band);
 		}
 		// up to the roof cell over the cap: a sign or a stair there leaves the column carrying nothing
@@ -210,7 +210,7 @@ abstract class PlanColumns extends PlanMovingWalks {
 						break;
 					}
 				}
-				if (clash && spec.options().median()) {
+				if (clash && spec.options().raised()) {
 					// the median's stair takes the island's middle: stand the column on the nearest free row that still
 					// halves the gap
 					mid = freeRowNear(lines, a, b, mid, top);

@@ -39,7 +39,7 @@ public final class StationPlacement {
 	/**
 	 * How far below the street an underground station's rail level is: the box's ceiling slab is the street's surface, so a
 	 * player standing on it (where the station is planned from) is at local {@link StationGeometry#UPPER_WALK_Y}; a deep station's street is {@link StationOptions#streetDepth} up. 0 for a
-	 * station at ground level. An airport is 1: its pavement and grass replace the ground's top layer, flush with the field round
+	 * station at ground level; an elevated station's is minus its deck's rise, its rails that far over the ground. An airport is 1: its pavement and grass replace the ground's top layer, flush with the field round
 	 * it, instead of standing a block proud of it with a dirt edge at every gap.
 	 */
 	public static int depth(StationSpec spec) {
@@ -48,6 +48,9 @@ public final class StationPlacement {
 		}
 		if (spec.options().deepStation()) {
 			return spec.options().streetDepth();
+		}
+		if (spec.options().elevated()) {
+			return -spec.options().deckRise();
 		}
 		return spec.options().underground() ? StationGeometry.UPPER_WALK_Y : 0;
 	}
