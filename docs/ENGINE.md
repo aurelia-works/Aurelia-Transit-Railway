@@ -40,6 +40,33 @@ The 2026-11-23 jar was built without the website, so the map page came up empty 
 - A real world (24 stations, 53 platforms, 7 sidings, 13 routes, 20 depots, 18 lifts, 305 rails; 440 objects) gives
   the same JSON and the same save-file bytes with both jars.
 
+## What the bundled jar holds now (ATR 1.2)
+
+The jar is the 2026-12-12 jar (fork PR #8) with only the classes changed by fork PRs #9 to #18 swapped in. The classes
+to swap are the ones whose bytes differ between a clean `atrJar` of `atr` and one of `atr` with the PRs merged, so
+nothing else changes. Classes swapped: `Simulator`, `Rail`, `Client`, `Data`, `SidingPathFinder`, `FileLoader`,
+`MessagePackReader`, `ServletBase`, `LegacyRailLoader`, their inner classes, and the new `PathFindingBudget` and
+`BulkArraySet`.
+
+- #9 `Simulator.skipTime`: ATR's `EngineLagMixin` skips a single player pause instead of catching up on it.
+- #10 the clock stepping back never runs a tick with negative time; a step back of over a second moves the simulation
+  clock to now instead of freezing vehicles.
+- #11 MessagePack integers stored in decimal fields are read.
+- #12 web responses are written in one call.
+- #13 save round trip tests (tests only).
+- #14 signal block updates are checked only on rails whose reservations changed.
+- #15 one 5 ms path finding budget per simulator tick, shared by every depot, siding and ATR waypoint route.
+- #16 the autosave's change check is cheaper.
+- #17 save files are written to a temporary file and moved into place, and failed writes and deletes are retried.
+- #18 loading a world adds saved objects in one step (50,000 rails: about 16 s to 1.7 s).
+
+`FileLoader` now also carries `atr` commit `9d17202` (threaded loading results kept in a list), which the old jar was
+built before. Saves written by the old and the new jar are byte-identical, and each jar loads the other's saves
+unchanged.
+
+To rebuild: merge the PRs above on `atr`, run `atrJar` on that and on plain `atr`, then copy the classes that differ
+into the old jar with `backport.py` (kept with the PR's evidence).
+
 ## Rules
 
 - Any change to the engine goes to the fork's `atr` branch as a PR. Then rebuild this jar in the same ATR PR.
