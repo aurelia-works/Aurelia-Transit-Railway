@@ -1,6 +1,7 @@
 package org.mtr.mod.packet;
 
 import org.mtr.aurelia.client.RideClient;
+import org.mtr.aurelia.ride.RidePoseAudience;
 import org.mtr.aurelia.ride.SeatClaims;
 import org.mtr.mapping.holder.MinecraftServer;
 import org.mtr.mapping.holder.ServerPlayerEntity;
@@ -14,7 +15,8 @@ import java.util.UUID;
 
 /**
  * A player sits or stands while riding. Client to server: the sender's pose (the uuid sent is ignored; the server uses
- * the sender's own). Server to client: one player's pose, for everyone in that world.
+ * the sender's own). Server to client: one player's pose, for the players in that world who can see them or sit on the same
+ * vehicle ({@link RidePoseAudience}).
  * <p>
  * Seats: the fields after the pose name the seat the rider holds (vehicle, car and seat index, or {@link SeatClaims#NONE}).
  * The server keeps one rider per seat; a rider asking for a held seat gets their own pose back with {@link SeatClaims#DENIED}.
@@ -65,7 +67,9 @@ public final class PacketRidePose extends PacketHandler {
 			SeatClaims.SERVER.release(sender);
 		}
 		final PacketRidePose packet = new PacketRidePose(sender, sitting, vehicleId, car, heldSeat);
-		MinecraftServerHelper.iteratePlayers(serverPlayerEntity.getServerWorld(), otherPlayer -> Init.REGISTRY.sendPacketToClient(otherPlayer, packet));
+		final RidePoseAudience audience = new RidePoseAudience(SeatClaims.SERVER, serverPlayerEntity.getX(), serverPlayerEntity.getZ(), minecraftServer.getPlayerManager().getViewDistance(), heldSeat >= 0 ? vehicleId : 0);
+		final long now = System.currentTimeMillis();
+		MinecraftServerHelper.iteratePlayers(serverPlayerEntity.getServerWorld(), otherPlayer -> audience.includes(otherPlayer.getUuid(), otherPlayer.getX(), otherPlayer.getZ(), now), otherPlayer -> Init.REGISTRY.sendPacketToClient(otherPlayer, packet));
 	}
 
 	@Override

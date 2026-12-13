@@ -66,6 +66,14 @@ public final class SeatClaims {
 		return null;
 	}
 
+	/**
+	 * Whether that player holds a seat on that vehicle.
+	 */
+	public synchronized boolean holdsSeatOn(UUID uuid, long vehicleId, long nowMillis) {
+		final Claim claim = claims.get(uuid);
+		return claim != null && claim.vehicleId == vehicleId && nowMillis - claim.millis <= RidePose.Others.EXPIRE_MILLIS;
+	}
+
 	@FunctionalInterface
 	public interface Reserved {
 		boolean against(UUID uuid, long vehicleId, int car, int seat);
