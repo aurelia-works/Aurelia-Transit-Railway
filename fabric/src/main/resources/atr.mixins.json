@@ -23,8 +23,7 @@
 		"JunctionPriorityMixin",
 		"NameColorDataBaseSchemaAccessor",
 		"SidingPathFinderAccessor",
-		"SidingPathFinderRouteControlMixin",
-		"KeyBoxKeysOutMixin"
+		"SidingPathFinderRouteControlMixin"
 	],
 	"client": [
 		"TrainPickerOpenMixin",
@@ -49,8 +48,6 @@
 		"DashboardItemMixin",
 		"DashboardMapMixin",
 		"DashboardOpenMixin",
-		"KeyBoxOpenMixin",
-		"KeyBoxRenderMixin",
 		"AureliaFieldMixin",
 		"AureliaPopInMixin",
 		"AureliaShortSliderMixin",
