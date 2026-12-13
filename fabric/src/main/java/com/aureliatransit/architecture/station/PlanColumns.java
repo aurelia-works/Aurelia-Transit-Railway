@@ -194,7 +194,9 @@ abstract class PlanColumns extends PlanMovingWalks {
 			int a = supports.get(i);
 			int b = supports.get(i + 1);
 			while (b - a > StationGeometry.MAX_BEAM_SPAN) {
-				int mid = (a + b) / 2;
+				// halve the gap, but never step more than a girder's span: a gap over twice the span (a column dropped beside a
+				// lift) left its first half unsupported
+				int mid = Math.min((a + b) / 2, a + StationGeometry.MAX_BEAM_SPAN);
 				if (mid <= a || mid >= b || !band.runs(mid)) {
 					break;
 				}
