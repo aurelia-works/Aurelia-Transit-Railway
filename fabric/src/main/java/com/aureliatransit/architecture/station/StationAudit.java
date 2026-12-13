@@ -1009,15 +1009,16 @@ public final class StationAudit {
 		 * The paid area is sealed: with every fare gate and check-in lane shut, nobody walking in from the street (stepping up
 		 * kerbs, climbing stairs, riding lifts) reaches a platform's boarding edge. Walking along the tracks is left out: the
 		 * line has to stay open for the trains. Checked where the station has check-in poles with their lanes
-		 * (street entrances); stations whose only fare line is a building's gate line are not checked yet, since closing their
-		 * open platforms means fencing them with glass, which is Jah's call (11-09). A leak is a warning, not a failure.
+		 * (street entrances) and in every deep station, whose ticket hall's gate line is the only way down; surface stations whose
+		 * only fare line is a building's gate line are not checked yet, since closing their open platforms means fencing them with
+		 * glass, which is Jah's call (11-09). A leak is a warning, not a failure.
 		 */
 		private void fareLine() {
 			if (spec.options().openFareLine()) {
 				pass(Topic.FARE_LINE, "Open fare line: anyone walks past the check-in poles, as asked");
 				return;
 			}
-			if (plan.blocks().stream().noneMatch(block -> block.blockId().equals(PlanPlatforms.CHECK_IN_LANE))) {
+			if (!spec.options().deepStation() && plan.blocks().stream().noneMatch(block -> block.blockId().equals(PlanPlatforms.CHECK_IN_LANE))) {
 				// no check-in poles: gate lines in station buildings are not walked round yet (fencing open platforms is Jah's call)
 				return;
 			}

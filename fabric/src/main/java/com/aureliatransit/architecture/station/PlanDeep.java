@@ -197,8 +197,10 @@ abstract class PlanDeep extends PlanUnderground {
 			if (stacked) {
 				// at the platforms' low end between the track bore and the shaft, a stop on each platform, over each other
 				deepLift(carve, a.uMin() + 1, -1, -1, new int[]{StationGeometry.WALK_Y, rise2 + StationGeometry.WALK_Y, d}, building.pier());
+				streetLiftGates(a.uMin() + 1, d, -1, -1);
 			} else {
 				deepLift(carve, uc + 4, -1, -1, new int[]{StationGeometry.WALK_Y, d}, building.pier());
+				streetLiftGates(uc + 4, d, -1, -1);
 			}
 		}
 		lineVoid(carve, d, hallFront, hallU0, hallU1, hallFrom, hallTo, building);
@@ -339,6 +341,32 @@ abstract class PlanDeep extends PlanUnderground {
 				}
 			} else {
 				put(Role.WALL, u, y, v, LocalDir.PLUS_V, station ? tile : TUNNEL_LINING);
+			}
+		}
+	}
+
+	/**
+	 * The fare line at a lift's street doors (Jah 12-13: the audit walked from the street down the lift onto the platforms, round
+	 * the ticket hall's gates). The lift runs from the platforms straight up to the street, so its landing there is fenced in, with
+	 * a gate in and a gate out across its front, the way a street lift with its own fare control is.
+	 *
+	 * @param c0  the car's first column, as {@link #deepLift}
+	 * @param d   the street's walking level, the lift's top stop
+	 * @param vD  the lift's door row
+	 * @param out the way the shaft lies from its door row; the landing and the street are the other way
+	 */
+	void streetLiftGates(int c0, int d, int vD, int out) {
+		final int row = vD - (LANDING_ROWS + 1) * out;
+		// people come in from the street, the side away from the doors
+		final LocalDir green = out > 0 ? LocalDir.MINUS_V : LocalDir.PLUS_V;
+		final LocalDir outward = green;
+		gate(c0, d, row, green, "kind=gate", false, outward);
+		gate(c0 + 1, d, row, green, "kind=gate", true, outward);
+		for (final int c : new int[]{c0 - 1, c0 + 2}) {
+			final LocalDir side = c < c0 ? LocalDir.MINUS_U : LocalDir.PLUS_U;
+			fence(c, d, row, outward);
+			for (int k = 1; k <= LANDING_ROWS; k++) {
+				fence(c, d, vD - k * out, side);
 			}
 		}
 	}
@@ -548,6 +576,7 @@ abstract class PlanDeep extends PlanUnderground {
 		for (final TrackLayout.PlatformBand band : layout.platforms()) {
 			final int c0 = band.uMin() + (band.width() - 2) / 2;
 			deepLift(carve, c0, (band.vFrom() + band.vTo()) / 2, 1, new int[]{StationGeometry.WALK_Y, d}, building.pier());
+			streetLiftGates(c0, d, (band.vFrom() + band.vTo()) / 2, 1);
 		}
 		final String floor = palette.blockId(Role.PLATFORM_SURFACE);
 		for (final Carve.Lining l : carve.joinedLining()) {
