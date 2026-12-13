@@ -55,7 +55,8 @@ public class VehicleRidingMovement {
 
 	public static final int SEND_UPDATE_FREQUENCY = 1000;
 	private static final float VEHICLE_WALKING_SPEED_MULTIPLIER = 0.005F;
-	private static final int RIDING_COOLDOWN = 5;
+	// Allow one 500 ms nearby-data refresh plus 250 ms for delivery. Both cooldown fields use milliseconds.
+	private static final int RIDING_COOLDOWN = 750;
 	private static final int SHIFT_ACTIVATE_TICKS = 30;
 	private static final int DISMOUNT_PROGRESS_BAR_LENGTH = 30;
 
@@ -64,7 +65,7 @@ public class VehicleRidingMovement {
 		final ItemDriverKey driverKey = getValidHoldingKey(ridingDepotId);
 
 		if (ridingVehicleCooldown < RIDING_COOLDOWN && shiftHoldingTicks < SHIFT_ACTIVATE_TICKS) {
-			ridingVehicleCooldown++;
+			ridingVehicleCooldown += Math.round(minecraftClient.getLastFrameDuration() * 50);
 		} else {
 			// If no vehicles are updating the player's position, dismount the player
 			stopRiding();
@@ -140,6 +141,7 @@ public class VehicleRidingMovement {
 					ridingDepotId = depotId;
 					ridingSidingId = sidingId;
 					ridingVehicleId = vehicleId;
+					ridingVehicleCooldown = 0;
 					ridingVehicleCarNumber = carNumber;
 					ridingVehicleCarNumberCacheOld = carNumber;
 					ridingVehicleX = x;
