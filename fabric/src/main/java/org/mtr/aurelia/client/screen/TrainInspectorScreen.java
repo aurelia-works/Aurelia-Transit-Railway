@@ -1,5 +1,6 @@
 package org.mtr.aurelia.client.screen;
 
+import org.mtr.aurelia.announce.StationName;
 import org.mtr.atr.compat.ClientCompat;
 import org.mtr.aurelia.client.ClientOperators;
 import org.mtr.aurelia.client.MtrBridge;
@@ -88,7 +89,7 @@ public final class TrainInspectorScreen extends Screen {
 	}
 
 	private static String name(String raw) {
-		return MtrBridge.displayName(raw == null ? "" : raw.split("\\|\\|")[0]).strip();
+		return MtrBridge.displayName(StationName.routeName(raw)).strip();
 	}
 
 	private TrainView selected() {

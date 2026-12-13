@@ -1,5 +1,6 @@
 package org.mtr.mod.render;
 
+import org.mtr.aurelia.announce.StationName;
 import org.mtr.core.data.NameColorDataBase;
 import org.mtr.core.data.Station;
 import org.mtr.core.data.StationExit;
@@ -190,7 +191,7 @@ public class RenderRailwaySign<T extends BlockRailwaySign.BlockEntity> extends B
 				if (!simplifiedRoute.getName().isEmpty()) {
 					final int color = simplifiedRoute.getColor();
 					if (!addedColors.contains(color) && selectedIds.contains(color) && simplifiedRoute.getPlatforms().stream().anyMatch(simplifiedRoutePlatform -> platformIds.contains(simplifiedRoutePlatform.getPlatformId()))) {
-						selectedRoutesSorted.add(new IntObjectImmutablePair<>(color, simplifiedRoute.getName().split("\\|\\|")[0]));
+						selectedRoutesSorted.add(new IntObjectImmutablePair<>(color, StationName.routeName(simplifiedRoute.getName())));
 						addedColors.add(color);
 					}
 				}
