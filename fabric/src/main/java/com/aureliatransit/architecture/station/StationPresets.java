@@ -53,7 +53,7 @@ public final class StationPresets {
 			new Preset("berlin", BuildingStyle.BERLIN,
 					"six track berlin station, three island platforms, 300 long, 15 wide platforms, escalators, train shed, station building with footbridge, named Berlin Hbf"),
 			new Preset("hong_kong", BuildingStyle.HONG_KONG,
-					"ten track cut and cover box terminus, five island platforms, 300 long, 15 wide platforms, escalators, named West Kowloon"),
+					"fifteen track cut and cover box terminus, island and side platforms, 200 long, 15 wide platforms, escalators, named West Kowloon"),
 			new Preset("beijing", BuildingStyle.BEIJING,
 					"twenty-four track beijing station, twelve island platforms, 300 long, 15 wide platforms, escalators, train shed, station building with mezzanine, named Beijing South"),
 			new Preset("bangkok", BuildingStyle.BANGKOK,

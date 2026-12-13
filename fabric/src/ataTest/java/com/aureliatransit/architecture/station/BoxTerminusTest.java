@@ -25,8 +25,19 @@ class BoxTerminusTest {
 	}
 
 	@Test
+	void aBoxTerminusHasNoTrackMouthInItsFarEndWall() {
+		final StationPlan plan = plan("six track cut and cover box terminus, 200 long");
+		final TrackLayout layout = plan.layout();
+		for (final TrackLayout.Track track : layout.tracks()) {
+			final PlannedBlock wall = plan.blocks().stream()
+					.filter(b -> b.u() == track.u() && b.y() == StationGeometry.WALK_Y + 1 && b.v() == layout.vMax()).findFirst().orElse(null);
+			assertTrue(wall != null && wall.role() == Role.WALL, "track at u=" + track.u() + " runs out of the box: " + wall);
+		}
+	}
+
+	@Test
 	void aRealUndergroundTerminusHasItsBuildingOnTheDeck() {
-		final StationPlan plan = plan("ten track cut and cover box terminus, five island platforms, 300 long, 15 wide platforms, named West Kowloon");
+		final StationPlan plan = plan("fifteen track cut and cover box terminus, island and side platforms, 200 long, 15 wide platforms, named West Kowloon");
 		final int deck = plan.spec().options().streetDepth();
 		assertTrue(plan.blocks().stream().filter(b -> b.y() > deck + 4 && b.role() == Role.WINDOW).count() > 100);
 		assertTrue(StationDescriptionParser.parse("ten track cut and cover box terminus, named West Kowloon").warnings().stream()
@@ -37,7 +48,9 @@ class BoxTerminusTest {
 	void aBoxThroughStationAndADeepTubeTerminusStayThrough() {
 		final StationPlan box = plan("six track cut and cover box station, 200 long");
 		assertEquals(0, box.layout().tracks().stream().filter(box.layout()::deadEnd).count());
-		final ParseResult tube = StationDescriptionParser.parse("two track deep tube terminus, 120 long");
-		assertTrue(tube.warnings().stream().anyMatch(w -> w.contains("not built yet")), tube.warnings().toString());
+		for (final String text : new String[]{"two track deep tube terminus, 120 long", "two track underground terminus, 30 m deep, 120 long"}) {
+			final ParseResult parse = StationDescriptionParser.parse(text);
+			assertTrue(parse.spec().platforms().stream().noneMatch(PlatformSpec::bay), text);
+		}
 	}
 }

@@ -2602,7 +2602,7 @@ public final class StationDescriptionParser {
 		 */
 		private void deepDefaults() {
 			final boolean tube = deepType != null && deepType.tube();
-			if (terminus && !hub && !tube) {
+			if (terminus && !hub && deepType == UndergroundType.CUT_AND_COVER) {
 				// the box stays a through box (its mezzanines, escalators and street entrances at both ends); its tracks end at
 				// buffers past the platforms, as bay platforms do
 				boxTerminus = true;
