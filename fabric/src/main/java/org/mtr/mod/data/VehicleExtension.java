@@ -55,9 +55,12 @@ public class VehicleExtension extends Vehicle implements Utilities {
 	private DoubleObjectImmutablePair<DoubleDoubleImmutablePair> platformStoppingDetails;
 
 	public final PersistentVehicleData persistentVehicleData;
+	// The immutable path belongs to this update, unlike persistent data shared across route changes.
+	private final String[] blockedRailIds;
 
 	public VehicleExtension(VehicleUpdate vehicleUpdate, Data data) {
 		super(vehicleUpdate.getVehicleExtraData(), null, new JsonReader(Utilities.getJsonObjectFromData(vehicleUpdate.getVehicle())), data);
+		blockedRailIds = new String[vehicleExtraData.immutablePath.size() * 2];
 		final PersistentVehicleData tempPersistentVehicleData = MinecraftClientData.getInstance().vehicleIdToPersistentVehicleData.get(getId());
 		if (tempPersistentVehicleData == null || tempPersistentVehicleData.rayTracing.length != vehicleExtraData.immutableVehicleCars.size()) {
 			// a coupled or split train keeps its id, so the previous per-car arrays are the wrong length
@@ -74,6 +77,14 @@ public class VehicleExtension extends Vehicle implements Utilities {
 			updateData(new JsonReader(jsonObject.getAsJsonObject("vehicle")));
 			vehicleExtraData.updateData(new JsonReader(jsonObject.getAsJsonObject("data")));
 		}
+	}
+
+	private String blockedRailId(int index, boolean reverse) {
+		final int slot = index * 2 + (reverse ? 1 : 0);
+		if (blockedRailIds[slot] == null) {
+			blockedRailIds[slot] = vehicleExtraData.immutablePath.get(index).getHexId(reverse);
+		}
+		return blockedRailIds[slot];
 	}
 
 	public void simulate(long millisElapsed) {
@@ -273,12 +284,11 @@ public class VehicleExtension extends Vehicle implements Utilities {
 		final int endIndex = Utilities.getIndexFromConditionalList(vehicleExtraData.immutablePath, railProgress - vehicleExtraData.getTotalVehicleLength());
 		final int endIndexPadded = Utilities.getIndexFromConditionalList(vehicleExtraData.immutablePath, railProgress - vehicleExtraData.getTotalVehicleLength() - padding);
 		for (int i = Math.max(0, endIndexPadded); i <= Math.min(vehicleExtraData.immutablePath.size() - 1, headIndexPadded); i++) {
-			final PathData pathData = vehicleExtraData.immutablePath.get(i);
 			if (i > endIndexPadded && i <= headIndex) {
-				MinecraftClientData.getInstance().blockedRailIds.add(pathData.getHexId(false));
+				MinecraftClientData.getInstance().blockedRailIds.add(blockedRailId(i, false));
 			}
 			if (i < headIndexPadded && i >= endIndex) {
-				MinecraftClientData.getInstance().blockedRailIds.add(pathData.getHexId(true));
+				MinecraftClientData.getInstance().blockedRailIds.add(blockedRailId(i, true));
 			}
 		}
 
