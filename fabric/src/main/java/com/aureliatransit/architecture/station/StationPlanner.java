@@ -128,6 +128,7 @@ public final class StationPlanner {
 		planning.busStation();
 		planning.underground();
 		planning.medianDeck();
+		planning.lowerLevel();
 		planning.shoulders();
 		planning.stationSquare();
 		planning.streetEntranceFittings();
