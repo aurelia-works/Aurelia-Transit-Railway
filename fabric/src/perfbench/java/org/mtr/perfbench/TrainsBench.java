@@ -3,6 +3,7 @@ package org.mtr.perfbench;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.option.GameOptions;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.WorldSavePath;
 import org.mtr.core.data.TransportMode;
@@ -23,8 +24,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * The trains-and-tracks bench (perfbench only, never shipped): {@code ./gradlew :fabric:runPerfbench}. Builds
@@ -32,8 +35,8 @@ import java.util.Locale;
  * then flies the same camera path every run, shader pack on and off, and writes perfbench.txt: frame time (mean and 1% low),
  * MTR render time, and the train cars and rail pieces queued per frame. Closes the game when done.
  * <p>
- * Everything that would change the numbers between runs is fixed here: Minecraft's view distance (12 chunks), no frame cap
- * and no vsync, noon and clear weather at every stop, spectator mode, and the camera positions.
+ * The frame cap is unlimited by default; use the game JVM property {@code -Datr.perfbench.fps=60} or 120 to
+ * test capped pacing. Keep the other settings fixed: 12 chunks, VSync off, noon, clear weather and identical stops.
  */
 final class TrainsBench {
 
@@ -43,6 +46,7 @@ final class TrainsBench {
 	/** Time for the world to load and the bench world's own trains to show (the first run takes its car type from them). */
 	private static final int START_TICKS = 30 * SECONDS;
 	private static final int WALL_TICKS = 5 * SECONDS;
+	private static final int BUILD_TIMEOUT_TICKS = 60 * SECONDS;
 	private static final int PARK_TIMEOUT_TICKS = 8 * 60 * SECONDS;
 	private static final int PARKED_CHECKS = 5;
 	private static final int SETTLE_TICKS = 6 * SECONDS;
@@ -133,6 +137,9 @@ final class TrainsBench {
 					finish(client);
 				} else if (built) {
 					next(Phase.PARK);
+				} else if (phaseTicks >= BUILD_TIMEOUT_TICKS) {
+					results.add("Invalid run: no scene build acknowledgement after 60 seconds.");
+					finish(client);
 				}
 			}
 			case PARK -> park(client);
@@ -150,8 +157,16 @@ final class TrainsBench {
 	/** Fixes the settings that move the numbers, picks the anchor and flies to the first stop. */
 	private void start(MinecraftClient client) {
 		client.options.getViewDistance().setValue(VIEW_CHUNKS);
-		client.options.getMaxFps().setValue(260);
+		final int cap = Integer.parseInt(System.getProperty("atr.perfbench.fps", Integer.toString(GameOptions.MAX_FRAMERATE)));
+		client.options.getMaxFps().setValue(cap);
 		client.options.getEnableVsync().setValue(false);
+		final int applied = client.options.getMaxFps().getValue();
+		results.add("Requested cap " + cap + ", applied " + (applied == GameOptions.MAX_FRAMERATE ? "unlimited" : applied) + ", VSync " + client.options.getEnableVsync().getValue());
+		if (applied != cap || client.options.getEnableVsync().getValue()) {
+			results.add("Invalid run: requested pacing settings did not take effect.");
+			finish(client);
+			return;
+		}
 		final String anchor = System.getProperty("atr.perfbench.anchor");
 		if (anchor != null) {
 			final String[] parts = anchor.split(",");
@@ -253,32 +268,47 @@ final class TrainsBench {
 			return;
 		}
 		final int parked = parkedTrains();
-		parkedChecks = parked >= BenchScene.LINES ? parkedChecks + 1 : 0;
+		parkedChecks = parked == BenchScene.LINES ? parkedChecks + 1 : 0;
 		final boolean timedOut = phaseTicks >= PARK_TIMEOUT_TICKS;
 		if (parkedChecks >= PARKED_CHECKS || timedOut) {
-			results.add(String.format(Locale.ROOT, "%d of %d trains standing at their platforms%s", parked, BenchScene.LINES, timedOut ? " (gave up waiting after 8 minutes)" : ""));
+			results.add(String.format(Locale.ROOT, "%d of %d platforms occupied by distinct %d-car trains%s", parked, BenchScene.LINES, BenchScene.CARS, timedOut ? " (gave up waiting after 8 minutes)" : ""));
+			if (parkedChecks < PARKED_CHECKS) {
+				results.add("Invalid run: the requested train load was not stable.");
+				finish(client);
+				return;
+			}
 			stepIndex = 0;
 			startStep(client);
 			next(Phase.STEPS);
 		}
 	}
 
-	/** Scene trains that stand still east of the sidings, so at their platforms. */
+	/** One full stationary consist on each named line, not any ten vehicles east of the sidings. */
 	private int parkedTrains() {
-		final double sidingEast = anchorX + BenchScene.sidingEast(trainLength);
-		int parked = 0;
+		final Set<Long> trains = new HashSet<>();
+		final Set<Long> lines = new HashSet<>();
+		final double halfLength = BenchScene.trackLength(trainLength) / 2.0;
 		for (final VehicleExtension vehicle : MinecraftClientData.getInstance().vehicles) {
+			if (vehicle.getSpeed() != 0) {
+				continue;
+			}
 			final var cars = vehicle.getVehicleCarsAndPositions();
-			if (cars.isEmpty() || cars.get(0).right().isEmpty()) {
+			if (cars.size() != BenchScene.CARS || cars.get(0).right().isEmpty()) {
 				continue;
 			}
 			final Vector position = cars.get(0).right().get(0).left();
-			final boolean inScene = Math.abs(position.y - BenchScene.TRACK_Y) < 4 && position.z > anchorZ - 60 && position.z < anchorZ + 70 && position.x > sidingEast;
-			if (inScene && vehicle.getSpeed() == 0) {
-				parked++;
+			if (Math.abs(position.y - BenchScene.TRACK_Y) >= 4 || Math.abs(position.x - anchorX - BenchScene.PLATFORM_CENTRE) > halfLength + 1) {
+				continue;
+			}
+			for (int line = 0; line < BenchScene.LINES; line++) {
+				final long z = BenchScene.lineZ(line);
+				if (Math.abs(position.z - anchorZ - z) <= 1 && trains.add(vehicle.getId())) {
+					lines.add(z);
+					break;
+				}
 			}
 		}
-		return parked;
+		return lines.size();
 	}
 
 	private void startStep(MinecraftClient client) {
@@ -295,6 +325,17 @@ final class TrainsBench {
 
 	private void step(MinecraftClient client) {
 		stepTicks++;
+		// Validate the scene again after each camera move and once per second while sampling. A partial
+		// client reload or disappearing trains must not make an underloaded run look faster.
+		if (stepTicks >= settleTicks && (stepTicks - settleTicks) % SECONDS == 0) {
+			final int parked = parkedTrains();
+			if (parked != BenchScene.LINES) {
+				sampling = false;
+				results.add("Invalid run at " + steps.get(stepIndex).stop().name() + ": only " + parked + " fully occupied platforms");
+				finish(client);
+				return;
+			}
+		}
 		if (stepTicks == settleTicks) {
 			sampling = true;
 			frameNanos.clear();
@@ -326,22 +367,27 @@ final class TrainsBench {
 
 	private String line(Step step) {
 		final long[] nanos = frameNanos.stream().mapToLong(Long::longValue).toArray();
+		if (nanos.length == 0 || statCount == 0) {
+			return "Invalid sample at " + step.stop().name() + ": missing frame or MTR statistics";
+		}
 		Arrays.sort(nanos);
+		final double p95 = nanos[(int) Math.ceil(nanos.length * 0.95) - 1] / 1e6;
+		final double p99 = nanos[(int) Math.ceil(nanos.length * 0.99) - 1] / 1e6;
 		double total = 0;
 		for (final long frame : nanos) {
 			total += frame;
 		}
-		final double meanMillis = nanos.length == 0 ? 0 : total / nanos.length / 1e6;
+		final double meanMillis = total / nanos.length / 1e6;
 		// 1% low: the mean of the slowest 1% of frames, as frames per second
 		final int worst = Math.max(1, nanos.length / 100);
 		double worstTotal = 0;
 		for (int i = Math.max(0, nanos.length - worst); i < nanos.length; i++) {
 			worstTotal += nanos[i];
 		}
-		final double worstMillis = nanos.length == 0 ? 0 : worstTotal / Math.min(worst, nanos.length) / 1e6;
-		final int stats = Math.max(1, statCount);
-		return String.format(Locale.ROOT, "shaders %-3s %-5s: %6.2f ms/frame (%6.1f fps), 1%% low %6.2f ms (%6.1f fps), MTR %5.2f ms/frame, %5.0f cars/frame, %6.0f rail pieces/frame, %5.0f MTR draws/frame, %d frames",
-				step.shaders() ? "on" : "off", step.stop().name(), meanMillis, meanMillis == 0 ? 0 : 1000 / meanMillis, worstMillis, worstMillis == 0 ? 0 : 1000 / worstMillis,
+		final double worstMillis = worstTotal / worst / 1e6;
+		final int stats = statCount;
+		return String.format(Locale.ROOT, "shaders requested %-3s %-5s: %6.2f ms/frame (%6.1f fps), p95 %.2f ms, p99 %.2f ms, 1%% low %6.2f ms (%6.1f fps), MTR %5.2f ms/frame, %5.0f cars/frame, %6.0f rail pieces/frame, %5.0f MTR draws/frame, %d frames",
+				step.shaders() ? "on" : "off", step.stop().name(), meanMillis, meanMillis == 0 ? 0 : 1000 / meanMillis, p95, p99, worstMillis, worstMillis == 0 ? 0 : 1000 / worstMillis,
 				mtrSum / stats, carSum / stats, pieceSum / stats, drawSum / stats, nanos.length);
 	}
 

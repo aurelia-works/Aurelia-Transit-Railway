@@ -1,6 +1,8 @@
 package org.mtr.mod.client;
 
 import org.mtr.aurelia.client.SystemFontFallback;
+import org.mtr.aurelia.render.FramePacer;
+import org.mtr.aurelia.render.TextureUploads;
 import org.mtr.core.servlet.MessageQueue;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.Object2LongArrayMap;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap;
@@ -36,6 +38,7 @@ public class DynamicTextureCache implements IGui {
 	private final Object2ObjectLinkedOpenHashMap<String, DynamicResource> dynamicResources = new Object2ObjectLinkedOpenHashMap<>();
 	private final ObjectOpenHashSet<String> generatingResources = new ObjectOpenHashSet<>();
 	private final MessageQueue<Runnable> resourceRegistryQueue = new MessageQueue<>();
+	private final TextureUploads uploads = new TextureUploads(resourceRegistryQueue);
 	private final Object2LongArrayMap<Identifier> deletedResources = new Object2LongArrayMap<>();
 	/** Installed fonts for characters the bundled fonts cannot draw, looked up once per character instead of once per use. */
 	private final SystemFontFallback systemFontFallback = new SystemFontFallback();
@@ -241,8 +244,23 @@ public class DynamicTextureCache implements IGui {
 		return pixels;
 	}
 
+	/** One budget for the whole frame, not one for every sign or shader pass. */
+	public void uploadFrame() {
+		uploads.frame(FramePacer.INSTANCE);
+	}
+
+	public static void retireCurrent() {
+		// Fabric can fire disconnect from Netty. Capture this cache now, before a subsequent join replaces it,
+		// and serialize retirement with frame uploads on the client thread.
+		MinecraftClient.getInstance().execute(instance::retireUploads);
+	}
+
+	private void retireUploads() {
+		uploads.retire();
+		generatingResources.clear();
+	}
+
 	private DynamicResource getResource(String key, Supplier<NativeImage> supplier, DefaultRenderingColor defaultRenderingColor) {
-		resourceRegistryQueue.process(Runnable::run);
 		final DynamicResource dynamicResource = dynamicResources.get(key);
 
 		if (dynamicResource != null && !dynamicResource.needsRefresh) {
@@ -250,12 +268,15 @@ public class DynamicTextureCache implements IGui {
 			return dynamicResource;
 		}
 
-		if (generatingResources.contains(key)) {
+		if (uploads.isRetired() || generatingResources.contains(key)) {
 			return defaultRenderingColor.dynamicResource;
 		}
 
+		// Equal text deduplicates lookups. A distinct identity distinguishes this generation from the next one
+		// if refresh() clears the set and the same sign is requested while its previous upload is still queued.
+		final String requestKey = new String(key);
 		MainRenderer.WORKER_THREAD.scheduleDynamicTextures(() -> {
-			while (font == null) {
+			while (font == null && !uploads.isRetired()) {
 				ResourceManagerHelper.readResource(new Identifier(Init.MOD_ID, "font/noto-sans-semibold.ttf"), inputStream -> {
 					try {
 						font = Font.createFont(Font.TRUETYPE_FONT, inputStream);
@@ -265,7 +286,7 @@ public class DynamicTextureCache implements IGui {
 				});
 			}
 
-			while (fontCjk == null) {
+			while (fontCjk == null && !uploads.isRetired()) {
 				ResourceManagerHelper.readResource(new Identifier(Init.MOD_ID, "font/noto-serif-cjk-tc-semibold.ttf"), inputStream -> {
 					try {
 						fontCjk = Font.createFont(Font.TRUETYPE_FONT, inputStream);
@@ -275,12 +296,22 @@ public class DynamicTextureCache implements IGui {
 				});
 			}
 
+			if (uploads.isRetired()) {
+				return;
+			}
+
 			// The generator keeps its scale in statics that only this worker thread may touch
 			RouteMapGenerator.setConstants();
 			final NativeImage nativeImage = supplier.get();
 
-			resourceRegistryQueue.put(() -> {
-				final DynamicResource staticTextureProviderOld = dynamicResources.get(key);
+			uploads.offer(() -> {
+				if (generatingResources.get(requestKey) != requestKey) {
+					if (nativeImage != null) {
+						nativeImage.close();
+					}
+					return;
+				}
+				final DynamicResource staticTextureProviderOld = dynamicResources.get(requestKey);
 				if (staticTextureProviderOld != null) {
 					staticTextureProviderOld.remove();
 					deletedResources.put(staticTextureProviderOld.identifier, System.currentTimeMillis() + COOLDOWN_TIME);
@@ -298,13 +329,14 @@ public class DynamicTextureCache implements IGui {
 					final Identifier identifier = new Identifier(Init.MOD_ID, "id_" + Init.randomString());
 					MinecraftClient.getInstance().getTextureManager().registerTexture(identifier, new AbstractTexture(nativeImageBackedTexture.data));
 					dynamicResourceNew = new DynamicResource(identifier, nativeImageBackedTexture);
-					dynamicResources.put(key, dynamicResourceNew);
+					dynamicResourceNew.expiryTime = System.currentTimeMillis() + COOLDOWN_TIME;
+					dynamicResources.put(requestKey, dynamicResourceNew);
 				}
 
-				generatingResources.remove(key);
-			});
+				generatingResources.remove(requestKey);
+			}, nativeImage == null ? null : nativeImage::close);
 		});
-		generatingResources.add(key);
+		generatingResources.add(requestKey);
 
 		if (dynamicResource == null) {
 			return defaultRenderingColor.dynamicResource;

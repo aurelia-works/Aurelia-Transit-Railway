@@ -2,6 +2,7 @@ package org.mtr.mod.render;
 
 import com.logisticscraft.occlusionculling.DataProvider;
 import com.logisticscraft.occlusionculling.OcclusionCullingInstance;
+import org.mtr.aurelia.render.FramePacer;
 import org.mtr.aurelia.render.WorkerQueues;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.mtr.mapping.holder.BlockPos;
@@ -128,11 +129,12 @@ public final class WorkerThread extends CustomThread {
 		}
 	}
 
-	/** Up to {@link #DYNAMIC_TEXTURES_PER_TICK} textures, stopping early once the tick's budget is spent. */
-	/** Package-private for {@code WorkerThreadTest}. */
+	/** Keep the original upper bounds, sharing time with occlusion work on slower frames. */
 	void runDynamicTextures() {
+		final int limit = Math.min(DYNAMIC_TEXTURES_PER_TICK, FramePacer.INSTANCE.workerLimit());
+		final long budget = Math.min(DYNAMIC_TEXTURE_BUDGET_NANOS, FramePacer.INSTANCE.workerNanos());
 		final long startNanos = System.nanoTime();
-		for (int i = 0; i < DYNAMIC_TEXTURES_PER_TICK && System.nanoTime() - startNanos < DYNAMIC_TEXTURE_BUDGET_NANOS; i++) {
+		for (int i = 0; i < limit && (i == 0 || System.nanoTime() - startNanos < budget); i++) {
 			final Runnable task = WorkerQueues.poll(dynamicTextureQueue);
 			if (task == null) {
 				return;
