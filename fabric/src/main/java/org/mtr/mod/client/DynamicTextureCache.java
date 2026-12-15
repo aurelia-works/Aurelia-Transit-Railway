@@ -102,7 +102,7 @@ public class DynamicTextureCache implements IGui {
 	}
 
 	public DynamicResource getPixelatedText(String text, int textColor, int maxWidth, double cjkSizeRatio, boolean fullPixel) {
-		return getResource(String.format("pixelated_text_%s_%s_%s_%s_%s", text, textColor, maxWidth, cjkSizeRatio, fullPixel), () -> RouteMapGenerator.generatePixelatedText(text, textColor, maxWidth, cjkSizeRatio, fullPixel), DefaultRenderingColor.TRANSPARENT);
+		return getResource("pixelated_text_" + text + "_" + textColor + "_" + maxWidth + "_" + cjkSizeRatio + "_" + fullPixel, () -> RouteMapGenerator.generatePixelatedText(text, textColor, maxWidth, cjkSizeRatio, fullPixel), DefaultRenderingColor.TRANSPARENT);
 	}
 
 	public DynamicResource getColorStrip(long platformId) {

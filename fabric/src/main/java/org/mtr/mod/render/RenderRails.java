@@ -4,6 +4,7 @@ import com.logisticscraft.occlusionculling.OcclusionCullingInstance;
 import com.logisticscraft.occlusionculling.util.Vec3d;
 import org.mtr.aurelia.render.FarView;
 import org.mtr.aurelia.render.ViewCulling;
+import org.mtr.aurelia.render.rail.NearbyRailNodes;
 import org.mtr.aurelia.render.rail.RailCellSkip;
 import org.mtr.aurelia.render.rail.RailDrawCache;
 import org.mtr.core.data.Rail;
@@ -224,15 +225,10 @@ public class RenderRails implements IGui {
 				renderNode(clientWorld.getBlockState(blockPos), blockPos, () -> true, GraphicsHolder.getDefaultLight());
 			});
 
-			// Render nodes with the connected block state but isn't actually connected
-			for (int x = -INVALID_NODE_CHECK_RADIUS; x <= INVALID_NODE_CHECK_RADIUS; x++) {
-				for (int y = -INVALID_NODE_CHECK_RADIUS; y <= INVALID_NODE_CHECK_RADIUS; y++) {
-					for (int z = -INVALID_NODE_CHECK_RADIUS; z <= INVALID_NODE_CHECK_RADIUS; z++) {
-						final BlockPos blockPos = clientPlayerEntity.getBlockPos().add(x, y, z);
-						final BlockState blockState = clientWorld.getBlockState(blockPos);
-						renderNode(blockState, blockPos, () -> blockState.get(new Property<>(BlockNode.IS_CONNECTED.data)) && !MinecraftClientData.getInstance().positionsToRail.containsKey(Init.blockPosToPosition(blockPos)), MainRenderer.getFlashingLight());
-					}
-				}
+			// A connected node absent from the rail graph flashes. Don't probe all 33³ blocks every frame.
+			for (final BlockPos blockPos : NearbyRailNodes.find(clientWorld.data, clientPlayerEntity.getBlockPos(), INVALID_NODE_CHECK_RADIUS)) {
+				final BlockState blockState = clientWorld.getBlockState(blockPos);
+				renderNode(blockState, blockPos, () -> blockState.get(new Property<>(BlockNode.IS_CONNECTED.data)) && !MinecraftClientData.getInstance().positionsToRail.containsKey(Init.blockPosToPosition(blockPos)), MainRenderer.getFlashingLight());
 			}
 		}
 
@@ -376,17 +372,17 @@ public class RenderRails implements IGui {
 		final RenderRailWithBlockPos pieceCallback = new CountPieces(railDrawSkip == null ? callback : new SkipCachedCells(callback, railDrawSkip));
 
 		rail.railMath.render((x1, z1, x2, z2, x3, z3, x4, z4, y1, y2) -> {
-			final BlockPos blockPos = Init.newBlockPos(x1, y1 + LIGHT_REFERENCE_OFFSET, z1);
 			// Minecraft does not have vertical render distance, no need to compare the Y-axis. Direct maths: this runs for
 			// every piece of every visible rail, and two Vector3d allocations per piece showed up in a frame profile.
 			final double differenceX = x1 - cameraPosition.getXMapped();
 			final double differenceZ = z1 - cameraPosition.getZMapped();
 			final double distanceToCamera = Math.sqrt(differenceX * differenceX + differenceZ * differenceZ);
 			if (distanceToCamera <= renderDistance) {
+				// Delay the light sample position until a piece passes. Keep pieceCallback captured before camera for add-ons.
 				if (distanceToCamera < 32) {
-					pieceCallback.renderRail(blockPos, x1, z1, x2, z2, x3, z3, x4, z4, y1, y2);
+					pieceCallback.renderRail(Init.newBlockPos(x1, y1 + LIGHT_REFERENCE_OFFSET, z1), x1, z1, x2, z2, x3, z3, x4, z4, y1, y2);
 				} else if (pieceInView(camera, x1, z1, x2, z2, x3, z3, x4, z4, y1, y2)) {
-					pieceCallback.renderRail(blockPos, x1, z1, x2, z2, x3, z3, x4, z4, y1, y2);
+					pieceCallback.renderRail(Init.newBlockPos(x1, y1 + LIGHT_REFERENCE_OFFSET, z1), x1, z1, x2, z2, x3, z3, x4, z4, y1, y2);
 				}
 			}
 		}, interval, offsetRadius1, offsetRadius2);
