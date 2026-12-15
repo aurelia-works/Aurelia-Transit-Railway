@@ -10,6 +10,7 @@
 		"fabric-gametest": [
 			"com.aureliatransit.architecture.gametest.AureliaGameTests",
 			"org.mtr.mod.gametest.RailNodeGameTests",
+			"org.mtr.mod.gametest.ClientSubscriptionsGameTests",
 			"org.mtr.aurelia.road.gametest.StratosPermissionGameTests"
 		]
 	},

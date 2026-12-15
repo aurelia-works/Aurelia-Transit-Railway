@@ -19,6 +19,7 @@ import net.minecraft.nbt.NbtList;
 import net.minecraft.nbt.NbtString;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.ServerTask;
 import net.minecraft.server.command.CommandManager;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -26,6 +27,8 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
 import net.minecraft.world.PersistentState;
+import org.mtr.mod.engine.ClientSubscriptions;
+import org.mtr.mod.packet.PacketRidePose;
 import org.mtr.atr.compat.Compat;
 import org.mtr.aurelia.Operators;
 import org.mtr.mod.Init;
@@ -71,6 +74,7 @@ public final class SeatBookingSync {
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			active = new SeatBookings();
 			SeatClaims.reserved = (uuid, vehicleId, car, seat) -> false;
+			PacketRidePose.resetOnServerStop();
 		});
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			if (++ticks >= EXPIRE_TICKS) {
@@ -81,13 +85,14 @@ public final class SeatBookingSync {
 			}
 		});
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> send(handler.getPlayer()));
-		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> server.execute(() -> {
-			final UUID holder = handler.getPlayer().getUuid();
-			SeatClaims.SERVER.release(holder);
-			if (active.disconnected(holder)) {
+		// Network-accepted booking and ride tasks may already be waiting in the server queue.
+		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> server.send(new ServerTask(server.getTicks(), () -> {
+			final var departed = handler.getPlayer();
+			final var current = server.getPlayerManager().getPlayer(departed.getUuid());
+			if ((current == null || current == departed) && active.disconnected(departed.getUuid())) {
 				sendAll(server);
 			}
-		}));
+		})));
 		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> register(dispatcher));
 		ServerPlayNetworking.registerGlobalReceiver(BOOK, (server, player, handler, buf, responseSender) -> {
 			final long vehicleId = buf.readLong();
@@ -96,12 +101,20 @@ public final class SeatBookingSync {
 			final String line = buf.readString(TRAIN_MAX);
 			final String label = buf.readString(LABEL_MAX);
 			final String train = buf.readString(TRAIN_MAX);
-			server.execute(() -> book(server, player, vehicleId, car, seat, line, label, train));
+			server.execute(() -> {
+				if (ClientSubscriptions.isCurrent(server, player)) {
+					book(server, player, vehicleId, car, seat, line, label, train);
+				}
+			});
 		});
 		ServerPlayNetworking.registerGlobalReceiver(RIDE, (server, player, handler, buf, responseSender) -> {
 			final boolean boarded = buf.readBoolean();
 			final long vehicleId = buf.readLong();
-			server.execute(() -> ride(server, player, boarded, vehicleId));
+			server.execute(() -> {
+				if (ClientSubscriptions.isCurrent(server, player)) {
+					ride(server, player, boarded, vehicleId);
+				}
+			});
 		});
 	}
 

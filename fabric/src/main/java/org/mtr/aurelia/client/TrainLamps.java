@@ -160,7 +160,7 @@ public final class TrainLamps {
 				final double halfWidth = vehicleCar.getWidth() / 2;
 				if (glow) {
 					final double halfStrip = Math.max(0.5, halfLength - CABIN_END_GAP);
-					quad(quads, view, camera, pose, 0, CABIN_HEIGHT, 0, 1, 0, 0, 0, 0, 1, CABIN_HALF_WIDTH, halfStrip, CABIN_RGB, CABIN_ALPHA);
+					quad(quads, view, camera, pose, 0, CABIN_HEIGHT, 0, 0, 1, 0, 1, 0, 0, CABIN_HALF_WIDTH, halfStrip, CABIN_RGB, CABIN_ALPHA);
 				}
 				if (lamps() && (first || last)) {
 					// which end of this car is the train's leading end: the one nearer MTR's head position

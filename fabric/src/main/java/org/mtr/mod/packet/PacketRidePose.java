@@ -10,7 +10,10 @@ import org.mtr.mapping.registry.PacketHandler;
 import org.mtr.mapping.tool.PacketBufferReceiver;
 import org.mtr.mapping.tool.PacketBufferSender;
 import org.mtr.mod.Init;
+import org.mtr.mod.engine.ClientSubscriptions;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -22,6 +25,10 @@ import java.util.UUID;
  * The server keeps one rider per seat; a rider asking for a held seat gets their own pose back with {@link SeatClaims#DENIED}.
  */
 public final class PacketRidePose extends PacketHandler {
+
+	// Only the Minecraft server thread accesses this. Remember the last broadcast world:
+	// Fabric's AFTER_PLAYER_CHANGE_WORLD runs after the native player has already moved.
+	private static final Map<UUID, Sitting> SITTING = new HashMap<>();
 
 	private final UUID uuid;
 	private final boolean sitting;
@@ -61,7 +68,15 @@ public final class PacketRidePose extends PacketHandler {
 
 	@Override
 	public void runServer(MinecraftServer minecraftServer, ServerPlayerEntity serverPlayerEntity) {
+		if (!ClientSubscriptions.isCurrent(minecraftServer.data, serverPlayerEntity.data)) {
+			return;
+		}
 		final UUID sender = serverPlayerEntity.getUuid();
+		if (sitting) {
+			SITTING.put(sender, new Sitting(serverPlayerEntity.data, serverPlayerEntity.getServerWorld()));
+		} else {
+			SITTING.remove(sender);
+		}
 		final int heldSeat = sitting && seat >= 0 && claimSeat(sender, serverPlayerEntity) ? seat : SeatClaims.NONE;
 		// A rider who stands up still tells the seat mates on that vehicle, however far away, that the seat is free
 		final long seatVehicleId = heldSeat == SeatClaims.NONE ? SeatClaims.SERVER.release(sender) : vehicleId;
@@ -69,6 +84,44 @@ public final class PacketRidePose extends PacketHandler {
 		final RidePoseAudience audience = new RidePoseAudience(SeatClaims.SERVER, serverPlayerEntity.getX(), serverPlayerEntity.getZ(), minecraftServer.getPlayerManager().getViewDistance(), seatVehicleId);
 		final long now = System.currentTimeMillis();
 		MinecraftServerHelper.iteratePlayers(serverPlayerEntity.getServerWorld(), otherPlayer -> audience.includes(otherPlayer.getUuid(), otherPlayer.getX(), otherPlayer.getZ(), now), otherPlayer -> Init.REGISTRY.sendPacketToClient(otherPlayer, packet));
+	}
+
+	/** End the last observed sitting pose for this actor, not a later actor with the same UUID. */
+	public static void retire(net.minecraft.server.network.ServerPlayerEntity departed) {
+		final UUID uuid = departed.getUuid();
+		final Sitting previous = SITTING.get(uuid);
+		if (previous != null && previous.player() == departed) {
+			forget(uuid, previous);
+		}
+	}
+
+	/** A new login precedes any of that connection's seat packets. */
+	public static void resetOnJoin(UUID uuid) {
+		final Sitting previous = SITTING.get(uuid);
+		if (previous != null) {
+			forget(uuid, previous);
+		}
+	}
+
+	public static void resetOnServerStop() {
+		SITTING.keySet().forEach(SeatClaims.SERVER::release);
+		SITTING.clear();
+	}
+
+	private static void forget(UUID uuid, Sitting previous) {
+		SITTING.remove(uuid);
+		SeatClaims.SERVER.release(uuid);
+		final var standing = new PacketRidePose(uuid, false);
+		// Only terminal events of players who sent a sitting pose do this, once. Former
+		// nearby viewers and distant seat mates can both be in this old dimension.
+		MinecraftServerHelper.iteratePlayers(previous.world(), player -> {
+			if (player.data != previous.player()) {
+				Init.REGISTRY.sendPacketToClient(player, standing);
+			}
+		});
+	}
+
+	private record Sitting(net.minecraft.server.network.ServerPlayerEntity player, org.mtr.mapping.holder.ServerWorld world) {
 	}
 
 	@Override

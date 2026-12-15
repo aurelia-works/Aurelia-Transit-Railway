@@ -70,13 +70,16 @@ public final class AtrFares {
 			STARTS.clear();
 			LAST_STOPS.clear();
 		});
-		ServerPlayConnectionEvents.JOIN.register((handler, sender, joined) -> sendRules(handler.getPlayer()));
-		// kept across a relog so an open journey's start still lines up; the first step after is not counted
-		ServerPlayConnectionEvents.DISCONNECT.register((handler, left) -> {
-			final Odometer odometer = ODOMETERS.get(handler.getPlayer().getUuid());
+		ServerPlayConnectionEvents.JOIN.register((handler, sender, joined) -> {
+			final var player = handler.getPlayer();
+			final Odometer odometer = ODOMETERS.get(player.getUuid());
+			// Keep open journeys and the accumulated distance across a relog, but
+			// never charge for the jump to the new actor's first position. JOIN
+			// runs on the same server thread that advances the odometer.
 			if (odometer != null) {
 				odometer.placed = false;
 			}
+			sendRules(player);
 		});
 		ServerTickEvents.END_SERVER_TICK.register(AtrFares::tick);
 	}

@@ -13,6 +13,7 @@ import org.mtr.mapping.holder.ServerWorld;
 import org.mtr.mapping.tool.PacketBufferReceiver;
 import org.mtr.mapping.tool.PacketBufferSender;
 import org.mtr.mod.Init;
+import org.mtr.mod.engine.ClientSubscriptions;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -55,6 +56,9 @@ public final class PacketUpdateVehicleRidingEntities extends PacketRequestRespon
 
 	@Override
 	protected void runServerOutbound(ServerWorld serverWorld, @Nullable ServerPlayerEntity serverPlayerEntity) {
+		if (serverPlayerEntity != null && !ClientSubscriptions.isCurrent(serverWorld.getServer().data, serverPlayerEntity.data)) {
+			return;
+		}
 		super.runServerOutbound(serverWorld, serverPlayerEntity);
 		if (serverPlayerEntity != null) {
 			Init.updateRidingEntity(serverPlayerEntity, dismount);

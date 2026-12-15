@@ -6,10 +6,14 @@ import org.mtr.core.serializer.JsonReader;
 import org.mtr.core.serializer.SerializedDataBase;
 import org.mtr.core.servlet.OperationProcessor;
 import org.mtr.core.tool.Utilities;
+import org.mtr.mapping.holder.ServerPlayerEntity;
+import org.mtr.mapping.holder.ServerWorld;
 import org.mtr.mapping.tool.PacketBufferReceiver;
 import org.mtr.mod.client.MinecraftClientData;
+import org.mtr.mod.engine.ClientSubscriptions;
 
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 
 public final class PacketRequestData extends PacketRequestResponseBase {
 
@@ -23,6 +27,15 @@ public final class PacketRequestData extends PacketRequestResponseBase {
 
 	private PacketRequestData(String content) {
 		super(content);
+	}
+
+	@Override
+	protected void runServerOutbound(ServerWorld serverWorld, @Nullable ServerPlayerEntity player) {
+		// MTR's packet receiver captures the sender before scheduling its server-thread task.
+		// A respawn or reconnect may have replaced that entity by the time the task is run.
+		if (player == null || ClientSubscriptions.isCurrent(serverWorld.getServer().data, player.data)) {
+			super.runServerOutbound(serverWorld, player);
+		}
 	}
 
 	@Override

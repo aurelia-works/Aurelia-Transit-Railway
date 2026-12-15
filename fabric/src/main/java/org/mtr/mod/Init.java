@@ -49,6 +49,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Random;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 public final class Init implements Utilities {
@@ -74,6 +75,7 @@ public final class Init implements Utilities {
 	private static final Object2ObjectArrayMap<ServerWorld, RailActionModule> RAIL_ACTION_MODULES = new Object2ObjectArrayMap<>();
 	private static final ObjectArrayList<String> WORLD_ID_LIST = new ObjectArrayList<>();
 	private static final Object2ObjectAVLTreeMap<UUID, Runnable> RIDING_PLAYERS = new Object2ObjectAVLTreeMap<>();
+	private static BiConsumer<MinecraftServer, ServerPlayerEntity> legacyRidingDisconnect;
 
 	public static void init() {
 		LOGGER.info("Starting Minecraft with arguments:\n{}", String.join("\n", ManagementFactory.getRuntimeMXBean().getInputArguments()));
@@ -274,7 +276,9 @@ public final class Init implements Utilities {
 		});
 
 		REGISTRY.eventRegistry.registerPlayerJoin((minecraftServer, serverPlayerEntity) -> updatePlayer(serverPlayerEntity, false));
-		REGISTRY.eventRegistry.registerPlayerDisconnect((minecraftServer, serverPlayerEntity) -> RIDING_PLAYERS.remove(serverPlayerEntity.getUuid()));
+		// Preserve the actual MTR 4.0.5 disconnect callback and its mixin ordinal.
+		// ClientSubscriptions calls this on the Minecraft owner thread instead of Netty.
+		legacyRidingDisconnect = (minecraftServer, serverPlayerEntity) -> RIDING_PLAYERS.remove(serverPlayerEntity.getUuid());
 
 		// Finish registration
 		REGISTRY.init();
@@ -323,9 +327,46 @@ public final class Init implements Utilities {
 			RIDING_PLAYERS.remove(serverPlayerEntity.getUuid());
 			updatePlayer(serverPlayerEntity, false);
 			org.mtr.aurelia.fare.AtrFares.dismounted(serverPlayerEntity.data);
-		} else {
-			RIDING_PLAYERS.put(serverPlayerEntity.getUuid(), () -> updatePlayer(serverPlayerEntity, true));
+		} else if (!ownsRide(serverPlayerEntity, RIDING_PLAYERS.get(serverPlayerEntity.getUuid()))) {
+			// Keep the established Runnable callback and its mixin ordinal.
+			RIDING_PLAYERS.put(serverPlayerEntity.getUuid(), new OwnedRidingTask(serverPlayerEntity.data, () -> updatePlayer(serverPlayerEntity, true)));
 		}
+	}
+
+	/** On the server thread. A terminal lifecycle event is not a fare-bearing station exit. */
+	public static void retireRidingEntity(ServerPlayerEntity departed) {
+		if (ownsRide(departed, RIDING_PLAYERS.get(departed.getUuid()))) {
+			RIDING_PLAYERS.remove(departed.getUuid());
+			updatePlayer(departed, false);
+		}
+	}
+
+	/** Preserve the MTR addon hook at actual close, but never retire a later connection's ride. */
+	public static void retireRidingEntityOnDisconnect(ServerPlayerEntity departed, boolean stillCurrentOrGone) {
+		final var task = RIDING_PLAYERS.get(departed.getUuid());
+		if (ownsRide(departed, task)) {
+			legacyRidingDisconnect.accept(departed.getServerWorld().getServer(), departed);
+			updatePlayer(departed, false);
+		} else if (task == null && stillCurrentOrGone) {
+			legacyRidingDisconnect.accept(departed.getServerWorld().getServer(), departed);
+		}
+	}
+
+	private static boolean ownsRide(ServerPlayerEntity player, Runnable task) {
+		return task instanceof OwnedRidingTask ride && ride.owner() == player.data;
+	}
+
+	private record OwnedRidingTask(net.minecraft.server.network.ServerPlayerEntity owner, Runnable tick) implements Runnable {
+		@Override
+		public void run() {
+			tick.run();
+		}
+	}
+
+	/** A new connection must start dismounted, without touching that player's fare state. */
+	public static void resetRidingEntityOnJoin(ServerPlayerEntity player) {
+		RIDING_PLAYERS.remove(player.getUuid());
+		updatePlayer(player, false);
 	}
 
 	/** True while this player rides a vehicle, as their client last told the server. Read on the server thread. */

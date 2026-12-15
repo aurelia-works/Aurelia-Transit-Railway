@@ -9,6 +9,7 @@ import org.mtr.mapping.holder.PlayerEntity;
 import org.mtr.mapping.holder.ServerPlayerEntity;
 import org.mtr.mapping.holder.ServerWorld;
 import org.mtr.mod.Init;
+import org.mtr.mod.engine.ClientSubscriptions;
 import org.mtr.mod.packet.PacketUpdateData;
 import org.mtr.mod.packet.PacketUpdateVehiclesLifts;
 
@@ -18,11 +19,13 @@ public final class MinecraftOperationProcessor {
 		switch (queueObject.key) {
 			case OperationProcessor.VEHICLES_LIFTS:
 				if (queueObject.data instanceof VehicleLiftResponse) {
-					final PlayerEntity playerEntity = serverWorld.getPlayerByUuid(((VehicleLiftResponse) queueObject.data).uuid);
+					final VehicleLiftResponse vehicleLiftResponse = (VehicleLiftResponse) queueObject.data;
+					final PlayerEntity playerEntity = serverWorld.getPlayerByUuid(vehicleLiftResponse.uuid);
 					if (playerEntity == null) {
-						queueObject.runCallback(new PlayerPresentResponse(""));
+						// Presence recovery follows the same ordering as the lifecycle hook.
+						ClientSubscriptions.forget(serverWorld.data, vehicleLiftResponse.uuid);
 					} else {
-						Init.REGISTRY.sendPacketToClient(ServerPlayerEntity.cast(playerEntity), new PacketUpdateVehiclesLifts((VehicleLiftResponse) queueObject.data));
+						Init.REGISTRY.sendPacketToClient(ServerPlayerEntity.cast(playerEntity), new PacketUpdateVehiclesLifts(vehicleLiftResponse));
 						queueObject.runCallback(new PlayerPresentResponse(dimension));
 					}
 				}
