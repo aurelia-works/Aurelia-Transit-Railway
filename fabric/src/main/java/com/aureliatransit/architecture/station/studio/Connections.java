@@ -6,6 +6,8 @@ import com.aureliatransit.architecture.station.PlannedBlock;
 import com.aureliatransit.architecture.station.RailEdges;
 import com.aureliatransit.architecture.station.StylePalette;
 
+import org.mtr.libraries.it.unimi.dsi.fastutil.longs.Long2ObjectMap;
+
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -79,42 +81,51 @@ public final class Connections {
 		final int y = block.y();
 		final int z = frame.z(block.u(), block.v());
 		final Heading facing = frame.heading(block.front());
-		final StringBuilder out = new StringBuilder(RailEdges.worldState(block.state(), facing));
+		final String base = RailEdges.worldState(block.state(), facing);
+		final StringBuilder out;
 		if (SCREENS.contains(id)) {
+			out = new StringBuilder(base);
 			add(out, "left", same(frame, block, facing, beside(at, x, y, z, facing.right())));
 			add(out, "right", same(frame, block, facing, beside(at, x, y, z, facing.left())));
-			add(out, "up", same(frame, block, facing, at.get(StudioApi.cell(x, y + 1, z))));
-			add(out, "down", same(frame, block, facing, at.get(StudioApi.cell(x, y - 1, z))));
+			add(out, "up", same(frame, block, facing, getBlock(at, StudioApi.cell(x, y + 1, z))));
+			add(out, "down", same(frame, block, facing, getBlock(at, StudioApi.cell(x, y - 1, z))));
 		} else if (JOINING_SIGNS.contains(id) || BENCHES.contains(id)) {
+			out = new StringBuilder(base);
 			add(out, "left", same(frame, block, facing, beside(at, x, y, z, facing.left())));
 			add(out, "right", same(frame, block, facing, beside(at, x, y, z, facing.right())));
 		} else if (id.equals(SIGN_POLE)) {
-			add(out, "up", mounts(at.get(StudioApi.cell(x, y + 1, z))));
-			add(out, "down", mounts(at.get(StudioApi.cell(x, y - 1, z))));
+			out = new StringBuilder(base);
+			add(out, "up", mounts(getBlock(at, StudioApi.cell(x, y + 1, z))));
+			add(out, "down", mounts(getBlock(at, StudioApi.cell(x, y - 1, z))));
 		} else if (GIRDERS.contains(id)) {
+			out = new StringBuilder(base);
 			for (final Heading side : AROUND) {
 				final PlannedBlock other = beside(at, x, y, z, side);
 				add(out, name(side), other != null && (GIRDERS.contains(other.blockId()) || girderJoins(other) || solid(frame, other, side, full)));
 			}
-			add(out, "up", girder(at.get(StudioApi.cell(x, y + 1, z))));
-			add(out, "down", girder(at.get(StudioApi.cell(x, y - 1, z))));
+			add(out, "up", girder(getBlock(at, StudioApi.cell(x, y + 1, z))));
+			add(out, "down", girder(getBlock(at, StudioApi.cell(x, y - 1, z))));
 		} else if (pane(id)) {
+			out = new StringBuilder(base);
 			for (final Heading side : AROUND) {
 				final PlannedBlock other = beside(at, x, y, z, side);
 				add(out, name(side), other != null && (pane(other.blockId()) || wall(other.blockId()) || solid(frame, other, side, full)
 						|| id.startsWith(ATA) && PANE_JOINS.contains(other.blockId())));
 			}
 		} else if (RAILINGS.contains(id)) {
+			out = new StringBuilder(base);
 			for (final Heading side : AROUND) {
 				final PlannedBlock other = beside(at, x, y, z, side);
 				add(out, name(side), other != null && (RAILINGS.contains(other.blockId()) || solid(frame, other, side, full)));
 			}
 		} else if (fence(id)) {
+			out = new StringBuilder(base);
 			for (final Heading side : AROUND) {
 				final PlannedBlock other = beside(at, x, y, z, side);
 				add(out, name(side), other != null && (fence(other.blockId()) || other.blockId().endsWith("_fence_gate") || solid(frame, other, side, full)));
 			}
 		} else if (wall(id)) {
+			out = new StringBuilder(base);
 			for (final Heading side : AROUND) {
 				final PlannedBlock other = beside(at, x, y, z, side);
 				final boolean joined = other != null && (wall(other.blockId()) || pane(other.blockId()) || solid(frame, other, side, full));
@@ -122,6 +133,8 @@ public final class Connections {
 					out.append(out.length() == 0 ? "" : ",").append(name(side)).append('=').append(joined ? "low" : "none");
 				}
 			}
+		} else {
+			return base;
 		}
 		return out.toString();
 	}
@@ -184,7 +197,7 @@ public final class Connections {
 	}
 
 	private static boolean sameBlock(Map<Long, PlannedBlock> at, int x, int y, int z, String id) {
-		final PlannedBlock other = at.get(StudioApi.cell(x, y, z));
+		final PlannedBlock other = getBlock(at, StudioApi.cell(x, y, z));
 		return other != null && other.blockId().equals(id);
 	}
 
@@ -211,8 +224,12 @@ public final class Connections {
 		}
 	}
 
+	private static PlannedBlock getBlock(Map<Long, PlannedBlock> at, long key) {
+		return at instanceof Long2ObjectMap<PlannedBlock> fast ? fast.get(key) : at.get(key);
+	}
+
 	private static PlannedBlock beside(Map<Long, PlannedBlock> at, int x, int y, int z, Heading side) {
-		return at.get(StudioApi.cell(x + side.dx(), y, z + side.dz()));
+		return getBlock(at, StudioApi.cell(x + side.dx(), y, z + side.dz()));
 	}
 
 	private static boolean same(LocalFrame frame, PlannedBlock block, Heading facing, PlannedBlock other) {

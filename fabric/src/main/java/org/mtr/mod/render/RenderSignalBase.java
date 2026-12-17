@@ -1,6 +1,7 @@
 package org.mtr.mod.render;
 
 import org.mtr.aurelia.signal.SignalLookahead;
+import org.mtr.aurelia.signal.SignalNodeCache;
 import org.mtr.core.data.Position;
 import org.mtr.core.data.TwoPositionsBase;
 import org.mtr.core.tool.Utilities;
@@ -18,6 +19,7 @@ import org.mtr.mod.block.BlockSignalBase;
 import org.mtr.mod.block.IBlock;
 import org.mtr.mod.client.IDrawing;
 import org.mtr.mod.client.MinecraftClientData;
+import org.mtr.mod.config.Config;
 import org.mtr.mod.data.IGui;
 
 import javax.annotation.Nullable;
@@ -36,6 +38,9 @@ public abstract class RenderSignalBase<T extends BlockSignalBase.BlockEntityBase
 
 	@Override
 	public final void render(T entity, float tickDelta, GraphicsHolder graphicsHolder, int light, int overlay) {
+		if (Config.getClient().getCheapShadows() && MainRenderer.renderingShadows()) {
+			return;
+		}
 		final World world = entity.getWorld2();
 		if (world == null) {
 			return;
@@ -148,22 +153,7 @@ public abstract class RenderSignalBase<T extends BlockSignalBase.BlockEntityBase
 
 	@Nullable
 	private static BlockPos getNodePos(ClientWorld world, BlockPos pos, Direction facing) {
-		int closestDistance = Integer.MAX_VALUE;
-		BlockPos closestPos = null;
-		for (int z = -4; z <= 4; z++) {
-			for (int x = -4; x <= 4; x++) {
-				for (int y = -5; y <= 5; y++) {
-					final BlockPos checkPos = pos.up(y).offset(facing.rotateYClockwise(), x).offset(facing, z);
-					final BlockState checkState = world.getBlockState(checkPos);
-					final int distance = checkPos.getManhattanDistance(new Vector3i(pos.data));
-					if (checkState.getBlock().data instanceof BlockNode && distance < closestDistance) {
-						closestDistance = distance;
-						closestPos = checkPos;
-					}
-				}
-			}
-		}
-		return closestPos;
+		return SignalNodeCache.findNode(world, pos, facing);
 	}
 
 	public static class AspectState {

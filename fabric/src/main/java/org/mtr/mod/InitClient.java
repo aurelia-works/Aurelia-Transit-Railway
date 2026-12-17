@@ -19,6 +19,7 @@ import org.mtr.mod.block.BlockStationNameTallBase;
 import org.mtr.mod.block.BlockStationNameTallStanding;
 import org.mtr.mod.block.BlockTactileMap;
 import org.mtr.mod.block.BlockTrainAnnouncer;
+import org.mtr.aurelia.client.ClientAreaLookupCache;
 import org.mtr.aurelia.render.FarView;
 import org.mtr.mod.client.CustomResourceLoader;
 import org.mtr.mod.client.DynamicTextureCache;
@@ -509,6 +510,9 @@ public final class InitClient {
 	}
 
 	public static Station findStation(BlockPos blockPos) {
+		if (ClientAreaLookupCache.isActive()) {
+			return ClientAreaLookupCache.findStation(blockPos);
+		}
 		return MinecraftClientData.getInstance().stations.stream().filter(station -> station.inArea(Init.blockPosToPosition(blockPos))).findFirst().orElse(null);
 	}
 
@@ -535,6 +539,10 @@ public final class InitClient {
 	}
 
 	public static void findClosePlatform(BlockPos blockPos, int radius, Consumer<Platform> consumer) {
+		if (ClientAreaLookupCache.isActive()) {
+			ClientAreaLookupCache.findClosePlatform(blockPos, radius, consumer);
+			return;
+		}
 		final Position position = Init.blockPosToPosition(blockPos);
 		MinecraftClientData.getInstance().platforms.stream().filter(platform -> platform.closeTo(Init.blockPosToPosition(blockPos), radius)).min(Comparator.comparingDouble(platform -> platform.getApproximateClosestDistance(position, MinecraftClientData.getInstance()))).ifPresent(consumer);
 	}

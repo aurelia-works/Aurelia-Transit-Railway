@@ -1,6 +1,8 @@
 package org.mtr.mod.client;
 
 import com.logisticscraft.occlusionculling.util.Vec3d;
+import org.mtr.aurelia.client.ClientAreaLookupCache;
+import org.mtr.aurelia.signal.SignalNodeCache;
 import org.mtr.core.data.*;
 import org.mtr.core.data.Position;
 import org.mtr.libraries.it.unimi.dsi.fastutil.longs.Long2ObjectAVLTreeMap;
@@ -77,6 +79,8 @@ public final class MinecraftClientData extends ClientData {
 		}));
 
 		simplifiedRoutes.forEach(simplifiedRoute -> simplifiedRouteIdMap.put(simplifiedRoute.getId(), simplifiedRoute));
+		ClientAreaLookupCache.invalidate();
+		SignalNodeCache.clear();
 	}
 
 	@Nullable
@@ -145,6 +149,8 @@ public final class MinecraftClientData extends ClientData {
 	public static void reset() {
 		MinecraftClientData.instance = new MinecraftClientData();
 		MinecraftClientData.dashboardInstance = new MinecraftClientData();
+		ClientAreaLookupCache.clear();
+		SignalNodeCache.clear();
 	}
 
 	public static boolean hasPermission() {

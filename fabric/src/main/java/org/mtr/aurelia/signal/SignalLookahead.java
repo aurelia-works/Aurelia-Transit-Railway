@@ -100,7 +100,7 @@ public final class SignalLookahead {
 			return fallback;
 		}
 
-		final BlockPos node = getNodePos(world, signalPos, Direction.fromRotation(degrees));
+		final BlockPos node = SignalNodeCache.findNode(world, signalPos, Direction.fromRotation(degrees));
 		if (node == null) {
 			return fallback;
 		}
@@ -272,25 +272,5 @@ public final class SignalLookahead {
 			}
 		}
 		return false;
-	}
-
-	@Nullable
-	private static BlockPos getNodePos(ClientWorld world, BlockPos pos, Direction facing) {
-		int closestDistance = Integer.MAX_VALUE;
-		BlockPos closestPos = null;
-		for (int z = -4; z <= 4; z++) {
-			for (int x = -4; x <= 4; x++) {
-				for (int y = -5; y <= 5; y++) {
-					final BlockPos checkPos = pos.up(y).offset(facing.rotateYClockwise(), x).offset(facing, z);
-					final BlockState checkState = world.getBlockState(checkPos);
-					final int distance = checkPos.getManhattanDistance(new Vector3i(pos.data));
-					if (checkState.getBlock().data instanceof BlockNode && distance < closestDistance) {
-						closestDistance = distance;
-						closestPos = checkPos;
-					}
-				}
-			}
-		}
-		return closestPos;
 	}
 }
