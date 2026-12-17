@@ -2,6 +2,8 @@ package org.mtr.mod.client;
 
 import com.logisticscraft.occlusionculling.util.Vec3d;
 import org.mtr.aurelia.client.ClientAreaLookupCache;
+import org.mtr.aurelia.client.ClientSyncFastPath;
+import org.mtr.aurelia.client.IndexedObject2ObjectArrayMap;
 import org.mtr.aurelia.signal.SignalNodeCache;
 import org.mtr.core.data.*;
 import org.mtr.core.data.Position;
@@ -30,7 +32,7 @@ public final class MinecraftClientData extends ClientData {
 	public final ObjectArraySet<VehicleExtension> vehicles = new ObjectArraySet<>();
 	public final Long2ObjectAVLTreeMap<PersistentVehicleData> vehicleIdToPersistentVehicleData = new Long2ObjectAVLTreeMap<>();
 	public final Long2ObjectAVLTreeMap<LiftWrapper> liftWrapperList = new Long2ObjectAVLTreeMap<>();
-	public final Object2ObjectArrayMap<String, RailWrapper> railWrapperList = new Object2ObjectArrayMap<>();
+	public final Object2ObjectArrayMap<String, RailWrapper> railWrapperList = new IndexedObject2ObjectArrayMap<>();
 	public final Object2ObjectAVLTreeMap<String, LongArrayList> railIdToPreBlockedSignalColors = new Object2ObjectAVLTreeMap<>();
 	public final Object2ObjectAVLTreeMap<String, LongArrayList> railIdToCurrentlyBlockedSignalColors = new Object2ObjectAVLTreeMap<>();
 	public final ObjectArraySet<String> blockedRailIds = new ObjectArraySet<>();
@@ -54,6 +56,10 @@ public final class MinecraftClientData extends ClientData {
 
 	@Override
 	public void sync() {
+		if (ClientSyncFastPath.isEnabled()) {
+			syncFast();
+			return;
+		}
 		super.sync();
 		checkAndRemoveFromMap(vehicleIdToPersistentVehicleData, vehicles, NameColorDataBase::getId);
 
@@ -81,6 +87,55 @@ public final class MinecraftClientData extends ClientData {
 		simplifiedRoutes.forEach(simplifiedRoute -> simplifiedRouteIdMap.put(simplifiedRoute.getId(), simplifiedRoute));
 		ClientAreaLookupCache.invalidate();
 		SignalNodeCache.clear();
+	}
+
+	private void syncFast() {
+		super.sync();
+		ClientSyncFastPath.pruneLongMap(vehicleIdToPersistentVehicleData, vehicles);
+		syncLiftWrappers();
+		ClientSyncFastPath.pruneRailWrappers(this);
+		for (final Rail rail : rails) {
+			final String hexId = rail.getHexId();
+			final RailWrapper railWrapper = railWrapperList.get(hexId);
+			if (railWrapper == null) {
+				railWrapperList.put(hexId, new RailWrapper(rail, hexId));
+			} else {
+				railWrapper.rail = rail;
+			}
+		}
+		ClientSyncFastPath.syncSimplifiedRoutes(this);
+		ClientAreaLookupCache.invalidate();
+		SignalNodeCache.clear();
+	}
+
+	/**
+	 * Incremental sync for vehicle/lift packets: avoids rebuilding stations, platforms, routes, rails and
+	 * {@code positionsToRail} when only vehicles or lifts changed.
+	 */
+	public void syncVehiclesAndLifts(boolean vehiclesUpdated, boolean liftsUpdated) {
+		if (vehiclesUpdated) {
+			ClientSyncFastPath.pruneLongMap(vehicleIdToPersistentVehicleData, vehicles);
+		}
+		if (liftsUpdated) {
+			liftIdMap.clear();
+			for (final Lift lift : lifts) {
+				liftIdMap.put(lift.getId(), lift);
+			}
+			syncLiftWrappers();
+		}
+	}
+
+	private void syncLiftWrappers() {
+		ClientSyncFastPath.pruneLongMap(liftWrapperList, lifts);
+		for (final Lift lift : lifts) {
+			final long id = lift.getId();
+			final LiftWrapper liftWrapper = liftWrapperList.get(id);
+			if (liftWrapper == null) {
+				liftWrapperList.put(id, new LiftWrapper(lift));
+			} else {
+				liftWrapper.lift = lift;
+			}
+		}
 	}
 
 	@Nullable

@@ -1,6 +1,7 @@
 package org.mtr.mod.data;
 
 import org.mtr.aurelia.announce.StationName;
+import org.mtr.aurelia.client.ClientSyncFastPath;
 import org.mtr.core.data.*;
 import org.mtr.core.operation.VehicleUpdate;
 import org.mtr.core.serializer.JsonReader;
@@ -58,6 +59,7 @@ public class VehicleExtension extends Vehicle implements Utilities {
 	public final PersistentVehicleData persistentVehicleData;
 	// The immutable path belongs to this update, unlike persistent data shared across route changes.
 	private final String[] blockedRailIds;
+	private boolean pathCacheReady;
 
 	public VehicleExtension(VehicleUpdate vehicleUpdate, Data data) {
 		super(vehicleUpdate.getVehicleExtraData(), null, new JsonReader(Utilities.getJsonObjectFromData(vehicleUpdate.getVehicle())), data);
@@ -77,6 +79,14 @@ public class VehicleExtension extends Vehicle implements Utilities {
 		if (jsonObject != null) {
 			updateData(new JsonReader(jsonObject.getAsJsonObject("vehicle")));
 			vehicleExtraData.updateData(new JsonReader(jsonObject.getAsJsonObject("data")));
+		}
+	}
+
+	/** Populates {@link PathData#writePathCache} once for this vehicle's immutable path. */
+	public void ensurePathCache() {
+		if (!pathCacheReady) {
+			PathData.writePathCache(vehicleExtraData.immutablePath, ClientSyncFastPath.EMPTY_DATA, getTransportMode());
+			pathCacheReady = true;
 		}
 	}
 

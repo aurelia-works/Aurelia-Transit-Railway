@@ -1,0 +1,100 @@
+package org.mtr.aurelia.client;
+
+import org.mtr.libraries.it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
+import org.mtr.libraries.it.unimi.dsi.fastutil.objects.Object2ObjectArrayMap;
+
+import java.util.Arrays;
+
+/**
+ * Drop-in {@link Object2ObjectArrayMap} subclass with an O(1) hash index over its backing arrays.
+ * Preserves the exact {@code Object2ObjectArrayMap} field type required by MTR 4.0.5 add-ons while eliminating the
+ * O(N²) linear scans in {@code MinecraftClientData.sync()} when thousands of rails are loaded.
+ */
+public final class IndexedObject2ObjectArrayMap<K, V> extends Object2ObjectArrayMap<K, V> {
+
+	private final Object2IntOpenHashMap<K> index;
+
+	public IndexedObject2ObjectArrayMap() {
+		super();
+		this.index = new Object2IntOpenHashMap<>();
+		this.index.defaultReturnValue(-1);
+	}
+
+	private void ensureIndex() {
+		if (index.size() != size) {
+			rebuildIndex();
+		}
+	}
+
+	private void rebuildIndex() {
+		index.clear();
+		for (int i = 0; i < size; i++) {
+			@SuppressWarnings("unchecked")
+			final K k = (K) key[i];
+			index.put(k, i);
+		}
+	}
+
+	@Override
+	@SuppressWarnings("unchecked")
+	public V get(Object k) {
+		ensureIndex();
+		final int pos = index.getInt(k);
+		return pos < 0 ? null : (V) value[pos];
+	}
+
+	@Override
+	public boolean containsKey(Object k) {
+		ensureIndex();
+		return index.containsKey(k);
+	}
+
+	@Override
+	@SuppressWarnings("unchecked")
+	public V put(K k, V v) {
+		ensureIndex();
+		final int pos = index.getInt(k);
+		if (pos >= 0) {
+			final V old = (V) value[pos];
+			value[pos] = v;
+			return old;
+		}
+		if (size == key.length) {
+			final int newCapacity = size == 0 ? 16 : size * 2;
+			key = Arrays.copyOf(key, newCapacity);
+			value = Arrays.copyOf(value, newCapacity);
+		}
+		key[size] = k;
+		value[size] = v;
+		index.put(k, size);
+		size++;
+		return null;
+	}
+
+	@Override
+	@SuppressWarnings("unchecked")
+	public V remove(Object k) {
+		ensureIndex();
+		final int pos = index.removeInt(k);
+		if (pos < 0) {
+			return null;
+		}
+		final V old = (V) value[pos];
+		final int last = --size;
+		if (pos != last) {
+			final Object movedKey = key[last];
+			key[pos] = movedKey;
+			value[pos] = value[last];
+			index.put((K) movedKey, pos);
+		}
+		key[last] = null;
+		value[last] = null;
+		return old;
+	}
+
+	@Override
+	public void clear() {
+		super.clear();
+		index.clear();
+	}
+}

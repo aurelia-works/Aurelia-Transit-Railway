@@ -1,5 +1,6 @@
 package org.mtr.mod.packet;
 
+import org.mtr.aurelia.client.ClientSyncFastPath;
 import org.mtr.core.data.PathData;
 import org.mtr.core.data.Rail;
 import org.mtr.core.data.SignalModification;
@@ -71,6 +72,10 @@ public final class PacketUpdateData extends PacketRequestResponseBase {
 	}
 
 	private static void update(JsonReader jsonReader) {
+		if (ClientSyncFastPath.isEnabled()) {
+			ClientSyncFastPath.runUpdateData(jsonReader);
+			return;
+		}
 		final MinecraftClientData minecraftClientData = MinecraftClientData.getInstance();
 		new UpdateDataResponse(jsonReader, minecraftClientData).write();
 		new UpdateDataResponse(jsonReader, MinecraftClientData.getDashboardInstance()).write();
