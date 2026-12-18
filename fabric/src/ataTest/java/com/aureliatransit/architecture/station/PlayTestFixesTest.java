@@ -169,4 +169,31 @@ class PlayTestFixesTest {
 			assertEquals(RealStation.NONE, StationDescriptionParser.parse(card.withMix(StationRecipe.Look.AMSTERDAM).description()).spec().real());
 		}
 	}
+
+	/**
+	 * A hall's fare gates open onto two clear cells, not onto a wall or lift shaft one step past the line (Amsterdam's lift
+	 * shaft and office stood two out from its gates, so people stepped out of a gate into a wall).
+	 */
+	@Test
+	void hallGatesOpenOntoTwoClearCells() {
+		final StationPlan plan = plan(StationPresets.ALL.stream().filter(p -> p.key().equals("amsterdam")).findFirst().orElseThrow().description());
+		final java.util.Map<String, PlannedBlock> at = new java.util.HashMap<>();
+		plan.blocks().forEach(b -> at.put(b.u() + "," + b.y() + "," + b.v(), b));
+		int gates = 0;
+		for (final PlannedBlock gate : plan.blocks()) {
+			if (gate.role() != Role.GATE || gate.y() != StationGeometry.WALK_Y || gate.blockId().equals(PlanPlatforms.CHECK_IN_LANE)) {
+				continue;
+			}
+			gates++;
+			final int du = gate.front() == LocalDir.PLUS_U || gate.front() == LocalDir.MINUS_U ? 1 : 0;
+			for (final int step : new int[]{-2, -1, 1, 2}) {
+				for (int y = gate.y(); y <= gate.y() + 1; y++) {
+					final PlannedBlock ahead = at.get((gate.u() + step * du) + "," + y + "," + (gate.v() + step * (1 - du)));
+					assertFalse(ahead != null && (ahead.role() == Role.WALL || ahead.role() == Role.LIFT),
+							"gate " + gate.u() + "," + gate.v() + " opens onto " + ahead);
+				}
+			}
+		}
+		assertTrue(gates > 0);
+	}
 }
