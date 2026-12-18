@@ -20,7 +20,7 @@ public final class SignalNodeCache {
 	private static final long CACHE_MILLIS = 1000;
 	private static final int MAX_ENTRIES = 2048;
 
-	private static WeakReference<ClientWorld> cachedWorld = new WeakReference<>(null);
+	private static WeakReference<Object> cachedWorld = new WeakReference<>(null);
 	private static final Long2ObjectOpenHashMap<Entry> CACHE = new Long2ObjectOpenHashMap<>();
 
 	private SignalNodeCache() {
@@ -43,9 +43,10 @@ public final class SignalNodeCache {
 
 	@Nullable
 	public static BlockPos findNode(ClientWorld world, BlockPos pos, Direction facing) {
-		if (cachedWorld.get() != world) {
+		final Object worldData = world.data;
+		if (cachedWorld.get() != worldData) {
 			CACHE.clear();
-			cachedWorld = new WeakReference<>(world);
+			cachedWorld = new WeakReference<>(worldData);
 		}
 		final long posLong = pos.asLong();
 		final int facingOrdinal = facing.ordinal();

@@ -125,8 +125,9 @@ public final class SchematicExport {
 		byte[] data = new byte[cells.length];
 		int pos = 0;
 		for (final int cell : cells) {
-			if (pos + 5 > data.length) {
-				data = Arrays.copyOf(data, Math.max(data.length + (data.length >>> 1), pos + 5));
+			final int needed = (cell & -128) == 0 ? 1 : (cell & -16384) == 0 ? 2 : (cell & -2097152) == 0 ? 3 : (cell & -268435456) == 0 ? 4 : 5;
+			if (pos + needed > data.length) {
+				data = Arrays.copyOf(data, Math.max(data.length + (data.length >>> 1), pos + needed));
 			}
 			int value = cell;
 			while ((value & -128) != 0) {

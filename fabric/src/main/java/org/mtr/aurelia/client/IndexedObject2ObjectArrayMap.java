@@ -12,7 +12,7 @@ import java.util.Arrays;
  */
 public final class IndexedObject2ObjectArrayMap<K, V> extends Object2ObjectArrayMap<K, V> {
 
-	private final Object2IntOpenHashMap<K> index;
+	private Object2IntOpenHashMap<K> index;
 
 	public IndexedObject2ObjectArrayMap() {
 		super();
@@ -40,7 +40,7 @@ public final class IndexedObject2ObjectArrayMap<K, V> extends Object2ObjectArray
 	public V get(Object k) {
 		ensureIndex();
 		final int pos = index.getInt(k);
-		return pos < 0 ? null : (V) value[pos];
+		return pos < 0 ? defaultReturnValue() : (V) value[pos];
 	}
 
 	@Override
@@ -68,7 +68,7 @@ public final class IndexedObject2ObjectArrayMap<K, V> extends Object2ObjectArray
 		value[size] = v;
 		index.put(k, size);
 		size++;
-		return null;
+		return defaultReturnValue();
 	}
 
 	@Override
@@ -77,7 +77,7 @@ public final class IndexedObject2ObjectArrayMap<K, V> extends Object2ObjectArray
 		ensureIndex();
 		final int pos = index.removeInt(k);
 		if (pos < 0) {
-			return null;
+			return defaultReturnValue();
 		}
 		final V old = (V) value[pos];
 		final int last = --size;
@@ -96,5 +96,12 @@ public final class IndexedObject2ObjectArrayMap<K, V> extends Object2ObjectArray
 	public void clear() {
 		super.clear();
 		index.clear();
+	}
+
+	@Override
+	public IndexedObject2ObjectArrayMap<K, V> clone() {
+		final IndexedObject2ObjectArrayMap<K, V> copy = (IndexedObject2ObjectArrayMap<K, V>) super.clone();
+		copy.index = this.index.clone();
+		return copy;
 	}
 }
