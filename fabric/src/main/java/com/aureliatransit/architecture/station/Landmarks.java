@@ -800,7 +800,7 @@ public final class Landmarks {
 		// a station without a name of its own that a city word names ("frankfurt terminus") is that city's station
 		// a head sheet only on a plain main-station terminus, a side sheet on a through station with its building: the sheets are as
 		// wide as the real buildings and are checked at preset size
-		if (name.isEmpty() && !spec.options().lookSheet() && !spec.options().sheet().isEmpty() && spec.buildingScale() != StationScale.COMPACT) {
+		if (name.isEmpty() && !spec.options().lookSheet() && !spec.options().sheet().isEmpty() && (spec.buildingScale() != StationScale.COMPACT || spec.undergroundTerminus())) {
 			for (final Landmark landmark : ALL) {
 				if (landmark.named(spec.options().sheet()) && carries(landmark, spec)) {
 					return landmark;

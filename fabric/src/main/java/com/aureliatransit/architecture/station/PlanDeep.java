@@ -517,6 +517,7 @@ abstract class PlanDeep extends PlanUnderground {
 		// the floor between the tracks is the walkable level's open ground, not a floor to stand on
 		carve.box(layout.tracks().get(0).u() - 1, StationGeometry.PLATFORM_Y, vMin, layout.tracks().get(layout.tracks().size() - 1).u() + 1,
 				StationGeometry.PLATFORM_Y, allDeadEnd ? vMax - 1 : vMax);
+		final boolean hasDeckLandmark = spec.undergroundTerminus() && landmark != null && landmark.anchor() == Landmark.Anchor.HEAD;
 		final int streetA = (w - BANK_WIDTH) / 2;
 		for (final boolean low : new boolean[]{true, false}) {
 			final int toward = low ? -1 : 1;
@@ -529,7 +530,7 @@ abstract class PlanDeep extends PlanUnderground {
 			bank(carve, streetA, endV(low, hs + 4), toward, ym, hs, up, false);
 			// the glass canopy over its top: open at the footprint's edge, where people come in; skipped at the far end when
 			// an underground terminus carries a landmark building on the deck so the building's hall opens straight onto the escalator
-			if (low || !(spec.undergroundTerminus() && landmark != null && landmark.anchor() == Landmark.Anchor.HEAD)) {
+			if (low || !hasDeckLandmark) {
 				canopy(carve, streetA, endV(low, 0), endV(low, 9), d);
 			}
 			// the platform banks: from the mezzanine's top landings down to each platform
@@ -556,7 +557,9 @@ abstract class PlanDeep extends PlanUnderground {
 			final int y = l.y();
 			final int v = l.v();
 			if (y >= d) {
-				put(Role.BUILDING_ROOF, u, y, v, LocalDir.PLUS_V, ARCH_GLASS);
+				if (!(hasDeckLandmark && v >= vMax - 9)) {
+					put(Role.BUILDING_ROOF, u, y, v, LocalDir.PLUS_V, ARCH_GLASS);
+				}
 			} else if (y == d - 1) {
 				put(l.floor() ? Role.FLOOR : Role.BUILDING_ROOF, u, y, v, LocalDir.PLUS_V, building.deck());
 			} else if (l.floor()) {
