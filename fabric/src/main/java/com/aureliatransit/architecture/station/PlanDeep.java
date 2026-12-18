@@ -677,12 +677,14 @@ abstract class PlanDeep extends PlanUnderground {
 				ticketMachine(1, ym + 1, v, LocalDir.PLUS_U);
 				ticketMachine(w - 2, ym + 1, v, LocalDir.MINUS_U);
 			}
-			// the name over the canopy's open end and a pylon beside it
+			// the name over the canopy's open end and a pylon beside it (no canopy lettering at the far end when a deck landmark stands there)
 			final String name = spec.name().isEmpty() ? "Underground" : spec.name();
 			final int a = (w - BANK_WIDTH) / 2;
 			final int v0 = endV(low, 1);
-			for (int u = a; u < a + BANK_WIDTH; u++) {
-				putText(Role.FIXTURE, u, d + 5, v0, inward.opposite(), PlanFitOut.LETTERING, name);
+			if (low || !(spec.undergroundTerminus() && landmark != null && landmark.anchor() == Landmark.Anchor.HEAD)) {
+				for (int u = a; u < a + BANK_WIDTH; u++) {
+					putText(Role.FIXTURE, u, d + 5, v0, inward.opposite(), PlanFitOut.LETTERING, name);
+				}
 			}
 			putText(Role.FIXTURE, a - 2, d, v0, inward.opposite(), PYLON, "NONE:" + name);
 			put(Role.FIXTURE, a - 2, d + 1, v0, inward.opposite(), PYLON, "half=upper");
