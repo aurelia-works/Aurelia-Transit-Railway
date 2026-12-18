@@ -571,9 +571,9 @@ public final class StationGeometry {
 		return new int[]{Math.max(0, from), Math.min(bay ? length - 2 - overrun : length - 1, to)};
 	}
 
-	/** True when every platform in a non-head-building station (underground box terminus or elevated terminus) ends at buffers. */
+	/** True when every platform in a non-head-building terminus (underground box terminus or elevated terminus) ends at buffers. */
 	private static boolean allBayTerminus(StationSpec spec) {
-		return spec.undergroundTerminus() || (spec.listed() && !spec.terminus() && !spec.platforms().isEmpty() && spec.platforms().stream().allMatch(PlatformSpec::bay));
+		return spec.undergroundTerminus() || (spec.options().elevated() && spec.listed() && !spec.terminus() && !spec.platforms().isEmpty() && spec.platforms().stream().allMatch(PlatformSpec::bay));
 	}
 
 	/** Width of the platform at {@code index} (0-based, left to right): its own when the platforms are listed. */
