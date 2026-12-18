@@ -1,5 +1,6 @@
 package org.mtr.mod.packet;
 
+import org.mtr.aurelia.client.DataRequestRadius;
 import org.mtr.core.operation.DataRequest;
 import org.mtr.core.operation.DataResponse;
 import org.mtr.core.serializer.JsonReader;
@@ -27,6 +28,7 @@ public final class PacketRequestData extends PacketRequestResponseBase {
 
 	@Override
 	protected void runClientInbound(JsonReader jsonReader) {
+		DataRequestRadius.INSTANCE.onAnswer(System.currentTimeMillis());
 		new DataResponse(jsonReader, MinecraftClientData.getInstance()).write();
 	}
 
