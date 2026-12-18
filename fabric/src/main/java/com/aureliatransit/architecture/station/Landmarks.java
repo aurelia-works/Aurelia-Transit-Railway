@@ -841,7 +841,7 @@ public final class Landmarks {
 			final boolean amsterdamFits = landmark != AMSTERDAM || spec.platformLayout() == PlatformLayout.ISLAND;
 			return !spec.terminus() && spec.sideBuilding() && spec.trackCount() >= 2 && amsterdamFits;
 		}
-		if (!spec.terminus() || spec.hub() || spec.trackCount() < 6 || (spec.trackCount() % 2 != 0 && landmark != ST_PANCRAS) || spec.platformLength() < 96) {
+		if ((!spec.terminus() && !spec.undergroundTerminus()) || spec.hub() || spec.trackCount() < 6 || (spec.trackCount() % 2 != 0 && landmark != ST_PANCRAS) || spec.platformLength() < 96) {
 			return false;
 		}
 		// where a sweep of every card setting found the sheet unbuildable (10-25), the city's own look is built instead: a single

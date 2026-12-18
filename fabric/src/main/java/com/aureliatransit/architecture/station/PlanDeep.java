@@ -527,8 +527,11 @@ abstract class PlanDeep extends PlanUnderground {
 			carve.removeBox(1, ym, Math.min(slabFrom, slabTo), w - 2, ym, Math.max(slabFrom, slabTo));
 			// the street bank: from the street at the wall, down towards the box, to the mezzanine
 			bank(carve, streetA, endV(low, hs + 4), toward, ym, hs, up, false);
-			// the glass canopy over its top: open at the footprint's edge, where people come in
-			canopy(carve, streetA, endV(low, 0), endV(low, 9), d);
+			// the glass canopy over its top: open at the footprint's edge, where people come in; skipped at the far end when
+			// an underground terminus carries a landmark building on the deck so the building's hall opens straight onto the escalator
+			if (low || !(spec.undergroundTerminus() && landmark != null && landmark.anchor() == Landmark.Anchor.HEAD)) {
+				canopy(carve, streetA, endV(low, 0), endV(low, 9), d);
+			}
 			// the platform banks: from the mezzanine's top landings down to each platform
 			for (final TrackLayout.PlatformBand band : layout.platforms()) {
 				final int bw = Math.min(BANK_WIDTH, (band.width() - 2) / 2 * 2);
