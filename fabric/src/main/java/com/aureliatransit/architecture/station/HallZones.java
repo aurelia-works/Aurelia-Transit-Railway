@@ -144,14 +144,15 @@ final class HallZones {
 
 	/**
 	 * The gate line: {@code share} percent of the way in, never closer than four cells to the street wall, and with nothing
-	 * built on at or before the line plus one (the stairs and lifts stay on the paid side, with a walk in front of them).
+	 * built on at or before the line plus two (the stairs and lifts stay on the paid side, and a gate opens onto two clear
+	 * cells, not onto a wall one step past it).
 	 */
 	static int gateLine(Hall hall, int share) {
 		final int least = hall.uS() + 4;
 		int most = hall.uP() - 2;
 		for (final Spot b : hall.blocked()) {
 			if (hall.inside(b.u(), b.v())) {
-				most = Math.min(most, b.u() - 2);
+				most = Math.min(most, b.u() - 3);
 			}
 		}
 		final int target = hall.uS() + (hall.uP() - hall.uS()) * share / 100;

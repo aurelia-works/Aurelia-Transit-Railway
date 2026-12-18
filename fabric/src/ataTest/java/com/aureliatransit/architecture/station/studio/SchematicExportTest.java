@@ -144,8 +144,9 @@ class SchematicExportTest {
 			assertEquals(plan.blocks().size(), export.blocks(), words);
 			assertEquals(PlanFingerprint.of(plan), export.fingerprint(), words);
 
-			final Map<String, Object> root = Nbt.readGzip(export.bytes()).value();
-			assertEquals("Schematic", Nbt.readGzip(export.bytes()).name());
+			final Nbt.Root parsedRoot = Nbt.readGzip(export.bytes());
+			final Map<String, Object> root = parsedRoot.value();
+			assertEquals("Schematic", parsedRoot.name());
 			assertEquals(2, root.get("Version"), words);
 			assertEquals(3465, root.get("DataVersion"), "Minecraft 1.20.1");
 			final int width = ((Short) root.get("Width")) & 0xFFFF;
@@ -157,22 +158,31 @@ class SchematicExportTest {
 			final Map<String, Object> palette = (Map<String, Object>) root.get("Palette");
 			assertEquals(palette.size(), root.get("PaletteMax"), words);
 			final String[] states = new String[palette.size()];
+			final String[] stateIds = new String[palette.size()];
+			@SuppressWarnings("unchecked")
+			final Map<String, String>[] stateProps = new Map[palette.size()];
 			for (final Map.Entry<String, Object> entry : palette.entrySet()) {
 				final int index = (Integer) entry.getValue();
 				assertTrue(index >= 0 && index < states.length && states[index] == null, words + " palette index " + index);
 				states[index] = entry.getKey();
 				final Matcher m = STATE.matcher(entry.getKey());
 				assertTrue(m.matches(), words + ": not a block state: " + entry.getKey());
+				stateIds[index] = m.group(1);
+				final Map<String, String> parsedProps = new HashMap<>();
 				if (m.group(2) != null) {
 					final List<String> names = new ArrayList<>();
 					for (final String pair : m.group(2).split(",")) {
-						names.add(pair.substring(0, pair.indexOf('=')));
+						final int eq = pair.indexOf('=');
+						final String propName = pair.substring(0, eq);
+						names.add(propName);
+						parsedProps.put(propName, pair.substring(eq + 1));
 					}
 					final List<String> sorted = new ArrayList<>(names);
 					java.util.Collections.sort(sorted);
 					assertEquals(sorted, names, words + ": properties in name order in " + entry.getKey());
 					assertEquals(names.size(), new java.util.HashSet<>(names).size(), "a property twice in " + entry.getKey());
 				}
+				stateProps[index] = parsedProps;
 			}
 			assertEquals("minecraft:air", states[0], "air is palette 0, as WorldEdit writes it");
 			final int[] cells = decode((byte[]) root.get("BlockData"), width * height * length);
@@ -202,29 +212,27 @@ class SchematicExportTest {
 			assertEquals(origin[1] - minY, originIndexY, words);
 			assertEquals(StudioApi.FRAME.z(origin[0], origin[2]) - minZ, originIndexZ, words);
 
-			final Map<Integer, PlannedBlock> planned = new HashMap<>();
+			final boolean[] planned = new boolean[cells.length];
 			for (final PlannedBlock block : plan.blocks()) {
 				final int x = StudioApi.FRAME.x(block.u(), block.v()) - minX;
 				final int y = block.y() - minY;
 				final int z = StudioApi.FRAME.z(block.u(), block.v()) - minZ;
 				assertTrue(x >= 0 && x < width && y >= 0 && y < height && z >= 0 && z < length, words + " " + block + " outside the clipboard");
 				final int cell = (y * length + z) * width + x;
-				assertEquals(null, planned.put(cell, block), words + ": two blocks in one cell");
-				final String state = states[cells[cell]];
-				final Matcher m = STATE.matcher(state);
-				assertTrue(m.matches(), state);
-				assertEquals(block.blockId(), m.group(1), words + " " + block);
-				final Map<String, String> props = new HashMap<>();
-				if (m.group(2) != null) {
-					for (final String pair : m.group(2).split(",")) {
-						props.put(pair.substring(0, pair.indexOf('=')), pair.substring(pair.indexOf('=') + 1));
-					}
-				}
+				assertFalse(planned[cell], words + ": two blocks in one cell");
+				planned[cell] = true;
+				final int paletteIdx = cells[cell];
+				final String state = states[paletteIdx];
+				assertEquals(block.blockId(), stateIds[paletteIdx], words + " " + block);
+				final Map<String, String> props = stateProps[paletteIdx];
 				// the plan's own extras are all there (edge sides as the world names them)
 				final Heading front = StudioApi.FRAME.heading(block.front());
-				for (final String pair : RailEdges.worldState(block.state(), front).split(",")) {
-					if (pair.indexOf('=') > 0) {
-						assertEquals(pair.substring(pair.indexOf('=') + 1).trim(), props.get(pair.substring(0, pair.indexOf('=')).trim()), words + " " + block + " as " + state);
+				if (!block.state().isEmpty()) {
+					for (final String pair : RailEdges.worldState(block.state(), front).split(",")) {
+						final int eq = pair.indexOf('=');
+						if (eq > 0) {
+							assertEquals(pair.substring(eq + 1).trim(), props.get(pair.substring(0, eq).trim()), words + " " + block + " as " + state);
+						}
 					}
 				}
 				// a facing or axis that is there follows the front
@@ -244,7 +252,7 @@ class SchematicExportTest {
 			for (int i = 0; i < cells.length; i++) {
 				if (cells[i] != 0) {
 					nonAir++;
-					assertTrue(planned.containsKey(i), words + ": a block nobody planned at cell " + i + " " + states[cells[i]]);
+					assertTrue(planned[i], words + ": a block nobody planned at cell " + i + " " + states[cells[i]]);
 				}
 			}
 			assertEquals(plan.blocks().size(), nonAir, words);

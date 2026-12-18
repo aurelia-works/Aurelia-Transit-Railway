@@ -1,5 +1,6 @@
 package org.mtr.mod.packet;
 
+import org.mtr.aurelia.client.ClientSyncFastPath;
 import org.mtr.core.data.NameColorDataBase;
 import org.mtr.core.data.PathData;
 import org.mtr.core.operation.VehicleLiftResponse;
@@ -41,6 +42,10 @@ public final class PacketUpdateVehiclesLifts extends PacketRequestResponseBase {
 
 	@Override
 	protected void runClientInbound(JsonReader jsonReader) {
+		if (ClientSyncFastPath.isEnabled()) {
+			ClientSyncFastPath.runVehiclesLiftsInbound(jsonReader);
+			return;
+		}
 		final MinecraftClientData minecraftClientData = MinecraftClientData.getInstance();
 		final VehicleLiftResponse vehicleLiftResponse = new VehicleLiftResponse(jsonReader, minecraftClientData);
 		final boolean hasUpdate1 = updateVehiclesOrLifts(minecraftClientData.vehicles, vehicleLiftResponse::iterateVehiclesToKeep, vehicleLiftResponse::iterateVehiclesToUpdate, VehicleExtension::dispose, vehicleUpdate -> vehicleUpdate.getVehicle().getId(), vehicleUpdate -> new VehicleExtension(vehicleUpdate, minecraftClientData));

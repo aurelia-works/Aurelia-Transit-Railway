@@ -23,11 +23,11 @@ public final class SeatClaims {
 	private final Map<UUID, Claim> claims = new HashMap<>();
 
 	/**
-	 * @return {@code false} when another player holds that seat; the player's earlier seat is let go either way
+	 * @return {@code false} when another player holds that seat. The player's earlier seat is kept then, so the caller's
+	 * {@link #release} still says which vehicle it was on and the seat mates there hear that it is free
 	 */
 	public synchronized boolean claim(UUID uuid, long vehicleId, int car, int seat, long nowMillis) {
 		if (reserved.against(uuid, vehicleId, car, seat)) {
-			claims.remove(uuid);
 			return false;
 		}
 		final Iterator<Map.Entry<UUID, Claim>> iterator = claims.entrySet().iterator();
@@ -42,15 +42,18 @@ public final class SeatClaims {
 			}
 		}
 		if (taken) {
-			claims.remove(uuid);
 			return false;
 		}
 		claims.put(uuid, new Claim(vehicleId, car, seat, nowMillis));
 		return true;
 	}
 
-	public synchronized void release(UUID uuid) {
-		claims.remove(uuid);
+	/**
+	 * @return the vehicle the player held a seat on, or 0
+	 */
+	public synchronized long release(UUID uuid) {
+		final Claim claim = claims.remove(uuid);
+		return claim == null ? 0 : claim.vehicleId;
 	}
 
 	/**
@@ -64,6 +67,14 @@ public final class SeatClaims {
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * Whether that player holds a seat on that vehicle.
+	 */
+	public synchronized boolean holdsSeatOn(UUID uuid, long vehicleId, long nowMillis) {
+		final Claim claim = claims.get(uuid);
+		return claim != null && claim.vehicleId == vehicleId && nowMillis - claim.millis <= RidePose.Others.EXPIRE_MILLIS;
 	}
 
 	@FunctionalInterface

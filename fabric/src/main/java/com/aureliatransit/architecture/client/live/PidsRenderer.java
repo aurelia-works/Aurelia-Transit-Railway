@@ -13,6 +13,7 @@ import com.aureliatransit.architecture.transit.StationData;
 import com.aureliatransit.architecture.transit.StationDataProvider;
 import com.aureliatransit.architecture.transit.StationSnapshot;
 import com.aureliatransit.architecture.util.Shapes;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.block.BlockState;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
@@ -32,6 +33,8 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
+import org.mtr.mod.config.Config;
+import org.mtr.mod.render.MainRenderer;
 
 import java.util.List;
 
@@ -72,6 +75,11 @@ public final class PidsRenderer implements BlockEntityRenderer<PidsBlockEntity> 
 	private final Matrix4f scratch = new Matrix4f();
 	private final BoardBuilder.Metrics metrics;
 	private final ScrollClipConsumer clip = new ScrollClipConsumer();
+	/**
+	 * Sodium draws glyphs itself and only into buffers that implement its own writer interface, so it throws on
+	 * {@link ScrollClipConsumer}. With Sodium the scrolling lines go straight to the game's buffer, whole characters only.
+	 */
+	private static final boolean WHOLE_GLYPHS = FabricLoader.getInstance().isModLoaded("sodium");
 	private final int[] span = new int[2];
 	/** Minecraft recreates renderers on a resource reload, which is when font widths can change. */
 	private final WidthCache widths = new WidthCache(BoardModel.Font.values().length);
@@ -88,6 +96,9 @@ public final class PidsRenderer implements BlockEntityRenderer<PidsBlockEntity> 
 
 	@Override
 	public void render(PidsBlockEntity entity, float tickDelta, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, int overlay) {
+		if (Config.getClient().getCheapShadows() && MainRenderer.renderingShadows()) {
+			return;
+		}
 		final BlockState state = entity.getCachedState();
 		if (!(state.getBlock() instanceof PidsBlock block) || state.get(PidsBlock.LEFT) || state.get(PidsBlock.UP)) {
 			return;
@@ -211,8 +222,8 @@ public final class PidsRenderer implements BlockEntityRenderer<PidsBlockEntity> 
 
 	/**
 	 * The characters of scrolling line {@code i} that are inside its window this frame, cut to the window: a character half
-	 * in it is drawn only up to the window's edge ({@link ScrollClipConsumer}), so the line never spills over the frame or
-	 * the label beside it.
+	 * in it is drawn only up to the window's edge ({@link ScrollClipConsumer}; with Sodium, {@link #drawScrollGlyphs}), so
+	 * the line never spills over the frame or the label beside it.
 	 */
 	private void drawScroll(BoardModel model, int i, Matrix4f position, VertexConsumerProvider vertexConsumers, float z, long now) {
 		final float start = model.scrollStart(i, now);
@@ -229,11 +240,43 @@ public final class PidsRenderer implements BlockEntityRenderer<PidsBlockEntity> 
 			model.sFirst[i] = first;
 			model.sEnd[i] = end;
 		}
+		if (WHOLE_GLYPHS) {
+			drawScrollGlyphs(model, i, start, first, end, position, vertexConsumers, z);
+			return;
+		}
 		final float originX = start + at[first] * k;
 		scratch.set(position).translate(originX, model.sy[i], z).scale(k, k, 1);
 		clip.set(vertexConsumers, originX, k, model.sx0[i], model.sx1[i], ScrollClip.fade(model.sq[i]));
 		textRenderer.draw(model.sDrawn[i], 0, 0, model.sc[i], false, scratch, clip, TextRenderer.TextLayerType.POLYGON_OFFSET, 0, LIGHT);
 		clip.clear();
+	}
+
+	/**
+	 * The Sodium path of {@link #drawScroll}: each character wholly inside the window is drawn on its own, faded by
+	 * {@link ScrollClip#wholeGlyphAlpha}; a character crossing an edge is left out, so nothing spills over the frame.
+	 */
+	private void drawScrollGlyphs(BoardModel model, int i, float start, int first, int end, Matrix4f position, VertexConsumerProvider vertexConsumers, float z) {
+		final float[] at = model.sa[i];
+		final float k = model.sk[i];
+		final String text = model.ss[i];
+		final float fade = ScrollClip.fade(model.sq[i]);
+		final int color = model.sc[i];
+		// the font renderer draws a colour with no alpha bits as opaque
+		final int baseAlpha = (color & 0xFC000000) == 0 ? 0xFF : color >>> 24;
+		int c = first;
+		while (c < end) {
+			int next = c + 1;
+			if (Character.isHighSurrogate(text.charAt(c)) && next < end && Character.isLowSurrogate(text.charAt(next))) {
+				next++;
+			}
+			final float left = start + at[c] * k;
+			final int alpha = Math.round(baseAlpha * ScrollClip.wholeGlyphAlpha(left, start + at[next] * k, model.sx0[i], model.sx1[i], fade));
+			if (alpha >= 4) {
+				scratch.set(position).translate(left, model.sy[i], z).scale(k, k, 1);
+				textRenderer.draw(model.sf[i].ordered(text.substring(c, next)), 0, 0, alpha << 24 | color & 0xFFFFFF, false, scratch, vertexConsumers, TextRenderer.TextLayerType.POLYGON_OFFSET, 0, LIGHT);
+			}
+			c = next;
+		}
 	}
 
 	private static void quad(VertexConsumer vc, Matrix4f position, Matrix3f normal, float x1, float y1, float x2, float y2, float z, int argb) {

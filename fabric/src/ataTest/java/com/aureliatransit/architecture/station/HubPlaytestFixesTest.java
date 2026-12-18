@@ -15,7 +15,15 @@ class HubPlaytestFixesTest {
 	private static final String HUB = "10 track kuala lumpur and hamburg combined hub, 300 long, named hi, travelators stairs both ways andesite track bed, seed tmptnb";
 	private static final String ATA = "aurelia_transit_architecture:";
 
+	private static StationPlan hubPlan;
+
 	private static StationPlan plan(String text) {
+		if (HUB.equals(text)) {
+			if (hubPlan == null) {
+				hubPlan = StationPlanner.plan(StationDescriptionParser.parse(HUB).spec());
+			}
+			return hubPlan;
+		}
 		return StationPlanner.plan(StationDescriptionParser.parse(text).spec());
 	}
 

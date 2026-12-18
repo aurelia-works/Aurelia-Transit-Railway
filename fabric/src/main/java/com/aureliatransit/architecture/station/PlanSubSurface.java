@@ -19,6 +19,13 @@ abstract class PlanSubSurface extends PlanDeep {
 		super(spec);
 	}
 
+	/** A lower level under a station that is not a deep one (a deep station plans its sub-surface level with its hall). */
+	void lowerLevel() {
+		if (!spec.options().deepStation()) {
+			subSurfaceLevel();
+		}
+	}
+
 	@Override
 	void subSurfaceLevel() {
 		final SubSurface sub = SubSurface.of(spec);
@@ -29,6 +36,9 @@ abstract class PlanSubSurface extends PlanDeep {
 		final TrackLayout boxLayout = box.layout();
 		final int slab = PlanUnderground.CEILING_Y;
 		final int platforms = layout.platforms().size();
+		// under a station at ground level its tracks and platforms are the box's roof: the box stays shut under the footprint, its
+		// stairs coming up only past the platforms' sides; under a deck (or a deep station's hall) its openings come up into the street
+		final boolean shut = !spec.options().deepStation() && !spec.options().raised();
 		final Map<Cell, PlannedBlock> own = new HashMap<>();
 		for (final PlannedBlock b : box.blocks()) {
 			own.put(new Cell(b.u(), b.y(), b.v()), b);
@@ -39,7 +49,7 @@ abstract class PlanSubSurface extends PlanDeep {
 				final PlannedBlock b = own.get(new Cell(bu, slab, bv));
 				final Cell cell = new Cell(sub.u(bu, bv), slab + sub.dy(), sub.v(bu, bv));
 				final PlannedBlock mine = cells.get(cell);
-				if (mine != null && (b == null || b.role() != Role.BUILDING_ROOF) && mine.role().flatFloor()) {
+				if (!shut && mine != null && (b == null || b.role() != Role.BUILDING_ROOF) && mine.role().flatFloor()) {
 					cells.remove(cell);
 				}
 			}
@@ -50,7 +60,7 @@ abstract class PlanSubSurface extends PlanDeep {
 			final int v = sub.v(b.u(), b.v());
 			final boolean inHall = u >= 0 && u < layout.width() && v >= layout.vMin() && v <= layout.vMax();
 			// on the street inside the hall only the rails round the openings stand: the hall is the street there
-			if (inHall && b.y() > slab && b.role() != Role.RAILING && b.role() != Role.BARRIER) {
+			if (inHall && b.y() > slab && (shut || b.role() != Role.RAILING && b.role() != Role.BARRIER)) {
 				continue;
 			}
 			final String text = b.blockId().equals(NUMBER_SIGN) && b.text().matches("\\d+") ? Integer.toString(Integer.parseInt(b.text()) + platforms) : b.text();

@@ -163,6 +163,8 @@ public final class StationAudit {
 		private final StationPlan plan;
 		private final StationSpec spec;
 		private final TrackLayout layout;
+		/** A lower level's box ({@link SubSurface#footprint}): its platforms are checked on the box's own plan; null without one. */
+		private final Box lower;
 		/** First block index at each occupied cell. Overlaps are reported separately by LayoutValidator. */
 		private final Long2IntOpenHashMap cells;
 		private final List<Check> checks = new ArrayList<>();
@@ -177,6 +179,8 @@ public final class StationAudit {
 			this.plan = plan;
 			this.spec = plan.spec();
 			this.layout = plan.layout();
+			final SubSurface sub = spec.options().lowerTracks() > 0 ? SubSurface.of(spec) : null;
+			this.lower = sub == null ? null : sub.footprint();
 			cells = new Long2IntOpenHashMap(plan.blocks().size());
 			cells.defaultReturnValue(-1);
 			for (int i = 0; i < plan.blocks().size(); i++) {
@@ -231,6 +235,11 @@ public final class StationAudit {
 			platformHeight();
 			realFit();
 			return size();
+		}
+
+		/** True for a block of the lower level's box. */
+		private boolean inLower(PlannedBlock block) {
+			return lower != null && lower.contains(block.u(), block.y(), block.v());
 		}
 
 		private void tracks() {
@@ -388,7 +397,7 @@ public final class StationAudit {
 			int openFloor = 0;
 			int openCovered = 0;
 			for (final PlannedBlock block : plan.blocks()) {
-				if (block.role().platformFloor()) {
+				if (block.role().platformFloor() && !inLower(block)) {
 					final TrackLayout.PlatformBand band = bandAt(block.u());
 					// the street entrance's paving is not a platform: no roof was asked for over it
 					if (band == null && StationGeometry.streetEntrance(spec) && (block.u() < StationGeometry.squareDepth(spec) + StationGeometry.streetWidth(spec)
@@ -542,6 +551,10 @@ public final class StationAudit {
 		 */
 		private boolean trackColumn(int u, int v) {
 			for (final Box envelope : plan.trackEnvelopes()) {
+				// a lower level's tracks run under the ground: the street above them is not track
+				if (envelope.yMax() < StationGeometry.PLATFORM_Y) {
+					continue;
+				}
 				// a track running through (to the footprint end) carries on one cell past it; one ending at buffers does not
 				if (u >= envelope.uMin() && u <= envelope.uMax() && v >= envelope.vMin() - 1 && v <= envelope.vMax() + (envelope.vMax() >= layout.vMax() ? 1 : 0)) {
 					return true;
@@ -1009,15 +1022,18 @@ public final class StationAudit {
 		 * The paid area is sealed: with every fare gate and check-in lane shut, nobody walking in from the street (stepping up
 		 * kerbs, climbing stairs, riding lifts) reaches a platform's boarding edge. Walking along the tracks is left out: the
 		 * line has to stay open for the trains. Checked where the station has check-in poles with their lanes
-		 * (street entrances); stations whose only fare line is a building's gate line are not checked yet, since closing their
-		 * open platforms means fencing them with glass, which is Jah's call (11-09). A leak is a warning, not a failure.
+		 * (street entrances), in every deep station, whose ticket hall's gate line is the only way down, and in every raised one, whose
+		 * hall under the deck is the only way up; surface stations whose
+		 * only fare line is a building's gate line are not checked yet, since closing their open platforms means fencing them with
+		 * glass, which is Jah's call (11-09). A leak is a warning, not a failure.
 		 */
 		private void fareLine() {
 			if (spec.options().openFareLine()) {
 				pass(Topic.FARE_LINE, "Open fare line: anyone walks past the check-in poles, as asked");
 				return;
 			}
-			if (plan.blocks().stream().noneMatch(block -> block.blockId().equals(PlanPlatforms.CHECK_IN_LANE))) {
+			final boolean walked = spec.options().deepStation() || spec.options().raised();
+			if (!walked && plan.blocks().stream().noneMatch(block -> block.blockId().equals(PlanPlatforms.CHECK_IN_LANE))) {
 				// no check-in poles: gate lines in station buildings are not walked round yet (fencing open platforms is Jah's call)
 				return;
 			}
@@ -1025,12 +1041,16 @@ public final class StationAudit {
 			final List<Flight> openLifts = lifts;
 			final List<String> leaks = new ArrayList<>();
 			try {
-				if (spec.options().deepStation()) {
-					dyMin = -1;
-					dyMax = spec.options().streetDepth() + PlanDeep.HALL_HEIGHT + 2;
-					dvMin = layout.vMin();
-					dvMax = layout.vMax();
-					streetY = spec.options().streetDepth();
+				if (walked) {
+					if (spec.options().deepStation()) {
+						dyMin = -1;
+						dyMax = spec.options().streetDepth() + PlanDeep.HALL_HEIGHT + 2;
+						dvMin = layout.vMin();
+						dvMax = layout.vMax();
+						streetY = spec.options().streetDepth();
+					} else {
+						medianGrid();
+					}
 					final boolean[] seen = deepReach(true, deepLifts());
 					for (final TrackLayout.PlatformBand band : layout.platforms()) {
 						for (int u = band.uMin(); u <= band.uMax(); u++) {
@@ -1230,12 +1250,17 @@ public final class StationAudit {
 		 * stairs or (step-free) the lift. The same walk as a deep station's, with the street below the platforms.
 		 */
 		private void medianAccess() {
+			medianGrid();
+			walkedAccess();
+		}
+
+		/** The walk's grid for a raised station: from the street under the deck up to the platforms. */
+		private void medianGrid() {
 			streetY = -spec.options().deckRise() + 1;
 			dyMin = streetY - 2;
 			dyMax = StationGeometry.WALK_Y + StationGeometry.HEADROOM + 2;
 			dvMin = layout.vMin();
 			dvMax = layout.vMax();
-			walkedAccess();
 		}
 
 		/** Each platform's grade from the walk in the grid {@link #deepAccess} or {@link #medianAccess} set up. */
@@ -1497,7 +1522,7 @@ public final class StationAudit {
 			}
 			for (final Box area : plan.supportAreas()) {
 				// a sub-surface box's ground is moved up with it, under the street (SubSurface); every other area carries y = 0
-				final int y = area.yMin() >= 0 ? area.yMin() + 1 : StationGeometry.PLATFORM_Y;
+				final int y = area.yMin() >= 0 || lower != null && lower.contains(area.uMin(), area.yMin(), area.vMin()) ? area.yMin() + 1 : StationGeometry.PLATFORM_Y;
 				for (int u = Math.max(area.uMin(), uLo); u <= Math.min(area.uMax(), uHi); u++) {
 					for (int v = Math.max(area.vMin(), vLo); v <= Math.min(area.vMax(), vHi); v++) {
 						final int i = cells.get(key(u, y, v));

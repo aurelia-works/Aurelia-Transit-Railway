@@ -19,11 +19,13 @@ import org.mtr.mod.block.BlockStationNameTallBase;
 import org.mtr.mod.block.BlockStationNameTallStanding;
 import org.mtr.mod.block.BlockTactileMap;
 import org.mtr.mod.block.BlockTrainAnnouncer;
+import org.mtr.aurelia.client.ClientAreaLookupCache;
 import org.mtr.aurelia.render.FarView;
 import org.mtr.mod.client.CustomResourceLoader;
 import org.mtr.mod.client.DynamicTextureCache;
 import org.mtr.mod.client.IDrawing;
 import org.mtr.mod.client.MinecraftClientData;
+import org.mtr.mod.client.VehicleRidingMovement;
 import org.mtr.mod.config.Config;
 import org.mtr.mod.data.IGui;
 import org.mtr.mod.entity.EntityRendering;
@@ -54,6 +56,10 @@ public final class InitClient {
 	private static long gameMillis = 0;
 	private static long lastPlayedTrainSoundsMillis = 0;
 	private static long lastUpdatePacketMillis = 0;
+	// Where and when the last data request was sent, to work out how fast the camera is moving
+	@Nullable
+	private static Position lastRequestPosition;
+	private static long lastRequestMillis = 0;
 	private static Runnable movePlayer;
 	private static ClientWorld lastClientWorld;
 
@@ -403,6 +409,7 @@ public final class InitClient {
 
 		REGISTRY_CLIENT.eventRegistryClient.registerStartClientTick(() -> {
 			final long currentMillis = System.currentTimeMillis();
+			org.mtr.aurelia.sim.ClientPauseState.onClientTick(currentMillis);
 			final long millisElapsed = currentMillis - lastMillis;
 			lastMillis = currentMillis;
 			gameMillis += millisElapsed;
@@ -434,10 +441,15 @@ public final class InitClient {
 
 			// If player is moving, send a request every 0.5 seconds to the server to fetch any new nearby data
 			final ClientPlayerEntity clientPlayerEntity = MinecraftClient.getInstance().getPlayerMapped();
-			if (clientPlayerEntity != null && lastUpdatePacketMillis > 0 && getGameMillis() > lastUpdatePacketMillis) {
+			// On a fast train new chunks load all the time, so ask 0.25 s after a chunk load instead of 0.5 s to keep the data ahead
+			// of the train (set here, not in the chunk load handler, so MTR's handler stays as add-ons expect)
+			final long requestDelayCut = VehicleRidingMovement.isRidingAnyVehicle() ? 250 : 0;
+			if (clientPlayerEntity != null && lastUpdatePacketMillis > 0 && getGameMillis() > lastUpdatePacketMillis - requestDelayCut) {
 				// The far view settings need data past Minecraft's render distance too. The server uses this radius for
 				// rails and for its per-client vehicle updates (Vehicle.writeVehiclePositions checks Client.getUpdateRadius).
-				final DataRequest dataRequest = new DataRequest(clientPlayerEntity.getUuid(), Init.blockPosToPosition(MinecraftClient.getInstance().getGameRendererMapped().getCamera().getBlockPos()), Math.max(MinecraftClientHelper.getRenderDistance(), Math.max(FarView.railViewChunks(), Math.max(Config.getClient().getTrainViewChunks(), TrainLights.requestChunks()))) * 16L);
+				final Position cameraPosition = Init.blockPosToPosition(MinecraftClient.getInstance().getGameRendererMapped().getCamera().getBlockPos());
+				final long radius = Math.max(MinecraftClientHelper.getRenderDistance(), Math.max(FarView.railViewChunks(), Math.max(Config.getClient().getTrainViewChunks(), TrainLights.requestChunks()))) * 16L;
+				final DataRequest dataRequest = new DataRequest(clientPlayerEntity.getUuid(), cameraPosition, radius + extraRadiusForSpeed(cameraPosition));
 				dataRequest.writeExistingIds(MinecraftClientData.getInstance());
 				InitClient.REGISTRY_CLIENT.sendPacketToServer(new PacketRequestData(dataRequest));
 				lastUpdatePacketMillis = 0;
@@ -499,10 +511,39 @@ public final class InitClient {
 	}
 
 	public static Station findStation(BlockPos blockPos) {
+		if (ClientAreaLookupCache.isActive()) {
+			return ClientAreaLookupCache.findStation(blockPos);
+		}
 		return MinecraftClientData.getInstance().stations.stream().filter(station -> station.inArea(Init.blockPosToPosition(blockPos))).findFirst().orElse(null);
 	}
 
+	/**
+	 * The server only sends data inside the request radius and drops the rest, so a fast-moving camera could reach the edge
+	 * before the next answer arrives. Grow the radius by the distance the camera covers in two seconds (at most 32 chunks).
+	 * The centre stays on the camera, so nothing behind the player is dropped.
+	 */
+	private static long extraRadiusForSpeed(Position cameraPosition) {
+		final long millis = getGameMillis();
+		final Position previousPosition = lastRequestPosition;
+		final long elapsedMillis = millis - lastRequestMillis;
+		lastRequestPosition = cameraPosition;
+		lastRequestMillis = millis;
+
+		// No speed to measure on the first request, after a long pause, or in a new world (game time starts again from 0 there)
+		if (previousPosition == null || elapsedMillis <= 0 || elapsedMillis > 5000) {
+			return 0;
+		}
+
+		final double distance = Math.sqrt(Math.pow(cameraPosition.getX() - previousPosition.getX(), 2) + Math.pow(cameraPosition.getY() - previousPosition.getY(), 2) + Math.pow(cameraPosition.getZ() - previousPosition.getZ(), 2));
+		final double blocksPerSecond = distance * 1000 / elapsedMillis;
+		return Math.min(Math.round(blocksPerSecond * 2), 32 * 16);
+	}
+
 	public static void findClosePlatform(BlockPos blockPos, int radius, Consumer<Platform> consumer) {
+		if (ClientAreaLookupCache.isActive()) {
+			ClientAreaLookupCache.findClosePlatform(blockPos, radius, consumer);
+			return;
+		}
 		final Position position = Init.blockPosToPosition(blockPos);
 		MinecraftClientData.getInstance().platforms.stream().filter(platform -> platform.closeTo(Init.blockPosToPosition(blockPos), radius)).min(Comparator.comparingDouble(platform -> platform.getApproximateClosestDistance(position, MinecraftClientData.getInstance()))).ifPresent(consumer);
 	}

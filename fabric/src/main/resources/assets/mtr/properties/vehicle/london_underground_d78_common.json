@@ -117,7 +117,8 @@
 		},
 		{
 			"names": [
-				"door"
+				"door",
+				"door_handrails"
 			],
 			"positionDefinitions": [
 				"door1",

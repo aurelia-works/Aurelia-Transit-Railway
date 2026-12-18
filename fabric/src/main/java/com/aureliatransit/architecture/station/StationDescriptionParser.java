@@ -322,6 +322,9 @@ public final class StationDescriptionParser {
 		private int depthAt = -1;
 		/** Where "sub-surface level" was written: a shallow box for another line under a deep tube's ticket hall, or -1. */
 		private int subSurfaceAt = -1;
+		/** Where "lower level" was written, or -1; {@link #lowerTracks} its tracks ("lower level of 8 tracks"), 0 for the default. */
+		private int lowerAt = -1;
+		private int lowerTracks;
 		/** "orange tiles" and the like: an underground station's wall tiles, or null. */
 		private String tile;
 		private boolean mezzanine;
@@ -992,7 +995,7 @@ public final class StationDescriptionParser {
 
 		private void scan(int i) {
 			final String token = tokens[i];
-			if (negation(i) || entranceWords(i) || deepWords(i) || subSurfaceWords(i) || number(i) || gateWords(i) || openFareLine(i) || busStation(i) || median(i) || phrase(i)) {
+			if (negation(i) || entranceWords(i) || deepWords(i) || subSurfaceWords(i) || lowerLevelWords(i) || number(i) || gateWords(i) || openFareLine(i) || busStation(i) || median(i) || phrase(i)) {
 				return;
 			}
 			keyword(i, token);
@@ -1069,6 +1072,29 @@ public final class StationDescriptionParser {
 			use(i, to);
 			if (subSurfaceAt < 0) {
 				subSurfaceAt = i;
+			}
+			return true;
+		}
+
+		/**
+		 * "lower level", "lower platforms", optionally "of 8 tracks" or "with eight tracks": a second line's cut-and-cover box under the
+		 * station, crossing it under its middle (Berlin Hbf's north-south level under its Stadtbahn).
+		 */
+		private boolean lowerLevelWords(int i) {
+			if (!tokens[i].equals("lower") || !(at(i + 1).equals("level") || at(i + 1).equals("platforms"))) {
+				return false;
+			}
+			int to = i + 1;
+			if (at(i + 2).equals("of") || at(i + 2).equals("with")) {
+				final int[] num = numberAt(i + 3);
+				if (num != null && at(num[1] + 1).startsWith("track")) {
+					lowerTracks = num[0];
+					to = num[1] + 1;
+				}
+			}
+			use(i, to);
+			if (lowerAt < 0) {
+				lowerAt = i;
 			}
 			return true;
 		}
@@ -2736,6 +2762,27 @@ public final class StationDescriptionParser {
 			}
 		}
 
+		/** A lower level's box: under any station but a deep one, whose own crossing line is its "sub-surface level". */
+		private void lowerLevelDefaults() {
+			if (lowerAt < 0) {
+				return;
+			}
+			if (options.deepStation()) {
+				warn("a deep station's second line is its \"sub-surface level\"; the lower level is left out");
+				return;
+			}
+			final int tracks = lowerTracks == 0 ? DEFAULT_LOWER_TRACKS
+					: Math.max(StationOptions.MIN_LOWER_TRACKS, Math.min(StationOptions.MAX_LOWER_TRACKS, lowerTracks));
+			if (lowerTracks != 0 && tracks != lowerTracks) {
+				warn("a lower level has " + StationOptions.MIN_LOWER_TRACKS + " to " + StationOptions.MAX_LOWER_TRACKS + " tracks; building " + tracks);
+			}
+			options = options.withLowerTracks(tracks);
+			note(lowerAt, "a lower level: a " + tracks + " track cut-and-cover box for a second line under the station, crossing it under its middle");
+		}
+
+		/** A lower level's tracks when the words give none: two islands. */
+		private static final int DEFAULT_LOWER_TRACKS = 4;
+
 		/** True when the words name a Dutch style, operator or city look (not an era's default or a Belgian city's platforms). */
 		private boolean dutchLook() {
 			if (dutchStyle) {
@@ -2756,6 +2803,7 @@ public final class StationDescriptionParser {
 			applyReal();
 			medianDefaults();
 			undergroundDefaults();
+			lowerLevelDefaults();
 			if (subSurfaceAt >= 0 && !options.subSurface()) {
 				warn("a sub-surface level is built only under a deep tube station's ticket hall for now (\"deep tube\" or \"stacked deep tube\"); left out");
 			}

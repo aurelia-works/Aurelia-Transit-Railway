@@ -1,6 +1,7 @@
 package com.aureliatransit.architecture.station;
 
 import org.junit.jupiter.api.Test;
+import org.mtr.libraries.it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -17,20 +18,32 @@ class PlayTestFixesTest {
 	/** The station Jah played on: his words as they read before "utrecht station" meant the real hall, the city's look beside the tracks. */
 	static final String PLAYED = JAH.replace("utrecht station", "utrecht");
 
+	private static StationPlan playedPlan;
+	private static List<StationPlan> allPlans;
+
 	private static StationPlan plan(String text) {
+		if (PLAYED.equals(text)) {
+			if (playedPlan == null) {
+				playedPlan = StationPlanner.plan(StationDescriptionParser.parse(PLAYED).spec());
+			}
+			return playedPlan;
+		}
 		return StationPlanner.plan(StationDescriptionParser.parse(text).spec());
 	}
 
 	private static List<StationPlan> everyPlan() {
-		final List<StationPlan> plans = new ArrayList<>();
-		plans.add(plan(JAH));
-		plans.add(plan(PLAYED));
-		plans.add(plan("four track utrecht terminus, two island platforms, 96 long, city building"));
-		plans.add(plan("two track station with a station building, side platforms, 96 long"));
-		for (final StationPresets.Preset preset : StationPresets.ALL) {
-			plans.add(plan(preset.description()));
+		if (allPlans == null) {
+			final List<StationPlan> plans = new ArrayList<>();
+			plans.add(plan(JAH));
+			plans.add(plan(PLAYED));
+			plans.add(plan("four track utrecht terminus, two island platforms, 96 long, city building"));
+			plans.add(plan("two track station with a station building, side platforms, 96 long"));
+			for (final StationPresets.Preset preset : StationPresets.ALL) {
+				plans.add(plan(preset.description()));
+			}
+			allPlans = List.copyOf(plans);
 		}
-		return plans;
+		return allPlans;
 	}
 
 	@Test
@@ -47,14 +60,20 @@ class PlayTestFixesTest {
 	void kiosksAgainstAWallSitFlushToIt() {
 		int flush = 0;
 		for (final StationPlan plan : everyPlan()) {
+			final LongOpenHashSet walls = new LongOpenHashSet();
+			for (final PlannedBlock b : plan.blocks()) {
+				final Role r = b.role();
+				if (r == Role.WALL || r == Role.WINDOW || r == Role.COLUMN) {
+					walls.add(StationAudit.key(b.u(), b.y(), b.v()));
+				}
+			}
 			for (final PlannedBlock kiosk : plan.blocks()) {
 				if (!kiosk.blockId().equals(PlanState.KIOSK)) {
 					continue;
 				}
 				final int du = kiosk.front() == LocalDir.PLUS_U ? 1 : kiosk.front() == LocalDir.MINUS_U ? -1 : 0;
 				final int dv = kiosk.front() == LocalDir.PLUS_V ? 1 : kiosk.front() == LocalDir.MINUS_V ? -1 : 0;
-				final boolean wall = plan.blocks().stream().anyMatch(b -> b.u() == kiosk.u() - du && b.v() == kiosk.v() - dv
-						&& b.y() == kiosk.y() && (b.role() == Role.WALL || b.role() == Role.WINDOW || b.role() == Role.COLUMN));
+				final boolean wall = walls.contains(StationAudit.key(kiosk.u() - du, kiosk.y(), kiosk.v() - dv));
 				final boolean pushed = kiosk.state() != null && kiosk.state().contains("offset=flush_back");
 				if (wall) {
 					assertTrue(pushed, "kiosk against a wall stands off it: " + kiosk);
@@ -168,5 +187,32 @@ class PlayTestFixesTest {
 			assertEquals(RealStation.NONE, StationDescriptionParser.parse(card.withTerminus(true).description()).spec().real());
 			assertEquals(RealStation.NONE, StationDescriptionParser.parse(card.withMix(StationRecipe.Look.AMSTERDAM).description()).spec().real());
 		}
+	}
+
+	/**
+	 * A hall's fare gates open onto two clear cells, not onto a wall or lift shaft one step past the line (Amsterdam's lift
+	 * shaft and office stood two out from its gates, so people stepped out of a gate into a wall).
+	 */
+	@Test
+	void hallGatesOpenOntoTwoClearCells() {
+		final StationPlan plan = plan(StationPresets.ALL.stream().filter(p -> p.key().equals("amsterdam")).findFirst().orElseThrow().description());
+		final java.util.Map<String, PlannedBlock> at = new java.util.HashMap<>();
+		plan.blocks().forEach(b -> at.put(b.u() + "," + b.y() + "," + b.v(), b));
+		int gates = 0;
+		for (final PlannedBlock gate : plan.blocks()) {
+			if (gate.role() != Role.GATE || gate.y() != StationGeometry.WALK_Y || gate.blockId().equals(PlanPlatforms.CHECK_IN_LANE)) {
+				continue;
+			}
+			gates++;
+			final int du = gate.front() == LocalDir.PLUS_U || gate.front() == LocalDir.MINUS_U ? 1 : 0;
+			for (final int step : new int[]{-2, -1, 1, 2}) {
+				for (int y = gate.y(); y <= gate.y() + 1; y++) {
+					final PlannedBlock ahead = at.get((gate.u() + step * du) + "," + y + "," + (gate.v() + step * (1 - du)));
+					assertFalse(ahead != null && (ahead.role() == Role.WALL || ahead.role() == Role.LIFT),
+							"gate " + gate.u() + "," + gate.v() + " opens onto " + ahead);
+				}
+			}
+		}
+		assertTrue(gates > 0);
 	}
 }

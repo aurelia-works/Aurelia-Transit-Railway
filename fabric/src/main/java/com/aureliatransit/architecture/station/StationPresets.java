@@ -51,9 +51,10 @@ public final class StationPresets {
 			new Preset("milan", BuildingStyle.MILAN,
 					"twenty-four track milan terminus, twelve island platforms, 240 long, 15 wide platforms, train shed, named Milano Centrale"),
 			// Berlin Hbf's upper (Stadtbahn) level: six tracks and three islands on a viaduct about 10 m over the street under the
-			// glass barrel vault, 321 m long (the most the generator builds is 300 m); the lower north-south level is not built yet
+			// glass barrel vault, 321 m long (the most the generator builds is 300 m); under it the north-south line's eight tracks and
+			// four islands cross in a box, shallower here than the real 15 m
 			new Preset("berlin", BuildingStyle.BERLIN,
-					"six track elevated berlin station, three island platforms, 300 m long, 15 wide platforms, escalators, train shed, named Berlin Hbf"),
+					"six track elevated berlin station, three island platforms, 300 m long, 15 wide platforms, escalators, train shed, lower level of eight tracks, named Berlin Hbf"),
 			new Preset("hong_kong", BuildingStyle.HONG_KONG,
 					"fifteen track cut and cover box terminus, island and side platforms, 200 long, 15 wide platforms, escalators, named West Kowloon"),
 			new Preset("beijing", BuildingStyle.BEIJING,
@@ -92,7 +93,7 @@ public final class StationPresets {
 			// an underground station (Enviro, 10-20): Berlin's U8 at Rosenthaler Platz, one island in an orange-tiled box with
 			// stairs at both ends straight up to the street
 			new Preset("rosenthaler_platz", BuildingStyle.NONE,
-					"two track berlin underground station, island platform, 130 long, 12 wide platforms, escalators, named Rosenthaler Platz"),
+					"two track berlin underground station, island platform, 130 m long, 12 wide platforms, escalators, named Rosenthaler Platz"),
 			// deep stations (research 10-20, docs/research): Angel is a bored tube 27 m down (41 blocks at 1.5 blocks a metre) with
 			// escalators only ("no ramps": no lift); Canary Wharf and Vijzelgracht are cut-and-cover boxes (24 m and 26 m, 36 and
 			// 39 blocks) with lifts. Lengths are the most the generator builds (Canary Wharf's 265 m is capped at 300 blocks);

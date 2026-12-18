@@ -4,6 +4,7 @@
  */
 package org.mtr.aurelia.road.fabric.client.hub;
 
+import com.aureliatransit.architecture.client.StationStudioClient;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.resource.language.I18n;
@@ -42,7 +43,7 @@ import java.util.Optional;
  * The road hub, a toolbar along the bottom of the screen in ATR's look. The world stays in view above it; it doesn't
  * pause the game, and the hub key or Esc closes it.
  * <ul>
- *   <li>Above the toolbar, the Roads tab; on the right, "Put away" while a tool is in hand, the globe (This world) and
+ *   <li>Above the toolbar, the Roads tab and Station Studio launcher; on the right, "Put away" while a tool is in hand, the globe (This world) and
  *       the gear (Settings).</li>
  *   <li>In the toolbar: the road tools (choosing one takes it in hand and closes the hub); the layouts as pictures of the
  *       road, paging between arrows when there are more than fit; Palette and Nodes as one tile each, whose pop-up lists
@@ -246,6 +247,16 @@ public final class HubScreen extends CompatScreen {
             right -= 2 + width;
             tabTile(graphics, right, tabY, width, HubIcon.PUT_AWAY, putAway, false, false, this::putToolAway,
                     List.of(Text.translatable("stratos.hub.put_away")));
+        }
+        int studioX = tabX + tabWidth + 3;
+        int room = right - studioX - 2;
+        if (room >= TAB_TILE) {
+            String key = "screen.aurelia_transit_architecture.station_wrench.studio";
+            Text label = Text.translatable(key);
+            int width = 4 + HubIcon.SMALL + 4 + this.textRenderer.getWidth(label) + 6;
+            boolean compact = width > room;
+            tabTile(graphics, studioX, tabY, compact ? TAB_TILE : width, HubIcon.TRACK, compact ? null : label,
+                    false, false, StationStudioClient::open, named(key));
         }
         return globeRight;
     }

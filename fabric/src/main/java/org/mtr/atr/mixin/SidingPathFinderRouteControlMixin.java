@@ -2,6 +2,7 @@ package org.mtr.atr.mixin;
 
 import org.mtr.aurelia.route.RouteControlPlan;
 import org.mtr.core.data.PathData;
+import org.mtr.core.path.PathFindingBudget;
 import org.mtr.core.path.SidingPathFinder;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.spongepowered.asm.mixin.Mixin;
@@ -10,16 +11,15 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.function.BiConsumer;
+import java.util.function.Supplier;
 
 /**
  * MTR rejects any intermediate path with fewer than two rails. A waypoint hop is exactly one rail (the chosen
  * waypoint rail), so when the pending finder chain includes one of those throw-away platforms this takes over the
- * same five-millisecond tick loop and accepts a single-rail hop. Everything else behaves like the core method.
+ * same tick loop, inside the simulator's shared path finding budget, and accepts a single-rail hop. Everything else behaves like the core method.
  */
 @Mixin(value = SidingPathFinder.class, remap = false)
 public abstract class SidingPathFinderRouteControlMixin {
-
-	private static final long TICK_BUDGET_MILLIS = 5;
 
 	@Inject(method = "findPathTick", at = @At("HEAD"), cancellable = true)
 	private static void atr$findPathTick(ObjectArrayList path, ObjectArrayList sidingPathFinders, long cruisingAltitude, Runnable callbackSuccess, BiConsumer callbackFail, CallbackInfo callback) {
@@ -40,8 +40,16 @@ public abstract class SidingPathFinderRouteControlMixin {
 		}
 		callback.cancel();
 
-		final long startMillis = System.currentTimeMillis();
-		while (System.currentTimeMillis() - startMillis < TICK_BUDGET_MILLIS) {
+		// Shares the simulator's one path finding budget per tick with every other depot and siding,
+		// even when the front finder is a synthetic waypoint hop backed by WaypointData (whose own budget is null).
+		PathFindingBudget sharedBudget = null;
+		for (int i = 0; i < sidingPathFinders.size(); i++) {
+			sharedBudget = ((SidingPathFinderAccessor) sidingPathFinders.get(i)).atr$getPathFindingBudget();
+			if (sharedBudget != null) {
+				break;
+			}
+		}
+		final Supplier<Boolean> step = () -> {
 			final SidingPathFinder<?, ?, ?, ?> finder = (SidingPathFinder<?, ?, ?, ?>) sidingPathFinders.get(0);
 			final ObjectArrayList<PathData> tempPath = ((SidingPathFinderAccessor) (Object) finder).atr$tick(cruisingAltitude);
 
@@ -53,7 +61,7 @@ public abstract class SidingPathFinderRouteControlMixin {
 					RouteControlPlan.failed(finder.startSavedRail.getId());
 					RouteControlPlan.failed(finder.endSavedRail.getId());
 					callbackFail.accept(finder.startSavedRail, finder.endSavedRail);
-					return;
+					return Boolean.TRUE;
 				}
 
 				if (SidingPathFinder.overlappingPaths(path, tempPath)) {
@@ -63,9 +71,15 @@ public abstract class SidingPathFinderRouteControlMixin {
 				sidingPathFinders.remove(0);
 				if (sidingPathFinders.isEmpty()) {
 					callbackSuccess.run();
-					return;
+					return Boolean.TRUE;
 				}
 			}
+			return null;
+		};
+		if (sharedBudget != null) {
+			sharedBudget.loop(step);
+		} else {
+			SidingPathFinder.loopWithinBudget(sidingPathFinders, step);
 		}
 	}
 

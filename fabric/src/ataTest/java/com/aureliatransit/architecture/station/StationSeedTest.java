@@ -118,6 +118,7 @@ class StationSeedTest {
 	void invalidSeedsAreIgnoredWithANoteAndNeverThrow() {
 		final String plain = "2 tracks, 64 long, utrecht";
 		final StationSpec expected = StationDescriptionParser.parse(plain).spec();
+		final String plainPrint = fingerprint(plain);
 		for (final String bad : new String[]{"seed abcdefghijklm", "seed zzzzzzzzzzzzzzzzzzzzzzzz", "seed k7-f2", "seed k7_f2", "seed -5", "seed 3.5.7x", "seed \u00fcber",
 				"seed \u0663\u0664", "seed", "seed,", "seed @@@", "seed k7f2ra/9", "SEED ??", "seed \u00e9\u00e9\u00e9"}) {
 			final ParseResult parse = assertDoesNotThrow(() -> StationDescriptionParser.parse(plain + ", " + bad), bad);
@@ -126,7 +127,7 @@ class StationSeedTest {
 			assertTrue(parse.warnings().stream().anyMatch(w -> w.toLowerCase().contains("seed")), bad + " warnings " + parse.warnings());
 			assertFalse(parse.ignored().contains("seed"), bad + " the word seed is reported once, as a warning, not as an unknown word: " + parse.ignored());
 			assertFalse(parse.understood().stream().anyMatch(u -> u.startsWith("seed")), bad);
-			assertEquals(fingerprint(plain), fingerprint(plain + ", " + bad), bad);
+			assertEquals(plainPrint, fingerprint(plain + ", " + bad), bad);
 		}
 		assertTrue(StationDescriptionParser.parse(plain).warnings().isEmpty(), "no seed, no note");
 	}
@@ -146,12 +147,13 @@ class StationSeedTest {
 	@Test
 	void seedZeroIsThePlainPlanAndSaysSo() {
 		final String plain = "3 tracks, 80 long, hamburg, station building";
+		final String plainPrint = fingerprint(plain);
 		for (final String zero : new String[]{"seed 0", "seed 000", "SEED 0"}) {
 			final ParseResult parse = StationDescriptionParser.parse(plain + ", " + zero);
 			assertEquals(0, parse.spec().seed(), zero);
 			assertTrue(parse.warnings().isEmpty(), zero + " " + parse.warnings());
 			assertTrue(parse.understood().stream().anyMatch(u -> u.startsWith("seed") && u.contains("plain")), zero + " " + parse.understood());
-			assertEquals(fingerprint(plain), fingerprint(plain + ", " + zero), zero);
+			assertEquals(plainPrint, fingerprint(plain + ", " + zero), zero);
 		}
 	}
 
