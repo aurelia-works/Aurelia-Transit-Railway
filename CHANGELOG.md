@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.2.0 (4.0.5+atr.1.2.0), Minecraft 1.20.1 and 1.20.4, Fabric
+
+### Added
+- Underground box termini with landmark buildings on the deck, including West Kowloon and Grand Central (#318).
+- Elevated termini whose tracks end at buffer stops on the deck, including Frankford (#321).
+- Lower-level crossing lines under elevated and ground-level stations, including Berlin Hbf's north-south lower level (#322).
+- Station Studio metre-length support and Stratos integration (#302, #306, #307).
+- Fleet model checker and updated D78 ceiling handrails through door bays (#329, #330).
+
+### Changed
+- Upgraded simulation engine (ATR fork PRs #9 to #18) and skipped simulation ticks while single-player is paused (#333).
+- Faster client rail sync and vehicle path-cache handling, cached signal and area lookups, faster Iris shader shadow checks, and faster ATA validation and schematic export (#336).
+- Far rails are drawn from cached vertex buffers with view-frustum culling (#332), and client data is pre-fetched ahead of high-speed trains (#331).
+- Per-frame dynamic texture cache, system font fallback cache, thread-safe worker queues, reused lift cabs, shared railing shapes, and faster Station Studio geometry and audit (#291, #292, #297, #299, #300, #303, #313, #314, #315).
+- Elevated deck, fare-line, deep lift gate, Westminster lift exit, and gate-runoff layout improvements (#311, #319, #320, #323, #325).
+
+### Fixed
+- Scrolling PIDS boards no longer crash the game when Sodium is installed (#334).
+- Multiplayer riding and seat-release fixes: nearby-only ride pose updates, freeing seats after transfer, disconnect, or denied seat, boarding car cache, and ride render/stream gaps (#298, #304, #305, #309, #312, #317, #335).
+- Fixed Ad Screen operator access, 1.20.4 dark train picker, brush mode key, route display separator, station hanger joins, R-train handrail naming, and removed three unused driver key box mixins (#286, #287, #293, #295, #296, #310, #328, #329).
+
 ## 1.1.1 (4.0.5+atr.1.1.1), Minecraft 1.20.1 and 1.20.4, Fabric
 
 ### Added
