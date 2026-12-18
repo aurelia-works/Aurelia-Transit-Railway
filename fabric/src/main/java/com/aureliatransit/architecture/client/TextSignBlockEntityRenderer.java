@@ -26,6 +26,8 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.RotationAxis;
 import net.minecraft.world.World;
+import org.mtr.mod.config.Config;
+import org.mtr.mod.render.MainRenderer;
 
 import java.util.EnumMap;
 import java.util.Map;
@@ -61,6 +63,9 @@ public class TextSignBlockEntityRenderer implements BlockEntityRenderer<TextSign
 
 	@Override
 	public void render(TextSignBlockEntity entity, float tickDelta, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, int overlay) {
+		if (Config.getClient().getCheapShadows() && MainRenderer.renderingShadows()) {
+			return;
+		}
 		final BlockState state = entity.getCachedState();
 		if (!(state.getBlock() instanceof TextSignBlock block)) {
 			return;

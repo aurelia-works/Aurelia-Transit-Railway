@@ -10,6 +10,7 @@ import org.mtr.mod.block.IBlock;
 import org.mtr.mod.client.DynamicTextureCache;
 import org.mtr.mod.client.DynamicTextureLimits;
 import org.mtr.mod.client.IDrawing;
+import org.mtr.mod.config.Config;
 import org.mtr.mod.data.IGui;
 
 public abstract class RenderRouteBase<T extends BlockPSDTop.BlockEntityBase> extends BlockEntityRenderer<T> implements IGui, IBlock {
@@ -35,6 +36,9 @@ public abstract class RenderRouteBase<T extends BlockPSDTop.BlockEntityBase> ext
 
 	@Override
 	public final void render(T entity, float tickDelta, GraphicsHolder graphicsHolder, int light, int overlay) {
+		if (Config.getClient().getCheapShadows() && MainRenderer.renderingShadows()) {
+			return;
+		}
 		final World world = entity.getWorld2();
 		if (world == null) {
 			return;

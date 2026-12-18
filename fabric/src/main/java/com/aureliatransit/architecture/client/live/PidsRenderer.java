@@ -33,6 +33,8 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
+import org.mtr.mod.config.Config;
+import org.mtr.mod.render.MainRenderer;
 
 import java.util.List;
 
@@ -94,6 +96,9 @@ public final class PidsRenderer implements BlockEntityRenderer<PidsBlockEntity> 
 
 	@Override
 	public void render(PidsBlockEntity entity, float tickDelta, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, int overlay) {
+		if (Config.getClient().getCheapShadows() && MainRenderer.renderingShadows()) {
+			return;
+		}
 		final BlockState state = entity.getCachedState();
 		if (!(state.getBlock() instanceof PidsBlock block) || state.get(PidsBlock.LEFT) || state.get(PidsBlock.UP)) {
 			return;

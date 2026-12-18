@@ -1,5 +1,7 @@
 package com.aureliatransit.architecture.station;
 
+import org.mtr.libraries.it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -69,64 +71,94 @@ public final class LayoutValidator {
 		all.addAll(found);
 	}
 
-	private record Cell(int u, int y, int v) {
-	}
-
 	private record Column(int u, int v) {
 	}
 
 	private static final class Check {
 
+		private static final int EMPTY_CELL = Integer.MIN_VALUE;
+
 		private final StationPlan plan;
+		private final List<PlannedBlock> allBlocks;
 		private final TrackLayout layout;
 		private final List<Integer> levels;
-		private final Map<Cell, List<PlannedBlock>> cells = new HashMap<>();
+		/** Packed (u, y, v) -> index in {@link #allBlocks} when single, or {@code -(dupIndex + 1)} when overlapping. */
+		private final Long2IntOpenHashMap cellIndex;
+		private final List<List<PlannedBlock>> duplicates = new ArrayList<>();
 		/** A deep station's sub-surface box ({@link SubSurface}), checked on its own plan; null without one. */
 		private final Box subSurface;
 
 		Check(StationPlan plan) {
 			this.plan = plan;
+			this.allBlocks = plan.blocks();
 			this.layout = plan.layout();
 			this.levels = layout.levels();
 			final SubSurface sub = SubSurface.of(plan.spec());
 			this.subSurface = sub == null ? null : sub.footprint();
-			for (final PlannedBlock block : plan.blocks()) {
-				cells.computeIfAbsent(new Cell(block.u(), block.y(), block.v()), key -> new ArrayList<>(1)).add(block);
+			this.cellIndex = new Long2IntOpenHashMap(allBlocks.size());
+			this.cellIndex.defaultReturnValue(EMPTY_CELL);
+			for (int i = 0; i < allBlocks.size(); i++) {
+				final PlannedBlock block = allBlocks.get(i);
+				final long key = StationAudit.key(block.u(), block.y(), block.v());
+				final int prev = cellIndex.putIfAbsent(key, i);
+				if (prev != EMPTY_CELL) {
+					if (prev >= 0) {
+						final List<PlannedBlock> dup = new ArrayList<>(2);
+						dup.add(allBlocks.get(prev));
+						dup.add(block);
+						duplicates.add(dup);
+						cellIndex.put(key, -duplicates.size());
+					} else {
+						duplicates.get(-prev - 1).add(block);
+					}
+				}
 			}
 		}
 
 		/** True if any block in the cell has this role. */
 		private boolean has(int u, int y, int v, Role role) {
-			final List<PlannedBlock> blocks = cells.get(new Cell(u, y, v));
-			if (blocks != null) {
-				for (final PlannedBlock block : blocks) {
-					if (block.role() == role) {
-						return true;
-					}
+			final int idx = cellIndex.get(StationAudit.key(u, y, v));
+			if (idx == EMPTY_CELL) {
+				return false;
+			}
+			if (idx >= 0) {
+				return allBlocks.get(idx).role() == role;
+			}
+			for (final PlannedBlock block : duplicates.get(-idx - 1)) {
+				if (block.role() == role) {
+					return true;
 				}
 			}
 			return false;
 		}
 
 		private boolean isPlatformFloor(int u, int y, int v) {
-			final List<PlannedBlock> blocks = cells.get(new Cell(u, y, v));
-			if (blocks != null) {
-				for (final PlannedBlock block : blocks) {
-					if (block.role().platformFloor()) {
-						return true;
-					}
+			final int idx = cellIndex.get(StationAudit.key(u, y, v));
+			if (idx == EMPTY_CELL) {
+				return false;
+			}
+			if (idx >= 0) {
+				return allBlocks.get(idx).role().platformFloor();
+			}
+			for (final PlannedBlock block : duplicates.get(-idx - 1)) {
+				if (block.role().platformFloor()) {
+					return true;
 				}
 			}
 			return false;
 		}
 
 		private boolean isFlatFloor(int u, int y, int v) {
-			final List<PlannedBlock> blocks = cells.get(new Cell(u, y, v));
-			if (blocks != null) {
-				for (final PlannedBlock block : blocks) {
-					if (block.role().flatFloor()) {
-						return true;
-					}
+			final int idx = cellIndex.get(StationAudit.key(u, y, v));
+			if (idx == EMPTY_CELL) {
+				return false;
+			}
+			if (idx >= 0) {
+				return allBlocks.get(idx).role().flatFloor();
+			}
+			for (final PlannedBlock block : duplicates.get(-idx - 1)) {
+				if (block.role().flatFloor()) {
+					return true;
 				}
 			}
 			return false;
@@ -169,21 +201,19 @@ public final class LayoutValidator {
 
 		List<Violation> overlaps() {
 			final List<Violation> found = new ArrayList<>();
-			for (final Map.Entry<Cell, List<PlannedBlock>> entry : cells.entrySet()) {
-				if (entry.getValue().size() > 1) {
-					final Cell cell = entry.getKey();
-					final List<Role> sorted = new ArrayList<>();
-					for (final PlannedBlock block : entry.getValue()) {
-						sorted.add(block.role());
-					}
-					sorted.sort(Comparator.naturalOrder());
-					final StringBuilder roles = new StringBuilder();
-					for (final Role role : sorted) {
-						roles.append(roles.length() == 0 ? "" : ", ").append(role);
-					}
-					found.add(new Violation(Violation.Kind.OVERLAP, cell.u(), cell.y(), cell.v(),
-							entry.getValue().size() + " blocks in one cell: " + roles));
+			for (final List<PlannedBlock> dup : duplicates) {
+				final PlannedBlock first = dup.get(0);
+				final List<Role> sorted = new ArrayList<>(dup.size());
+				for (final PlannedBlock block : dup) {
+					sorted.add(block.role());
 				}
+				sorted.sort(Comparator.naturalOrder());
+				final StringBuilder roles = new StringBuilder();
+				for (final Role role : sorted) {
+					roles.append(roles.length() == 0 ? "" : ", ").append(role);
+				}
+				found.add(new Violation(Violation.Kind.OVERLAP, first.u(), first.y(), first.v(),
+						dup.size() + " blocks in one cell: " + roles));
 			}
 			return found;
 		}
@@ -264,12 +294,17 @@ public final class LayoutValidator {
 		}
 
 		private boolean hasEdgeFacing(int u, int v, LocalDir front, int level) {
-			final List<PlannedBlock> blocks = cells.get(new Cell(u, level, v));
-			if (blocks != null) {
-				for (final PlannedBlock block : blocks) {
-					if (block.role() == Role.PLATFORM_EDGE && block.front() == front) {
-						return true;
-					}
+			final int idx = cellIndex.get(StationAudit.key(u, level, v));
+			if (idx == EMPTY_CELL) {
+				return false;
+			}
+			if (idx >= 0) {
+				final PlannedBlock block = allBlocks.get(idx);
+				return block.role() == Role.PLATFORM_EDGE && block.front() == front;
+			}
+			for (final PlannedBlock block : duplicates.get(-idx - 1)) {
+				if (block.role() == Role.PLATFORM_EDGE && block.front() == front) {
+					return true;
 				}
 			}
 			return false;
@@ -340,8 +375,19 @@ public final class LayoutValidator {
 
 		/** A lamp standard's head, on top of its pole. */
 		private boolean onLampPole(PlannedBlock lamp) {
-			final List<PlannedBlock> below = cells.get(new Cell(lamp.u(), lamp.y() - 1, lamp.v()));
-			return below != null && below.stream().anyMatch(block -> block.blockId().equals(StationPlanner.LAMP_POLE));
+			final int idx = cellIndex.get(StationAudit.key(lamp.u(), lamp.y() - 1, lamp.v()));
+			if (idx == EMPTY_CELL) {
+				return false;
+			}
+			if (idx >= 0) {
+				return allBlocks.get(idx).blockId().equals(StationPlanner.LAMP_POLE);
+			}
+			for (final PlannedBlock block : duplicates.get(-idx - 1)) {
+				if (block.blockId().equals(StationPlanner.LAMP_POLE)) {
+					return true;
+				}
+			}
+			return false;
 		}
 
 		/** The first or last row of a platform. */
@@ -413,11 +459,17 @@ public final class LayoutValidator {
 				expectedY++;
 			}
 			final int capY = stack.get(stack.size() - 1).y();
-			final List<PlannedBlock> above = cells.get(new Cell(column.u(), capY + 1, column.v()));
-			if (above != null) {
-				for (final PlannedBlock block : above) {
-					if (block.role().covers()) {
+			final int aboveIdx = cellIndex.get(StationAudit.key(column.u(), capY + 1, column.v()));
+			if (aboveIdx != EMPTY_CELL) {
+				if (aboveIdx >= 0) {
+					if (allBlocks.get(aboveIdx).role().covers()) {
 						return null;
+					}
+				} else {
+					for (final PlannedBlock block : duplicates.get(-aboveIdx - 1)) {
+						if (block.role().covers()) {
+							return null;
+						}
 					}
 				}
 			}
@@ -615,11 +667,16 @@ public final class LayoutValidator {
 
 		/** A cross beam, a column cap, a wall or a pier at (u, y, v) that a girder along v can end on. */
 		private boolean carriesGirder(int u, int y, int v) {
-			final List<PlannedBlock> here = cells.get(new Cell(u, y, v));
-			if (here == null) {
+			final int idx = cellIndex.get(StationAudit.key(u, y, v));
+			if (idx == EMPTY_CELL) {
 				return false;
 			}
-			for (final PlannedBlock block : here) {
+			if (idx >= 0) {
+				final PlannedBlock block = allBlocks.get(idx);
+				final Role role = block.role();
+				return role == Role.BEAM && !alongV(block) || role == Role.COLUMN_CAP || role == Role.WALL || role == Role.BRIDGE_PIER;
+			}
+			for (final PlannedBlock block : duplicates.get(-idx - 1)) {
 				final Role role = block.role();
 				if (role == Role.BEAM && !alongV(block) || role == Role.COLUMN_CAP || role == Role.WALL || role == Role.BRIDGE_PIER) {
 					return true;

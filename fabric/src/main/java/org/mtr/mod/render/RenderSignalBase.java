@@ -1,6 +1,7 @@
 package org.mtr.mod.render;
 
 import org.mtr.aurelia.signal.SignalLookahead;
+import org.mtr.aurelia.signal.SignalNodeCache;
 import org.mtr.core.data.Position;
 import org.mtr.core.data.TwoPositionsBase;
 import org.mtr.core.tool.Utilities;
@@ -18,6 +19,7 @@ import org.mtr.mod.block.BlockSignalBase;
 import org.mtr.mod.block.IBlock;
 import org.mtr.mod.client.IDrawing;
 import org.mtr.mod.client.MinecraftClientData;
+import org.mtr.mod.config.Config;
 import org.mtr.mod.data.IGui;
 
 import javax.annotation.Nullable;
@@ -36,6 +38,7 @@ public abstract class RenderSignalBase<T extends BlockSignalBase.BlockEntityBase
 
 	@Override
 	public final void render(T entity, float tickDelta, GraphicsHolder graphicsHolder, int light, int overlay) {
+		final boolean skipRender = Config.getClient().getCheapShadows() && MainRenderer.renderingShadows();
 		final World world = entity.getWorld2();
 		if (world == null) {
 			return;
@@ -68,7 +71,7 @@ public abstract class RenderSignalBase<T extends BlockSignalBase.BlockEntityBase
 				final StoredMatrixTransformations storedMatrixTransformationsNew = storedMatrixTransformations.copy();
 				storedMatrixTransformationsNew.add(graphicsHolderNew -> graphicsHolderNew.rotateYDegrees(-newAngle));
 
-				if (RenderRails.isHoldingRailRelated(clientPlayerEntity)) {
+				if (!skipRender && RenderRails.isHoldingRailRelated(clientPlayerEntity)) {
 					final float xStart = -0.015625F * aspectState.detectedColors.size();
 					for (int j = 0; j < aspectState.detectedColors.size(); j++) {
 						final int signalColor = aspectState.detectedColors.getInt(j);
@@ -96,7 +99,9 @@ public abstract class RenderSignalBase<T extends BlockSignalBase.BlockEntityBase
 				final boolean occupied = filterColors.isEmpty() && aspectState.nodeBlocked || aspectState.occupiedColors.intStream().anyMatch(color -> filterColors.isEmpty() || filterColors.contains(color));
 				final int fallbackAspect = entity.getActualAspect(occupied, isBackSide);
 				final int occupiedAspect = SignalLookahead.lamp(pos, newAngle + 90, isBackSide, aspects, filterColors, fallbackAspect);
-				render(storedMatrixTransformationsNew, entity, tickDelta, occupiedAspect, isBackSide);
+				if (!skipRender) {
+					render(storedMatrixTransformationsNew, entity, tickDelta, occupiedAspect, isBackSide);
+				}
 
 				if (occupiedAspect > 0 && occupiedAspect < aspects) {
 					redstoneLevel = Math.max(redstoneLevel, (4 - occupiedAspect) * 5);
@@ -148,22 +153,7 @@ public abstract class RenderSignalBase<T extends BlockSignalBase.BlockEntityBase
 
 	@Nullable
 	private static BlockPos getNodePos(ClientWorld world, BlockPos pos, Direction facing) {
-		int closestDistance = Integer.MAX_VALUE;
-		BlockPos closestPos = null;
-		for (int z = -4; z <= 4; z++) {
-			for (int x = -4; x <= 4; x++) {
-				for (int y = -5; y <= 5; y++) {
-					final BlockPos checkPos = pos.up(y).offset(facing.rotateYClockwise(), x).offset(facing, z);
-					final BlockState checkState = world.getBlockState(checkPos);
-					final int distance = checkPos.getManhattanDistance(new Vector3i(pos.data));
-					if (checkState.getBlock().data instanceof BlockNode && distance < closestDistance) {
-						closestDistance = distance;
-						closestPos = checkPos;
-					}
-				}
-			}
-		}
-		return closestPos;
+		return SignalNodeCache.findNode(world, pos, facing);
 	}
 
 	public static class AspectState {

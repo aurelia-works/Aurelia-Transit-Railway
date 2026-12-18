@@ -20,6 +20,7 @@ import org.mtr.mod.client.CustomResourceLoader;
 import org.mtr.mod.client.DynamicTextureCache;
 import org.mtr.mod.client.IDrawing;
 import org.mtr.mod.client.MinecraftClientData;
+import org.mtr.mod.config.Config;
 import org.mtr.mod.data.IGui;
 import org.mtr.mod.generated.lang.TranslationProvider;
 import org.mtr.mod.resource.SignResource;
@@ -39,6 +40,9 @@ public class RenderRailwaySign<T extends BlockRailwaySign.BlockEntity> extends B
 
 	@Override
 	public void render(T entity, float tickDelta, GraphicsHolder graphicsHolder, int light, int overlay) {
+		if (Config.getClient().getCheapShadows() && MainRenderer.renderingShadows()) {
+			return;
+		}
 		final World world = entity.getWorld2();
 		if (world == null) {
 			return;

@@ -1,6 +1,7 @@
 package org.mtr.mod.render;
 
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
+import org.mtr.aurelia.render.IrisShadowCheck;
 import org.mtr.core.data.InterchangeColorsForStationName;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.Object2ObjectArrayMap;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
@@ -256,6 +257,10 @@ public class MainRenderer extends EntityRenderer<EntityRendering> implements IGu
 	 * Identical answers; the stock check is used when the cheapShadows setting is off.
 	 */
 	public static boolean renderingShadows() {
+		final Boolean iris = IrisShadowCheck.renderingShadows();
+		if (iris != null) {
+			return iris;
+		}
 		return Config.getClient().getCheapShadows() ? SHADOW_PASS.renderingShadows(OptimizedRenderer::renderingShadows) : OptimizedRenderer.renderingShadows();
 	}
 

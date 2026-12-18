@@ -6,12 +6,15 @@ import com.aureliatransit.architecture.station.PlanFingerprint;
 import com.aureliatransit.architecture.station.PlannedBlock;
 import com.aureliatransit.architecture.station.StationPlan;
 
-import java.io.ByteArrayOutputStream;
+import org.mtr.libraries.it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.SortedMap;
 
 /**
  * A station plan as a Sponge Schematic version 2 file (".schem"), the format WorldEdit, FastAsyncWorldEdit and Litematica's importer
@@ -65,7 +68,7 @@ public final class SchematicExport {
 	 * (the clipboard is enlarged to hold it); {@code info} is written as {@code ATA<Key>} strings in the metadata, in order.
 	 */
 	public static Result export(StationPlan plan, LocalFrame frame, BlockModels models, int[] origin, String name, Map<String, String> info) {
-		final Map<Long, PlannedBlock> at = new HashMap<>();
+		final Long2ObjectOpenHashMap<PlannedBlock> at = new Long2ObjectOpenHashMap<>(plan.blocks().size());
 		int minX = Integer.MAX_VALUE;
 		int minY = Integer.MAX_VALUE;
 		int minZ = Integer.MAX_VALUE;
@@ -119,15 +122,21 @@ public final class SchematicExport {
 			cells[(y * length + z) * width + x] = index;
 		}
 
-		final ByteArrayOutputStream data = new ByteArrayOutputStream(cells.length);
+		byte[] data = new byte[cells.length];
+		int pos = 0;
 		for (final int cell : cells) {
+			final int needed = (cell & -128) == 0 ? 1 : (cell & -16384) == 0 ? 2 : (cell & -2097152) == 0 ? 3 : (cell & -268435456) == 0 ? 4 : 5;
+			if (pos + needed > data.length) {
+				data = Arrays.copyOf(data, Math.max(data.length + (data.length >>> 1), pos + needed));
+			}
 			int value = cell;
 			while ((value & -128) != 0) {
-				data.write(value & 127 | 128);
+				data[pos++] = (byte) (value & 127 | 128);
 				value >>>= 7;
 			}
-			data.write(value);
+			data[pos++] = (byte) value;
 		}
+		final byte[] blockData = pos == data.length ? data : Arrays.copyOf(data, pos);
 
 		final Map<String, Object> paletteTag = new LinkedHashMap<>();
 		palette.forEach(paletteTag::put);
@@ -152,7 +161,7 @@ public final class SchematicExport {
 		root.put("Offset", new int[]{0, 0, 0});
 		root.put("PaletteMax", palette.size());
 		root.put("Palette", paletteTag);
-		root.put("BlockData", data.toByteArray());
+		root.put("BlockData", blockData);
 		root.put("BlockEntities", new ArrayList<>());
 		return new Result(Nbt.writeGzip("Schematic", root), plan.blocks().size(), List.copyOf(palette.keySet()), width, height, length, minX, minY, minZ,
 				originX, originY, originZ, fingerprint);
@@ -165,7 +174,8 @@ public final class SchematicExport {
 		}
 		final StringBuilder out = new StringBuilder(blockId).append('[');
 		boolean first = true;
-		for (final Map.Entry<String, String> entry : new java.util.TreeMap<>(properties).entrySet()) {
+		final Map<String, String> ordered = properties instanceof SortedMap<String, String> ? properties : new java.util.TreeMap<>(properties);
+		for (final Map.Entry<String, String> entry : ordered.entrySet()) {
 			out.append(first ? "" : ",").append(entry.getKey()).append('=').append(entry.getValue());
 			first = false;
 		}

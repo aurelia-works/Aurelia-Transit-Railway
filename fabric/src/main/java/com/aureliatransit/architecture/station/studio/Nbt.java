@@ -49,8 +49,8 @@ public final class Nbt {
 
 	/** Gzipped NBT: the root compound {@code name} holding {@code value}. */
 	public static byte[] writeGzip(String name, Map<String, Object> value) {
-		final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-		try (DataOutputStream out = new DataOutputStream(new GZIPOutputStream(bytes))) {
+		final ByteArrayOutputStream bytes = new ByteArrayOutputStream(8192);
+		try (DataOutputStream out = new DataOutputStream(new GZIPOutputStream(bytes, 8192))) {
 			out.writeByte(COMPOUND);
 			writeString(out, name);
 			writePayload(out, value);
@@ -62,7 +62,7 @@ public final class Nbt {
 
 	/** Reads gzipped NBT written by {@link #writeGzip} (or by WorldEdit); throws {@link IllegalArgumentException} for anything else. */
 	public static Root readGzip(byte[] gzip) {
-		try (DataInputStream in = new DataInputStream(new GZIPInputStream(new ByteArrayInputStream(gzip)))) {
+		try (DataInputStream in = new DataInputStream(new GZIPInputStream(new ByteArrayInputStream(gzip), 8192))) {
 			final int type = in.readUnsignedByte();
 			if (type != COMPOUND) {
 				throw new IllegalArgumentException("the root is not a compound");
