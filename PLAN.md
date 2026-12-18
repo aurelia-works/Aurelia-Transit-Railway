@@ -1,6 +1,6 @@
 # ATR plan to V1
 
-Phase statuses are as of 2026-11-26. Jah's scope decisions of 2026-11-24 are applied below. The brief for the run to V1 is Jah's `ATR-GOAL.md`, which is not in the repo. The long per-phase notes of finished phases are in this file's git history.
+Phase statuses are as of 2026-12-18 (v1.2.0 released on GitHub, submitted to Modrinth). Jah's scope decisions of 2026-11-24 are applied below. The brief for the run to V1 is Jah's `ATR-GOAL.md`, which is not in the repo. The long per-phase notes of finished phases are in this file's git history.
 
 ## ATR 1.2 product direction · December 12, 2026
 
@@ -36,13 +36,14 @@ Feature freeze is December 19. The December 20 target is a playable candidate. P
 - Builds go anywhere and every build can be undone, also after a restart. Big jobs build over time.
 - The preview is a hologram of the real blocks.
 
-## Order after 1.2.0 (Jah, 2026-11-30)
-1. Rail drawing rebuild: draw rails once and reuse them, instead of rebuilding every frame.
-2. ATR's side of the simulation tick and network speed-ups (the engine side is in the Transport Simulation Core fork).
-3. Menus and screens: Jah's in-game agent does them, not the cloud sessions (Jah, 2026-12-01). The cloud attempt, #240, is closed; its branch `claude/atr-ui-frame` is kept.
-4. Move `aureliamap/` to its own repo: now `aurelia-works/aureliamap`.
-5. Ship the 1.20.4 build.
-6. The rest of the MTR 4.1 port (`PLAN-mtr41-port.md`, phases 4 to 8): tilting rails and trains, advanced signals, passengers drawn in trains, the remaining screens in one dark kit, faster text and model drawing. Jah kept these on 2026-12-06.
+## Order after 1.2.0 (status as of 2026-12-18)
+1. ~~Rail drawing rebuild~~ — **done** (#238, #332: 16×16 rail cell vertex buffers + cached, view-culled far rails).
+2. ~~ATR's side of the simulation tick and network speed-ups~~ — **done** (#239, #333, #336: bundled faster engine PRs #9–#18, single-player pause skip, client rail sync fast path, signal/area/Iris caches, faster ATA validation/export).
+3. ~~Menus and screens~~ — **done** (#243: Aurelia panel home page of eight tiles, slide switches, dark kit).
+4. ~~Move `aureliamap/` to its own repo~~ — **done** (#241: `aurelia-works/aureliamap`).
+5. ~~Ship the 1.20.4 build~~ — **done** (#242, #283, #284, #286; both `1.20.1` and `1.20.4` jars ship with every release).
+6. **Open:** The rest of the MTR 4.1 port (`PLAN-mtr41-port.md`, phases 4 to 8): tilting rails and trains, advanced signals, passengers drawn in trains, the remaining screens in one dark kit, faster text and model drawing. Jah kept these on 2026-12-06.
+7. **Open (1.2.x follow-up):** Station preset / building-shell polish (replacing awkward rooftop/deck additions with cleaner shells and fixing visual glitches).
 
 The reasoning for each is in the deep scope of 2026-11-30 (Jah's project files, `atr-audit/deep-scope.md`, not in the repo).
 
@@ -62,7 +63,7 @@ The reasoning for each is in the deep scope of 2026-11-30 (Jah's project files, 
 |---|---|---|
 | F, R, S, AP, PX, SG, SN, O2, RT, PK | Foundations, rendering, station and airport generators, passengers, signals and driving, sound, art, route control, private packs | merged (#47 to #62). R: only the one-train bench is measured, see `docs/perf-launch.md` |
 | W, H, UI, S2 | One wrench and menu, hologram preview, menus that fit, station connections | merged (#67, #68, #71, #72) |
-| FG | Fare line: readers that block until a tap | merged (#73). Open: at a grand station the wing waiting rooms open onto both the hall and the platform, so the line can be walked round |
+| FG | Fare line: readers that block until a tap | merged (#73); wing waiting rooms (#168), deep lift gates (#319), raised fare-line checks (#323) and gate runoff (#325) merged |
 | AP2 | Airfield one block into the ground, A320 and A350 models | merged (#86) |
 | E1, E2, E3 | Editor screen, drawn tracks as MTR rails, drawn platforms and buildings | merged (#76, #78, #83). The E1 and E2 editor screen was removed in #202; drawn tracks and shapes still build |
 | EW1, EW2 | Saved undo for every build, earthworks | merged (#66, #77) |
