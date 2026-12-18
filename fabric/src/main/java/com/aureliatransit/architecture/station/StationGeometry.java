@@ -361,7 +361,13 @@ public final class StationGeometry {
 		if (shift == 0) {
 			// a terminus's tracks run on past the platforms to their buffer stops, so its track zone is that much longer
 			final int built = builtLength(spec.platformLength());
-			final int zone = built + (spec.terminus() ? overrun(built) + 1 : 0);
+			int zone = built;
+			if (spec.terminus() || allBayTerminus(spec)) {
+				zone = built + overrun(built) + 1;
+				if (built + overrun(zone) >= zone) {
+					zone = built + overrun(zone) + 1;
+				}
+			}
 			return new TrackLayout(railWidth, zone, ramps, tracks, platforms, 0,
 					spec.terminus() ? headDepth(scale, spec.trackCount()) + HEAD_APRON : 0, hubThrough(spec), 0, forecourtDepth(spec), access);
 		}
@@ -378,7 +384,7 @@ public final class StationGeometry {
 		final int farStreet = spec.real().hallOverTracks() && streetEntrance(spec) ? streetWidth(spec) : spec.options().median() ? MEDIAN_CARRIAGEWAY : 0;
 		final int built = builtLength(spec.platformLength());
 		int zone = built;
-		if (spec.undergroundTerminus()) {
+		if (allBayTerminus(spec)) {
 			zone = built + overrun(built) + 1;
 			if (built + overrun(zone) >= zone) {
 				zone = built + overrun(zone) + 1;
@@ -537,8 +543,8 @@ public final class StationGeometry {
 		final int length = builtLength(spec.platformLength());
 		final int overrun = overrun(length);
 		// a through station's bay platform stops short of the end by its track's overrun and buffer row, so the buffer stop
-		// stands inside the station
-		final boolean bay = spec.listed() && !spec.terminus() && !spec.undergroundTerminus() && spec.platforms().get(index).bay();
+		// stands inside the station; an all-bay terminus (box or elevated) extends the track zone instead so platforms keep their full length
+		final boolean bay = spec.listed() && !spec.terminus() && !allBayTerminus(spec) && spec.platforms().get(index).bay();
 		final int own = spec.listed() ? Math.min(builtLength(spec.platforms().get(index).lengthIn(spec.platformLength())), bay ? length - 1 - overrun : length)
 				: length;
 		if (own >= length) {
@@ -563,6 +569,11 @@ public final class StationGeometry {
 			to = Math.max(to, line + BRIDGE_REACH);
 		}
 		return new int[]{Math.max(0, from), Math.min(bay ? length - 2 - overrun : length - 1, to)};
+	}
+
+	/** True when every platform in a non-head-building station (underground box terminus or elevated terminus) ends at buffers. */
+	private static boolean allBayTerminus(StationSpec spec) {
+		return spec.undergroundTerminus() || (spec.listed() && !spec.terminus() && !spec.platforms().isEmpty() && spec.platforms().stream().allMatch(PlatformSpec::bay));
 	}
 
 	/** Width of the platform at {@code index} (0-based, left to right): its own when the platforms are listed. */
