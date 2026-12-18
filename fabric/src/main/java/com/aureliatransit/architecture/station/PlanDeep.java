@@ -513,9 +513,10 @@ abstract class PlanDeep extends PlanUnderground {
 			carve.box(track.u() - 1, StationGeometry.PLATFORM_Y, vMin, track.u() + 1, StationGeometry.ENVELOPE_HEIGHT - 1,
 					layout.deadEnd(track) ? vMax - 1 : vMax);
 		}
+		final boolean allDeadEnd = layout.tracks().stream().allMatch(layout::deadEnd);
 		// the floor between the tracks is the walkable level's open ground, not a floor to stand on
 		carve.box(layout.tracks().get(0).u() - 1, StationGeometry.PLATFORM_Y, vMin, layout.tracks().get(layout.tracks().size() - 1).u() + 1,
-				StationGeometry.PLATFORM_Y, vMax);
+				StationGeometry.PLATFORM_Y, allDeadEnd ? vMax - 1 : vMax);
 		final int streetA = (w - BANK_WIDTH) / 2;
 		for (final boolean low : new boolean[]{true, false}) {
 			final int toward = low ? -1 : 1;

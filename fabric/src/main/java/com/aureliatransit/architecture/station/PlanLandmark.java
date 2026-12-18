@@ -91,9 +91,9 @@ abstract class PlanLandmark extends PlanMedian {
 		return new Front(false, streetWall(), site.entranceV(), 0, false);
 	}
 
-	/** An underground terminus's front frame on its roof deck: x = 0 in the middle of the box, z = 0 on its far end wall. */
+	/** An underground terminus's front frame on its roof deck: x = 0 in the middle of the box, z = 0 set back three rows from the far edge so projecting columns, clocks and colonnades (negative z) fit on the deck. */
 	Front deckFront(int deckFloor) {
-		return new Front(true, (layout.width() - 1) / 2, layout.vMax(), deckFloor, true);
+		return new Front(true, (layout.width() - 1) / 2, layout.vMax() - 3, deckFloor, true);
 	}
 
 	@Override
@@ -162,6 +162,12 @@ abstract class PlanLandmark extends PlanMedian {
 		final int v = f.v(x, z);
 		if (id == null || y < StationGeometry.WALK_Y || y > 95 || !sheetZone(f, u, v)) {
 			return false;
+		}
+		if (f.deck() && y <= 4 && v >= layout.vMax() - 9) {
+			final int streetA = (layout.width() - PlanDeep.BANK_WIDTH) / 2;
+			if (u >= streetA && u < streetA + PlanDeep.BANK_WIDTH) {
+				return false;
+			}
 		}
 		return put(role, u, y + f.base(), v, f.dir(d), id, state);
 	}

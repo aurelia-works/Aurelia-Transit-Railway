@@ -19,6 +19,9 @@ class BoxTerminusTest {
 			final StationPlan plan = plan(text);
 			final TrackLayout layout = plan.layout();
 			assertEquals(layout.tracks().size(), layout.tracks().stream().filter(layout::deadEnd).count(), text);
+			for (final TrackLayout.PlatformBand band : layout.platforms()) {
+				assertEquals(plan.spec().platformLength(), band.vTo() - band.vFrom(), text);
+			}
 			assertTrue(plan.blocks().stream().filter(b -> b.role() == Role.BUFFER_STOP).count() >= 3L * layout.tracks().size(), text);
 			assertEquals(java.util.List.of(), LayoutValidator.validate(plan), text);
 		}
@@ -29,9 +32,11 @@ class BoxTerminusTest {
 		final StationPlan plan = plan("six track cut and cover box terminus, 200 long");
 		final TrackLayout layout = plan.layout();
 		for (final TrackLayout.Track track : layout.tracks()) {
-			final PlannedBlock wall = plan.blocks().stream()
-					.filter(b -> b.u() == track.u() && b.y() == StationGeometry.WALK_Y + 1 && b.v() == layout.vMax()).findFirst().orElse(null);
-			assertTrue(wall != null && wall.role() == Role.WALL, "track at u=" + track.u() + " runs out of the box: " + wall);
+			for (final int y : new int[]{StationGeometry.PLATFORM_Y, StationGeometry.WALK_Y + 1}) {
+				final PlannedBlock wall = plan.blocks().stream()
+						.filter(b -> b.u() == track.u() && b.y() == y && b.v() == layout.vMax()).findFirst().orElse(null);
+				assertTrue(wall != null && wall.role() == Role.WALL, "track at u=" + track.u() + " y=" + y + " runs out of the box: " + wall);
+			}
 		}
 	}
 
