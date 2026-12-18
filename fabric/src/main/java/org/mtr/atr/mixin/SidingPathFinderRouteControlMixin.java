@@ -2,6 +2,7 @@ package org.mtr.atr.mixin;
 
 import org.mtr.aurelia.route.RouteControlPlan;
 import org.mtr.core.data.PathData;
+import org.mtr.core.path.PathFindingBudget;
 import org.mtr.core.path.SidingPathFinder;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.spongepowered.asm.mixin.Mixin;
@@ -10,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.function.BiConsumer;
+import java.util.function.Supplier;
 
 /**
  * MTR rejects any intermediate path with fewer than two rails. A waypoint hop is exactly one rail (the chosen
@@ -38,8 +40,16 @@ public abstract class SidingPathFinderRouteControlMixin {
 		}
 		callback.cancel();
 
-		// Shares the simulator's one path finding budget per tick with every other depot and siding
-		SidingPathFinder.loopWithinBudget(sidingPathFinders, () -> {
+		// Shares the simulator's one path finding budget per tick with every other depot and siding,
+		// even when the front finder is a synthetic waypoint hop backed by WaypointData (whose own budget is null).
+		PathFindingBudget sharedBudget = null;
+		for (int i = 0; i < sidingPathFinders.size(); i++) {
+			sharedBudget = ((SidingPathFinderAccessor) sidingPathFinders.get(i)).atr$getPathFindingBudget();
+			if (sharedBudget != null) {
+				break;
+			}
+		}
+		final Supplier<Boolean> step = () -> {
 			final SidingPathFinder<?, ?, ?, ?> finder = (SidingPathFinder<?, ?, ?, ?>) sidingPathFinders.get(0);
 			final ObjectArrayList<PathData> tempPath = ((SidingPathFinderAccessor) (Object) finder).atr$tick(cruisingAltitude);
 
@@ -65,7 +75,12 @@ public abstract class SidingPathFinderRouteControlMixin {
 				}
 			}
 			return null;
-		});
+		};
+		if (sharedBudget != null) {
+			sharedBudget.loop(step);
+		} else {
+			SidingPathFinder.loopWithinBudget(sidingPathFinders, step);
+		}
 	}
 
 	private static boolean isWaypointHop(SidingPathFinder<?, ?, ?, ?> finder) {

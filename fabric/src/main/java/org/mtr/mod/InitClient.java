@@ -403,6 +403,7 @@ public final class InitClient {
 
 		REGISTRY_CLIENT.eventRegistryClient.registerStartClientTick(() -> {
 			final long currentMillis = System.currentTimeMillis();
+			org.mtr.aurelia.sim.ClientPauseState.onClientTick(currentMillis);
 			final long millisElapsed = currentMillis - lastMillis;
 			lastMillis = currentMillis;
 			gameMillis += millisElapsed;

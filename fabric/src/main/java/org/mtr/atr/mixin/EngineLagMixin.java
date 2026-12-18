@@ -2,6 +2,7 @@ package org.mtr.atr.mixin;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.loader.api.FabricLoader;
+import org.mtr.aurelia.sim.ClientPauseState;
 import org.mtr.aurelia.sim.PauseDetector;
 import org.mtr.core.Main;
 import org.mtr.core.simulation.Simulator;
@@ -29,10 +30,16 @@ public abstract class EngineLagMixin {
 	@Unique
 	private final PauseDetector atr$pauseDetector = new PauseDetector();
 
-	@Inject(method = "tick()V", at = @At("HEAD"))
+	@Inject(method = "tick()V", at = @At("HEAD"), cancellable = true)
 	private void atr$startTiming(CallbackInfo callback) {
 		if (atr$singlePlayer) {
-			final long skipMillis = atr$pauseDetector.onTick(System.currentTimeMillis());
+			final long now = System.currentTimeMillis();
+			if (ClientPauseState.isPaused()) {
+				ClientPauseState.markPaused(now);
+				callback.cancel();
+				return;
+			}
+			final long skipMillis = atr$pauseDetector.onTick(now, ClientPauseState.lastPausedMillis());
 			if (skipMillis > 0) {
 				final Simulator simulator = (Simulator) (Object) this;
 				simulator.skipTime(skipMillis);

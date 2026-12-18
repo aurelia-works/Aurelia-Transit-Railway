@@ -31,4 +31,19 @@ public final class PauseDetector {
 		// The first tick after loading a world keeps the engine's own catch-up, and a clock set back skips nothing
 		return gap >= PAUSE_MILLIS ? gap - TICK_MILLIS : 0;
 	}
+
+	/**
+	 * Call once at the start of every unpaused engine tick on the client, passing the last timestamp the client was
+	 * observed paused. Skips elapsed pause time only when a pause actually occurred since the previous tick, so
+	 * unpaused LAN stalls are never discarded.
+	 */
+	public long onTick(long nowMillis, long lastPausedMillis) {
+		final long prev = lastTickMillis;
+		final long gap = prev == 0 ? 0 : nowMillis - prev;
+		lastTickMillis = nowMillis;
+		if (prev == 0 || lastPausedMillis < prev) {
+			return 0;
+		}
+		return gap > TICK_MILLIS ? gap - TICK_MILLIS : 0;
+	}
 }
