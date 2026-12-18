@@ -58,9 +58,10 @@ abstract class PlanLandmark extends PlanMedian {
 	/**
 	 * A sheet's frame on the plan: on a head building {@code x} runs to -u (the right as seen from the street, which looks
 	 * along -v) and {@code z} to -v from the street wall at {@code cv}; on a side building {@code x} runs to -v and {@code z}
-	 * to +u from the street wall at {@code cu}.
+	 * to +u from the street wall at {@code cu}. A deck front ({@code deck}) is a head frame on the roof deck of an underground
+	 * box: its zone is the whole deck, and its storeys start {@code base} blocks up, on the deck.
 	 */
-	record Front(boolean head, int cu, int cv) {
+	record Front(boolean head, int cu, int cv, int base, boolean deck) {
 
 		int u(int x, int z) {
 			return head ? cu - x : cu + z;
@@ -82,12 +83,33 @@ abstract class PlanLandmark extends PlanMedian {
 
 	/** The head building's front frame: x = 0 in the middle of the head building, z = 0 on its street wall. */
 	Front headFront() {
-		return new Front(true, (layout.headFrom() + layout.headTo()) / 2, layout.headEnd());
+		return new Front(true, (layout.headFrom() + layout.headTo()) / 2, layout.headEnd(), 0, false);
 	}
 
 	/** The side building's front frame: x = 0 on the street entrance's middle, z = 0 on the street wall. */
 	Front sideFront() {
-		return new Front(false, streetWall(), site.entranceV());
+		return new Front(false, streetWall(), site.entranceV(), 0, false);
+	}
+
+	/** An underground terminus's front frame on its roof deck: x = 0 in the middle of the box, z = 0 set back three rows from the far edge so projecting columns, clocks and colonnades (negative z) fit on the deck. */
+	Front deckFront(int deckFloor) {
+		return new Front(true, (layout.width() - 1) / 2, layout.vMax() - 3, deckFloor, true);
+	}
+
+	@Override
+	void landmarkDeck(int deckFloor) {
+		if (landmark != null && landmark.anchor() == Landmark.Anchor.HEAD) {
+			draw(deckFront(deckFloor));
+		}
+	}
+
+	/** First and last u of the front's building: the head building's, or the whole deck's. */
+	int headFrom(Front f) {
+		return f.deck() ? 0 : layout.headFrom();
+	}
+
+	int headTo(Front f) {
+		return f.deck() ? layout.width() - 1 : layout.headTo();
 	}
 
 	@Override
@@ -119,16 +141,19 @@ abstract class PlanLandmark extends PlanMedian {
 		if (u < 0 || u >= layout.width() || v < layout.vMin() || v > layout.vMax()) {
 			return false;
 		}
+		if (f.deck()) {
+			return u >= headFrom(f) && u <= headTo(f) && v >= layout.vMin() && v <= layout.vMax();
+		}
 		return f.head() ? v >= length && u >= layout.headFrom() && u <= layout.headTo()
 				: u >= layout.parkingWidth() && u < layout.buildingWidth();
 	}
 
 	int minX(Front f) {
-		return f.head() ? f.cu() - layout.headTo() : f.cv() - buildingTo();
+		return f.head() ? f.cu() - headTo(f) : f.cv() - buildingTo();
 	}
 
 	int maxX(Front f) {
-		return f.head() ? f.cu() - layout.headFrom() : f.cv() - buildingFrom();
+		return f.head() ? f.cu() - headFrom(f) : f.cv() - buildingFrom();
 	}
 
 	/** Places a block of the sheet at frame cell (x, y, z), facing {@code d}; false if it is outside its zone or taken. */
@@ -138,7 +163,13 @@ abstract class PlanLandmark extends PlanMedian {
 		if (id == null || y < StationGeometry.WALK_Y || y > 95 || !sheetZone(f, u, v)) {
 			return false;
 		}
-		return put(role, u, y, v, f.dir(d), id, state);
+		if (f.deck() && y <= 4 && v >= layout.vMax() - 9) {
+			final int streetA = (layout.width() - PlanDeep.BANK_WIDTH) / 2;
+			if (u >= streetA && u < streetA + PlanDeep.BANK_WIDTH) {
+				return false;
+			}
+		}
+		return put(role, u, y + f.base(), v, f.dir(d), id, state);
 	}
 
 	boolean at(Front f, Role role, int x, int y, int z, Dir d, String id) {
@@ -255,7 +286,7 @@ abstract class PlanLandmark extends PlanMedian {
 
 	/** The deepest row the sheet may build on: the head zone ends where the tracks begin, the side zone at the building. */
 	int zoneDepth(Front f) {
-		return f.head() ? f.cv() - length : layout.buildingWidth() - 1 - f.cu();
+		return f.deck() ? f.cv() - layout.vMin() : f.head() ? f.cv() - length : layout.buildingWidth() - 1 - f.cu();
 	}
 
 	void volume(Front f, Volume whole) {
@@ -321,7 +352,7 @@ abstract class PlanLandmark extends PlanMedian {
 			final boolean column = !corner && !pilaster && windowColumn(i, n, fa);
 			// a side wall standing inside the head building (a hall narrower than the head) is an arcade on the ground floor, so
 			// the side lobbies, their lifts and stairs open onto the hall (Grand Central's lift lobbies were walled off, Jah 10-21)
-			final boolean arcade = side && f.head() && insideHead(f.u(face.x(i), face.z(i))) && Math.floorMod(i, ARCADE_BAY) != 0;
+			final boolean arcade = side && f.head() && insideHead(f, f.u(face.x(i), face.z(i))) && Math.floorMod(i, ARCADE_BAY) != 0;
 			final int uCell = f.u(face.x(i), face.z(i));
 			final int vCell = f.v(face.x(i), face.z(i));
 			final boolean innerSide = side && !f.head() && vCell > site.vStart() && vCell < site.vEnd();
@@ -391,8 +422,8 @@ abstract class PlanLandmark extends PlanMedian {
 	static final int ARCADE_BAY = 4;
 
 	/** True when column {@code u} lies strictly between the head building's own side walls. */
-	boolean insideHead(int u) {
-		return u > layout.headFrom() && u < layout.headTo();
+	boolean insideHead(Front f, int u) {
+		return u > headFrom(f) && u < headTo(f);
 	}
 
 	/** The openings of an inner side arcade: the ground storey under its lintel (the gallery storey stays shut, as an

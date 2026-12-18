@@ -336,6 +336,8 @@ public final class StationDescriptionParser {
 		private BuildingStyle buildingStyle;
 		private Boolean footbridge;
 		private boolean terminus;
+		/** "terminus" said of a cut-and-cover box: built as a through box whose every track ends at buffers (West Kowloon, Grand Central). */
+		private boolean boxTerminus;
 		private int terminusAt = -1;
 		private boolean hub;
 		/** The platform list, by platform number; empty when the platforms are not listed one by one. */
@@ -1028,6 +1030,10 @@ public final class StationDescriptionParser {
 			if (token.equals("box") && (at(i + 1).equals("station") || at(i + 1).equals("underground"))) {
 				return setDeep(UndergroundType.CUT_AND_COVER, i, i + 1, "box");
 			}
+			// "box terminus": the cut-and-cover box, its tracks ending at its far wall; "terminus" is read on its own
+			if (token.equals("box") && at(i + 1).equals("terminus")) {
+				return setDeep(UndergroundType.CUT_AND_COVER, i, i, "box");
+			}
 			final int[] num = numberAt(i);
 			if (num != null) {
 				final int n = num[0];
@@ -1432,6 +1438,31 @@ public final class StationDescriptionParser {
 		/** A size said with a metre unit in blocks at {@link StationGeometry#BLOCKS_PER_METRE}; a bare number or blocks as said. */
 		private static int inBlocks(int n, String unit) {
 			return METRE_UNITS.contains(unit) ? StationGeometry.metres(n) : n;
+		}
+
+		/**
+		 * The platforms of an underground box terminus: the listed ones, each made a bay, or (none listed) the station's own layout
+		 * as a list of bays, islands left to right and a side platform for an odd last track.
+		 */
+		private List<PlatformSpec> boxTerminusPlatforms(List<PlatformSpec> listed, int trackCount, PlatformLayout layout) {
+			final List<PlatformSpec> bays = new ArrayList<>();
+			if (!listed.isEmpty()) {
+				for (final PlatformSpec p : listed) {
+					bays.add(new PlatformSpec(p.kind(), p.width(), p.length(), p.roof(), true));
+				}
+			} else if (layout == PlatformLayout.ISLAND) {
+				for (int k = 0; k < trackCount / 2; k++) {
+					bays.add(new PlatformSpec(PlatformSpec.Kind.ISLAND, 0, 0, PlatformSpec.Roof.STATION, true));
+				}
+				if (trackCount % 2 != 0) {
+					bays.add(new PlatformSpec(PlatformSpec.Kind.SIDE, 0, 0, PlatformSpec.Roof.STATION, true));
+				}
+			} else {
+				for (int k = 0; k < trackCount; k++) {
+					bays.add(new PlatformSpec(PlatformSpec.Kind.SIDE, 0, 0, PlatformSpec.Roof.STATION, true));
+				}
+			}
+			return List.copyOf(bays);
 		}
 
 		/** "length [of] <n> [unit]", "platform length 80", "width 5". */
@@ -2641,12 +2672,17 @@ public final class StationDescriptionParser {
 		 */
 		private void deepDefaults() {
 			final boolean tube = deepType != null && deepType.tube();
-			if (terminus || hub) {
-				warn("a deep underground terminus is not built yet; building a deep through station");
-				terminus = false;
-				hub = false;
+			if (terminus && !hub && deepType == UndergroundType.CUT_AND_COVER) {
+				// the box stays a through box (its mezzanines, escalators and street entrances at both ends); its tracks end at
+				// buffers past the platforms, as bay platforms do
+				boxTerminus = true;
+				note(-1, "an underground terminus: every track ends at buffer stops in the box");
+			} else if (terminus || hub) {
+				warn("a deep underground " + (hub ? "hub" : "terminus") + " is not built yet; building a deep through station");
 			}
-			if (Boolean.TRUE.equals(building)) {
+			terminus = false;
+			hub = false;
+			if (Boolean.TRUE.equals(building) && !boxTerminus) {
 				warn("a deep station has its ticket hall over the escalators, not a station building");
 			}
 			building = false;
@@ -2774,7 +2810,7 @@ public final class StationDescriptionParser {
 			final boolean island = islandAt >= 0;
 
 			// a platform list fixes the tracks and the layout; a hub needs islands all along, an even number of tracks
-			final List<PlatformSpec> list = List.copyOf(listed.values());
+			List<PlatformSpec> list = List.copyOf(listed.values());
 			if (!list.isEmpty()) {
 				note(-1, list.size() + (list.size() == 1 ? " platform" : " platforms") + " listed one by one");
 				if (tracks != null || islandPlatforms != null || sidePlatforms) {
@@ -2869,6 +2905,10 @@ public final class StationDescriptionParser {
 						+ (trackCount == 1 ? " track)" : " tracks)"));
 			}
 			builder.platformLayout(layout);
+			if (boxTerminus) {
+				list = boxTerminusPlatforms(list, trackCount, layout);
+				builder.platforms(list);
+			}
 
 			// length
 			if (length != null) {

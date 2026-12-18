@@ -545,11 +545,15 @@ abstract class PlanDeep extends PlanUnderground {
 		// the box: one open volume from the platforms to the roof, with a mouth in each end wall over every track
 		carve.box(1, 1, vMin + 1, w - 2, d - 2, vMax - 1);
 		for (final TrackLayout.Track track : layout.tracks()) {
-			carve.box(track.u() - 1, StationGeometry.PLATFORM_Y, vMin, track.u() + 1, StationGeometry.ENVELOPE_HEIGHT - 1, vMax);
+			// a dead-end track (an underground terminus) has no mouth in the far end wall: its corridor stops in the box
+			carve.box(track.u() - 1, StationGeometry.PLATFORM_Y, vMin, track.u() + 1, StationGeometry.ENVELOPE_HEIGHT - 1,
+					layout.deadEnd(track) ? vMax - 1 : vMax);
 		}
+		final boolean allDeadEnd = layout.tracks().stream().allMatch(layout::deadEnd);
 		// the floor between the tracks is the walkable level's open ground, not a floor to stand on
 		carve.box(layout.tracks().get(0).u() - 1, StationGeometry.PLATFORM_Y, vMin, layout.tracks().get(layout.tracks().size() - 1).u() + 1,
-				StationGeometry.PLATFORM_Y, vMax);
+				StationGeometry.PLATFORM_Y, allDeadEnd ? vMax - 1 : vMax);
+		final boolean hasDeckLandmark = spec.undergroundTerminus() && landmark != null && landmark.anchor() == Landmark.Anchor.HEAD;
 		final int streetA = (w - BANK_WIDTH) / 2;
 		for (final boolean low : new boolean[]{true, false}) {
 			final int toward = low ? -1 : 1;
@@ -560,8 +564,11 @@ abstract class PlanDeep extends PlanUnderground {
 			carve.removeBox(1, ym, Math.min(slabFrom, slabTo), w - 2, ym, Math.max(slabFrom, slabTo));
 			// the street bank: from the street at the wall, down towards the box, to the mezzanine
 			bank(carve, streetA, endV(low, hs + 4), toward, ym, hs, up, false);
-			// the glass canopy over its top: open at the footprint's edge, where people come in
-			canopy(carve, streetA, endV(low, 0), endV(low, 9), d);
+			// the glass canopy over its top: open at the footprint's edge, where people come in; skipped at the far end when
+			// an underground terminus carries a landmark building on the deck so the building's hall opens straight onto the escalator
+			if (low || !hasDeckLandmark) {
+				canopy(carve, streetA, endV(low, 0), endV(low, 9), d);
+			}
 			// the platform banks: from the mezzanine's top landings down to each platform
 			for (final TrackLayout.PlatformBand band : layout.platforms()) {
 				final int bw = Math.min(BANK_WIDTH, (band.width() - 2) / 2 * 2);
@@ -587,7 +594,9 @@ abstract class PlanDeep extends PlanUnderground {
 			final int y = l.y();
 			final int v = l.v();
 			if (y >= d) {
-				put(Role.BUILDING_ROOF, u, y, v, LocalDir.PLUS_V, ARCH_GLASS);
+				if (!(hasDeckLandmark && v >= vMax - 9)) {
+					put(Role.BUILDING_ROOF, u, y, v, LocalDir.PLUS_V, ARCH_GLASS);
+				}
 			} else if (y == d - 1) {
 				put(l.floor() ? Role.FLOOR : Role.BUILDING_ROOF, u, y, v, LocalDir.PLUS_V, building.deck());
 			} else if (l.floor()) {
@@ -601,6 +610,10 @@ abstract class PlanDeep extends PlanUnderground {
 		extraHeadroom.addAll(carve.runs());
 		streetRails(carve, d);
 		boxFitOut(carve, d, ym, hs);
+		// an underground terminus (West Kowloon, Grand Central) carries its station building on the deck, over the box
+		if (spec.undergroundTerminus()) {
+			landmarkDeck(d - 1);
+		}
 	}
 
 	/** A wall cell round a track's mouth in an end wall. */
@@ -608,7 +621,8 @@ abstract class PlanDeep extends PlanUnderground {
 		if ((v != layout.vMin() && v != layout.vMax()) || y > StationGeometry.ENVELOPE_HEIGHT) {
 			return false;
 		}
-		return layout.tracks().stream().anyMatch(t -> Math.abs(u - t.u()) <= StationGeometry.ENVELOPE_HALF_WIDTH + 1);
+		return layout.tracks().stream().anyMatch(t -> Math.abs(u - t.u()) <= StationGeometry.ENVELOPE_HALF_WIDTH + 1
+				&& !(v == layout.vMax() && layout.deadEnd(t)));
 	}
 
 	/** An escalator bank of three escalators (two up, one down) on its own wedge of piers; see {@link #bank(Carve, int, int, int, int, int, LocalDir, boolean, int)}. */
@@ -700,12 +714,14 @@ abstract class PlanDeep extends PlanUnderground {
 				ticketMachine(1, ym + 1, v, LocalDir.PLUS_U);
 				ticketMachine(w - 2, ym + 1, v, LocalDir.MINUS_U);
 			}
-			// the name over the canopy's open end and a pylon beside it
+			// the name over the canopy's open end and a pylon beside it (no canopy lettering at the far end when a deck landmark stands there)
 			final String name = spec.name().isEmpty() ? "Underground" : spec.name();
 			final int a = (w - BANK_WIDTH) / 2;
 			final int v0 = endV(low, 1);
-			for (int u = a; u < a + BANK_WIDTH; u++) {
-				putText(Role.FIXTURE, u, d + 5, v0, inward.opposite(), PlanFitOut.LETTERING, name);
+			if (low || !(spec.undergroundTerminus() && landmark != null && landmark.anchor() == Landmark.Anchor.HEAD)) {
+				for (int u = a; u < a + BANK_WIDTH; u++) {
+					putText(Role.FIXTURE, u, d + 5, v0, inward.opposite(), PlanFitOut.LETTERING, name);
+				}
 			}
 			putText(Role.FIXTURE, a - 2, d, v0, inward.opposite(), PYLON, "NONE:" + name);
 			put(Role.FIXTURE, a - 2, d + 1, v0, inward.opposite(), PYLON, "half=upper");
