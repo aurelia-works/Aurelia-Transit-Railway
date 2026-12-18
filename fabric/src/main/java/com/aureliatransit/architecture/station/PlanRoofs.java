@@ -1014,7 +1014,7 @@ abstract class PlanRoofs extends PlanColumns {
 
 	/**
 	 * Pendant lights joining each strip to the frame above it, every eight cells: a thin chain down from the frame with an
-	 * LED rod at its foot in the strip's cell, so the chain ends in a fitting rather than in the air. A strip the batten, a
+	 * lamp at its foot in the strip's cell, so the chain ends in a fitting rather than in the air. A strip the batten, a
 	 * cap or a girder already stands under needs none. A stair approach or shaft breaks a line into runs; a run that touches
 	 * nothing else (the grid missed it) gets one at its first cell, so no run hangs loose.
 	 */
@@ -1050,15 +1050,18 @@ abstract class PlanRoofs extends PlanColumns {
 				}
 			}
 		}
-		// the rods go in once every run is found (a rod is no longer strip)
+		// the lamps go in once every run is found (a lamp is no longer strip)
 		for (final Cell cell : pendants) {
 			cells.remove(cell);
-			put(Role.FIXTURE, cell.u(), cell.y(), cell.v(), LocalDir.PLUS_V, PENDANT, "facing=down");
+			put(Role.FIXTURE, cell.u(), cell.y(), cell.v(), LocalDir.PLUS_V, PENDANT);
 		}
 	}
 
-	/** The LED rod at the foot of each pendant chain: it gives the strip's light where it hangs. */
-	static final String PENDANT = "minecraft:end_rod";
+	/**
+	 * The lamp at the foot of each pendant chain: ATR's hall pendant lamp, made to hang under a drop rod. It gives the strip's
+	 * light where it hangs. A vanilla end rod used to stand here; end rods shed particles all the time.
+	 */
+	static final String PENDANT = ata("hall_pendant_lamp");
 
 	/** True when (u, y, v) holds a canopy strip light. */
 	boolean isStrip(int u, int y, int v) {
