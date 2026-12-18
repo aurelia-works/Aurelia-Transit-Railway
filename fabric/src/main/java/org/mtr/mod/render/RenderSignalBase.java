@@ -38,9 +38,7 @@ public abstract class RenderSignalBase<T extends BlockSignalBase.BlockEntityBase
 
 	@Override
 	public final void render(T entity, float tickDelta, GraphicsHolder graphicsHolder, int light, int overlay) {
-		if (Config.getClient().getCheapShadows() && MainRenderer.renderingShadows()) {
-			return;
-		}
+		final boolean skipRender = Config.getClient().getCheapShadows() && MainRenderer.renderingShadows();
 		final World world = entity.getWorld2();
 		if (world == null) {
 			return;
@@ -73,7 +71,7 @@ public abstract class RenderSignalBase<T extends BlockSignalBase.BlockEntityBase
 				final StoredMatrixTransformations storedMatrixTransformationsNew = storedMatrixTransformations.copy();
 				storedMatrixTransformationsNew.add(graphicsHolderNew -> graphicsHolderNew.rotateYDegrees(-newAngle));
 
-				if (RenderRails.isHoldingRailRelated(clientPlayerEntity)) {
+				if (!skipRender && RenderRails.isHoldingRailRelated(clientPlayerEntity)) {
 					final float xStart = -0.015625F * aspectState.detectedColors.size();
 					for (int j = 0; j < aspectState.detectedColors.size(); j++) {
 						final int signalColor = aspectState.detectedColors.getInt(j);
@@ -101,7 +99,9 @@ public abstract class RenderSignalBase<T extends BlockSignalBase.BlockEntityBase
 				final boolean occupied = filterColors.isEmpty() && aspectState.nodeBlocked || aspectState.occupiedColors.intStream().anyMatch(color -> filterColors.isEmpty() || filterColors.contains(color));
 				final int fallbackAspect = entity.getActualAspect(occupied, isBackSide);
 				final int occupiedAspect = SignalLookahead.lamp(pos, newAngle + 90, isBackSide, aspects, filterColors, fallbackAspect);
-				render(storedMatrixTransformationsNew, entity, tickDelta, occupiedAspect, isBackSide);
+				if (!skipRender) {
+					render(storedMatrixTransformationsNew, entity, tickDelta, occupiedAspect, isBackSide);
+				}
 
 				if (occupiedAspect > 0 && occupiedAspect < aspects) {
 					redstoneLevel = Math.max(redstoneLevel, (4 - occupiedAspect) * 5);

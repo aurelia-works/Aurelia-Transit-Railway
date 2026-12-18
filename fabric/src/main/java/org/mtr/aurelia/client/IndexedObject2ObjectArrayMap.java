@@ -80,15 +80,17 @@ public final class IndexedObject2ObjectArrayMap<K, V> extends Object2ObjectArray
 			return defaultReturnValue();
 		}
 		final V old = (V) value[pos];
-		final int last = --size;
-		if (pos != last) {
-			final Object movedKey = key[last];
-			key[pos] = movedKey;
-			value[pos] = value[last];
-			index.put((K) movedKey, pos);
+		final int tail = size - pos - 1;
+		if (tail > 0) {
+			System.arraycopy(key, pos + 1, key, pos, tail);
+			System.arraycopy(value, pos + 1, value, pos, tail);
+			for (int i = pos; i < pos + tail; i++) {
+				index.put((K) key[i], i);
+			}
 		}
-		key[last] = null;
-		value[last] = null;
+		size--;
+		key[size] = null;
+		value[size] = null;
 		return old;
 	}
 
