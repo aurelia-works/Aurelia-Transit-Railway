@@ -375,7 +375,15 @@ public final class StationGeometry {
 		}
 		// a real station's hall is entered from the street beside the last track too
 		final int farStreet = spec.real().hallOverTracks() && streetEntrance(spec) ? streetWidth(spec) : spec.options().median() ? MEDIAN_CARRIAGEWAY : 0;
-		return new TrackLayout(railWidth + shift + farStreet + box, builtLength(spec.platformLength()), ramps, shiftedTracks, shiftedPlatforms,
+		final int built = builtLength(spec.platformLength());
+		int zone = built;
+		if (spec.undergroundTerminus()) {
+			zone = built + overrun(built) + 1;
+			if (built + overrun(zone) >= zone) {
+				zone = built + overrun(zone) + 1;
+			}
+		}
+		return new TrackLayout(railWidth + shift + farStreet + box, zone, ramps, shiftedTracks, shiftedPlatforms,
 				spec.sideBuilding() ? shift : 0, 0, 0, parking, 0, access);
 	}
 
@@ -529,7 +537,7 @@ public final class StationGeometry {
 		final int overrun = overrun(length);
 		// a through station's bay platform stops short of the end by its track's overrun and buffer row, so the buffer stop
 		// stands inside the station
-		final boolean bay = spec.listed() && !spec.terminus() && spec.platforms().get(index).bay();
+		final boolean bay = spec.listed() && !spec.terminus() && !spec.undergroundTerminus() && spec.platforms().get(index).bay();
 		final int own = spec.listed() ? Math.min(builtLength(spec.platforms().get(index).lengthIn(spec.platformLength())), bay ? length - 1 - overrun : length)
 				: length;
 		if (own >= length) {
