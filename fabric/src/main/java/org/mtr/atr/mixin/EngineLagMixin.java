@@ -36,6 +36,10 @@ public abstract class EngineLagMixin {
 			final long now = System.currentTimeMillis();
 			if (ClientPauseState.isPaused()) {
 				ClientPauseState.markPaused(now);
+				final long pausedDelta = atr$pauseDetector.onPausedTick(now);
+				if (pausedDelta > 0) {
+					((Simulator) (Object) this).skipTime(pausedDelta);
+				}
 				callback.cancel();
 				return;
 			}

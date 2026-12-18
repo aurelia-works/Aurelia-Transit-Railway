@@ -46,4 +46,18 @@ public final class PauseDetector {
 		}
 		return gap > TICK_MILLIS ? gap - TICK_MILLIS : 0;
 	}
+
+	/**
+	 * Call when a threaded simulator tick fires while the single-player game is paused. Advances the detector's clock
+	 * and returns the elapsed milliseconds to skip immediately so the simulator's saved timestamp never falls behind
+	 * during a pause (preventing catch-up after Save and Quit from the pause menu).
+	 */
+	public long onPausedTick(long nowMillis) {
+		final long prev = lastTickMillis;
+		lastTickMillis = nowMillis;
+		if (prev == 0 || nowMillis <= prev) {
+			return 0;
+		}
+		return nowMillis - prev;
+	}
 }
