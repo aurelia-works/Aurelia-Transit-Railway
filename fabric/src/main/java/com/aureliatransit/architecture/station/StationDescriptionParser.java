@@ -336,8 +336,8 @@ public final class StationDescriptionParser {
 		private BuildingStyle buildingStyle;
 		private Boolean footbridge;
 		private boolean terminus;
-		/** "terminus" said of a cut-and-cover box: built as a through box whose every track ends at buffers (West Kowloon, Grand Central). */
-		private boolean boxTerminus;
+		/** A terminus built as bays: a cut-and-cover box's or an elevated deck's, every track ending at buffers (West Kowloon, Frankford). */
+		private boolean bayTerminus;
 		private int terminusAt = -1;
 		private boolean hub;
 		/** The platform list, by platform number; empty when the platforms are not listed one by one. */
@@ -1441,10 +1441,10 @@ public final class StationDescriptionParser {
 		}
 
 		/**
-		 * The platforms of an underground box terminus: the listed ones, each made a bay, or (none listed) the station's own layout
+		 * The platforms of a terminus built as bays (an underground box terminus, an elevated terminus): the listed ones, each made a bay, or (none listed) the station's own layout
 		 * as a list of bays, islands left to right and a side platform for an odd last track.
 		 */
-		private List<PlatformSpec> boxTerminusPlatforms(List<PlatformSpec> listed, int trackCount, PlatformLayout layout) {
+		private List<PlatformSpec> bayTerminusPlatforms(List<PlatformSpec> listed, int trackCount, PlatformLayout layout) {
 			final List<PlatformSpec> bays = new ArrayList<>();
 			if (!listed.isEmpty()) {
 				for (final PlatformSpec p : listed) {
@@ -2566,12 +2566,17 @@ public final class StationDescriptionParser {
 				warn("an elevated station stands on a deck over the ground; building it underground instead");
 				return;
 			}
-			if (terminus || hub) {
-				warn("an elevated terminus is not built yet; building a through station");
-				terminus = false;
-				hub = false;
+			// a terminus on the deck: every platform a bay, the tracks ending at buffers over the deck's far end (Frankford)
+			if (terminus && !hub) {
+				bayTerminus = true;
+			} else if (hub) {
+				warn("an elevated hub is not built yet; building a through station");
 			}
-			if (Boolean.TRUE.equals(building) || Boolean.TRUE.equals(footbridge) || underpass || tram || mezzanine) {
+			terminus = false;
+			hub = false;
+			// a terminus asks for a head building by default; an elevated terminus's is its hall under the deck, so only a building
+			// the description named is worth a warning
+			if (Boolean.TRUE.equals(building) && !bayTerminus || Boolean.TRUE.equals(footbridge) || underpass || tram || mezzanine) {
 				warn("an elevated station is reached from its fare hall under the deck: no station building, footbridge, underpass, tram stop or mezzanine");
 			}
 			building = false;
@@ -2675,14 +2680,14 @@ public final class StationDescriptionParser {
 			if (terminus && !hub && deepType == UndergroundType.CUT_AND_COVER) {
 				// the box stays a through box (its mezzanines, escalators and street entrances at both ends); its tracks end at
 				// buffers past the platforms, as bay platforms do
-				boxTerminus = true;
+				bayTerminus = true;
 				note(-1, "an underground terminus: every track ends at buffer stops in the box");
 			} else if (terminus || hub) {
 				warn("a deep underground " + (hub ? "hub" : "terminus") + " is not built yet; building a deep through station");
 			}
 			terminus = false;
 			hub = false;
-			if (Boolean.TRUE.equals(building) && !boxTerminus) {
+			if (Boolean.TRUE.equals(building) && !bayTerminus) {
 				warn("a deep station has its ticket hall over the escalators, not a station building");
 			}
 			building = false;
@@ -2905,8 +2910,8 @@ public final class StationDescriptionParser {
 						+ (trackCount == 1 ? " track)" : " tracks)"));
 			}
 			builder.platformLayout(layout);
-			if (boxTerminus) {
-				list = boxTerminusPlatforms(list, trackCount, layout);
+			if (bayTerminus) {
+				list = bayTerminusPlatforms(list, trackCount, layout);
 				builder.platforms(list);
 			}
 
