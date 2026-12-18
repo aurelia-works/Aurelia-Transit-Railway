@@ -362,7 +362,9 @@ public final class StationGeometry {
 			// a terminus's tracks run on past the platforms to their buffer stops, so its track zone is that much longer
 			final int built = builtLength(spec.platformLength());
 			int zone = built;
-			if (spec.terminus() || allBayTerminus(spec)) {
+			if (spec.terminus()) {
+				zone = built + overrun(built) + 1;
+			} else if (allBayTerminus(spec)) {
 				zone = built + overrun(built) + 1;
 				if (built + overrun(zone) >= zone) {
 					zone = built + overrun(zone) + 1;
