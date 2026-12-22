@@ -24,8 +24,7 @@ import com.aureliatransit.architecture.station.RoomModel.Use;
  * outline and its 30.5 m height, and platforms 5 to 10. Published: the shed's 73 m span and 210 m length, the clock tower's 82 m.
  * Scaled off a square-on photograph with that tower as the ruler: the eaves, the tower's stages. Estimated: the platforms' height
  * over the street, the west tower's height and every room. Deliberate changes: the west wing, which bends away at 15 degrees, stands
- * square, its curve in three steps; platforms 1 to 4, which begin where the old shed ends, are drawn forward under it; and the clock
- * tower stops at 69 m, the height the planner allows.
+ * square, its curve in three steps; and platforms 1 to 4, which begin where the old shed ends, are drawn forward under it.
  */
 final class SiteStPancras extends StationSite {
 
@@ -47,6 +46,8 @@ final class SiteStPancras extends StationSite {
 	private static final int LOFTY = 42;
 	private static final int WEST_TOP = 60;
 	private static final int CLOCK_TOP = 68;
+	/** The clock tower's tip, 82 m over the street. */
+	private static final int SPIRE = 115;
 	private static final int RANGE = 9;
 
 	private static final double FRONT = -36;
@@ -68,7 +69,7 @@ final class SiteStPancras extends StationSite {
 	private static final double BAY = 4;
 
 	SiteStPancras() {
-		super(-79, 82, -71, END + 2, G, 98, HEADS, new Deck(.4, 6.8, HEADS - 7, END, false, true), new Deck(13, 20, HEADS - 7, END, true, true),
+		super(-79, 82, -71, END + 2, G, SPIRE + 2, HEADS, new Deck(.4, 6.8, HEADS - 7, END, false, true), new Deck(13, 20, HEADS - 7, END, true, true),
 				new Deck(26, 35.4, HEADS - 7, END, true, true), new Deck(41.4, 50.5, HEADS - 7, END, true, true), new Deck(57.2, 64.9, HEADS - 7, END, true, true));
 	}
 
@@ -170,17 +171,21 @@ final class SiteStPancras extends StationSite {
 		return out;
 	}
 
-	/** The clock tower's roof: a gable over each dial, a pinnacle at each corner, a steep slate roof up to an open stage and its spire. */
+	/**
+	 * The clock tower's roof: a gable over each dial, a pinnacle at each corner, a steep slate roof up to an upright stage and the tall
+	 * spire on it. The stages are scaled off a photograph between the dial and the tip.
+	 */
 	private static double crown(double a, double d, double edge) {
 		final double x = Math.abs(a - CLOCK_A);
 		final double z = Math.abs(d - CLOCK_D);
 		final double off = Math.max(x, z);
 		final double corner = Math.max(Math.abs(x - 4.9), Math.abs(z - 4.9));
 		if (corner < 1.1) {
-			return corner < .45 ? 12 : corner < .8 ? 7 : 4;
+			return corner < .45 ? 16 : corner < .8 ? 10 : 5;
 		}
-		final double gable = 8 * Math.max(0, 1 - Math.min(x, z) / 4);
-		final double roof = off < 2 ? 17 + 11 * (1 - off / 2) : 13 * (1 - (off - 2) / 3.7);
+		final double gable = 9 * Math.max(0, 1 - Math.min(x, z) / 4);
+		// the spire is two blocks across, then four, and stands on a stage of six
+		final double roof = off < .7 ? SPIRE - CLOCK_TOP : off < 1.35 ? 35 : off < 2 ? 24 : 19 * (1 - (off - 2) / 3.7);
 		return Math.max(1, Math.max(gable, roof));
 	}
 
