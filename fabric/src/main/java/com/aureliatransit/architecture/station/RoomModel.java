@@ -1946,23 +1946,91 @@ final class RoomModel {
 		}
 	}
 
+	/** Blocks from floor to ceiling from which a public room has a moulding standing out under its ceiling, and a string course as well. */
+	private static final int MOULDED = 6;
+	private static final int COURSED = 10;
+
 	/** A dado round the public rooms' plastered walls and a moulding under their ceilings, in the building's stone. */
 	private void panel(Room room, List<int[]> floor) {
 		final String plaster = room.skin().lining();
+		final String trim = room.skin().trim();
 		if (plaster == null || room.use() != Use.HALL && room.use() != Use.WAITING && room.use() != Use.TICKETS && room.use() != Use.CAFE) {
 			return;
 		}
 		for (final int[] c : floor) {
 			final int top = ceilingOver(c[0], c[1], c[2]) - 1;
+			final int high = top - c[1];
 			for (final Side side : Side.values()) {
-				for (final int y : new int[]{c[1], top}) {
+				for (final int y : high >= COURSED ? new int[]{c[1], c[1] + high * 2 / 3, top} : new int[]{c[1], top}) {
 					final Piece wall = piece(c[0] + side.di, y, c[2] + side.dk);
-					if (wall != null && wall.role() == Role.WALL && wall.block().equals(plaster) && top - c[1] >= 3) {
-						repaint(c[0] + side.di, y, c[2] + side.dk, room.skin().trim());
+					if (wall != null && wall.role() == Role.WALL && wall.block().equals(plaster) && high >= 3) {
+						repaint(c[0] + side.di, y, c[2] + side.dk, trim);
+					}
+				}
+			}
+			if (high >= MOULDED && trim.startsWith("minecraft:") && space(c[0], top, c[2]) == room.id()) {
+				moulding(c[0], top, c[2], trim + "_stairs");
+			}
+		}
+	}
+
+	/** A length of moulding against the wall beside a cell, or round a corner of it; {@link #mitre} turns its ends. */
+	private void moulding(int i, int y, int k, String stairs) {
+		for (final Side side : Side.values()) {
+			if (plain(i + side.di, y, k + side.dk)) {
+				set(i, y, k, Role.WALL, stairs, side, "half=top,shape=straight");
+				return;
+			}
+		}
+		for (final Side side : Side.values()) {
+			final Side turn = side.right();
+			if (plain(i + side.di + turn.di, y, k + side.dk + turn.dk)) {
+				set(i, y, k, Role.WALL, stairs, side, "half=top,shape=straight");
+				return;
+			}
+		}
+	}
+
+	private boolean plain(int i, int y, int k) {
+		final Piece wall = piece(i, y, k);
+		return space(i, y, k) == SOLID && wall != null && wall.role() == Role.WALL && wall.state().isEmpty();
+	}
+
+	/** Turns the corner of every run of stair blocks the way the game does once a block beside it changes, so what is planned is what stands. */
+	private void mitre() {
+		for (int y = y0; y < y0 + height; y++) {
+			for (int i = 0; i < depth; i++) {
+				for (int k = 0; k < width; k++) {
+					final Piece p = piece(i, y, k);
+					if (stair(p)) {
+						pieces[at(i, y, k)] = new Piece(p.role(), p.block(), p.front(), p.state().replaceAll("shape=\\w+", "shape=" + shape(p, i, y, k)), p.text());
 					}
 				}
 			}
 		}
+	}
+
+	private String shape(Piece p, int i, int y, int k) {
+		final Side front = p.front();
+		for (final Side to : new Side[]{front, front.opposite()}) {
+			final Piece beside = piece(i + to.di, y, k + to.dk);
+			if (stair(beside) && half(beside).equals(half(p)) && beside.front() != front && beside.front() != front.opposite()) {
+				final Side past = to == front ? beside.front().opposite() : beside.front();
+				final Piece run = piece(i + past.di, y, k + past.dk);
+				if (!stair(run) || run.front() != front || !half(run).equals(half(p))) {
+					return (to == front ? "outer_" : "inner_") + (beside.front() == front.right() ? "right" : "left");
+				}
+			}
+		}
+		return "straight";
+	}
+
+	private static boolean stair(Piece p) {
+		return p != null && p.state().contains("shape=");
+	}
+
+	private static String half(Piece p) {
+		return p.state().contains("half=top") ? "top" : "bottom";
 	}
 
 	/** Rooms whose pillars a site sets out itself. */
@@ -2680,6 +2748,7 @@ final class RoomModel {
 
 	/** Every piece and kept opening, in the plan's own columns. */
 	void build(PlanState plan, boolean head, int shift) {
+		mitre();
 		final Map<Side, LocalDir> turned = new HashMap<>();
 		turned.put(Side.STREET, head ? LocalDir.PLUS_V : LocalDir.MINUS_U);
 		turned.put(Side.TRACKS, head ? LocalDir.MINUS_V : LocalDir.PLUS_U);
