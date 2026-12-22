@@ -54,7 +54,8 @@ jobs:
           test "$(ls build/release/*.jar | wc -l)" = "2"
           ls build/release/*-mc1.20.1.jar build/release/*-mc1.20.4.jar
       - name: Publish the GitHub Release
-        uses: softprops/action-gh-release@v2
+        # Pinned to v2 as of 2026-12-21: this step holds the only token that can publish
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65
         with:
           files: build/release/*.jar
           body_path: docs/release/github-release.md
