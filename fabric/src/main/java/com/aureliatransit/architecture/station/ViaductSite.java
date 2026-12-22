@@ -138,9 +138,10 @@ final class ViaductSite extends StationSite {
 		for (int x = from; x > from - BAY; x--) {
 			int blocked = 0;
 			for (final TrackLayout.PlatformBand band : box.platforms()) {
-				for (int u = (band.uMin() + band.uMax()) / 2 - 2; u <= (band.uMin() + band.uMax()) / 2 + 3; u++) {
-					// the box's columns run the other way to the viaduct's rows
-					blocked += Math.floorMod(x + u - (box.width() - 1) / 2 + pier / 2, BAY) < pier ? 1 : 0;
+				final List<Integer> stairs = StationLayout.stairColumns(band);
+				for (int u = stairs.get(0) - 1; u <= stairs.get(stairs.size() - 1) + 1; u++) {
+					// the box's columns run the other way to the viaduct's rows; a pier beside the steps is only second best
+					blocked += Math.floorMod(x + u - (box.width() - 1) / 2 + pier / 2, BAY) < pier ? stairs.contains(u) ? 100 : 1 : 0;
 				}
 			}
 			if (blocked < least) {

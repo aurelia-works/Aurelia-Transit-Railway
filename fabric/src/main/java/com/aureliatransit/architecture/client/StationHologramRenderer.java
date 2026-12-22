@@ -373,7 +373,7 @@ public final class StationHologramRenderer {
 			return BuiltMesh.EMPTY;
 		}
 		final Map<Long, List<Cell>> groups = new LinkedHashMap<>();
-		// in the plan's own order, so see-through blocks lie over each other the same way every time
+		// in one fixed order, so see-through blocks lie over each other the same way every time
 		PlanCodec.decode(plan.blocks(), (block, replace) -> {
 			final int x = frame.x(block.u(), block.v());
 			final int z = frame.z(block.u(), block.v());
