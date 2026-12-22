@@ -604,9 +604,9 @@ final class DesignedSite extends StationSite {
 		return p.crossing() == Crossing.GALLERY || p.crossing() == Crossing.STAIR_HALL || p.crossing() == Crossing.BESIDE;
 	}
 
-	/** Whether a platform has a flight on both sides of the footbridge: an island where the words want it. */
+	/** Whether a platform has a flight on both sides of the footbridge: an island where the words want it, but not beside a compact building, whose stair hall stands where the second would go. */
 	private boolean both(TrackLayout.PlatformBand band) {
-		return band.island() && p.spec().stairsBothWays();
+		return band.island() && p.spec().stairsBothWays() && p.scale() != StationScale.COMPACT;
 	}
 
 	/** Whether a platform goes on far enough past the footbridge for a flight on its right. */

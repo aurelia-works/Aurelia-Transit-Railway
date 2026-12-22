@@ -6,8 +6,10 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.UnaryOperator;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -43,11 +45,12 @@ class StudioControlsTest {
 		for (final String words : List.of("two track terminus, 120 long, station building", "four track elevated station, two island platforms, 160 long")) {
 			gates(StationDescriptionParser.parse(words).spec());
 		}
-		gates(GROUND);
+		// the trains lie on the far side of a ground station's gates
+		assertEquals(Set.of(LocalDir.PLUS_U), gates(GROUND));
 	}
 
-	/** A barrier opens only for those who walk the way it faces, so ways in and ways out face opposite ways. */
-	private static void gates(StationSpec spec) {
+	/** A barrier opens only for those who walk the way it faces, so ways in and ways out face opposite ways; gives those of the ways in. */
+	private static Set<LocalDir> gates(StationSpec spec) {
 		final Map<LocalDir, Integer> in = new HashMap<>();
 		final Map<LocalDir, Integer> out = new HashMap<>();
 		for (final PlannedBlock block : StationPlanner.plan(spec).blocks()) {
@@ -59,7 +62,8 @@ class StudioControlsTest {
 		}
 		assertFalse(in.isEmpty() || out.isEmpty(), "gates in and out: " + spec.name());
 		in.forEach((front, n) -> assertTrue(out.containsKey(front.opposite()), "no way out against the gates that face " + front + ": " + spec.name()));
-		out.forEach((front, n) -> assertTrue(in.containsKey(front.opposite()), "a way out that opens towards the trains: " + front + ", " + spec.name()));
+		out.forEach((front, n) -> assertTrue(in.containsKey(front.opposite()), "no way in against the gates that face " + front + ": " + spec.name()));
+		return in.keySet();
 	}
 
 	private static StationSpec features(StationSpec spec, StationFeatures features) {
