@@ -38,7 +38,9 @@ public enum RealStation {
 	/** Amsterdam Centraal (Cuypers, 1889): see {@link SiteAmsterdam}. */
 	AMSTERDAM_CENTRAAL("amsterdam centraal", Operator.NS, 0, 0, 0, 0, Kind.MEASURED),
 	/** Milano Centrale (Stacchini, 1931): see {@link SiteMilan}. */
-	MILANO_CENTRALE("milano centrale", Operator.NONE, 0, 0, 0, 0, Kind.MEASURED);
+	MILANO_CENTRALE("milano centrale", Operator.NONE, 0, 0, 0, 0, Kind.MEASURED),
+	/** Frankfurt (Main) Hauptbahnhof (Eggert, 1888): see {@link SiteFrankfurt}. */
+	FRANKFURT_HBF("frankfurt hauptbahnhof", Operator.DB, 0, 0, 0, 0, Kind.MEASURED);
 
 	/** What kind of real station: which of the planner's rules build it. */
 	public enum Kind {

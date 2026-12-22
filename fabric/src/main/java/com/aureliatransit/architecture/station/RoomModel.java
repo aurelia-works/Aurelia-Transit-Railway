@@ -929,6 +929,83 @@ final class RoomModel {
 		}
 	}
 
+	/** A great glazed arch, a segment of a circle, its stone mullions running up between lights of {@code light} cells. */
+	void greatWindow(double a, double d, int y, int wide, int high, int light) {
+		cut(a, d, new Cut(wide, y, high, 0, Head.ROUND, false, light));
+	}
+
+	/**
+	 * The ring of an arch standing out from a wall that faces the street: between two radii, in cells, about the centre an arch
+	 * {@code high} over its springing at {@code y} is struck from.
+	 */
+	void archivolt(double a, double d, int y, double inner, double outer, int high, int out, String stone) {
+		final int mid = k(a);
+		final double centre = y + high - inner;
+		final int n = (int) Math.ceil(outer);
+		for (int w = -n; w <= n; w++) {
+			for (int h = y; h <= centre + outer; h++) {
+				final double r = Math.hypot(w, h - centre);
+				if (r < inner || r > outer || space(i(d), h, mid + w) != SOLID) {
+					continue;
+				}
+				for (int o = 1; o <= out; o++) {
+					fix(i(d) - o, h, mid + w, Role.WALL, stone, Side.STREET, "");
+				}
+			}
+		}
+	}
+
+	/** Solid stone set into a window, standing on its sill: what a clock is mounted on. */
+	void panel(double a, double d, int wide, int from, int to, String stone) {
+		for (int w = 0; w < wide; w++) {
+			for (int y = from; y <= to; y++) {
+				solid(i(d), y, k(a) - wide / 2 + w, Role.WALL, stone, Side.STREET);
+			}
+		}
+	}
+
+	/** A standing figure on a ledge: a robe, shoulders, a head. */
+	void figure(double a, double d, int y, String stone) {
+		final int i = i(d);
+		final int k = k(a);
+		for (int h = 0; h < 5; h++) {
+			fix(i, y + h, k, Role.WALL, stone, Side.STREET, "");
+			if (h < 2 || h == 3) {
+				fix(i, y + h, k - 1, Role.WALL, stone, Side.STREET, "");
+				fix(i, y + h, k + 1, Role.WALL, stone, Side.STREET, "");
+			}
+		}
+	}
+
+	/** Atlas under the globe, on a pedestal, on whatever is highest at a point. */
+	void globe(double a, double d, String stone, String bronze) {
+		final int i = i(d);
+		final int k = k(a);
+		int y = y0 + height - 1;
+		while (y > y0 && piece(i, y, k) == null) {
+			y--;
+		}
+		for (int di = -1; di <= 1; di++) {
+			for (int dk = -2; dk <= 2; dk++) {
+				fix(i + di, y, k + dk, Role.WALL, stone, Side.STREET, "");
+				fix(i + di, y + 1, k + dk, Role.WALL, stone, Side.STREET, "");
+				if (Math.abs(dk) < 2 && di == 0) {
+					fix(i, y + 2, k + dk, Role.WALL, bronze, Side.STREET, "");
+				}
+			}
+		}
+		fix(i, y + 3, k, Role.WALL, bronze, Side.STREET, "");
+		for (int dy = -2; dy <= 2; dy++) {
+			for (int di = -2; di <= 2; di++) {
+				for (int dk = -2; dk <= 2; dk++) {
+					if (di * di + dk * dk + dy * dy <= 5) {
+						fix(i + di, y + 6 + dy, k + dk, Role.WALL, bronze, Side.STREET, "");
+					}
+				}
+			}
+		}
+	}
+
 	/** A half-round column of the giant order on a wall that faces the street: base and capital a cell wider than its shaft. */
 	void column(double a, double d, int from, int to, int wide, String shaft, String stone) {
 		final int k = k(a) - wide / 2;
@@ -1582,7 +1659,7 @@ final class RoomModel {
 					along(room, floor, 12, 4, List.of(kit.machine()), 2, "half=lower", "half=upper");
 					hang(room, floor, 9, 2, "aurelia_transit_architecture:ad_screen", 7);
 					hang(room, floor, 40, 4, "aurelia_transit_architecture:station_analog_clock", 11);
-					benches(room, floor, kit, 9);
+					benches(room, floor, kit, 15);
 				}
 				case WAITING -> {
 					along(room, floor, 5, 3, List.of(kit.bench()), 1, "", "");

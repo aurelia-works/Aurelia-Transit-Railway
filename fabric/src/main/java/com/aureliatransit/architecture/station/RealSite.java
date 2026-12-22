@@ -63,6 +63,7 @@ abstract class RealSite {
 			case WOKING -> new SiteWoking();
 			case AMSTERDAM_CENTRAAL -> new SiteAmsterdam();
 			case MILANO_CENTRALE -> new SiteMilan();
+			case FRANKFURT_HBF -> new SiteFrankfurt();
 			default -> throw new IllegalArgumentException(station + " has no measured site");
 		};
 	}
