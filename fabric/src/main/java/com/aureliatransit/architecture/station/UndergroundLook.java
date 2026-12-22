@@ -1,6 +1,7 @@
 package com.aureliatransit.architecture.station;
 
 import com.aureliatransit.architecture.station.RoomModel.Skin;
+import java.util.Arrays;
 
 /**
  * How an {@link UndergroundSite} is lined and lit: the walls its words ask for, else its operator's, and what goes with them. The
@@ -39,11 +40,14 @@ final class UndergroundLook {
 	final Skin hall;
 	final Skin concourse;
 	final Skin street;
+	/** The hall of a terminus, as a station of its name or its region is built, and whether that is glass. */
+	final Skin head;
+	final boolean glazed;
 	private final String bench;
 	private final String counter;
 
 	private UndergroundLook(String wall, String band, String lining, String ring, String column, String cap, String soffit, String parapet, String light, String paving, Entrance entrance,
-			Skin hall, Skin concourse, Skin street, String bench, String counter) {
+			Skin hall, Skin concourse, Skin street, BuildingStyle building, String bench, String counter) {
 		this.wall = wall;
 		this.band = band;
 		this.lining = lining;
@@ -59,6 +63,12 @@ final class UndergroundLook {
 		this.hall = hall;
 		this.concourse = concourse;
 		this.street = street;
+		final Skin built = StationLook.of(StationSpec.builder().building(building).build()).skin();
+		this.head = built.lining(null);
+		this.glazed = switch (building) {
+			case NONE, MODERN, CONCRETE, MODERNIST, BERLIN, HONG_KONG, BEIJING -> true;
+			default -> false;
+		};
 		this.bench = bench;
 		this.counter = counter;
 	}
@@ -88,7 +98,32 @@ final class UndergroundLook {
 						entrance == Entrance.SHELL ? ATA + "clear_float_glass" : ATA + "steel_panel_brushed", "minecraft:quartz_stairs", "minecraft:quartz_slab", ATA + "clear_float_glass");
 		return new UndergroundLook(wall, band, ATA + "metro_tunnel_lining", raw ? ATA + "metro_steel_cladding" : band, shallow && !raw ? ATA + "metro_column_tiled" : ATA + "metro_column_steel",
 				ATA + "metro_steel_cladding", ATA + "steel_panel_brushed", shallow ? "minecraft:polished_andesite" : ATA + "metro_steel_cladding", ATA + "metro_recessed_light",
-				ATA + "metro_granite_floor", entrance, hall, concourse, street, ATA + (london || raw ? "steel_bench" : "wooden_bench"), band);
+				ATA + "metro_granite_floor", entrance, hall, concourse, street, building(spec), ATA + (london || raw ? "steel_bench" : "wooden_bench"), band);
+	}
+
+	/** The buildings of the city a station is named after or its words ask for; otherwise of today. */
+	private static BuildingStyle building(StationSpec spec) {
+		if (spec.building() != BuildingStyle.NONE) {
+			return spec.building();
+		}
+		final String sheet = spec.options().sheet();
+		for (final Landmark landmark : Landmarks.ALL) {
+			if (landmark.named(spec.name()) || !sheet.isEmpty() && landmark.named(sheet)) {
+				return switch (landmark.key()) {
+					case "st_pancras" -> BuildingStyle.GOTHIC_BRICK;
+					case "grand_central" -> BuildingStyle.BEAUX_ARTS;
+					case "frankfurt" -> BuildingStyle.SANDSTONE;
+					case "munich", "munchen_ost" -> BuildingStyle.CONCRETE;
+					case "hamburg" -> BuildingStyle.CLINKER;
+					case "surbiton" -> BuildingStyle.ART_DECO;
+					case "coventry" -> BuildingStyle.MODERNIST;
+					case "teddington" -> BuildingStyle.VICTORIAN;
+					case "beijing_south" -> BuildingStyle.BEIJING;
+					default -> Arrays.stream(BuildingStyle.values()).filter(b -> b.name().equalsIgnoreCase(landmark.key())).findFirst().orElse(BuildingStyle.MODERN);
+				};
+			}
+		}
+		return BuildingStyle.MODERN;
 	}
 
 	RoomModel.Kit kit() {

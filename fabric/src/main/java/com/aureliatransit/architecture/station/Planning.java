@@ -1242,9 +1242,7 @@ final class Planning extends PlanLineSigns {
 		floors();
 		railNodes();
 		trackBed();
-		if (site.head()) {
-			bayEnds();
-		}
+		bayEnds();
 		platformEquipment();
 		benchesAndBins();
 		nameSigns();

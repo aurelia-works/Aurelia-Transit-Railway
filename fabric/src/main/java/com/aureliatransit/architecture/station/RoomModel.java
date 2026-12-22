@@ -2097,7 +2097,7 @@ final class RoomModel {
 		}
 		// a great hall is spanned clear, by beams as deep as their span asks for
 		final boolean clear = high >= 20 || high >= 14 && room.use() == Use.HALL;
-		final int rows = pillared.contains(room.id()) || clear ? 0 : (far - near) / SPAN;
+		final int rows = pillared.contains(room.id()) || lines.containsKey(room.id()) || clear ? 0 : (far - near) / SPAN;
 		final int deep = clear ? 1 + (far - near) / SPAN : 1;
 		for (int l = from + 1 + offset; l < to; l += FRAME) {
 			pilaster(room, l, near, far, along, true);
@@ -3268,6 +3268,27 @@ final class RoomModel {
 		}
 	}
 
+	/** Another covering for the roof over an area, from a height up, laid in whole blocks; null leaves what is there. */
+	void reroof(boolean[] area, int from, Lining lining) {
+		for (int y = from; y < y0 + height; y++) {
+			for (int c = 0; c < area.length; c++) {
+				final Piece was = area[c] ? piece(c / width, y, c % width) : null;
+				final String block = was == null || was.role() != Role.BUILDING_ROOF ? null : lining.at(c / width, y, c % width, was.role());
+				if (block != null) {
+					pieces[at(c / width, y, c % width)] = new Piece(Role.BUILDING_ROOF, block, was.front(), "", "");
+				}
+			}
+		}
+	}
+
+	/** A small light on the underside of whatever is over a cell. */
+	void star(int i, int y, int k, String block, String state) {
+		final int over = ceilingOver(i, y, k);
+		if (space(i, over - 1, k) > 0 && piece(i, over - 1, k) == null && piece(i, over, k) != null && piece(i, over, k).role() == Role.BUILDING_ROOF) {
+			set(i, over - 1, k, Role.FIXTURE, block, Side.TRACKS, state);
+		}
+	}
+
 	/** Lets a room do without lamps: what lights it is set by hand, and unseen light fills what stays dim. */
 	void unlit(String name) {
 		lines.computeIfAbsent(named(name, Use.PLAIN, 0, null).id(), r -> new ArrayList<>());
@@ -3311,7 +3332,7 @@ final class RoomModel {
 	void gatesAcross(int i0, int i1, int k, int floor, int count, Side paid) {
 		final int first = (i0 + i1 + 1 - count) / 2;
 		for (int i = i0; i <= i1; i++) {
-			if (piece(i, floor + 1, k) != null || space(i, floor + 1, k) <= 0) {
+			if (piece(i, floor + 1, k) != null || space(i, floor + 1, k) <= 0 && space(i, floor + 1, k) != DOORWAY) {
 				continue;
 			}
 			if (i >= first && i < first + count) {

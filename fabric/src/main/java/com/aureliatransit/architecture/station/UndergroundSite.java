@@ -39,7 +39,9 @@ final class UndergroundSite extends StationSite {
 		/** Ticket halls under the street at the ends of the box, long escalators through its open middle. */
 		NAVE,
 		/** Two bored platform tunnels with a concourse between them, an inclined shaft, a station house in the street. */
-		TUBE
+		TUBE,
+		/** A terminus: a great hall behind the buffer stops, from the level of the trains to a roof over the street. */
+		HEAD
 	}
 
 	private static final String ATA = "aurelia_transit_architecture:";
@@ -102,16 +104,19 @@ final class UndergroundSite extends StationSite {
 	private final Plan p;
 	private final UndergroundLook look;
 	private final int ground;
+	/** The great hall of a terminus, else null. */
+	private final UndergroundHead head;
 	private String name = "";
 
-	private UndergroundSite(Plan p) {
-		super(m(p.x0()), m(p.x1()), m(p.z0()), m(p.z1()), 0, p.ground() + 24, 0);
+	private UndergroundSite(Plan p, UndergroundHead head) {
+		super(m(p.x0()), m(p.x1()), m(p.z0()), m(p.z1()), 0, head == null ? p.ground() + 24 : head.top(), 0);
 		this.p = p;
+		this.head = head;
 		this.look = p.look();
 		this.ground = p.ground();
 	}
 
-	private static double m(double blocks) {
+	static double m(double blocks) {
 		return blocks / StationGeometry.BLOCKS_PER_METRE;
 	}
 
@@ -119,11 +124,16 @@ final class UndergroundSite extends StationSite {
 	static boolean fits(StationSpec spec) {
 		final StationOptions o = spec.options();
 		return o.underground() && !o.type().within() && !spec.isAirport() && spec.real() == RealStation.NONE && !o.raised() && o.lowerTracks() == 0 && o.drawn().isEmpty() && o.shapes().isEmpty()
-				&& !spec.undergroundTerminus() && !o.stacked() && !o.subSurface();
+				&& !o.stacked() && !o.subSurface();
 	}
 
 	static UndergroundSite of(StationSpec spec) {
-		return new UndergroundSite(plan(spec));
+		final Plan p = plan(spec);
+		return new UndergroundSite(p, p.kind() == Kind.HEAD ? hall(p) : null);
+	}
+
+	private static UndergroundHead hall(Plan p) {
+		return new UndergroundHead(p.look(), p.ground(), p.rail0(), p.rail1(), p.from());
 	}
 
 	private static Plan plan(StationSpec spec) {
@@ -155,6 +165,11 @@ final class UndergroundSite extends StationSite {
 			high = Math.max(high, t.u() + 2);
 		}
 		final int ground = depth - 1;
+		if (spec.undergroundTerminus()) {
+			final UndergroundHead hall = new UndergroundHead(look, ground, low, high, from);
+			return new Plan(spec, look, Kind.HEAD, depth, bands, tracks, from, to, low, high, hall.z0, hall.z1, 0, hall.gates, hall.face, new int[]{1}, hall.edge + 3, to + THROAT + 2,
+					Math.min(low, hall.z0) - 6, Math.max(high, hall.z1) + 7);
+		}
 		final int wide = high - low + 1;
 		final int long_ = to - from + 1;
 		final boolean shallow = depth < 18;
@@ -217,23 +232,23 @@ final class UndergroundSite extends StationSite {
 		}
 		final List<TrackLayout.PlatformBand> bands = new ArrayList<>();
 		for (final Band b : p.bands()) {
-			bands.add(new TrackLayout.PlatformBand(bands.size() + 1, i(b.z0()), i(b.z1()), b.low(), b.high(), m.width - 1 - k(b.x1()), m.width - 1 - k(b.x0())));
+			bands.add(new TrackLayout.PlatformBand(bands.size() + 1, i(b.z0()), i(b.z1()), b.low(), b.high(), m.width - 1 - k(b.x1()), m.width - 1 - k(b.x0()), head != null, 0));
 		}
 		return new TrackLayout(m.depth, m.width, 0, tracks, bands, 0, 0);
 	}
 
 	// Cells
 
-	private int i(int z) {
+	int i(int z) {
 		return z - p.z0() + 3;
 	}
 
-	private int k(int x) {
+	int k(int x) {
 		return x - p.x0() + 3;
 	}
 
 	/** The cells from one corner up to, but not including, the other. */
-	private boolean[] box(RoomModel m, double x0, double x1, double z0, double z1) {
+	boolean[] box(RoomModel m, double x0, double x1, double z0, double z1) {
 		return m.rect(m(Math.min(x0, x1)), m(Math.max(x0, x1)), m(z0), m(z1));
 	}
 
@@ -242,12 +257,36 @@ final class UndergroundSite extends StationSite {
 		return s > 0 ? box(m, from, to + 1, z0, z1) : box(m, -to, 1 - from, z0, z1);
 	}
 
+	/** The last row of the platforms away from a terminus's hall, and the site's first column. */
+	int lastRow() {
+		return p.to();
+	}
+
+	int firstColumn() {
+		return p.z0();
+	}
+
+	int lastColumn() {
+		return p.z1();
+	}
+
+	boolean stepFree() {
+		return p.spec().stepFree();
+	}
+
+	boolean gated() {
+		return !p.spec().options().openFareLine();
+	}
+
 	private static Side out(int s) {
 		return s > 0 ? Side.RIGHT : Side.LEFT;
 	}
 
 	@Override
 	double[] street() {
+		if (head != null) {
+			return new double[]{m(head.face - 6), m(p.z0() - 2), ground};
+		}
 		return p.kind() == Kind.TUBE ? new double[]{m(p.end() - 27), m(p.z0() - 2), ground}
 				: new double[]{m(p.ends()[0] * (p.kind() == Kind.VESTIBULES ? p.end() - 4 : p.end())), m(p.z0() - 2), ground};
 	}
@@ -283,7 +322,7 @@ final class UndergroundSite extends StationSite {
 		build(m, name);
 		final TrackLayout layout = layout();
 		for (final TrackLayout.Track track : layout.tracks()) {
-			m.clearance(track.u() - 1, track.u() + 1, 0, m.width - 1, 0, StationGeometry.ENVELOPE_HEIGHT - 1);
+			m.clearance(track.u() - 1, track.u() + 1, head == null ? 0 : k(head.tracks + 1), m.width - 1, 0, StationGeometry.ENVELOPE_HEIGHT - 1);
 		}
 		m.furnish(kit());
 		final double[] street = street();
@@ -300,6 +339,14 @@ final class UndergroundSite extends StationSite {
 		this.name = name;
 		if (p.kind() == Kind.TUBE) {
 			tube(m);
+		} else if (head != null) {
+			head.rooms(this, m);
+			throats(m);
+			platformsAt(m);
+			fence(m);
+			head.fitOut(this, m, name);
+			columns(m);
+			lights(m);
 		} else {
 			box(m);
 		}
@@ -357,13 +404,23 @@ final class UndergroundSite extends StationSite {
 		lights(m);
 	}
 
+	/** A fence behind the buffer stops from platform to platform, on the concourse's edge. */
+	private void fence(RoomModel m) {
+		for (int z = p.rail0(); z <= p.rail1(); z++) {
+			final int at = z;
+			if (p.bands().stream().noneMatch(b -> at >= b.z0() && at <= b.z1())) {
+				m.fix(i(z), 1, k(head.tracks), Role.RAILING, PlanPlatforms.OVERRUN_FENCE, Side.RIGHT, "");
+			}
+		}
+	}
+
 	private static String side(int s) {
 		return s < 0 ? "west" : "east";
 	}
 
 	/** Past both ends of the platforms: a tunnel for every track, and between them a room for the station's plant, entered from the platform. */
 	private void throats(RoomModel m) {
-		for (final int s : new int[]{-1, 1}) {
+		for (final int s : mouths()) {
 			final int from = s > 0 ? p.to() + 2 : -p.from() + 2;
 			int n = 0;
 			for (final Band b : p.bands()) {
@@ -372,37 +429,49 @@ final class UndergroundSite extends StationSite {
 					m.mass(plant, look.hall.ceiling(null).wall(ATA + "metro_ribbed_concrete"), 5, flat(0), storey(0, room(side(s) + " plant room " + ++n, Use.PLAIN, null)));
 				}
 			}
-			for (final int z : p.tracks()) {
-				final int mid = i(z);
-				m.dig("tunnel " + side(s) + " " + z, Use.PLAIN, 0, look.hall, end(m, s, from, 200, z - 2, z + 3), (i, k) -> -1, (i, k) -> Math.abs(i - mid) == 2 ? 5 : 6,
+			for (int t = 0; t < p.tracks().size(); t++) {
+				// two tracks beside each other share a tunnel
+				final int low = p.tracks().get(t);
+				while (t + 1 < p.tracks().size() && p.tracks().get(t + 1) - p.tracks().get(t) < 7) {
+					t++;
+				}
+				final int high = p.tracks().get(t);
+				m.dig("tunnel " + side(s) + " " + low, Use.PLAIN, 0, look.hall, end(m, s, from, 200, low - 2, high + 3), (i, k) -> -1, (i, k) -> i == i(low - 2) || i == i(high + 2) ? 5 : 6,
 						(i, y, k, role) -> Math.floorMod(k, 6) == 0 ? look.ring : look.lining);
-				m.unlit("tunnel " + side(s) + " " + z);
+				m.unlit("tunnel " + side(s) + " " + low);
 			}
 		}
 		// the way through the end walls, and no floor between the platforms
 		int at = p.rail0();
+		final int first = head == null ? p.from() : head.tracks + 1;
 		for (final Band b : p.bands()) {
 			if (p.kind() != Kind.TUBE) {
-				m.trackway("platforms", i(at), i(b.z0()) - 1, k(p.from()), k(p.to()), 0, 0);
+				m.trackway("platforms", i(at), i(b.z0()) - 1, k(first), k(p.to()), 0, 0);
 			}
 			at = b.z1() + 1;
 		}
-		m.trackway("platforms", i(Math.max(at, p.kind() == Kind.TUBE ? p.rail1() : at)), i(p.rail1()), k(p.from()), k(p.to()), 0, 0);
+		m.trackway("platforms", i(Math.max(at, p.kind() == Kind.TUBE ? p.rail1() : at)), i(p.rail1()), k(first), k(p.to()), 0, 0);
 		for (final int z : p.tracks()) {
-			for (final int x : new int[]{p.from() - 1, p.to() + 1}) {
+			for (final int s : mouths()) {
+				final int x = s < 0 ? p.from() - 1 : p.to() + 1;
 				m.trackway("platforms", i(z) - 1, i(z) + 1, k(x), k(x), 0, 5);
 				m.trackway("platforms", i(z) - 2, i(z) + 2, k(x), k(x), 0, 4);
 			}
 		}
 	}
 
+	/** The ends of the platforms the tracks run on from. */
+	private int[] mouths() {
+		return head == null ? new int[]{-1, 1} : new int[]{1};
+	}
+
 	private void platformsAt(RoomModel m) {
 		for (final Band b : p.bands()) {
-			m.platform(i(b.z0()), i(b.z1()), k(b.x0()), k(b.x1()));
+			m.platform(i(b.z0()), i(b.z1()), k(head == null ? b.x0() : head.tracks + 1), k(b.x1()));
 			if (b.wide() < 6) {
 				continue;
 			}
-			for (final int s : new int[]{-1, 1}) {
+			for (final int s : mouths()) {
 				final int wall = s > 0 ? p.to() + 1 : p.from() - 1;
 				m.cutAcross(m(wall), m((b.z0() + b.z1() + 1) / 2), door(2 + b.wide() % 2, 1, 3));
 				plant(m, s > 0 ? p.to() + 3 : p.from() - 10, b);
