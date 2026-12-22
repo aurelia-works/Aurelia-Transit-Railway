@@ -81,7 +81,7 @@ public final class RouteControlSync {
 	}
 
 	private static void setMaster(MinecraftServer server, ServerPlayerEntity player, boolean fallbackMaster) {
-		if (!DashboardPackets.isEditingMode(player) || !Operators.isOperatorOrCreative(player)) {
+		if (!Operators.isOperatorOrCreative(player)) {
 			return;
 		}
 		final State state = state(server);

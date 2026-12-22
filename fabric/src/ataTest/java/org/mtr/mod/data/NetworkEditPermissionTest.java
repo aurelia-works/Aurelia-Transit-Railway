@@ -56,6 +56,8 @@ class NetworkEditPermissionTest {
 		assertEquals("no", master(GameMode.SURVIVAL, false, true));
 		assertEquals("yes", master(GameMode.SURVIVAL, true, false));
 		assertEquals("yes", master(GameMode.CREATIVE, false, false));
+		assertEquals("yes", master(GameMode.SPECTATOR, true, false), "an operator in any mode, as for the panel's other server settings");
+		assertEquals("no", master(GameMode.ADVENTURE, false, true));
 	}
 
 	private static String edits(GameMode gameMode, boolean operator, boolean carriesDashboard) throws Exception {
