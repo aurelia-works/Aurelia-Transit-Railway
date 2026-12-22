@@ -441,6 +441,9 @@ final class UndergroundHead {
 		m.facing(Side.LEFT);
 		m.lettering(name, faceAt, UndergroundSite.m(c), attic() - (look.glazed ? 1 : 2));
 		m.pave(site.box(m, edge, face, site.firstColumn() - 3, site.lastColumn() + 3), ground, look.paving);
+		for (final int s : new int[]{-1, 1}) {
+			m.pylon(site.i(c + s * 25), ground, site.k(face - 8), Side.LEFT, name);
+		}
 	}
 
 	/** The windows of one of the hall's long walls: a glass wall up to its roof, or a great arched window in every bay; ribs of the same rhythm below. */

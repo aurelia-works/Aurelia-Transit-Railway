@@ -1487,6 +1487,13 @@ final class RoomModel {
 		return set(i, y, k, role, block, front, state);
 	}
 
+	/** The operator's sign with the station's name on the pavement by a way in, its faces towards {@code front}; none where it finds no footing. */
+	void pylon(int i, int floor, int k, Side front, String name) {
+		if (space(i, floor, k) == SOLID && fix(i, floor + 2, k, Role.FIXTURE, PlanUnderground.PYLON, front, "half=upper") && fix(i, floor + 1, k, Role.FIXTURE, PlanUnderground.PYLON, front, "")) {
+			pieces[at(i, floor + 1, k)] = new Piece(Role.FIXTURE, PlanUnderground.PYLON, front, "", "NONE:" + name);
+		}
+	}
+
 	/** A slab roof over a door, carried by the wall behind it, with a fascia. */
 	void porch(double a0, double a1, double d0, double d1, int y, String block, String fascia) {
 		for (int i = i(d0); i < i(d1); i++) {
@@ -3456,7 +3463,11 @@ final class RoomModel {
 							plan.keepClear(u, y, v);
 						}
 					} else if (!p.block().isEmpty()) {
-						plan.put(p.role(), u, y, v, turned.get(p.front()), p.block(), p.state());
+						if (p.text().isEmpty()) {
+							plan.put(p.role(), u, y, v, turned.get(p.front()), p.block(), p.state());
+						} else {
+							plan.putText(p.role(), u, y, v, turned.get(p.front()), p.block(), p.text());
+						}
 					}
 				}
 			}

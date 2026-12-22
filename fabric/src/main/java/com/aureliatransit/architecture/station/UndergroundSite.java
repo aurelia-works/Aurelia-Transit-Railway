@@ -740,22 +740,35 @@ final class UndergroundSite extends StationSite {
 	private void pavilion(RoomModel m, int s) {
 		final int head = p.end() - 3;
 		final int c = p.middle();
-		final boolean[] outline = end(m, s, head - before(), head + PAST, c - PAVILION, c + PAVILION + 1);
-		if (look.entrance == UndergroundLook.Entrance.SHELL) {
-			// a glass shell on steel ribs, low over the foot of the escalators and highest at the street
-			final int from = k(s * (head - before() + 1));
-			final double run = before() + PAST - 2;
-			final double high = p.kind() == Kind.GREAT_HALL ? 11 : 8;
-			m.dig(side(s) + " entrance", Use.PLAIN, ground, look.street, end(m, s, head - before() + 1, head + PAST - 1, c - PAVILION + 1, c + PAVILION), (i, k) -> ground, (i, k) -> {
-				final double q = (i - i(c)) / (PAVILION + .4);
-				final double t = .35 + .65 * Math.sin(Math.min(1, Math.abs(k - from) / run) * Math.PI / 2);
-				return ground + 1 + (int) Math.round(Math.max(3, high * t * Math.sqrt(1 - q * q)));
-			}, (i, y, k, role) -> role == Role.FLOOR ? look.street.floor() : role == Role.WALL && y <= ground + 1 || Math.floorMod(k - from, 4) == 0 && role == Role.BUILDING_ROOF ? look.street.wall()
-					: look.street.glass());
-			m.unlit(side(s) + " entrance");
-			return;
+		final boolean shell = look.entrance == UndergroundLook.Entrance.SHELL;
+		final int from = k(s * (head - before() + 1));
+		final double run = before() + PAST - 2;
+		final double high = p.kind() == Kind.GREAT_HALL ? 11 : 8;
+		// a glass shell on steel ribs, low over the foot of the escalators and highest at the street; or a glass box under a thin roof
+		m.dig(side(s) + " entrance", Use.PLAIN, ground, look.street, end(m, s, head - before() + 1, head + PAST - 1, c - PAVILION + 1, c + PAVILION), (i, k) -> ground, (i, k) -> {
+			if (!shell) {
+				return ground + 7;
+			}
+			final double q = (i - i(c)) / (PAVILION + .4);
+			final double t = .35 + .65 * Math.sin(Math.min(1, Math.abs(k - from) / run) * Math.PI / 2);
+			return ground + 1 + (int) Math.round(Math.max(3, high * t * Math.sqrt(1 - q * q)));
+		}, (i, y, k, role) -> {
+			final boolean rib = Math.floorMod(k - from, 4) == 0;
+			if (role == Role.FLOOR) {
+				return look.street.floor();
+			}
+			if (role == Role.BUILDING_ROOF) {
+				return !shell ? look.street.roof() : rib ? look.street.wall() : look.street.glass();
+			}
+			return y <= ground + 1 || !shell && (rib && Math.abs(i - i(c)) == PAVILION || y == ground + 6) ? look.street.wall() : look.street.glass();
+		});
+		m.unlit(side(s) + " entrance");
+		if (!shell) {
+			for (int z = c - PAVILION + 3; z <= c + PAVILION - 3; z += 4) {
+				m.lightLine(i(z), i(z), Math.min(from, k(s * (head + PAST - 2))) + 2, Math.max(from, k(s * (head + PAST - 2))) - 2, ground + 4, 5, 2, look.light);
+			}
+			m.porch(m(s > 0 ? head + PAST : -head - PAST - 3), m(s > 0 ? head + PAST + 4 : 1 - head - PAST), m(c - PAVILION), m(c + PAVILION + 1), ground + 7, look.street.roof(), look.street.trim());
 		}
-		m.mass(outline, look.street, ground + 7, flat(1), storey(ground, room(side(s) + " entrance", Use.PLAIN, null)));
 	}
 
 	/** Rows of a pavilion before the head of its flight: more where the escalators are a sight of their own. */
@@ -769,17 +782,8 @@ final class UndergroundSite extends StationSite {
 		final int c = p.middle();
 		final double face = m(s * (head + PAST));
 		m.cutAcross(face, m(c), portal(9, ground + 1, 5, Head.FLAT).plain());
-		if (look.entrance == UndergroundLook.Entrance.SHELL) {
-			m.pave(end(m, s, head - before() - 3, head + PAST + 4, p.z0() - 3, c + PAVILION + 5), ground, look.paving);
-			return;
-		}
-		for (final double z : new double[]{c - PAVILION, c + PAVILION}) {
-			final double x0 = m(s * (head - before() + 2));
-			final double x1 = m(s * (head + PAST - 1));
-			m.rowWhereWhole(Math.min(x0, x1), Math.max(x0, x1), m(z), 4 / StationGeometry.BLOCKS_PER_METRE, window(3, ground + 1, 3).plain());
-		}
-		m.cutAcross(m(s * (head - before())), m(c), window(13, ground + 1, 3).plain());
 		m.pave(end(m, s, head - before() - 3, head + PAST + 4, p.z0() - 3, c + PAVILION + 5), ground, look.paving);
+		m.pylon(i(c - PAVILION + 1), ground, k(s * (head + PAST + 2)), out(s), name);
 	}
 
 	/** A stair from a vestibule under the box's side to the pavement along the street, in a stairwell with a parapet. */
@@ -830,6 +834,7 @@ final class UndergroundSite extends StationSite {
 			m.fix(i(to), ground + 2, k(at), Role.WALL, look.parapet, Side.STREET, "");
 			m.fix(i(to), ground + 3, k(at), Role.FIXTURE, ATA + "platform_lamp", Side.STREET, "");
 		}
+		m.pylon(i(to + side), ground, k(x + 4), side < 0 ? Side.STREET : Side.TRACKS, name);
 	}
 
 	// ---- Bored tunnels
@@ -947,6 +952,7 @@ final class UndergroundSite extends StationSite {
 		m.facing(Side.STREET);
 		m.lettering(name, m((x0 + x1) / 2.0), m(z0), ground + 11);
 		m.pave(box(m, x0 - 4, x1 + 4, p.z0() - 3, z1 + 3), ground, look.paving);
+		m.pylon(i(p.z0()), ground, k(x0 + 4 * BAY + 1), Side.STREET, name);
 	}
 
 	// ---- What is the same in every kind

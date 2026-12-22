@@ -310,6 +310,7 @@ final class UndergroundStack {
 		final int first = site.k(x0);
 		m.reroof(site.box(m, x0 - 1, last + 1, z0 - 1, z1 + 2), spring, (i, y, k, role) -> Math.floorMod(k - first, BAY) == BAY - 1 || k < first || k == site.k(last) ? look.head.trim() : look.head.glass());
 		m.pave(site.box(m, x0 - 5, last + 5, face - 9, face), ground, look.paving);
+		m.pylon(site.i(face - 6), ground, site.k(c + 17), Side.STREET, name);
 	}
 
 	/** What carries it: columns between the flights and along the gallery, and steel from wall to wall where no flight passes. */

@@ -36,8 +36,9 @@ public final class StationPresets {
 			new Preset("frankfurt", BuildingStyle.SANDSTONE, "frankfurt hauptbahnhof"),
 			new Preset("munich", BuildingStyle.CONCRETE,
 					"twelve track munich station, six island platforms, 210 long, 15 wide platforms, escalators, station building with footbridge, named Munchen Ost"),
+			// Grand Central's concourse floor is its upper tracks' level; how far that lies under the street is an estimate (8 m)
 			new Preset("grand_central", BuildingStyle.BEAUX_ARTS,
-					"thirty track cut and cover box terminus, fifteen island platforms, 200 long, 12 wide platforms, named Grand Central"),
+					"thirty track cut and cover box terminus, fifteen island platforms, 200 long, 12 wide platforms, 8 m deep, named Grand Central"),
 			new Preset("tokyo", BuildingStyle.TOKYO,
 					"twenty track tokyo station, ten island platforms, 300 long, 15 wide platforms, escalators, station building with footbridge, named Tokyo"),
 			new Preset("zurich", BuildingStyle.ZURICH, "zurich hauptbahnhof"),
@@ -89,17 +90,16 @@ public final class StationPresets {
 			// deep stations (research 10-20, docs/research): Angel is a bored tube 27 m down (41 blocks at 1.5 blocks a metre) with
 			// escalators only ("no ramps": no lift); Canary Wharf and Vijzelgracht are cut-and-cover boxes (24 m and 26 m, 36 and
 			// 39 blocks) with lifts. Lengths are the most the generator builds (Canary Wharf's 265 m is capped at 300 blocks);
-			// Vijzelgracht's 125 m island is built 188 long (a lamp on a lift landing used to float at 188; PlanDeep clears the
-			// landing to the lamp head)
+			// Vijzelgracht's 125 m island is built 188 long
 			new Preset("angel", BuildingStyle.NONE,
 					"2 track deep tube station, 27 m deep, 120 long, no ramps, tfl signs, named Angel"),
 			new Preset("canary_wharf", BuildingStyle.NONE,
-					"2 track cut and cover box station, 24 m deep, 300 long, tfl signs, named Canary Wharf"),
+					"2 track cut and cover box station, island platform, 24 m deep, 300 long, tfl signs, named Canary Wharf"),
 			new Preset("vijzelgracht", BuildingStyle.NONE,
 					"2 track cut and cover box station, island platform, 26 m deep, 188 long, gvb signs, named Vijzelgracht"),
 			// Westminster: the deep Jubilee platforms one above the other in a 39 m (58 block) box, and the District and Circle in a
 			// cut-and-cover box just under the street, crossing under the ticket hall (SubSurface; square, not on the real diagonal).
-			// Grey: the Jubilee platforms are bare concrete and steel (the green tiles are the sub-surface box's own)
+			// Grey: the Jubilee platforms are bare concrete and steel
 			new Preset("westminster", BuildingStyle.NONE,
 					"2 track stacked deep tube station, 58 blocks deep, 100 long, step-free, grey tiles, tfl signs, sub-surface level, named Westminster"),
 			new Preset("modern", BuildingStyle.MODERN,
