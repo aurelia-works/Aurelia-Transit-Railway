@@ -49,6 +49,11 @@ abstract class StationSite {
 		return low;
 	}
 
+	/** The highest row anything of it reaches. */
+	int high() {
+		return high;
+	}
+
 	/** What the seed decides of its buildings, by name; empty for nothing. */
 	String choice() {
 		return "";

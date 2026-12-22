@@ -15,7 +15,10 @@ import java.util.TreeMap;
  */
 public final class LayoutValidator {
 
-	/** Highest y a plan may use, room for a grand train shed at 1.5 blocks to the metre; the lowest is -1 (the support layer). */
+	/**
+	 * Highest y a plan may use, room for a grand train shed at 1.5 blocks to the metre; the lowest is -1 (the support layer). A station
+	 * planned as one site says itself how high its tallest tower goes, and {@link SiteSurvey} refuses one that leaves the world.
+	 */
 	private static final int MAX_Y = 96;
 	/** The lowest a block may go: the support layer, or with an underpass its floor. */
 	private static final int MIN_Y = -1;
@@ -189,6 +192,7 @@ public final class LayoutValidator {
 			// a median station's hall is at the street, under its deck
 			final int minY = StationSite.covers(plan.spec()) ? lowest(StationSite.of(plan.spec())) : plan.spec().options().raised() ? -plan.spec().options().deckRise()
 					: plan.spec().underpass() ? StationGeometry.UNDERPASS_FLOOR_Y : rail != null ? rail.dy() + MIN_Y : MIN_Y;
+			final int maxY = StationSite.covers(plan.spec()) ? Math.max(MAX_Y, StationSite.of(plan.spec()).high()) : MAX_Y;
 			// platforms and buildings drawn in the station editor may stand past the footprint, inside their own outlines
 			final java.util.Set<Long> drawn = DrawnShape.cellsOf(plan.spec().options().shapes());
 			for (final PlannedBlock block : plan.blocks()) {
@@ -197,7 +201,7 @@ public final class LayoutValidator {
 					continue;
 				}
 				final boolean outside = block.u() < 0 || block.u() >= layout.width() || block.v() < layout.vMin() || block.v() > layout.vMax();
-				if (outside && !drawn.contains(DrawnShape.key(block.u(), block.v())) || block.y() < minY || block.y() > MAX_Y) {
+				if (outside && !drawn.contains(DrawnShape.key(block.u(), block.v())) || block.y() < minY || block.y() > maxY) {
 					found.add(at(Violation.Kind.OUT_OF_BOUNDS, block, where(block) + " is outside the footprint"));
 				}
 			}

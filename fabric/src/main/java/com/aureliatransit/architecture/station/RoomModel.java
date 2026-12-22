@@ -297,7 +297,7 @@ final class RoomModel {
 		final boolean[] clear = skin.lining() == null ? inner : shrink(inner);
 		final BitSet mine = new BitSet();
 		final int base = storeys[0].y();
-		for (int y = base; y <= Math.min(top + 40, y0 + height - 1); y++) {
+		for (int y = base; y <= y0 + height - 1; y++) {
 			for (int c = 0; c < outline.length; c++) {
 				mine.set((y - y0) * depth * width + c, outline[c] && space[(y - y0) * depth * width + c] == OPEN);
 			}
@@ -1930,6 +1930,9 @@ final class RoomModel {
 		for (int h = 0; h < high; h++) {
 			if (in(i, y + h, k) && space(i, y + h, k) < 0) {
 				final int cell = at(i, y + h, k);
+				if (h >= 3 && pieces[cell] != null && pieces[cell].role() == Role.BUILDING_ROOF) {
+					return; // three cells are enough to walk under; a fourth would be a hole in the roof
+				}
 				if (pieces[cell] != null && pieces[cell].role() == Role.WALL) {
 					if (h < 3) {
 						faults.add("a flight runs into a wall at " + where(i, k) + " y" + (y + h));
