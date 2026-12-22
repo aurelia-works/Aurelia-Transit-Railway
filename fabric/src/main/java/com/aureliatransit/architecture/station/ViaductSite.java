@@ -182,6 +182,11 @@ final class ViaductSite extends StationSite {
 	}
 
 	@Override
+	String glass() {
+		return look.skin().glass();
+	}
+
+	@Override
 	RoomModel.Kit kit() {
 		return look.kit();
 	}
@@ -204,6 +209,9 @@ final class ViaductSite extends StationSite {
 		m.mass(box(m, -hall, hall, 0, wide), look.skin(), -2, flat(0), storey(street, room("booking hall", Use.HALL, null)));
 		final List<boolean[]> shops = shops(m);
 		m.paving(box(m, -half(rail) - 4, half(rail) + 4, 1 - FORECOURT, wide + BEHIND), street, look.paving());
+		if (spec.features().square()) {
+			m.square(m(-half(rail) - 4), m(half(rail) + 4), m(1 - FORECOURT), 0, 0, street, hall + 3);
+		}
 		platforms(m);
 		ways(m);
 		m.viaduct(m(wide), street, BAY, look.arched(), look.skin());
@@ -268,7 +276,7 @@ final class ViaductSite extends StationSite {
 		} else {
 			m.row(m(-free), m(free), 0, m(8), new Cut(5, street + 1, high, 3, look.head(), true, 0));
 			m.porch(m(-hall + 1), m(hall - 1), m(-4), 0, street + high + 2, look.cap(), look.stone());
-			m.lettering(name, 0, m(-4), street + high + 2);
+			look.named(m, name, 0, m(-4), street + high + 2);
 		}
 		m.rowWhereWhole(m(OFFICE + 1 - free), m(free + 1), m(wide), m(8), new Cut(5, street + 1, high, 3, look.head(), true, 0));
 		m.ticketWindows(m(OFFICE / 2 - free), m(wide - 8), 4, street, Side.TRACKS);

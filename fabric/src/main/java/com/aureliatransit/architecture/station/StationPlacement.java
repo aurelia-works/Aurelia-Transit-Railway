@@ -25,7 +25,7 @@ public final class StationPlacement {
 		if (StationSite.covers(spec)) {
 			// on the ground outside its street, in line with the way in
 			final int[] entrance = StationSite.of(spec).entrance();
-			return layout.terminus() ? new int[]{entrance[0], depth(spec), layout.vMax() + 1} : new int[]{-1, depth(spec), entrance[2]};
+			return layout.terminus() ? new int[]{entrance[0], depth(spec), layout.vMax() + 1} : new int[]{StationSite.of(spec).flank() ? layout.width() : -1, depth(spec), entrance[2]};
 		}
 		if (layout.terminus()) {
 			return new int[]{(layout.headFrom() + layout.headTo()) / 2, 0, layout.vMax() + 1};
@@ -91,7 +91,8 @@ public final class StationPlacement {
 		if (facing == null) {
 			return Heading.NORTH;
 		}
-		return spec.terminus() ? facing : facing.right();
+		// a building beside the buffers its tracks end at looks the other way
+		return spec.terminus() ? facing : StationSite.covers(spec) && StationSite.of(spec).flank() ? facing.left() : facing.right();
 	}
 
 	/** The frame Station Studio draws and exports the station in: its origin at 0, 0, 0 and {@link #heading}. */

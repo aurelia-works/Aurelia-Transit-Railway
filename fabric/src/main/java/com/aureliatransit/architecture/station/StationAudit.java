@@ -1192,10 +1192,11 @@ public final class StationAudit {
 			final boolean[] seen = new boolean[layout.width() * (dyMax - dyMin + 1) * (dvMax - dvMin + 1)];
 			final ArrayDeque<int[]> queue = new ArrayDeque<>();
 			final int street = streetY;
+			final int front = StationSite.covers(spec) && StationSite.of(spec).flank() ? layout.width() - 1 : 0;
 			for (int u = 0; u < layout.width(); u++) {
 				for (int v = dvMin; v <= dvMax; v++) {
 					// a measured station is entered from its street front: past its other sides the ground is the railway's
-					final boolean edge = StationSite.covers(spec) ? layout.terminus() ? v == dvMax : u == 0
+					final boolean edge = StationSite.covers(spec) ? layout.terminus() ? v == dvMax : u == front
 							: u == 0 || u == layout.width() - 1 || v == dvMin || v == dvMax;
 					if (edge && deepStand(u, street, v) && !seen[deepIndex(u, street, v)]) {
 						seen[deepIndex(u, street, v)] = true;

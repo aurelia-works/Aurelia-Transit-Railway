@@ -2200,6 +2200,9 @@ final class RoomModel {
 					// on a building's cornice as a wall plate at the foot of the sheet, or further on where neither fits
 					rested = fix(i, low - 1, k, Role.RIB, rib, along ? Side.RIGHT : Side.TRACKS, "")
 							|| t > low && fix(i, sill++, k, Role.RIB, rib, along ? Side.RIGHT : Side.TRACKS, "");
+					if (!rested && sill == low && piece(i, low - 1, k) != null && piece(i, low - 1, k).role() == Role.BUILDING_ROOF) {
+						fix(i, sill++, k, Role.RIB, rib, along ? Side.RIGHT : Side.TRACKS, ""); // as an upstand as far as it lies on a flat roof
+					}
 					if (lining != null) {
 						fix(i, low - 2, k, Role.RIB, rib, along ? Side.RIGHT : Side.TRACKS, ""); // and under the boarding
 					}
@@ -2663,7 +2666,7 @@ final class RoomModel {
 			for (int r = 1; r <= rows; r++) {
 				final int x = near + r * (far - near + 1) / (rows + 1);
 				final int top = ceiling(room, along ? x : l, along ? l : x);
-				if (top > 0 && shaftClear(room, along ? x : l, along ? l : x, top) && solidFloor(room, along ? x : l, along ? l : x)) {
+				if (top > room.floor() && shaftClear(room, along ? x : l, along ? l : x, top) && solidFloor(room, along ? x : l, along ? l : x)) {
 					for (int y = room.floor() + 1; y < top; y++) {
 						solid(along ? x : l, y, along ? l : x, Role.WALL, room.skin().trim(), Side.STREET);
 					}
@@ -2943,14 +2946,14 @@ final class RoomModel {
 	/** Rooms whose pillars a site sets out itself. */
 	private final java.util.Set<Integer> pillared = new java.util.HashSet<>();
 
-	/** The height of the flat ceiling over a cell of a room's floor; 0 where there is none. */
+	/** The height of the flat ceiling over a cell of a room's floor; that of the floor itself where there is none, below ground as above it. */
 	int ceiling(Room room, int i, int k) {
 		int y = room.floor() + 1;
 		while (space(i, y, k) == room.id() && piece(i, y, k) == null) {
 			y++;
 		}
 		final Piece over = piece(i, y, k);
-		return y > room.floor() + 1 && over != null && space(i, y, k) == SOLID && (over.role() == Role.BUILDING_ROOF || over.role() == Role.FLOOR) && over.state().isEmpty() ? y : 0;
+		return y > room.floor() + 1 && over != null && space(i, y, k) == SOLID && (over.role() == Role.BUILDING_ROOF || over.role() == Role.FLOOR) && over.state().isEmpty() ? y : room.floor();
 	}
 
 	private boolean shaftClear(Room room, int i, int k, int top) {
@@ -2975,7 +2978,7 @@ final class RoomModel {
 			final int k = along ? l : x;
 			final int out = x == near ? -1 : 1;
 			final int top = ceiling(room, i, k);
-			boolean whole = top > 0 && shaftClear(room, i, k, top) && solidFloor(room, i, k);
+			boolean whole = top > room.floor() && shaftClear(room, i, k, top) && solidFloor(room, i, k);
 			for (int y = room.floor() + 1; y < top && whole; y++) {
 				whole = space(along ? i + out : i, y, along ? k : k + out) == SOLID;
 			}
@@ -3055,7 +3058,7 @@ final class RoomModel {
 				continue;
 			}
 			final int run = wall.di != 0 ? c[2] : c[0];
-			if (Math.floorMod(run, pitch) >= group) {
+			if (Math.floorMod(run, pitch) >= group || !passes(c, wall.opposite())) {
 				continue;
 			}
 			final String block = blocks.get(placed++ % blocks.size());
@@ -3064,6 +3067,18 @@ final class RoomModel {
 				set(c[0], c[1] + 1, c[2], Role.FIXTURE, block, wall.opposite(), upper);
 			}
 		}
+	}
+
+	/** Cells left clear before a fitting on a wall: room for one who uses it and for one who walks by. */
+	private static final int CLEAR = 3;
+
+	private boolean passes(int[] c, Side front) {
+		for (int n = 1; n <= CLEAR; n++) {
+			if (piece(c[0] + n * front.di, c[1], c[2] + n * front.dk) != null) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	private String blockBench = "";
@@ -3249,12 +3264,12 @@ final class RoomModel {
 						kept.set(at(i, room.floor() + 2, k));
 						continue;
 					}
-					solid(i, room.floor() + 3, k, Role.WALL, room.skin().trim(), front);
+					solid(i, room.floor() + 3, k, Role.WALL, finish == null ? room.skin().trim() : kit.accent() != null ? kit.accent() : finish.beam(), front);
 					if (end) {
 						solid(i, room.floor() + 1, k, Role.WALL, room.skin().trim(), front);
 						solid(i, room.floor() + 2, k, Role.WALL, room.skin().trim(), front);
 					} else {
-						solid(i, room.floor() + 1, k, Role.WALL, kit.counter(), front);
+						solid(i, room.floor() + 1, k, Role.WALL, finish == null ? kit.counter() : finish.dado(), front);
 						set(i, room.floor() + 2, k, Role.FIXTURE, "aurelia_transit_architecture:booth_window", front, "");
 					}
 				}
@@ -3789,7 +3804,7 @@ final class RoomModel {
 				int i = i0 + (2 * p + 1) * (i1 - i0) / (2 * ni);
 				int k = k0 + (2 * q + 1) * (k1 - k0) / (2 * nk);
 				// beside a beam, not on it
-				for (int n = 0; n < 3 && ceiling(room, i, k) == 0; n++) {
+				for (int n = 0; n < 3 && ceiling(room, i, k) == room.floor(); n++) {
 					i += i < i1 ? 1 : 0;
 					k += k < k1 ? 1 : 0;
 				}
@@ -4557,20 +4572,20 @@ final class RoomModel {
 	}
 
 	/** Every piece and kept opening, in the plan's own columns. */
-	void build(PlanState plan, boolean head, int shift) {
+	void build(PlanState plan, Way way) {
 		final boolean own = plan.spec.options().gates() == StationOptions.GateStyle.ATA;
 		mitre();
 		final Map<Side, LocalDir> turned = new HashMap<>();
-		turned.put(Side.STREET, head ? LocalDir.PLUS_V : LocalDir.MINUS_U);
-		turned.put(Side.TRACKS, head ? LocalDir.MINUS_V : LocalDir.PLUS_U);
-		turned.put(Side.LEFT, head ? LocalDir.PLUS_U : LocalDir.PLUS_V);
-		turned.put(Side.RIGHT, head ? LocalDir.MINUS_U : LocalDir.MINUS_V);
+		turned.put(Side.STREET, way.street);
+		turned.put(Side.TRACKS, way.street.opposite());
+		turned.put(Side.LEFT, way.left);
+		turned.put(Side.RIGHT, way.left.opposite());
 		for (int y = y0; y < y0 + height; y++) {
 			for (int i = 0; i < depth; i++) {
 				for (int k = 0; k < width; k++) {
 					final int cell = at(i, y, k);
-					final int u = head ? width - 1 - k : i;
-					final int v = head ? depth - 1 - i + shift : width - 1 - k;
+					final int u = way.u(i, k, this);
+					final int v = way.v(i, k, this);
 					final Piece p = pieces[cell];
 					if (p == null) {
 						if (space[cell] == DOORWAY) {
@@ -4593,8 +4608,7 @@ final class RoomModel {
 			}
 		}
 		for (final int[] b : hollows()) {
-			plan.extraHeadroom.add(head ? new Box(width - 1 - b[5], b[1], depth - 1 - b[3] + shift, width - 1 - b[4], b[1] + b[6] - 1, depth - 1 - b[2] + shift)
-					: new Box(b[2], b[1], width - 1 - b[5], b[3], b[1] + b[6] - 1, width - 1 - b[4]));
+			plan.extraHeadroom.add(way.box(b[2], b[3], b[4], b[5], b[1], b[1] + b[6] - 1, this));
 		}
 		// raised ground is filled down from its top; the rooms under it stay hollow
 		for (int c = 0; c < depth * width && y0 < -2; c++) {
@@ -4603,14 +4617,14 @@ final class RoomModel {
 				used = pieces[(y - y0) * depth * width + c] != null && pieces[(y - y0) * depth * width + c].role() != Role.WALL || space[(y - y0) * depth * width + c] > 0;
 			}
 			// and nothing is filled up where nothing stands, round a terminus's forecourt
-			boolean bare = head && depth - 1 - c / width + shift >= plan.layout.platformLength();
+			boolean bare = way == Way.HEAD && depth - 1 - c / width >= plan.layout.platformLength();
 			for (int y = y0; y <= 0 && bare; y++) {
 				bare = pieces[(y - y0) * depth * width + c] == null;
 			}
 			used |= bare;
 			if (used) {
-				final int u = head ? width - 1 - c % width : c / width;
-				final int v = head ? depth - 1 - c / width + shift : width - 1 - c % width;
+				final int u = way.u(c / width, c % width, this);
+				final int v = way.v(c / width, c % width, this);
 				plan.holes.add(new StationPlanner.Cell(u, -1, v));
 				plan.holes.add(new StationPlanner.Cell(u, -2, v));
 			}
@@ -4620,8 +4634,32 @@ final class RoomModel {
 			merged.merge(g[4], g, (x, z) -> new int[]{Math.min(x[0], z[0]), Math.max(x[1], z[1]), Math.min(x[2], z[2]), Math.max(x[3], z[3]), x[4]});
 		}
 		for (final int[] g : merged.values()) {
-			plan.extraSupport.add(head ? new Box(width - 1 - g[3], g[4] - 1, depth - 1 - g[1] + shift, width - 1 - g[2], g[4] - 1, depth - 1 - g[0] + shift)
-					: new Box(g[0], g[4] - 1, width - 1 - g[3], g[1], g[4] - 1, width - 1 - g[2]));
+			plan.extraSupport.add(way.box(g[0], g[1], g[2], g[3], g[4] - 1, g[4] - 1, this));
+		}
+	}
+
+	/** How a model lies in its plan: its tracks along its front, away from its street, or along its front with the street on the plan's far side, so that tracks that end at buffers end on its left. */
+	enum Way {
+		THROUGH(LocalDir.MINUS_U, LocalDir.PLUS_V), HEAD(LocalDir.PLUS_V, LocalDir.PLUS_U), TURNED(LocalDir.PLUS_U, LocalDir.MINUS_V);
+
+		private final LocalDir street;
+		private final LocalDir left;
+
+		Way(LocalDir street, LocalDir left) {
+			this.street = street;
+			this.left = left;
+		}
+
+		int u(int i, int k, RoomModel m) {
+			return this == HEAD ? m.width - 1 - k : this == TURNED ? m.depth - 1 - i : i;
+		}
+
+		int v(int i, int k, RoomModel m) {
+			return this == HEAD ? m.depth - 1 - i : this == TURNED ? k : m.width - 1 - k;
+		}
+
+		Box box(int i0, int i1, int k0, int k1, int y0, int y1, RoomModel m) {
+			return new Box(Math.min(u(i0, k0, m), u(i1, k1, m)), y0, Math.min(v(i0, k0, m), v(i1, k1, m)), Math.max(u(i0, k0, m), u(i1, k1, m)), y1, Math.max(v(i0, k0, m), v(i1, k1, m)));
 		}
 	}
 }

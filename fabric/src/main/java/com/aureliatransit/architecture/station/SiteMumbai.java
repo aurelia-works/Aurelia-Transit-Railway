@@ -21,8 +21,10 @@ import com.aureliatransit.architecture.station.RoomModel.Use;
  * Mumbai Chhatrapati Shivaji Maharaj Terminus (Stevens, 1888). Measured on OpenStreetMap: the plan, two legs 26 m wide either side of
  * a court with a range across its back (104.3 by 73.7 m) and a 13 m projection in its middle, and the count of 18 platform faces.
  * Scaled off a square-on photograph with those widths as the ruler: 5 m storeys, a parapet at 15 m, ridge at 21 m, the towers' at
- * 22 m, the 12 m dome's top at 45 m. Estimated: the rooms and the platforms' spacing. A deliberate change: the real tracks run in
- * beside the building, with their own halls; here they end behind it, so that its front can face the street.
+ * 22 m, the 12 m dome's top at 45 m. Its tracks end at buffers 21 m short of the building's north flank and lead away along its
+ * front: the first ten platforms from the street are the mapped ones, 1 to 11 by their numbers, each at its mapped place to within
+ * a block, the tracks between the first seven with a platform on both sides. Shortened: the platforms, to 160 m of 184 to 700.
+ * Estimated: the rooms and the roofs over the platforms.
  */
 final class SiteMumbai extends StationSite {
 
@@ -30,7 +32,7 @@ final class SiteMumbai extends StationSite {
 	private static final String TRIM = "minecraft:smooth_sandstone";
 	private static final String GREY = "minecraft:stone_bricks";
 	private static final String CORNICE = "minecraft:smooth_sandstone_stairs";
-	private static final String IRON = "aurelia_transit_architecture:steel_column_square";
+	private static final String IRON = "aurelia_transit_architecture:steel_panel";
 	private static final String STEPS = "minecraft:smooth_quartz_stairs";
 	private static final String FLOOR = "aurelia_transit_architecture:antwerp_marble_floor_tile";
 	private static final Skin TILED = new Skin(STONE, TRIM, "minecraft:cut_sandstone", TRIM, FLOOR, GREY, TRIM, "minecraft:bricks", "minecraft:brick_stairs", "minecraft:brick_slab", "minecraft:glass");
@@ -41,8 +43,12 @@ final class SiteMumbai extends StationSite {
 	private static final double RANGE = 33.4;
 	private static final double HALL = 48;
 	private static final double BACK = 73.7;
-	private static final double HEADS = 96;
-	private static final double END = 250;
+	/** Where the platforms begin, where their floor meets the concourse, and the concourse's far side from the street. */
+	private static final double END = -182;
+	private static final double HEADS = -16.5;
+	private static final double EAST = 206 / 1.5;
+	/** The platforms' first and last row of blocks from the street, off their mapped edges, with three rows between two for the track they share. */
+	private static final int[][] PLATFORMS = {{5, 14}, {18, 29}, {33, 44}, {48, 63}, {67, 81}, {85, 94}, {98, 110}, {122, 129}, {153, 164}, {191, 201}};
 	/** The dome's middle, from the street, and its hall's half width. */
 	private static final double DOME = 41;
 	private static final double DRUM = 7.4;
@@ -53,19 +59,24 @@ final class SiteMumbai extends StationSite {
 	private static final int DRUM_TOP = 55;
 
 	SiteMumbai() {
-		super(-17, WIDE + 17, -12, END + 2, 0, 78, HEADS, decks());
+		super(END - 1, WIDE + 17, -12, EAST + 1, 0, 78, 0, decks());
 	}
 
 	private static Deck[] decks() {
-		final Deck[] decks = new Deck[9];
-		for (int n = 0; n < 9; n++) {
-			decks[n] = new Deck(centre(n) - 3.3, centre(n) + 3.3, HEADS - 7, END, true, true);
+		final Deck[] decks = new Deck[PLATFORMS.length];
+		for (int n = 0; n < decks.length; n++) {
+			decks[n] = new Deck(END, HEADS, PLATFORMS[n][0] / 1.5, (PLATFORMS[n][1] + 1) / 1.5, n > 0, true);
 		}
 		return decks;
 	}
 
 	private static double centre(int n) {
-		return MID + (n - 4) * 15;
+		return (PLATFORMS[n][0] + PLATFORMS[n][1] + 1) / 3.0;
+	}
+
+	@Override
+	boolean flank() {
+		return true;
 	}
 
 	@Override
@@ -109,16 +120,19 @@ final class SiteMumbai extends StationSite {
 					storey(0, room(side + (s < 0 ? "ticket office" : "restaurant"), s < 0 ? Use.TICKETS : Use.CAFE, null)), storey(F1, room(side + "accounts office", Use.OFFICE, null)),
 					storey(F2, room(side + "record office", Use.OFFICE, null)));
 			m.mass(strip(m, s, 26.05, 52.15, HALL - .6, BACK), TILED, PARAPET, pitched(true, RoomModel.gable(MID + s * 39.1, 13.4, HALL, BACK, .8)),
-					storey(0, room(side + "waiting room", Use.WAITING, null)), storey(F1, room(side + "traffic office", Use.OFFICE, null)), storey(F2, room(side + "engineers' office", Use.OFFICE, null)));
+					storey(0, s < 0 ? room("star chamber", Use.HALL, null) : room(side + "waiting room", Use.WAITING, null)), storey(F1, room(side + "traffic office", Use.OFFICE, null)), storey(F2, room(side + "engineers' office", Use.OFFICE, null)));
 			// the range across the court: a verandah on every floor, rooms behind it
 			m.mass(strip(m, s, 0, 26.6, RANGE, RANGE + 4), TILED, PARAPET, flat(1), storey(0, room(side + "verandah", Use.PASSAGE, null)), storey(F1, room(side + "first verandah", Use.PASSAGE, null)),
 					storey(F2, room(side + "second verandah", Use.PASSAGE, null)));
 			m.mass(strip(m, s, 0, 26.6, RANGE + 3.4, HALL), TILED, PARAPET, pitched(true, ridge(RANGE + 9, 5.8, 0, WIDE, .95)), storey(0, room(side + "stairs", Use.PASSAGE, null)),
 					storey(F1, room(side + "library", Use.OFFICE, null)), storey(F2, room(side + "museum", Use.PLAIN, null)));
 		}
-		m.mass(m.rect(MID - 26.6, MID + 26.6, HALL - .6, BACK), TILED, 15, pitched(false, (a, d, edge) -> 9 * Math.max(0, 1 - Math.abs(d - (HALL + BACK) / 2) / 12.9)), storey(0, room("star chamber", Use.HALL, null)));
-		m.paving(m.rect(-15, WIDE + 15, -11, BACK + .6), 0, "aurelia_transit_architecture:platform_paving_dark");
-		m.paving(m.rect(-15, WIDE + 15, BACK, HEADS), 0, "aurelia_transit_architecture:metro_granite_floor");
+		m.mass(m.rect(MID - 26.6, MID + 26.6, HALL - .6, BACK), TILED, 15, pitched(false, (a, d, edge) -> 9 * Math.max(0, 1 - Math.abs(d - (HALL + BACK) / 2) / 12.9)), storey(0, room("east hall", Use.HALL, null)));
+		final boolean[] lodge = m.rect(HEADS, .6, 0, 7);
+		m.mass(lodge, TILED, 8, flat(1), storey(0, room("suburban entrance", Use.PASSAGE, null)));
+		m.paving(m.rect(END + 60, HEADS, -11, 2), 0, "aurelia_transit_architecture:platform_paving_dark");
+		m.paving(m.rect(HEADS, WIDE + 15, -11, BACK + .6), 0, "aurelia_transit_architecture:platform_paving_dark");
+		m.paving(m.rect(HEADS, 0, 0, EAST), 0, "aurelia_transit_architecture:metro_granite_floor");
 		platforms(m);
 		dome(m, drum);
 		centre(m, porch, name);
@@ -127,9 +141,17 @@ final class SiteMumbai extends StationSite {
 			leg(m, s);
 		}
 		chamber(m);
-		for (int n = 0; n < 8; n++) {
-			m.shed(centre(n), centre(n + 1), BACK + 3, END - 20, false, new RoomModel.Vault(new double[]{centre(n), centre(n + 1)}, 9, 5, 0, new double[]{0, .3}, Curve.STRAIGHT), 10.8, IRON, "minecraft:gray_concrete",
-					"minecraft:glass", false, false);
+		m.row(HEADS + 2.7, -1.3, 0, 5, portal(5, 1, 5, Head.POINTED));
+		m.row(HEADS + 2.7, -1.3, 7, 5, arch(5, 1, 5, Head.POINTED));
+		m.band(lodge, 7, 8, TRIM);
+		m.flank(END + 10, HEADS, 2, 2.67, 7, Side.STREET, TILED);
+		m.flank(END + 10, 0, EAST - .67, EAST, 7, Side.TRACKS, TILED);
+		m.flank(-.67, 0, BACK, EAST, 7, Side.RIGHT, TILED);
+		for (int n = 0; n < PLATFORMS.length; n++) {
+			// a pitched roof over every track, from one platform's middle to the next one's
+			final double from = n == 0 ? 2 : centre(n);
+			final double to = n == PLATFORMS.length - 1 ? EAST : centre(n + 1);
+			m.shed(END + 10, -.67, from, to, true, new RoomModel.Vault(new double[]{from, to}, 9, 5, 0, new double[]{0, .3}, Curve.STRAIGHT), 10.8, IRON, "minecraft:gray_concrete", "minecraft:glass", false, false);
 		}
 	}
 
@@ -250,13 +272,14 @@ final class SiteMumbai extends StationSite {
 		final int[] floors = {0, F1, F2};
 		for (final int y : floors) {
 			final Cut light = y == 0 ? window(4, 2, 5, Head.POINTED).lights(1) : upper(y);
-			m.rowAcross(outer, 10.4, HALL - 1.6, 4.4, light);
-			m.rowAcross(outer, HALL + 1, BACK - 1.6, 4.4, light);
+			// the ground floor of the north leg opens to the concourse
+			m.rowAcross(outer, 10.4, HALL - 1.6, 4.4, s < 0 && y == 0 ? arch(4, 1, 6, Head.POINTED) : light);
+			m.rowAcross(outer, HALL + 1, BACK - 1.6, 4.4, s < 0 && y == 0 ? arch(4, 1, 6, Head.POINTED) : light);
 			m.rowAcross(inner, 11, 28, 4.2, upper(y));
 			for (final double off : new double[]{-10.3, 10.3}) {
 				m.cut(tower + off, 9, upper(y));
 			}
-			m.row(Math.min(outer, inner) + 2.4, Math.max(outer, inner) - 2.4, BACK, 5, y == 0 ? portal(4, 1, 6, Head.POINTED) : upper(y));
+			m.row(Math.min(outer, inner) + 2.4, Math.max(outer, inner) - 2.4, BACK, 5, light);
 			m.cut(tower, 14.7, door(3, y + 1, 4));
 			m.cut(tower, HALL - .3, door(4, y + 1, 5));
 		}
@@ -292,9 +315,9 @@ final class SiteMumbai extends StationSite {
 		m.stairs(MID + s * 36, 3.4, Side.TRACKS, F2, 24, 3, STEPS);
 	}
 
-	/** The star chamber: the booking hall under an open roof, arches to the platforms. */
+	/** The hall across the back under an open roof, between the two legs. */
 	private static void chamber(RoomModel m) {
-		m.row(28, WIDE - 28, BACK, 6, arch(6, 1, 10, Head.POINTED));
+		m.row(28, WIDE - 28, BACK, 6, window(6, 2, 9, Head.POINTED).lights(2));
 		for (final int s : new int[]{-1, 1}) {
 			m.cutAcross(MID + s * 26.3, 54, arch(5, 1, 6, Head.POINTED));
 			m.cutAcross(MID + s * 26.3, 66, arch(5, 1, 6, Head.POINTED));

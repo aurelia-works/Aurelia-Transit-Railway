@@ -28,7 +28,7 @@ final class SiteZurich extends StationSite {
 	private static final String RUSTIC = "aurelia_transit_architecture:frankfurt_sandstone_rusticated";
 	private static final String TRIM = "minecraft:smooth_sandstone";
 	private static final String CORNICE = "minecraft:smooth_sandstone_stairs";
-	private static final String STEEL = "aurelia_transit_architecture:steel_column_square";
+	private static final String STEEL = "aurelia_transit_architecture:steel_panel";
 	private static final Skin MOLASSE = new Skin(STONE, TRIM, RUSTIC, TRIM, "aurelia_transit_architecture:metro_granite_floor", "minecraft:polished_andesite", TRIM, "minecraft:deepslate_tiles",
 			"minecraft:deepslate_tile_stairs", "minecraft:deepslate_tile_slab", "minecraft:glass");
 

@@ -27,7 +27,7 @@ final class SiteMilan extends StationSite {
 	private static final String TRIM = "minecraft:smooth_quartz";
 	private static final String GREY = "minecraft:polished_andesite";
 	private static final String CORNICE = "minecraft:smooth_quartz_stairs";
-	private static final String STEEL = "aurelia_transit_architecture:steel_column_square";
+	private static final String STEEL = "aurelia_transit_architecture:steel_panel_dark";
 	private static final Skin MARBLE = new Skin(STONE, TRIM, GREY, "aurelia_transit_architecture:antwerp_polished_marble_wall", "aurelia_transit_architecture:antwerp_marble_floor_tile", GREY,
 			TRIM, "minecraft:weathered_cut_copper", "minecraft:weathered_cut_copper_stairs", "minecraft:weathered_cut_copper_slab", "minecraft:glass");
 

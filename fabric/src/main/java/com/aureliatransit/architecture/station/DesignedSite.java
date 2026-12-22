@@ -248,6 +248,11 @@ final class DesignedSite extends StationSite {
 	}
 
 	@Override
+	String glass() {
+		return look.skin().glass();
+	}
+
+	@Override
 	RoomModel.Kit kit() {
 		return look.kit();
 	}
@@ -337,7 +342,6 @@ final class DesignedSite extends StationSite {
 			m.skylight(box(m, -p.hall() + 4, p.hall() - 4, 3, p.deep() - 3), p.hallTop(), "minecraft:glass");
 		}
 		roofs(m);
-		screens(m);
 	}
 
 	/** Where a train shed's vaults start: over its side walls, and clear over a footbridge inside it. */
@@ -780,26 +784,6 @@ final class DesignedSite extends StationSite {
 					} else {
 						m.cutAcross(m(from + end), m(d0 + wide / 2), cut);
 					}
-				}
-			}
-		}
-	}
-
-	/** Seats back to back along the islands, clear of whatever stands on them. */
-	private void screens(RoomModel m) {
-		final int shift = p.railway() - p.rail().buildingWidth();
-		final int half = (railWidth(p) + 1) / 2;
-		for (final TrackLayout.PlatformBand band : p.rail().platforms()) {
-			if (!band.island() || band.width() < 9) {
-				continue;
-			}
-			final double middle = (band.uMin() + band.uMax() + 1) / 2.0;
-			final int from = p.head() ? p.buffers() + 12 : p.along(band.vTo()) + 12;
-			final int to = p.head() ? p.buffers() + band.length() - 12 : p.along(band.vFrom()) - 12;
-			for (int l = from; l <= to; l++) {
-				if (p.head() ? m.screen(m(half - middle), m(l), false, look.stone(), look.skin().glass(), look.kit().bench())
-						: m.screen(m(l), m(middle + shift), true, look.stone(), look.skin().glass(), look.kit().bench())) {
-					l += 24;
 				}
 			}
 		}

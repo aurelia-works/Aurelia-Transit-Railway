@@ -431,7 +431,7 @@ final class StationLook {
 	}
 
 	/** The name in white letters, on a board dark enough to read them from. */
-	private void named(RoomModel m, String name, double a, double d, int y) {
+	void named(RoomModel m, String name, double a, double d, int y) {
 		m.nameboard(name, a, d, y, manner == Manner.GLAZED ? ATA + "shop_fascia_" + accent() : manner == Manner.GABLED ? ATA + "uk_blue_engineering_brick" : "minecraft:polished_blackstone");
 		m.lettering(name, a, d, y);
 	}

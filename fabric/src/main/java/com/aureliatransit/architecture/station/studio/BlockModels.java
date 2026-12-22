@@ -282,10 +282,10 @@ public final class BlockModels {
 
 	/**
 	 * Defaults the blockstate files never name because they draw nothing: a railing's {@code corner} is {@code none}
-	 * ({@code RailingBlock.Corner.NONE}), a drop rod's {@code reach} too; guessing the first value would stand a corner post on
-	 * every railing and run every rod through its roof.
+	 * ({@code RailingBlock.Corner.NONE}), a drop rod's {@code reach} and a mast's {@code ballast} too; guessing the first value would
+	 * stand a corner post on every railing, run every rod through its roof and heap gravel up every mast.
 	 */
-	private static final Map<String, String> UNNAMED_DEFAULTS = Map.of("corner", "none", "reach", "none");
+	private static final Map<String, String> UNNAMED_DEFAULTS = Map.of("corner", "none", "reach", "none", "ballast", "none");
 
 	/** The variant agreeing with the most properties: the plan's own count for more than the guessed defaults. */
 	private static Map<String, Object> bestVariant(Map<String, Object> variants, Map<String, String> set, Map<String, String> props) {
