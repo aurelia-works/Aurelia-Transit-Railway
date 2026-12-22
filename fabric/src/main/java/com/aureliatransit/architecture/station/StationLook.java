@@ -73,7 +73,9 @@ final class StationLook {
 
 	/** What the hall's roof is, where the manner leaves a choice. */
 	private enum Crown {
-		PLAIN, DOME, BARREL, SHELLS
+		PLAIN, DOME, BARREL, SHELLS,
+		/** Its towers end in domes. */
+		CUPOLAS
 	}
 
 	private final Manner manner;
@@ -102,6 +104,7 @@ final class StationLook {
 		final Crown crown = spec.buildingScale() == StationScale.COMPACT ? Crown.PLAIN : switch (spec.building()) {
 			case ANTWERP, KUALA_LUMPUR -> Crown.DOME;
 			case BANGKOK, BEAUX_ARTS, BERLIN, HONG_KONG -> Crown.BARREL;
+			case TOKYO, MUMBAI -> Crown.CUPOLAS;
 			default -> Crown.PLAIN;
 		};
 		// the later looks leave the shape of the hall open: under one flat roof, under shells, or beside a clock tower
@@ -109,7 +112,7 @@ final class StationLook {
 		final int shape = open ? Math.floorMod(spec.seed() != 0 ? (int) (spec.seed() ^ spec.seed() >>> 32) >> 5 : spec.trackCount() * 7 + spec.platformLength() / 10 + (spec.terminus() ? 1 : 0), 3) : 0;
 		final BuildingStyle building = building(spec);
 		final String ceiling = ceiling(building);
-		return new StationLook(look.manner, shape == 1 ? Crown.SHELLS : crown, ceiling == null ? look.skin : look.skin.ceiling(ceiling), look.cornice, look.bench, look.seed, finish(building, look.accent(), look.skin.trim()), shape == 2);
+		return new StationLook(look.manner, shape == 1 ? Crown.SHELLS : crown, ceiling == null ? look.skin : look.skin.ceiling(ceiling), look.cornice, look.bench, look.seed, finish(building, look.accent(), look.skin.trim()), shape == 2 && (spec.buildingScale() != StationScale.COMPACT || spec.mezzanine()));
 	}
 
 	/** The look of a station that says nothing of a building, from its style and its platforms' roofs. */
@@ -186,7 +189,7 @@ final class StationLook {
 
 	/** What the seed decides of it, by name. */
 	String choice() {
-		return manner == Manner.GLAZED ? " accent " + accent() + " " + crown : "";
+		return manner == Manner.GLAZED ? " accent " + accent() + " " + crown + (slab ? " tower" : "") : "";
 	}
 
 	private String accent() {
@@ -313,7 +316,8 @@ final class StationLook {
 	}
 
 	Roof spire(double half) {
-		return manner == Manner.MODERNE || slab ? flat(1) : pitched(true, hip(2.4, 9));
+		return manner == Manner.MODERNE || slab ? flat(1)
+				: crown == Crown.CUPOLAS ? pitched(true, RoomModel.cloister(half * StationGeometry.BLOCKS_PER_METRE - 1, half * StationGeometry.BLOCKS_PER_METRE + .5)) : pitched(true, hip(2.4, 9));
 	}
 
 	// Roofs; sizes in metres
@@ -420,8 +424,8 @@ final class StationLook {
 			case CLASSICAL, MODERNE -> new Skin(skin.wall(), skin.trim(), skin.trim(), null, QUARRY, null, null, ATA + "uk_concrete_canopy", skin.roofStairs(), skin.roofSlab(), skin.glass());
 			case GLAZED -> new Skin(ATA + "metro_steel_cladding", skin.trim(), skin.trim(), null, GRANITE, null, null, ATA + "uk_concrete_canopy", skin.roofStairs(), skin.roofSlab(), skin.glass());
 		};
-		return manner == Manner.GLAZED ? new Bridge(plain, 12, flat(0), 3.4, 4, 2, 3)
-				: manner == Manner.GABLED || manner == Manner.TOWERED ? new Bridge(plain, 12, pitched(false, hip(.7, 3)), 2.7, 2, 2, 2) : new Bridge(plain, 12, flat(1), 3.4, 4, 3, 2);
+		return manner == Manner.GLAZED ? new Bridge(plain, 12, flat(0), 3.4, 4, 1, 4)
+				: manner == Manner.GABLED || manner == Manner.TOWERED ? new Bridge(plain, 12, pitched(false, hip(.7, 3)), 2.7, 3, 2, 3) : new Bridge(plain, 12, flat(1), 3.4, 4, 2, 3);
 	}
 
 	// Fronts
@@ -676,7 +680,8 @@ final class StationLook {
 			// one wide door between two windows and two piers, the name in the frieze over them
 			m.cut(0, d, portal(4, 1, top - 4, Head.ROUND));
 			for (final int s : new int[]{-1, 1}) {
-				m.cut(m(s * (half - 3)), d, window(2, 2, top - 6, Head.ROUND));
+				// a hall made wider by what its wings left over has broad windows, not more blank wall
+				m.cut(m(s * (half > 10 ? (half + 2) / 2.0 : half - 3)), d, half > 10 ? window(4, 2, top - 6, Head.ROUND).lights(2) : window(2, 2, top - 6, Head.ROUND));
 			}
 			m.piers(m(-half + 2), m(half - 2), d, m(2 * half), 6, 1, 1, top - 3, skin.wall(), skin.trim());
 			m.cornice(f.outline(), top - 1, cornice);
@@ -689,18 +694,21 @@ final class StationLook {
 		// doors under a course, the hall's great windows over them, columns through both
 		m.row(m(-half + 2), m(half - 2), d, pitch, portal(wide, 1, 5, Head.FLAT));
 		m.band(f.outline(), 6, 6, skin.trim());
-		// a glass roof on iron over the doors, and obelisks at the ends of the cornice
-		m.porch(m(-half + 2), m(half - 2), d - m(4), d, 6, GLASS, ATA + "steel_panel_dark");
+		// a glass roof on iron over each door, so the piers run past them to the cornice, and obelisks at its ends
+		for (int n = 0; n < doors; n++) {
+			final double at = (n - (doors - 1) / 2.0) * pitch;
+			m.porch(at - m(wide / 2.0 + 1), at + m(wide / 2.0 + 1), d - m(4), d, 6, GLASS, ATA + "steel_panel_dark");
+		}
 		for (final int s : new int[]{-1, 1}) {
 			m.obelisk(m(s * (half - 1)), d + m(1), skin.trim());
 		}
-		m.rowWhereWhole(m(-half + 2), m(half - 2), d, pitch, window(wide, 8, top - 10, Head.ROUND).lights(wide > 5 ? 3 : wide > 4 ? 2 : 0));
+		m.rowWhereWhole(m(-half + 2), m(half - 2), d, pitch, window(wide, 8, top - 11, Head.ROUND).lights(wide > 5 ? 3 : wide > 4 ? 2 : 0));
 		if (!f.gallery()) {
 			m.rowWhereWhole(m(-half + 2), m(half - 2), m(f.deep()), pitch, window(wide, 9, top - 11, Head.ROUND).lights(wide > 5 ? 3 : wide > 4 ? 2 : 0));
 		}
-		m.piers(m(-half + 2), m(half - 2), d, pitch, wide, 2, 1, top - 2, skin.wall(), skin.trim());
+		m.piers(m(-half + 2), m(half - 2), d, pitch, wide, 2, 1, top - 4, skin.wall(), skin.trim());
 		m.cornice(f.outline(), top - 1, cornice);
-		named(m, name, 0, d - m(4), 6);
+		named(m, name, 0, d, top - 3);
 		if (crown == Crown.DOME) {
 			m.gablet(0, m(6), d, top, 5, 4, 1, skin.wall(), skin.trim(), null);
 			m.dial(0, d, top + 5, 2.2, skin.trim(), "minecraft:white_concrete", CLOCK);
@@ -862,13 +870,36 @@ final class StationLook {
 
 	// Over the platforms
 
+	/** What the platforms' canopies are made of: what the words ask for, else boards at the older stations, a slab in the 1930s, and hardwood or steel in our time. */
+	String canopySheet(StationSpec spec) {
+		final String asked = StylePalette.of(spec).blockId(Role.ROOF);
+		if (spec.roofMaterial() != RoofMaterial.STYLE_DEFAULT) {
+			return asked;
+		}
+		return switch (manner) {
+			case GABLED -> ATA + "uk_timber_canopy";
+			case TOWERED -> ATA + "uk_hardwood_canopy";
+			case CLASSICAL -> asked;
+			case MODERNE -> ATA + "uk_concrete_canopy";
+			case GLAZED -> asked.equals(ATA + "canopy_flat") && (slab || crown == Crown.SHELLS) ? ATA + "uk_hardwood_canopy" : asked;
+		};
+	}
+
 	/** A canopy over a platform, which runs along the front or, at a terminus, away from it. */
 	void canopy(RoomModel m, StationSpec spec, double a0, double a1, double d0, double d1, boolean along) {
 		final StylePalette palette = StylePalette.of(spec);
 		final double from = along ? d0 : a0;
 		final double wide = along ? d1 - d0 : a1 - a0;
 		final double[] rows = wide > m(9) ? new double[]{from + m(3), from + wide - m(4)} : new double[]{from + wide / 2};
-		m.canopy(a0, a1, d0, d1, along, 6, 6, rows, palette.blockId(Role.COLUMN), ATA + "roof_truss", palette.blockId(Role.ROOF), palette.blockId(Role.ROOF_EDGE), spec.canopy());
+		final String sheet = canopySheet(spec);
+		final boolean plain = sheet.equals(ATA + "canopy_flat");
+		final String edge = switch (manner) {
+			case GABLED, TOWERED, CLASSICAL -> ATA + "uk_canopy_valance";
+			case MODERNE -> ATA + "uk_concrete_canopy_edge";
+			case GLAZED -> sheet.equals(ATA + "uk_hardwood_canopy") ? ATA + "uk_hardwood_canopy_fascia" : palette.blockId(Role.ROOF_EDGE);
+		};
+		final String strip = !plain ? null : manner == Manner.CLASSICAL ? ATA + "canopy_skylight" : manner == Manner.GLAZED ? ATA + "canopy_light" : null;
+		m.canopy(a0, a1, d0, d1, along, 6, manner == Manner.MODERNE || manner == Manner.GLAZED ? 8 : 6, rows, palette.blockId(Role.COLUMN), ATA + "roof_truss", sheet, strip, edge, spec.canopy());
 	}
 
 	void shed(RoomModel m, StationSpec spec, boolean head, double[] feet, double a0, double a1, double d0, double d1, int spring) {

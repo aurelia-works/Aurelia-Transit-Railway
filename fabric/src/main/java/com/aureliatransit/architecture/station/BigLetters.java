@@ -8,7 +8,7 @@ import java.util.Map;
 
 /**
  * Letters built of blocks, five high, to stand on the edge of a roof. Every part of a letter holds on to the rest of it by a face or
- * stands on the roof itself, which is why a B or a D has a square corner.
+ * stands on the roof itself, which is why a B has square corners and a D has serifs.
  */
 final class BigLetters {
 
@@ -16,7 +16,7 @@ final class BigLetters {
 
 	private static final Map<Character, String> GLYPHS = Map.ofEntries(
 			Map.entry('A', "###/#.#/###/#.#/#.#"), Map.entry('B', "###/#.#/##./#.#/###"), Map.entry('C', "###/#../#../#../###"),
-			Map.entry('D', "##./###/#.#/###/##."), Map.entry('E', "###/#../##./#../###"), Map.entry('F', "###/#../##./#../#.."),
+			Map.entry('D', "####/.#.#/.#.#/.#.#/####"), Map.entry('E', "###/#../##./#../###"), Map.entry('F', "###/#../##./#../#.."),
 			Map.entry('G', "###/#../#.#/#.#/###"), Map.entry('H', "#.#/#.#/###/#.#/#.#"), Map.entry('I', "#/#/#/#/#"),
 			Map.entry('J', "..#/..#/..#/#.#/###"), Map.entry('K', "#.#/###/##./###/#.#"), Map.entry('L', "#../#../#../#../###"),
 			Map.entry('M', "#####/#.#.#/#.#.#/#.#.#/#.#.#"), Map.entry('N', "#..#/##.#/####/#.##/#..#"), Map.entry('O', "###/#.#/#.#/#.#/###"),

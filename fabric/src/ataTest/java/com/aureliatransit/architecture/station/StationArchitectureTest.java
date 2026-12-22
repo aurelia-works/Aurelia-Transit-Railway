@@ -31,7 +31,11 @@ class StationArchitectureTest {
 			"two track art deco elevated station, side platforms, 120 long, named Palisade",
 			"three track milan station, 150 long, small station building, named Borgo Secco",
 			"four track modern station, two island platforms, 96 long, station building with footbridge and underpass, bus station, parking, named Riverside",
-			"two track stacked deep tube station, 50 blocks deep, 150 long, named Alder");
+			"two track stacked deep tube station, 50 blocks deep, 150 long, named Alder",
+			"four track milan interchange hub, 160 long, named Porta Nuova",
+			"six track modern hub, 180 long, canopies, city station building, named Kreuzfeld",
+			"two track teddington terminus, 24 long, small station building, named Lynford",
+			"three track concrete station, 32 long, 10 wide platforms, city station building with footbridge, stairs both ways, seed w27");
 	private static final int BY_CHANCE = 8;
 
 	private static final String[] STYLES = {"modern", "amsterdam", "antwerp", "hamburg", "berlin", "zurich", "victorian", "art deco", "tokyo", "bangkok", "paris", "concrete"};
@@ -91,6 +95,14 @@ class StationArchitectureTest {
 		final StationPlan plan = StationPlanner.plan(StationDescriptionParser.parse("mumbai csmt").spec());
 		final int side = plan.blocks().stream().filter(b -> b.role() == Role.WALL && b.y() > 12).mapToInt(PlannedBlock::u).min().orElseThrow();
 		assertEquals(3, plan.layout().platforms().stream().filter(band -> band.uMax() < side).count(), "the palace begins at " + side);
+	}
+
+	/** A country station of two tracks stood under a great station's train shed that nobody had asked for. */
+	@Test
+	void aSmallStationHasCanopiesUnlessItAsksForAShed() {
+		assertEquals(RoofType.CANOPY, StationDescriptionParser.parse("two track brick station, small station building").spec().roof());
+		assertEquals(RoofType.HALL, StationDescriptionParser.parse("two track brick station, small station building, train shed").spec().roof());
+		assertEquals(RoofType.HALL, StationDescriptionParser.parse("six track hamburg station").spec().roof());
 	}
 
 	/** Bus stations, car parks and travelators were understood, planned as nothing and never mentioned. */

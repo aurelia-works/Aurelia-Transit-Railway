@@ -560,6 +560,14 @@ final class RoomModel {
 		};
 	}
 
+	/** A dome over a square: every side of it curves in to a small flat, {@code r} blocks from the edge, for a lantern. */
+	static Form cloister(double r, double rise) {
+		return (a, d, edge) -> {
+			final double q = Math.max(0, 1 - edge / r);
+			return rise * Math.sqrt(1 - q * q);
+		};
+	}
+
 	/** A square spire. */
 	static Form spire(double ca, double cd, double half, double rise) {
 		return (a, d, edge) -> rise * (1 - Math.max(Math.abs(a - ca), Math.abs(d - cd)) / half);
@@ -2295,8 +2303,10 @@ final class RoomModel {
 						fix(i, low - 2, k, Role.RIB, rib, along ? Side.RIGHT : Side.TRACKS, ""); // and under the boarding
 					}
 				}
+				// a kerb of the ribs' iron round the glass of a boarded roof
+				final boolean kerb = lining != null && !clear[x - across0] && (x > across0 && clear[x - across0 - 1] || x < across1 && clear[x - across0 + 1]);
 				for (int y = sill; y <= t; y++) {
-					fix(i, y, k, clear[x - across0] ? Role.ROOF_LIGHT : Role.ROOF, clear[x - across0] ? glass : sheet, Side.TRACKS, "");
+					fix(i, y, k, clear[x - across0] ? Role.ROOF_LIGHT : Role.ROOF, clear[x - across0] ? glass : kerb ? rib : sheet, Side.TRACKS, "");
 				}
 				if (onRib) {
 					for (int y = low - 1; y >= Math.min(low, foot) - 2; y--) {
@@ -2304,6 +2314,11 @@ final class RoomModel {
 					}
 				}
 				if (lining != null && !onRib && !clear[x - across0]) {
+					// down to the boards of the lower column beside it, so no step shows the back of the slates
+					final int beside = Math.min(x > across0 ? lowest(top, x - across0 - 1) : low, x < across1 ? lowest(top, x - across0 + 1) : low);
+					for (int y = low - 1; y >= Math.max(beside, low - 4); y--) {
+						fix(i, y, k, Role.ROOF, lining, Side.TRACKS, "");
+					}
 					fix(i, low - 1, k, Role.ROOF, lining, Side.TRACKS, "");
 				}
 				if (l == from && startScreen || l == to && endScreen) {
@@ -2401,15 +2416,16 @@ final class RoomModel {
 
 	/** A platform canopy along the front: {@link #canopy(double, double, double, double, boolean, int, double, double[], String, String, String, String, CanopyShape)} with a flat roof. */
 	void canopy(double a0, double a1, double d0, double d1, int y, double bay, double[] rows, String post, String beam, String sheet, String edge) {
-		canopy(a0, a1, d0, d1, true, y, bay, rows, post, beam, sheet, edge, CanopyShape.FLAT);
+		canopy(a0, a1, d0, d1, true, y, bay, rows, post, beam, sheet, null, edge, CanopyShape.FLAT);
 	}
 
 	/**
 	 * A platform canopy: posts in rows, a beam across them at every post and one along each row, a roof and a hanging valance.
 	 * It runs along the front, or away from the street ({@code along} false); the rows are distances across it. The roof is flat,
-	 * or slopes up from its edges to a ridge, or up to its edges from a gutter in the middle.
+	 * or slopes up from its edges to a ridge, or up to its edges from a gutter in the middle. The {@code strip} along its middle is of another
+	 * sheet between the beams, if any.
 	 */
-	void canopy(double a0, double a1, double d0, double d1, boolean along, int y, double bay, double[] rows, String post, String beam, String sheet, String edge, CanopyShape shape) {
+	void canopy(double a0, double a1, double d0, double d1, boolean along, int y, double bay, double[] rows, String post, String beam, String sheet, String strip, String edge, CanopyShape shape) {
 		final int x0 = along ? i(d0) : k(a0);
 		final int x1 = (along ? i(d1) : k(a1)) - 1;
 		final int l0 = along ? k(a0) : i(d0);
@@ -2431,9 +2447,27 @@ final class RoomModel {
 				if ((l == l0 || l == l1) && l0 < l1 && (next == null || !next.role().roofPart())) {
 					continue; // a building stands there
 				}
+				boolean housed = false; // a stair's hall has a roof of its own
+				for (int q = y - 1; q <= y + 2; q++) {
+					final Piece roof = piece(along ? x : l, q, along ? l : x);
+					housed |= roof != null && roof.role() == Role.BUILDING_ROOF;
+				}
+				if (housed) {
+					continue;
+				}
 				final boolean rim = x == x0 || x == x1 || l == l0 || l == l1;
 				final Side out = x == x0 ? low : x == x1 ? low.opposite() : l == l0 ? start : start.opposite();
-				fix(along ? x : l, y + up[x - x0], along ? l : x, rim ? Role.ROOF_EDGE : Role.ROOF, rim ? edge : sheet, rim ? out : Side.TRACKS, "");
+				fix(along ? x : l, y + up[x - x0], along ? l : x, rim ? Role.ROOF_EDGE : Role.ROOF, rim ? edge : strip != null && Math.abs(2 * x - x0 - x1) <= 1 && (l - l0) % 4 != 2 ? strip : sheet, rim ? out : Side.TRACKS, "");
+			}
+		}
+		for (int l = l0; l <= l1; l++) { // no strip one block wide between a stair's hall and the platform's edge
+			for (final int x : new int[]{x0, x1}) {
+				final int in = x == x0 ? x + 1 : x - 1;
+				final Piece edging = piece(along ? x : l, y + up[x - x0], along ? l : x);
+				final Piece next = piece(along ? in : l, y + up[in - x0], along ? l : in);
+				if (edging != null && edging.role() == Role.ROOF_EDGE && (next == null || !next.role().roofPart())) {
+					pieces[at(along ? x : l, y + up[x - x0], along ? l : x)] = null;
+				}
 			}
 		}
 		final int n = Math.max(1, (int) Math.round((l1 - l0 - 4) / (bay * S)));
@@ -3445,7 +3479,7 @@ final class RoomModel {
 						continue;
 					}
 					solid(i, room.floor() + 3, k, Role.WALL, finish == null ? room.skin().trim() : kit.accent() != null ? kit.accent() : finish.beam(), front);
-					if (end) {
+					if (end || n == 2 && wide >= 8 && w % 4 == 0 && w < wide - 2) { // posts between the clerks of a long counter
 						solid(i, room.floor() + 1, k, Role.WALL, room.skin().trim(), front);
 						solid(i, room.floor() + 2, k, Role.WALL, room.skin().trim(), front);
 					} else {
@@ -3464,12 +3498,13 @@ final class RoomModel {
 
 	/** What stands free in a big hall, clear of every way through it: an information desk in the middle, then kiosks and planters round it. */
 	private void middle(Room room, List<int[]> floor, Kit kit) {
-		final int count = decor == null ? Math.min(STANDS, floor.size() / STAND_ALONE) : Math.min(2 * STANDS, floor.size() / (STAND_ALONE * 2 / 3));
+		final int count = decor == null ? Math.min(STANDS, floor.size() / STAND_ALONE) : Math.min(2 * STANDS, floor.size() / (STAND_ALONE / 3));
 		if (count == 0) {
 			return;
 		}
 		final double mi = floor.stream().mapToInt(c -> c[0]).average().orElse(0);
 		final double mk = floor.stream().mapToInt(c -> c[2]).average().orElse(0);
+		final int apart = decor == null ? 13 : 10;
 		final List<int[]> near = new ArrayList<>(floor);
 		near.sort(java.util.Comparator.comparingDouble(c -> Math.abs(c[0] - mi) * 2 + Math.abs(Math.abs(c[2] - mk) - (count > 2 ? 0 : 7))));
 		final List<int[]> placed = new ArrayList<>();
@@ -3477,7 +3512,7 @@ final class RoomModel {
 			if (placed.size() >= count) {
 				return;
 			}
-			if (placed.stream().allMatch(p -> Math.abs(p[0] - c[0]) >= 13 || Math.abs(p[2] - c[2]) >= 13) && open(room, c, 5)) {
+			if (placed.stream().allMatch(p -> Math.abs(p[0] - c[0]) >= apart || Math.abs(p[2] - c[2]) >= apart) && open(room, c, decor == null ? 5 : 4)) {
 				if (count > 2 && placed.isEmpty()) {
 					desk(c, room, kit);
 				} else if (placed.size() % 2 == (count > 2 ? 1 : 0)) {
@@ -3487,6 +3522,13 @@ final class RoomModel {
 				} else {
 					planter(c[0], c[1], c[2], room.skin().trim(), false);
 				}
+				placed.add(c);
+			}
+		}
+		// a hall whose ways through leave no room for those still has seats between them
+		for (final int[] c : near) {
+			if (decor != null && placed.size() < (count + 1) / 2 && placed.stream().allMatch(p -> Math.abs(p[0] - c[0]) >= apart || Math.abs(p[2] - c[2]) >= apart) && open(room, c, 3)) {
+				decor.seats(c, room, kit.bench());
 				placed.add(c);
 			}
 		}
@@ -3661,8 +3703,8 @@ final class RoomModel {
 		}
 	}
 
-	/** Seats on both sides of a glass screen, between two tubs of shrubs, on a platform; false, and nothing built, where anything stands or passes. */
-	boolean screen(double a, double d, boolean along, String stone, String glass, String bench) {
+	/** Seats on both sides of a low wall that ends in a shrub each way, on a platform; false, and nothing built, where anything stands or passes. */
+	boolean screen(double a, double d, boolean along, String stone, String bench) {
 		final int[][] cells = new int[SCREEN * 3][];
 		for (int n = 0; n < cells.length; n++) {
 			final int l = n / 3 - SCREEN / 2;
@@ -3679,17 +3721,15 @@ final class RoomModel {
 			final int i = cells[n][0];
 			final int k = cells[n][1];
 			final int w = n % 3 - 1;
-			final boolean tub = n < 3 || n >= cells.length - 3;
-			if (tub) {
+			final boolean end = n < 3 || n >= cells.length - 3;
+			if (w == 0) {
 				set(i, 1, k, Role.FIXTURE, stone, Side.STREET, "");
-				set(i, 2, k, Role.FIXTURE, w == 0 ? "minecraft:flowering_azalea_leaves" : "minecraft:azalea_leaves", Side.STREET, "persistent=true");
-			} else if (w == 0) {
-				set(i, 1, k, Role.FIXTURE, stone, Side.STREET, "");
-				set(i, 2, k, Role.FIXTURE, glass, Side.STREET, "");
-				if (cap != null) {
-					set(i, 3, k, Role.FIXTURE, cap, Side.STREET, "type=bottom");
+				if (end) {
+					set(i, 2, k, Role.FIXTURE, "minecraft:flowering_azalea_leaves", Side.STREET, "persistent=true");
+				} else if (cap != null) {
+					set(i, 2, k, Role.FIXTURE, cap, Side.STREET, "type=bottom");
 				}
-			} else {
+			} else if (!end) {
 				set(i, 1, k, Role.BENCH, bench, along ? w < 0 ? Side.STREET : Side.TRACKS : w < 0 ? Side.LEFT : Side.RIGHT, "");
 			}
 		}

@@ -29,3 +29,9 @@ Words and Studio controls become a `StationSpec`, the planner turns it into a `S
 - The built world matches the plan (`/ata_station verify`).
 - Same-camera pictures, reference beside result and old beside new: outside, roofless plan, section, player height in the game without shaders. The builder opens them; a fresh reviewer judges them without the builder's score.
 - Planning time, preview size and memory are measured on the largest presets and recorded with the machine and the run count.
+
+## When a station comes out wrong
+1. Find the rule that built it that way, and which other stations go through the same rule.
+2. Correct the shared rule. A landmark's own data changes only when that data is wrong.
+3. Add the smallest check that fails on the old code to `StationArchitectureTest`: a station in its list, or an assertion over all of them. Never loosen a check to pass it.
+4. Look at the station again from the same cameras, and at stations nobody tuned the rule for: other looks, very short platforms, narrow ones, hubs, random words.

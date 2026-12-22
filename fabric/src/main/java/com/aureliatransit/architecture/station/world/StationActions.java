@@ -42,9 +42,6 @@ import java.util.function.Function;
  */
 public final class StationActions {
 
-	/** Operator level needed for every action, the same as the {@code /ata_station} command. */
-	public static final int PERMISSION_LEVEL = 2;
-
 	/**
 	 * Track count times platform length up to which a station is planned at once on the server thread (well under a tenth of
 	 * a second); bigger ones go to the planner thread.

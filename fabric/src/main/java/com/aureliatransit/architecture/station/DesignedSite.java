@@ -108,7 +108,7 @@ final class DesignedSite extends StationSite {
 	/** Whether a station can be designed this way: on the ground, with a building, its railway through or ending at it. */
 	static boolean fits(StationSpec spec) {
 		final StationOptions o = spec.options();
-		if (spec.isAirport() || spec.real() != RealStation.NONE || !spec.hasBuilding() || spec.hub() || spec.tram() || o.raised() || o.elevated() || o.underground()
+		if (spec.isAirport() || spec.real() != RealStation.NONE || !spec.hasBuilding() || StationGeometry.hubThrough(spec) > 1 || spec.tram() || o.raised() || o.elevated() || o.underground()
 				|| o.deepStation() || o.lowerTracks() > 0 || !o.drawn().isEmpty() || !o.shapes().isEmpty()) {
 			return false;
 		}
@@ -116,7 +116,22 @@ final class DesignedSite extends StationSite {
 			return false;
 		}
 		final int least = spec.platforms().isEmpty() ? spec.platformWidth() : spec.platforms().stream().mapToInt(q -> q.widthIn(spec.platformWidth())).min().orElse(0);
-		return spec.platformLength() >= 40 && least >= (spec.terminus() ? 4 : 5); // a stair up from a through platform needs a cell more
+		if (spec.hub()) {
+			// room for a hall and a room each side of it between the tracks running past, and for a way from it to the last platforms
+			return least >= 9 && spec.platformLength() >= shortest(spec) && between(StationGeometry.railway(spec)) >= 8 + BAY;
+		}
+		// a stair up from a platform needs a cell more across
+		return least >= (level(spec) ? 4 : 5) && spec.platformLength() >= shortest(spec);
+	}
+
+	/** Whether nobody climbs to a platform: a terminus, or a single track's one platform beside the building. */
+	private static boolean level(StationSpec spec) {
+		return spec.terminus() || spec.trackCount() == 1;
+	}
+
+	/** The shortest platforms that have room along them for the stairs this station needs. */
+	static int shortest(StationSpec spec) {
+		return level(spec) || spec.hub() ? 20 : spec.mezzanine() ? 48 : spec.buildingScale() == StationScale.COMPACT ? 30 : 40;
 	}
 
 	static DesignedSite of(StationSpec spec) {
@@ -127,7 +142,7 @@ final class DesignedSite extends StationSite {
 		final TrackLayout rail = StationGeometry.railway(spec);
 		final StationLook look = StationLook.of(spec);
 		// a mezzanine is a gallery in a hall of two storeys
-		final StationScale scale = spec.mezzanine() && spec.buildingScale() == StationScale.COMPACT ? StationScale.CITY : spec.buildingScale();
+		final StationScale scale = spec.hub() ? hubScale(spec) : spec.mezzanine() && spec.buildingScale() == StationScale.COMPACT ? StationScale.CITY : spec.buildingScale();
 		final boolean grand = scale == StationScale.GRAND;
 		final boolean city = scale == StationScale.CITY;
 		final TrackLayout.PlatformBand first = rail.platforms().get(0);
@@ -135,12 +150,14 @@ final class DesignedSite extends StationSite {
 		final int wide = rail.tracks().get(rail.tracks().size() - 1).u() + StationGeometry.ENVELOPE_HALF_WIDTH + 1;
 		final int railWidth = Math.max(wide, rail.platforms().get(rail.platforms().size() - 1).uMax() + 1) - (spec.terminus() ? 0 : rail.buildingWidth());
 		if (spec.terminus()) {
-			final int half = Math.max(grand ? 48 : city ? 30 : 22, (railWidth + 1) / 2 + 2);
-			final int hall = grand ? Math.min(24, half / 2) : city ? 13 : 9;
+			// a hub's building stands between the two tracks that run on past it
+			final int half = spec.hub() ? between(rail) : Math.max(grand ? 48 : city ? 30 : 22, (railWidth + 1) / 2 + 2);
+			final int hall = grand ? Math.min(24, half / 2) : city ? 13 : spec.hub() ? 8 : 9;
 			final int end = grand && half - hall >= 5 * BAY ? 2 * BAY + 2 : 0;
 			// whole bays between the hall and the end pavilions; what is left over goes to the pavilions or the hall
 			final int wing = (half - hall - end) / BAY * BAY;
 			final int spare = half - hall - end - wing;
+			final int side = Math.max(half, (railWidth + 1) / 2 + 2);
 			final int deep = grand ? 28 : city ? 18 : 13;
 			final int back = grand ? 20 : city ? 15 : 12;
 			int length = StationGeometry.builtLength(spec.platformLength());
@@ -148,7 +165,7 @@ final class DesignedSite extends StationSite {
 				length++;
 			}
 			return new Plan(spec, look, rail, scale, Crossing.NONE, hall + spare, deep, wing, wing, end, look.hallTop(scale, hall + spare, false), look.wingTop(scale), 0, 0,
-					-half - 4, half + 4, back, deep + back + length);
+					-side - 4, side + 4, back, deep + back + length);
 		}
 		final boolean over = spec.footbridge() || !spec.underpass() && look.overTracks();
 		final Crossing crossing = rail.platforms().size() == 1 && beside ? Crossing.NONE : !grand && !city ? beside ? Crossing.BESIDE : Crossing.STAIR_HALL
@@ -176,6 +193,23 @@ final class DesignedSite extends StationSite {
 		final int reach = Math.max(hall + right + end + extra, crossing == Crossing.BESIDE ? at + bridge + 14 : 0);
 		return new Plan(spec, look, rail, scale, crossing, hall, deep, left, right, end, look.hallTop(scale, hall, crossing == Crossing.GALLERY), look.wingTop(scale), bridge, at,
 				-Math.max(half, hall + left + end + 3), Math.max(half, reach + 3), 0, deep + (beside ? 0 : 2) + railWidth + 2);
+	}
+
+	/** Blocks from the middle of a hub's front to where its building ends, a walk short of the clearance of the track running past. */
+	private static int between(TrackLayout rail) {
+		return (rail.width() + 1) / 2 - (rail.tracks().get(0).u() + StationGeometry.ENVELOPE_HALF_WIDTH + 1) - 3;
+	}
+
+	/** The size of a hub's building: what the words ask for, or the greatest that has room between its through tracks. */
+	static StationScale hubScale(StationSpec spec) {
+		final int half = between(StationGeometry.railway(spec));
+		final StationScale most = half >= 40 ? StationScale.GRAND : half >= 13 + 2 * BAY ? StationScale.CITY : StationScale.COMPACT;
+		return spec.buildingScale().compareTo(most) > 0 ? most : spec.buildingScale();
+	}
+
+	/** Half the width of the ground before the building. */
+	private int apron(int edge) {
+		return p.spec().hub() ? between(p.rail()) + 1 : edge + 3;
 	}
 
 	private static Deck[] decks(Plan p) {
@@ -214,7 +248,7 @@ final class DesignedSite extends StationSite {
 			for (final TrackLayout.PlatformBand band : rail.platforms()) {
 				bands.add(new TrackLayout.PlatformBand(band.number(), band.uMin() + shift, band.uMax() + shift, band.trackLeft(), band.trackRight(), Math.max(0, to + 1 - band.length()), to));
 			}
-			return new TrackLayout(m.width, zone, 0, tracks, bands, 0, m.i(m(p.buffers())));
+			return new TrackLayout(m.width, zone, 0, tracks, bands, 0, m.i(m(p.buffers())), StationGeometry.hubThrough(p.spec()));
 		}
 		final int shift = m.i(m(p.railway())) - rail.buildingWidth();
 		for (final TrackLayout.Track track : rail.tracks()) {
@@ -245,11 +279,6 @@ final class DesignedSite extends StationSite {
 	@Override
 	StationStyle style() {
 		return p.spec().style();
-	}
-
-	@Override
-	String glass() {
-		return look.skin().glass();
 	}
 
 	@Override
@@ -291,13 +320,24 @@ final class DesignedSite extends StationSite {
 			wings.addAll(rooms(m, s, p.hall() + (s > 0 ? stairHall : 0), s < 0 ? p.left() : p.right()));
 		}
 		final int edge = p.hall() + Math.max(p.left(), p.right() + stairHall) + p.end();
-		m.paving(box(m, -edge - 3, edge + 3, 1 - FORECOURT - Forecourt.depth(p.spec()), p.deep()), 0, look.paving());
-		Forecourt.build(m, p.spec(), m.i(m(-FORECOURT)), Math.max(0, m.k(m(-edge - 3))), Math.min(m.width, m.k(m(edge + 3))) - 1, m.k(0), 0);
+		final int apron = apron(edge);
+		m.paving(box(m, -apron, apron, 1 - FORECOURT - Forecourt.depth(p.spec()), p.spec().hub() ? 1 : p.deep()), 0, look.paving());
+		Forecourt.build(m, p.spec(), m.i(m(-FORECOURT)), Math.max(0, m.k(m(-apron))), Math.min(m.width, m.k(m(apron))) - 1, m.k(0), 0);
 		if (p.spec().features().square()) {
-			m.square(m(-edge - 3), m(edge + 3), m(1 - FORECOURT), 0, 0, 0, p.hall() + stairHall + 3);
+			m.square(m(-apron), m(apron), m(1 - FORECOURT), 0, 0, 0, p.hall() + stairHall + 3);
 		}
 		if (p.head()) {
 			concourse(m);
+		}
+		if (p.spec().hub()) {
+			// a low wall between the square and the tracks running past it, closed against the building's corners
+			for (final int s : new int[]{-1, 1}) {
+				final double from = m(s < 0 ? -apron - 1 : apron);
+				m.flank(from, from + m(1), m(1 - FORECOURT - Forecourt.depth(p.spec())), m(2), 2, s < 0 ? Side.RIGHT : Side.LEFT, look.skin());
+				m.flank(m(s < 0 ? -apron - 1 : edge - 2), m(s < 0 ? 2 - edge : apron + 1), m(1), m(2), 2, Side.STREET, look.skin());
+				// and the end of the last platform, where it reaches out past the concourse
+				m.flank(m(s < 0 ? -apron - 1 : edge - 2), m(s < 0 ? 2 - edge : apron + 1), m(p.buffers() - 1), m(p.buffers()), 2, Side.STREET, look.skin());
+			}
 		}
 		platforms(m);
 		if (p.crossing() == Crossing.SUBWAY) {
@@ -776,8 +816,11 @@ final class DesignedSite extends StationSite {
 		m.paving(box(m, -half, half, p.buffers() - 1, p.buffers()), 0, look.paving());
 		final int rail = (railWidth(p) + 1) / 2;
 		for (final TrackLayout.PlatformBand band : p.rail().platforms()) {
-			final int wide = Math.min(9, band.width() - 2) / 2 * 2 + 1;
-			m.cut(m(rail - (band.uMin() + band.uMax() + 1) / 2.0), m(p.buffers() - 1), arch(wide, 1, Math.min(top - 3, 7), look.head()));
+			// the part of the platform that is behind the concourse; the last ones of a hub reach out past it
+			final int from = Math.max(rail - band.uMax() - 1, 2 - half);
+			final int to = Math.min(rail - band.uMin(), half - 2);
+			final int wide = Math.min(9, to - from - 2) / 2 * 2 + 1;
+			m.cut(m((from + to) / 2.0), m(p.buffers() - 1), arch(wide, 1, Math.min(top - 3, 7), look.head()));
 		}
 		look.concourse(m, outline);
 	}

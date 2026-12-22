@@ -182,11 +182,6 @@ final class ViaductSite extends StationSite {
 	}
 
 	@Override
-	String glass() {
-		return look.skin().glass();
-	}
-
-	@Override
 	RoomModel.Kit kit() {
 		return look.kit();
 	}

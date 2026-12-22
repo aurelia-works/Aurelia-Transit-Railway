@@ -147,7 +147,7 @@ final class RoomDecor {
 				}
 			}
 		}
-		final String slab = finish.beam().endsWith("_planks") ? RoomModel.slabOf(finish.beam()) : "minecraft:cut_copper_slab";
+		final String slab = finish.beam().endsWith("_planks") ? RoomModel.slabOf(finish.beam()) : "minecraft:polished_blackstone_slab";
 		m.set(i, low + 1, k, Role.FIXTURE, slab, Side.TRACKS, "type=double"); // the rod it hangs on comes down to its top
 		if (bar) {
 			for (int dk = -2; dk <= 2; dk++) {
@@ -200,9 +200,11 @@ final class RoomDecor {
 			if (!rim && near(cells, c[0], c[2], 2)) {
 				tile = finish.border();
 			} else if (r >= 3 && away <= r + .5) {
-				final double turn = Math.abs(Math.abs(c[0] - mi) - Math.abs(c[2] - mk));
-				tile = away > r - .7 || away < 1.3 || away < r - 1.7 && (turn < .8 || Math.min(Math.abs(c[0] - mi), Math.abs(c[2] - mk)) < .8) ? finish.border() : room.skin().floor();
-			} else if (!rim && room.skin().inlay() == null && finish.coffers() && Math.floorMod(c[0] - (int) mi, 4) == 0 && Math.floorMod(c[2] - (int) mk, 4) == 0) {
+				// thin spokes read as scattered tiles from eye height, so the figure is a ring round a solid star
+				final double di = Math.abs(c[0] - mi);
+				final double dk = Math.abs(c[2] - mk);
+				tile = away > r - 1 || away >= 1.3 && (di + dk <= r - 3 || Math.max(di, dk) <= (r - 3) * .7) ? finish.border() : room.skin().floor();
+			} else if (!rim && room.skin().inlay() == null && finish.coffers() && (Math.floorMod(c[0] - (int) mi, 8) == 4 || Math.floorMod(c[2] - (int) mk, 8) == 4)) {
 				tile = finish.border();
 			} else {
 				continue;

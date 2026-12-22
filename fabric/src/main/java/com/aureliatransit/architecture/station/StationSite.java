@@ -213,7 +213,7 @@ abstract class StationSite {
 		for (final TrackLayout.Track track : layout.tracks()) {
 			if (head()) {
 				final int k = m.width - 1 - track.u();
-				m.clearance(m.i(buffers), m.depth - 1, k - 1, k + 1, 0, StationGeometry.ENVELOPE_HEIGHT - 1);
+				m.clearance(layout.bay(track) ? m.i(buffers) : 0, m.depth - 1, k - 1, k + 1, 0, StationGeometry.ENVELOPE_HEIGHT - 1);
 			} else {
 				final int i = flank() ? m.depth - 1 - track.u() : track.u();
 				m.clearance(i - 1, i + 1, 0, flank() ? layout.trackEnd(track) + 1 : m.width - 1, 0, StationGeometry.ENVELOPE_HEIGHT - 1);
@@ -263,15 +263,11 @@ abstract class StationSite {
 			}
 			// in steps as long as the choice of a start, so another start is another row of seats
 			for (double l = from + (ENDS + start - 4) * cell; l <= to - ENDS * cell; l += StationSeed.BENCH_SPREAD * cell) {
-				if (m.screen(head() ? (deck.a0() + deck.a1()) / 2 : l, head() ? l : (deck.d0() + deck.d1()) / 2, !head(), kit.counter(), glass(), kit.bench())) {
+				if (m.screen(head() ? (deck.a0() + deck.a1()) / 2 : l, head() ? l : (deck.d0() + deck.d1()) / 2, !head(), kit.counter(), kit.bench())) {
 					l += 2 * StationSeed.BENCH_SPREAD * cell;
 				}
 			}
 		}
-	}
-
-	String glass() {
-		return "minecraft:glass";
 	}
 
 	/** Marks the platforms' floors; a site calls it once its buildings stand, before it cuts doors and stairs through them. */
