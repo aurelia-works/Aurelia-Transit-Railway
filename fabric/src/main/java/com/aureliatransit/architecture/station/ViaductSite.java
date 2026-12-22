@@ -192,6 +192,7 @@ final class ViaductSite extends StationSite {
 
 	@Override
 	void build(RoomModel m, String name) {
+		m.stringer(look.skin().trim());
 		final int out = scale == StationScale.COMPACT ? 6 : 9;
 		if (out > 0) {
 			// the entrance stands out from the viaduct and up past its parapet, so the station is seen along the street

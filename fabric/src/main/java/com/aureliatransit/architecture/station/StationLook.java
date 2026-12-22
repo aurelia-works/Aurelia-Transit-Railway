@@ -10,6 +10,7 @@ import static com.aureliatransit.architecture.station.RoomModel.portal;
 import static com.aureliatransit.architecture.station.RoomModel.ridge;
 import static com.aureliatransit.architecture.station.RoomModel.window;
 
+import com.aureliatransit.architecture.station.RoomDecor.Finish;
 import com.aureliatransit.architecture.station.RoomModel.Cut;
 import com.aureliatransit.architecture.station.RoomModel.Head;
 import com.aureliatransit.architecture.station.RoomModel.Roof;
@@ -49,6 +50,8 @@ final class StationLook {
 	private static final String SANDSTONE = "minecraft:smooth_sandstone";
 	private static final String ANDESITE = "minecraft:polished_andesite";
 	private static final String GLASS = "minecraft:glass";
+	private static final String PANES = ATA + "uk_steel_window";
+	private static final String SASH = ATA + "wired_glass";
 	private static final String CLOCK = ATA + "station_analog_clock";
 	private static final String[] SLATE = {"minecraft:deepslate_tiles", "minecraft:deepslate_tile_stairs", "minecraft:deepslate_tile_slab"};
 	private static final String[] TILE = {"minecraft:bricks", "minecraft:brick_stairs", "minecraft:brick_slab"};
@@ -70,7 +73,7 @@ final class StationLook {
 
 	/** What the hall's roof is, where the manner leaves a choice. */
 	private enum Crown {
-		PLAIN, DOME, BARREL
+		PLAIN, DOME, BARREL, SHELLS
 	}
 
 	private final Manner manner;
@@ -79,14 +82,19 @@ final class StationLook {
 	private final String cornice;
 	private final int bench;
 	private final long seed;
+	private final Finish finish;
+	/** Whether a later look has a clock tower by its hall. */
+	private final boolean slab;
 
-	private StationLook(Manner manner, Crown crown, Skin skin, String cornice, int bench, long seed) {
+	private StationLook(Manner manner, Crown crown, Skin skin, String cornice, int bench, long seed, Finish finish, boolean slab) {
 		this.manner = manner;
 		this.crown = crown;
 		this.skin = skin;
 		this.cornice = cornice;
 		this.bench = bench;
 		this.seed = seed;
+		this.finish = finish;
+		this.slab = slab;
 	}
 
 	static StationLook of(StationSpec spec) {
@@ -96,7 +104,12 @@ final class StationLook {
 			case BANGKOK, BEAUX_ARTS, BERLIN, HONG_KONG -> Crown.BARREL;
 			default -> Crown.PLAIN;
 		};
-		return new StationLook(look.manner, crown, look.skin, look.cornice, look.bench, look.seed);
+		// the later looks leave the shape of the hall open: under one flat roof, under shells, or beside a clock tower
+		final boolean open = look.manner == Manner.GLAZED && crown == Crown.PLAIN && spec.building() != BuildingStyle.BEIJING;
+		final int shape = open ? Math.floorMod(spec.seed() != 0 ? (int) (spec.seed() ^ spec.seed() >>> 32) >> 5 : spec.trackCount() * 7 + spec.platformLength() / 10 + (spec.terminus() ? 1 : 0), 3) : 0;
+		final BuildingStyle building = building(spec);
+		final String ceiling = ceiling(building);
+		return new StationLook(look.manner, shape == 1 ? Crown.SHELLS : crown, ceiling == null ? look.skin : look.skin.ceiling(ceiling), look.cornice, look.bench, look.seed, finish(building, look.accent(), look.skin.trim()), shape == 2);
 	}
 
 	/** The look of a station that says nothing of a building, from its style and its platforms' roofs. */
@@ -118,26 +131,26 @@ final class StationLook {
 			case HONG_KONG -> look(Manner.GLAZED, "minecraft:white_concrete", QUARTZ, GRANITE, RENDER, GRANITE, null, LEAD, ATA + "low_iron_glass", 1, seed);
 			case BEIJING -> look(Manner.GLAZED, ATA + "metro_pale_concrete", QUARTZ, GRANITE, RENDER, GRANITE, null, LEAD, ATA + "grey_tinted_glass", 1, seed);
 			case ART_DECO -> look(Manner.MODERNE, RENDER, QUARTZ, "minecraft:polished_blackstone", RENDER, TERRAZZO, QUARRY, LEAD, ATA + "uk_steel_window", 0, seed);
-			case VICTORIAN -> look(Manner.GABLED, ATA + "uk_yellow_stock_brick", ATA + "uk_red_brick_dressing", ATA + "uk_blue_engineering_brick", RENDER, QUARRY, null, SLATE, GLASS, 0, seed);
-			case AMSTERDAM -> look(Manner.TOWERED, "minecraft:bricks", SANDSTONE, "minecraft:cut_sandstone", ATA + "uk_yellow_stock_brick", GRANITE, ANDESITE, SLATE, GLASS, 0, seed);
-			case GOTHIC_BRICK -> look(Manner.TOWERED, "minecraft:bricks", SANDSTONE, ANDESITE, ATA + "uk_yellow_stock_brick", GRANITE, ANDESITE, SLATE, GLASS, 0, seed);
-			case TOKYO -> look(Manner.TOWERED, "minecraft:bricks", QUARTZ, ANDESITE, QUARTZ, ATA + "antwerp_marble_floor_tile", null, SLATE, GLASS, 0, seed);
-			case CLINKER -> look(Manner.TOWERED, ATA + "hamburg_clinker_brick", SANDSTONE, ATA + "frankfurt_sandstone_rusticated", SANDSTONE, ATA + "munich_terrazzo_floor", null, SLATE, GLASS, 0, seed);
-			case MUMBAI -> look(Manner.TOWERED, ATA + "frankfurt_sandstone_ashlar", SANDSTONE, "minecraft:cut_sandstone", SANDSTONE, ATA + "antwerp_marble_floor_tile", ANDESITE, TILE, GLASS, 0, seed);
-			case SANDSTONE -> look(Manner.CLASSICAL, ATA + "frankfurt_sandstone_ashlar", SANDSTONE, ATA + "frankfurt_sandstone_rusticated", SANDSTONE, GRANITE, ANDESITE, SLATE, GLASS, 0, seed);
-			case ANTWERP -> look(Manner.CLASSICAL, ATA + "antwerp_ornate_limestone", SANDSTONE, ATA + "frankfurt_sandstone_rusticated", ATA + "antwerp_polished_marble_wall", ATA + "antwerp_marble_floor_tile", null, SLATE, GLASS, 0, seed);
-			case BEAUX_ARTS -> look(Manner.CLASSICAL, ATA + "roma_travertine", QUARTZ, ATA + "frankfurt_sandstone_rusticated", ATA + "antwerp_polished_marble_wall", ATA + "antwerp_marble_floor_tile", null, COPPER, GLASS, 0, seed);
-			case PARIS -> look(Manner.CLASSICAL, "minecraft:cut_sandstone", SANDSTONE, ATA + "frankfurt_sandstone_rusticated", SANDSTONE, GRANITE, ANDESITE, SLATE, GLASS, 0, seed);
-			case MILAN -> look(Manner.CLASSICAL, "minecraft:polished_diorite", QUARTZ, ANDESITE, ATA + "antwerp_polished_marble_wall", ATA + "antwerp_marble_floor_tile", ANDESITE, LEAD, GLASS, 0, seed);
-			case ZURICH -> look(Manner.CLASSICAL, SANDSTONE, "minecraft:cut_sandstone", ATA + "frankfurt_sandstone_rusticated", SANDSTONE, GRANITE, ANDESITE, SLATE, GLASS, 0, seed);
-			case BANGKOK -> look(Manner.CLASSICAL, "minecraft:white_terracotta", QUARTZ, "minecraft:smooth_stone", RENDER, ATA + "roma_polished_floor", null, ORANGE, GLASS, 0, seed);
-			case KUALA_LUMPUR -> look(Manner.CLASSICAL, RENDER, QUARTZ, "minecraft:smooth_stone", RENDER, QUARRY, null, TILE, GLASS, 0, seed);
+			case VICTORIAN -> look(Manner.GABLED, ATA + "uk_yellow_stock_brick", ATA + "uk_red_brick_dressing", ATA + "uk_blue_engineering_brick", RENDER, QUARRY, null, SLATE, SASH, 0, seed);
+			case AMSTERDAM -> look(Manner.TOWERED, "minecraft:bricks", SANDSTONE, "minecraft:cut_sandstone", ATA + "uk_yellow_stock_brick", GRANITE, ANDESITE, SLATE, PANES, 0, seed);
+			case GOTHIC_BRICK -> look(Manner.TOWERED, "minecraft:bricks", SANDSTONE, ANDESITE, ATA + "uk_yellow_stock_brick", GRANITE, ANDESITE, SLATE, PANES, 0, seed);
+			case TOKYO -> look(Manner.TOWERED, "minecraft:bricks", QUARTZ, ANDESITE, QUARTZ, ATA + "antwerp_marble_floor_tile", null, SLATE, PANES, 0, seed);
+			case CLINKER -> look(Manner.TOWERED, ATA + "hamburg_clinker_brick", SANDSTONE, ATA + "frankfurt_sandstone_rusticated", SANDSTONE, ATA + "munich_terrazzo_floor", null, SLATE, PANES, 0, seed);
+			case MUMBAI -> look(Manner.TOWERED, ATA + "frankfurt_sandstone_ashlar", SANDSTONE, "minecraft:cut_sandstone", SANDSTONE, ATA + "antwerp_marble_floor_tile", ANDESITE, TILE, PANES, 0, seed);
+			case SANDSTONE -> look(Manner.CLASSICAL, ATA + "frankfurt_sandstone_ashlar", SANDSTONE, ATA + "frankfurt_sandstone_rusticated", SANDSTONE, GRANITE, ANDESITE, SLATE, PANES, 0, seed);
+			case ANTWERP -> look(Manner.CLASSICAL, ATA + "antwerp_ornate_limestone", SANDSTONE, ATA + "frankfurt_sandstone_rusticated", ATA + "antwerp_polished_marble_wall", ATA + "antwerp_marble_floor_tile", null, SLATE, PANES, 0, seed);
+			case BEAUX_ARTS -> look(Manner.CLASSICAL, ATA + "roma_travertine", QUARTZ, ATA + "frankfurt_sandstone_rusticated", ATA + "antwerp_polished_marble_wall", ATA + "antwerp_marble_floor_tile", null, COPPER, PANES, 0, seed);
+			case PARIS -> look(Manner.CLASSICAL, "minecraft:cut_sandstone", SANDSTONE, ATA + "frankfurt_sandstone_rusticated", SANDSTONE, GRANITE, ANDESITE, SLATE, PANES, 0, seed);
+			case MILAN -> look(Manner.CLASSICAL, "minecraft:polished_diorite", QUARTZ, ANDESITE, ATA + "antwerp_polished_marble_wall", ATA + "antwerp_marble_floor_tile", ANDESITE, LEAD, PANES, 0, seed);
+			case ZURICH -> look(Manner.CLASSICAL, SANDSTONE, "minecraft:cut_sandstone", ATA + "frankfurt_sandstone_rusticated", SANDSTONE, GRANITE, ANDESITE, SLATE, PANES, 0, seed);
+			case BANGKOK -> look(Manner.CLASSICAL, "minecraft:white_terracotta", QUARTZ, "minecraft:smooth_stone", RENDER, ATA + "roma_polished_floor", null, ORANGE, PANES, 0, seed);
+			case KUALA_LUMPUR -> look(Manner.CLASSICAL, RENDER, QUARTZ, "minecraft:smooth_stone", RENDER, QUARRY, null, TILE, PANES, 0, seed);
 		};
 	}
 
 	private static StationLook look(Manner manner, String wall, String trim, String plinth, String lining, String floor, String inlay, String[] roof, String glass, int bench, long seed) {
 		final String stone = trim.startsWith("minecraft:") ? trim : SANDSTONE;
-		return new StationLook(manner, Crown.PLAIN, new Skin(wall, stone, plinth, lining, floor, inlay, lining, roof[0], roof[1], roof[2], glass), RoomModel.STAIRS.get(stone), bench, seed);
+		return new StationLook(manner, Crown.PLAIN, new Skin(wall, stone, plinth, lining, floor, inlay, lining, roof[0], roof[1], roof[2], glass), RoomModel.STAIRS.get(stone), bench, seed, null, false);
 	}
 
 	Skin skin() {
@@ -156,8 +169,9 @@ final class StationLook {
 		return manner == Manner.GLAZED ? ATA + "clear_float_glass" : skin.wall();
 	}
 
+	/** The older looks have steps of their own stone. */
 	String steps() {
-		return ATA + "station_stair";
+		return manner == Manner.CLASSICAL || manner == Manner.TOWERED ? cornice : manner == Manner.GABLED ? "minecraft:polished_andesite_stairs" : ATA + "station_stair";
 	}
 
 	String paving() {
@@ -172,7 +186,7 @@ final class StationLook {
 
 	/** What the seed decides of it, by name. */
 	String choice() {
-		return manner == Manner.GLAZED ? " accent " + accent() : "";
+		return manner == Manner.GLAZED ? " accent " + accent() + " " + crown + (slab ? " tower" : "") : "";
 	}
 
 	private String accent() {
@@ -182,7 +196,52 @@ final class StationLook {
 	/** The later looks have one colour of their own, which passengers meet again on the gates, the machines and the stalls. */
 	RoomModel.Kit kit() {
 		return new RoomModel.Kit(ATA + (bench == 0 ? "wooden_bench" : "steel_bench"), ATA + "hall_pendant_lamp", ATA + "metro_recessed_light", skin.trim(), ATA + "ticket_vending_machine",
-				manner == Manner.GLAZED ? ATA + "shop_fascia_" + accent() : null);
+				manner == Manner.GLAZED ? ATA + "shop_fascia_" + accent() : null, finish);
+	}
+
+	private static final String OAK = "minecraft:dark_oak_planks";
+	private static final String SPRUCE = "minecraft:spruce_planks";
+	private static final String TIMBER = "minecraft:spruce_planks";
+	private static final String WASH = "minecraft:white_terracotta";
+	private static final String GILT = ATA + "antwerp_gilded_ornament_trim";
+	private static final String GRANITE_RED = "minecraft:polished_granite";
+	private static final String BLACK = "minecraft:polished_blackstone";
+
+	/** The second materials of each building's public rooms: what its walls are tiled or panelled with, its beams, its floor's borders. */
+	private static Finish finish(BuildingStyle building, String accent, String trim) {
+		return switch (building) {
+			case NONE, MODERN -> new Finish(ATA + "rotterdam_timber_slat_ceiling", 5, GRANITE, null, trim, ANDESITE, false, "birch");
+			case CONCRETE -> new Finish(ATA + "metro_tile_" + accent, 4, GRANITE, null, ATA + "munich_board_formed_concrete", ATA + "rotterdam_black_stone_floor", false, "oak");
+			case MODERNIST -> new Finish(ATA + "metro_tile_yellow", 3, BLACK, null, trim, QUARRY, false, "birch");
+			case BERLIN -> new Finish("minecraft:red_terracotta", 4, BLACK, null, trim, ATA + "rotterdam_black_stone_floor", false, "birch");
+			case HONG_KONG -> new Finish(ATA + "metro_tile_" + accent, 5, GRANITE, null, trim, ATA + "metro_blue_grey_tile", false, "jungle");
+			case BEIJING -> new Finish("minecraft:red_terracotta", 5, GRANITE, null, "minecraft:mangrove_planks", ATA + "rotterdam_black_stone_floor", true, "cherry");
+			case ART_DECO -> new Finish("minecraft:dark_prismarine", 3, BLACK, WASH, trim, BLACK, false, "birch");
+			case VICTORIAN -> new Finish(ATA + "metro_tile_green", 3, ATA + "uk_blue_engineering_brick", ATA + "uk_yellow_stock_brick", OAK, ATA + "uk_blue_engineering_brick", false, "oak");
+			case AMSTERDAM -> new Finish(ATA + "metro_ochre_tile", 3, ANDESITE, RENDER, OAK, QUARRY, false, "birch");
+			case GOTHIC_BRICK -> new Finish(ATA + "metro_tile_green", 3, BLACK, RENDER, OAK, QUARRY, false, "oak");
+			case TOKYO -> new Finish(TIMBER, 3, BLACK, ATA + "roma_travertine", OAK, BLACK, true, "cherry");
+			case CLINKER -> new Finish(ATA + "metro_blue_grey_tile", 3, BLACK, RENDER, OAK, ATA + "hamburg_clinker_brick", false, "birch");
+			case MUMBAI -> new Finish(GRANITE_RED, 3, BLACK, "minecraft:terracotta", "minecraft:mangrove_planks", GRANITE_RED, true, "jungle");
+			case SANDSTONE -> new Finish(GRANITE_RED, 3, BLACK, RENDER, SPRUCE, GRANITE_RED, true, "birch");
+			case ANTWERP -> new Finish(GRANITE_RED, 3, BLACK, ATA + "antwerp_ornate_limestone", GILT, GRANITE_RED, true, "oak");
+			case BEAUX_ARTS -> new Finish(ATA + "roma_travertine", 3, BLACK, ATA + "roma_travertine", GILT, GRANITE_RED, true, "birch");
+			case PARIS -> new Finish(TIMBER, 3, BLACK, RENDER, OAK, GRANITE_RED, true, "oak");
+			case MILAN -> new Finish(BLACK, 3, "minecraft:polished_deepslate", ATA + "roma_travertine", trim, GRANITE_RED, true, "spruce");
+			case ZURICH -> new Finish(TIMBER, 3, ANDESITE, RENDER, OAK, GRANITE_RED, true, "spruce");
+			case BANGKOK -> new Finish(TIMBER, 3, ANDESITE, WASH, "minecraft:mangrove_planks", QUARRY, true, "jungle");
+			case KUALA_LUMPUR -> new Finish(ATA + "metro_ochre_tile", 3, ANDESITE, WASH, "minecraft:mangrove_planks", TERRAZZO, true, "jungle");
+		};
+	}
+
+	/** What a building's ceilings are made of, where they are not plastered. */
+	private static String ceiling(BuildingStyle building) {
+		return switch (building) {
+			case NONE, MODERN -> ATA + "rotterdam_timber_slat_ceiling";
+			case VICTORIAN, BANGKOK, KUALA_LUMPUR -> "minecraft:oak_planks";
+			case AMSTERDAM, GOTHIC_BRICK, BEIJING -> SPRUCE;
+			default -> null;
+		};
 	}
 
 	/** Whether this look crosses its tracks by a bridge when the words leave it open; the older ones tunnel. */
@@ -205,7 +264,7 @@ final class StationLook {
 	int hallTop(StationScale scale, int half, boolean gallery) {
 		final int least = gallery ? 15 : 0;
 		return Math.max(least, switch (scale) {
-			case COMPACT -> manner == Manner.MODERNE || manner == Manner.GLAZED ? 9 : 7;
+			case COMPACT -> 9;
 			case CITY -> manner == Manner.GABLED ? 11 : 14;
 			case GRAND -> manner == Manner.GLAZED ? 19 : manner == Manner.TOWERED ? 23 : 22;
 		});
@@ -233,7 +292,7 @@ final class StationLook {
 
 	/** The sides of the hall a tower stands on: both, or one, which the seed decides. */
 	int[] towers(StationScale scale, int hall) {
-		if (hall < 12 || manner != Manner.TOWERED && manner != Manner.MODERNE) {
+		if (hall < 12 || manner != Manner.TOWERED && manner != Manner.MODERNE && !slab) {
 			return new int[0];
 		}
 		final int side = (seed & 1) == 0 ? -1 : 1;
@@ -241,7 +300,7 @@ final class StationLook {
 	}
 
 	int towerWide(StationScale scale) {
-		return manner == Manner.MODERNE ? 6 : scale == StationScale.GRAND ? 9 : 7;
+		return manner == Manner.MODERNE || slab ? 6 : scale == StationScale.GRAND ? 9 : 7;
 	}
 
 	/** The row a tower's front stands on, proud of the hall's. */
@@ -250,11 +309,11 @@ final class StationLook {
 	}
 
 	int towerTop(StationScale scale, int hallTop) {
-		return hallTop + (manner == Manner.MODERNE ? 9 : scale == StationScale.GRAND ? 8 : 7);
+		return hallTop + (manner == Manner.MODERNE || slab ? 9 : scale == StationScale.GRAND ? 8 : 7);
 	}
 
 	Roof spire(double half) {
-		return manner == Manner.MODERNE ? flat(1) : pitched(true, hip(2.4, 9));
+		return manner == Manner.MODERNE || slab ? flat(1) : pitched(true, hip(2.4, 9));
 	}
 
 	// Roofs; sizes in metres
@@ -269,6 +328,13 @@ final class StationLook {
 		if (crown == Crown.BARREL) {
 			return pitched(false, RoomModel.barrel(-half, half, scale == StationScale.GRAND ? 13 : 9));
 		}
+		if (crown == Crown.SHELLS) {
+			final int n = shells(scale);
+			return pitched(false, (a, d, edge) -> {
+				final double at = (a + half) / (2 * half) * n;
+				return at <= 0 || at >= n ? 0 : shellRise(scale) * Math.sqrt(Math.sin(Math.PI * (at - Math.floor(at))));
+			});
+		}
 		return switch (manner) {
 			case GABLED -> pitched(true, gable(0, half, front, back, scale == StationScale.GRAND ? .75 : 1));
 			case CLASSICAL -> pitched(true, gable(0, half, front, back, .4));
@@ -276,6 +342,15 @@ final class StationLook {
 			case MODERNE -> flat(1);
 			case GLAZED -> flat(0);
 		};
+	}
+
+	/** Vaults side by side over a hall roofed in shells, and how high each is. */
+	private static int shells(StationScale scale) {
+		return scale == StationScale.COMPACT ? 1 : 3;
+	}
+
+	private static int shellRise(StationScale scale) {
+		return scale == StationScale.GRAND ? 7 : 5;
 	}
 
 	Roof wingRoof(StationScale scale, double deep, double front) {
@@ -314,7 +389,7 @@ final class StationLook {
 			m.piers(-half + m(2), half - m(2), front, m(7), 5, 1, street + 1, 3, skin.wall(), skin.trim());
 		}
 		m.porch(-half - m(1), half + m(1), front - m(4), front, street + 5, ATA + "uk_concrete_canopy", skin.trim());
-		m.lettering(name, 0, front - m(4), street + 5);
+		named(m, name, 0, front - m(4), street + 5);
 		final boolean shallow = front > m(-8);
 		for (final int s : new int[]{-1, 1}) {
 			m.cutAcross(s * half, front / 2, shallow ? window(2, street + 3, high - 3) : arched() ? window(3, street + 3, high - 3, head()).lights(1) : window(4, street + 3, high - 2).plain());
@@ -355,6 +430,12 @@ final class StationLook {
 		return blocks / StationGeometry.BLOCKS_PER_METRE;
 	}
 
+	/** The name in white letters, on a board dark enough to read them from. */
+	private void named(RoomModel m, String name, double a, double d, int y) {
+		m.nameboard(name, a, d, y, manner == Manner.GLAZED ? ATA + "shop_fascia_" + accent() : manner == Manner.GABLED ? ATA + "uk_blue_engineering_brick" : "minecraft:polished_blackstone");
+		m.lettering(name, a, d, y);
+	}
+
 	/** Windows, doors, stonework, the name and the clock. */
 	void front(RoomModel m, String name, Front f) {
 		wings(m, f);
@@ -382,15 +463,19 @@ final class StationLook {
 			final double a0 = m(s < 0 ? -from - wide : from);
 			final double a1 = m(s < 0 ? -from : from + wide);
 			final Cut front = switch (manner) {
-				case GABLED -> window(3, 2, 3, Head.SEGMENT).lights(1);
-				case CLASSICAL, TOWERED -> grand ? window(3, 2, 8, Head.ROUND).lights(1) : window(3, 2, 4, Head.ROUND);
-				case MODERNE -> grand ? window(4, 2, 7).lights(1) : window(4, 2, 3);
+				case GABLED -> window(3, 2, 3, Head.SEGMENT);
+				case CLASSICAL, TOWERED -> window(3, 2, f.scale() == StationScale.COMPACT ? 3 : 4, Head.ROUND);
+				case MODERNE -> window(4, 2, 3);
 				case GLAZED -> grand ? window(5, 1, 8).plain() : window(5, 1, Math.min(5, f.wingTop() - 2)).plain();
 			};
 			free(m, a0, a1, 0, front);
+			if (grand && manner != Manner.GLAZED) {
+				// a second storey of windows over a course, lower than the first
+				free(m, a0, a1, 0, manner == Manner.MODERNE ? window(4, 7, 2) : window(3, 8, 3, manner == Manner.TOWERED ? Head.ROUND : manner == Manner.GABLED ? Head.SEGMENT : Head.FLAT));
+			}
 			final Cut back = switch (manner) {
-				case GABLED -> window(3, 2, 3, Head.SEGMENT).lights(1);
-				case CLASSICAL, TOWERED -> window(3, 2, 4, Head.ROUND);
+				case GABLED -> window(3, 2, 3, Head.SEGMENT);
+				case CLASSICAL, TOWERED -> window(3, 2, f.scale() == StationScale.COMPACT ? 3 : 4, Head.ROUND);
 				case MODERNE -> window(4, 2, 3);
 				case GLAZED -> window(4, 2, 3).plain();
 			};
@@ -402,10 +487,45 @@ final class StationLook {
 			if (manner == Manner.CLASSICAL || manner == Manner.TOWERED) {
 				m.piers(a0, a1, 0, m(6), 3, 1, 1, f.wingTop() - 2, manner == Manner.CLASSICAL ? skin.trim() : skin.wall(), skin.trim());
 			}
+			accents(m, f, s, from, wide / 6);
 		}
 		for (final boolean[] wing : f.wings()) {
 			trims(m, wing);
 		}
+	}
+
+	/** What breaks a long wing's row of like bays: one in three under a gable, a pediment or a raised parapet, and dormers in the slate between. */
+	private void accents(RoomModel m, Front f, int s, int from, int bays) {
+		if (manner == Manner.GLAZED) {
+			return;
+		}
+		for (int b = 0; b < bays; b++) {
+			final double a = m(s < 0 ? -from - (b + 1) * 6 + 3 : from + b * 6 + 2);
+			final boolean accent = bays % 3 == 0 ? b % 3 == 1 : bays >= 5 && b == bays / 2;
+			if (accent) {
+				switch (manner) {
+					case GABLED -> m.gablet(a, m(3), 0, f.wingTop(), 1, 4, 1, skin.wall(), ATA + "uk_red_brick_dressing", skin.trim(), false);
+					case CLASSICAL -> m.gablet(a, m(3), 0, f.wingTop(), 2, 2, 1, skin.wall(), skin.trim(), null, false);
+					case TOWERED -> m.gablet(a, m(3), 0, f.wingTop(), 2, 4, 2, skin.wall(), skin.trim(), null, false);
+					default -> m.gablet(a, m(3), 0, f.wingTop(), 3, 0, 1, skin.wall(), skin.trim(), null, false);
+				}
+			} else if ((manner == Manner.GABLED || manner == Manner.TOWERED) && b % 3 != 1) {
+				m.dormers(a, a, m(3), m(6), skin.wall(), "minecraft:mangrove_planks", skin.roofStairs(), skin.roofSlab());
+			}
+		}
+	}
+
+	/** A shop's front to the street or to a gallery: wide windows beside its door, a painted board over them, and out of doors a striped awning. */
+	void shopfront(RoomModel m, double a0, double a1, double d, int shop, boolean awning) {
+		m.rowWhereWhole(a0, a1, d, m(6), new Cut(5, 1, 3, 0, Head.FLAT, false, 0));
+		final String colour = manner == Manner.GLAZED ? accent() : ACCENTS[Math.floorMod(shop, ACCENTS.length)];
+		m.fascia(a0, a1, d, 5, ATA + "shop_fascia_" + colour, awning && manner != Manner.GLAZED && manner != Manner.MODERNE
+				? List.of(switch (colour) {
+					case "blue" -> "minecraft:warped_slab";
+					case "green" -> "minecraft:dark_prismarine_slab";
+					case "red" -> "minecraft:mangrove_slab";
+					default -> "minecraft:cut_copper_slab";
+				}, "minecraft:smooth_quartz_slab") : List.of());
 	}
 
 	/** A row of windows that leaves out the bays where a door is cut already. */
@@ -439,7 +559,7 @@ final class StationLook {
 		for (final Side side : sides) {
 			sided(m, f.outline(), side, f.wingTop() + 2);
 			for (final boolean[] tower : f.towers()) {
-				m.bays(tower, side, 9, window(3, 9, m.top(tower) - 17, head()).lights(1), m(towerWide(f.scale())), null, null);
+				m.bays(tower, side, 9, window(3, 9, m.top(tower) - 17, head()), m(towerWide(f.scale())), null, null);
 			}
 		}
 	}
@@ -451,12 +571,20 @@ final class StationLook {
 		sided(m, outline, Side.RIGHT, 2);
 	}
 
+	/** A part of the building beside the hall with a front of its own, as a stair hall has. */
+	void block(RoomModel m, boolean[] outline) {
+		trims(m, outline);
+		sided(m, outline, Side.STREET, 2);
+		sided(m, outline, Side.LEFT, 2);
+		sided(m, outline, Side.RIGHT, 2);
+	}
+
 	/** One side of a building in this look's bays, its windows from a height up. */
 	void sided(RoomModel m, boolean[] outline, Side side, int low) {
 		final int high = Math.min(7, m.top(outline) - low - 1);
 		switch (manner) {
-			case GABLED -> m.bays(outline, side, low, window(3, low, high, Head.SEGMENT).lights(1), m(7), skin.wall(), ATA + "uk_red_brick_dressing");
-			case CLASSICAL, TOWERED -> m.bays(outline, side, low, window(3, low, high, Head.ROUND).lights(1), m(7), skin.wall(), skin.trim());
+			case GABLED -> m.bays(outline, side, low, window(3, low, high, Head.SEGMENT), m(7), skin.wall(), ATA + "uk_red_brick_dressing");
+			case CLASSICAL, TOWERED -> m.bays(outline, side, low, window(3, low, high, Head.ROUND), m(7), skin.wall(), skin.trim());
 			case MODERNE -> m.bays(outline, side, low, window(4, low, high).lights(1), m(7), skin.trim(), skin.trim());
 			case GLAZED -> m.bays(outline, side, low, window(5, low, high).plain(), m(6), null, null);
 		}
@@ -485,13 +613,13 @@ final class StationLook {
 		final String red = ATA + "uk_red_brick_dressing";
 		trims(m, f.outline());
 		m.cut(0, d, portal(compact ? 4 : 5, 1, 5, Head.SEGMENT));
-		m.rowWhereWhole(m(-half + 2), m(half - 2), d, m(compact ? half * 2 - 7 : 6), window(3, 2, 3, Head.SEGMENT).lights(1));
+		m.rowWhereWhole(m(-half + 2), m(half - 2), d, m(compact ? half * 2 - 7 : 6), window(3, 2, 3, Head.SEGMENT));
 		if (!compact) {
 			m.band(f.outline(), 6, 6, red);
-			tall(m, f, d, 6, 3, 8, top - 2, Head.SEGMENT, 1);
+			tall(m, f, d, 6, 3, 8, top - 2, Head.SEGMENT, 0);
 		}
 		m.dial(0, d, top + (compact ? 3 : 5), 2.2, skin.trim(), "minecraft:white_concrete", CLOCK);
-		m.lettering(name, 0, d, compact ? top - 1 : top);
+		named(m, name, 0, d, compact ? top - 1 : top);
 		final int porch = compact ? 5 : 6;
 		m.porch(m(-half - 1), m(half + 1), d - m(4), d, porch, ATA + "uk_timber_canopy", ATA + "uk_canopy_valance");
 		m.colonnade(m(-half), m(half), d - m(3), m(compact ? 7 : 8), porch, 1, ATA + "amsterdam_cast_iron_shed_leg", ATA + "amsterdam_cast_iron_shed_leg");
@@ -536,26 +664,35 @@ final class StationLook {
 			m.archivolt(0, d, 9, wide / 2.0 + 1, wide / 2.0 + 2.6, top + (grand ? 9 : 6) - 8, 1, skin.trim());
 			m.porch(m(-half - 1), m(half + 1), d - m(5), d, 7, skin.trim(), skin.trim());
 			m.colonnade(m(-half), m(half), d - m(5), m(6), 7, 1, skin.trim(), skin.trim());
-			m.lettering(name, 0, d - m(5), 7);
+			named(m, name, 0, d - m(5), 7);
 			return;
 		}
 		final int doors = grand ? 5 : 3;
 		final double pitch = m((2 * half - 4.0) / doors);
 		final int wide = Math.min(7, (2 * half - 4) / doors - 3);
 		if (f.scale() == StationScale.COMPACT) {
-			m.row(m(-half + 2), m(half - 2), d, pitch, portal(wide, 1, top - 2, Head.ROUND));
+			m.row(m(-half + 2), m(half - 2), d, pitch, portal(wide, 1, top - 4, Head.ROUND));
 		} else {
 			// doors under a course, the hall's great windows over them, columns through both
 			m.row(m(-half + 2), m(half - 2), d, pitch, portal(wide, 1, 5, Head.FLAT));
 			m.band(f.outline(), 6, 6, skin.trim());
-			m.rowWhereWhole(m(-half + 2), m(half - 2), d, pitch, window(wide, 8, top - 10, Head.ROUND).lights(2));
+			// a glass roof on iron over the doors, and obelisks at the ends of the cornice
+			m.porch(m(-half + 2), m(half - 2), d - m(4), d, 6, GLASS, ATA + "steel_panel_dark");
+			for (final int s : new int[]{-1, 1}) {
+				m.obelisk(m(s * (half - 1)), d + m(1), skin.trim());
+			}
+			m.rowWhereWhole(m(-half + 2), m(half - 2), d, pitch, window(wide, 8, top - 10, Head.ROUND).lights(wide > 5 ? 3 : wide > 4 ? 2 : 0));
 			if (!f.gallery()) {
-				m.rowWhereWhole(m(-half + 2), m(half - 2), m(f.deep()), pitch, window(wide, 9, top - 11, Head.ROUND).lights(2));
+				m.rowWhereWhole(m(-half + 2), m(half - 2), m(f.deep()), pitch, window(wide, 9, top - 11, Head.ROUND).lights(wide > 5 ? 3 : wide > 4 ? 2 : 0));
 			}
 		}
 		m.piers(m(-half + 2), m(half - 2), d, pitch, wide, 2, 1, top - 2, skin.wall(), skin.trim());
 		m.cornice(f.outline(), top - 1, cornice);
-		m.lettering(name, 0, d, top);
+		if (f.scale() == StationScale.COMPACT) {
+			named(m, name, 0, d, top - 2);
+		} else {
+			named(m, name, 0, d - m(4), 6);
+		}
 		if (crown == Crown.DOME) {
 			m.gablet(0, m(6), d, top, 5, 4, 1, skin.wall(), skin.trim(), null);
 			m.dial(0, d, top + 5, 2.2, skin.trim(), "minecraft:white_concrete", CLOCK);
@@ -574,11 +711,11 @@ final class StationLook {
 			m.cut(0, d, portal(5, 1, top - 2, Head.ROUND));
 			m.rowWhereWhole(m(clear[0]), m(clear[1]), d, m(f.hall() * 2 - 7), window(3, 2, 4, Head.ROUND));
 		} else {
-			m.row(m(clear[0]), m(clear[1]), d, m(7), portal(4, 1, grand ? 6 : top - 4, Head.ROUND).lights(grand ? 0 : 1));
+			m.row(m(clear[0]), m(clear[1]), d, m(7), portal(4, 1, grand ? 6 : top - 4, Head.ROUND));
 			if (grand) {
 				m.band(f.outline(), 7, 7, skin.trim());
 			}
-			tall(m, f, d, 7, 4, 9, top - 3, Head.ROUND, 2);
+			tall(m, f, d, 7, 4, 9, top - 3, Head.ROUND, 0);
 			m.piers(m(clear[0]), m(clear[1]), d, m(7), 4, 1, 1, top - 2, skin.wall(), skin.trim());
 		}
 		m.band(f.outline(), top - 1, top, skin.trim());
@@ -595,8 +732,8 @@ final class StationLook {
 			final double a = middle(f, s);
 			final double face = m(towerFrom(f.scale()));
 			opened(m, f, s, wide, Math.min(7, top - 2));
-			m.cut(a, face, window(3, 2, 5, Head.ROUND).lights(1));
-			m.cut(a, face, window(3, 9, high - 17, Head.ROUND).lights(1));
+			m.cut(a, face, window(3, 2, 5, Head.ROUND));
+			m.cut(a, face, window(3, 9, high - 17, Head.ROUND));
 			for (final int y : new int[]{7, top, high - 8}) {
 				m.band(tower, y, y, skin.trim());
 			}
@@ -638,7 +775,12 @@ final class StationLook {
 			m.rowWhereWhole(m(-half + 2), m(half - 2), m(f.deep()), pitch, window(4, 7, top - 9).lights(1));
 		}
 		m.porch(m(-half - 3), m(half + 3), d - m(4), d, 5, ATA + "uk_concrete_canopy", skin.trim());
-		m.lettering(name, m((clear[0] + clear[1]) / 2.0), d - m(4), 5);
+		named(m, name, m((clear[0] + clear[1]) / 2.0), d - m(4), 5);
+		slabTowers(m, f);
+	}
+
+	/** The flat-topped towers of the later looks: a slit of glass and a dial. */
+	private void slabTowers(RoomModel m, Front f) {
 		for (int t = 0; t < f.towers().size(); t++) {
 			final int s = f.sides()[t];
 			final int wide = towerWide(f.scale());
@@ -659,20 +801,46 @@ final class StationLook {
 		final int top = f.hallTop();
 		// one sheet of glass from the pavement to the roof, its middle bays opening as doors
 		final int each = (half - 5) / 6;
+		final int[] clear = clear(f);
 		for (int n = -each; n <= each; n++) {
-			m.cut(m(6 * n), d, new Cut(5, 1, top - 2, Math.abs(n) <= each / 2 ? 3 : 0, Head.FLAT, false, 0));
+			if (6 * n - 3 >= clear[0] && 6 * n + 3 <= clear[1] || f.sides().length == 0) {
+				m.cut(m(6 * n), d, new Cut(5, 1, top - 2, Math.abs(n) <= each / 2 ? 3 : 0, Head.FLAT, false, 0));
+			}
+		}
+		if (each == 0 && half >= 8) {
+			// a small hall has one door, between two tall windows
+			for (final int s : new int[]{-1, 1}) {
+				m.cut(m(s * (half - 3)), d, new Cut(2, 1, top - 2, 0, Head.FLAT, false, 0));
+			}
+		}
+		if (finish != null) {
+			// fins of the hall's own panelling between the sheets
+			m.piers(m(-6 * each - 2), m(6 * each + 3), d, m(6), 5, 1, 1, top - 1, finish.dado(), skin.trim());
+		}
+		slabTowers(m, f);
+		if (crown == Crown.SHELLS) {
+			// each vault ends on the front in a window of its own
+			final int n = shells(f.scale());
+			final double wide = 2.0 * half / n;
+			for (int v = 0; v < n; v++) {
+				m.greatWindow(m(-half + (v + .5) * wide), d, top + 1, (int) wide - 4, shellRise(f.scale()) - 2, 3);
+			}
+			m.porch(m(-half - 2), m(half + 2), d - m(5), d, 6, ATA + "uk_concrete_canopy", ATA + "shop_fascia_" + accent());
+			m.colonnade(m(-half), m(half), d - m(4), m(6), 6, 1, ATA + "steel_column_round", ATA + "steel_column_round");
+			named(m, name, 0, d - m(5), 6);
+			return;
 		}
 		if (crown == Crown.BARREL) {
 			final int rise = f.scale() == StationScale.GRAND ? 13 : 9;
 			m.greatWindow(0, d, top + 1, 2 * half - 7, rise - 3, 3);
 			m.porch(m(-half - 2), m(half + 2), d - m(5), d, 7, ATA + "uk_concrete_canopy", skin.trim());
 			m.colonnade(m(-half), m(half), d - m(4), m(6), 7, 1, ATA + "steel_column_round", ATA + "steel_column_round");
-			m.lettering(name, 0, d - m(5), 7);
+			named(m, name, 0, d - m(5), 7);
 			return;
 		}
 		m.porch(m(-half - 3), m(half + 3), d - m(5), m(f.deep() + 1), top + 1, ATA + "uk_concrete_canopy", skin.trim());
 		m.colonnade(m(-half - 1), m(half + 1), d - m(4), m(6), top + 1, 1, ATA + "steel_column_round", ATA + "steel_column_round");
-		m.lettering(name, 0, d - m(5), top + 1);
+		named(m, name, 0, d - m(5), top + 1);
 	}
 
 	// Over the platforms
@@ -697,11 +865,13 @@ final class StationLook {
 		for (int n = 0; n + 1 < feet.length; n++) {
 			widest = Math.max(widest, feet[n + 1] - feet[n]);
 		}
-		final double rise = curve == RoomModel.Curve.STRAIGHT ? 2 : Math.min(28, widest * StationGeometry.BLOCKS_PER_METRE * (curve == RoomModel.Curve.GABLED ? .3 : .38));
+		final double rise = curve == RoomModel.Curve.STRAIGHT ? 2 : Math.min(HIGHEST - spring - 4, widest * StationGeometry.BLOCKS_PER_METRE * (curve == RoomModel.Curve.GABLED ? .3 : .38));
 		final StylePalette palette = StylePalette.of(spec);
-		// glass from gutter to gutter where the words ask for it, else in bands
-		final double[] glazed = palette.roofMaterialGlass() ? new double[]{0, .94} : new double[]{0, .22, .5, .72};
-		m.shed(a0, a1, d0, d1, !head, new RoomModel.Vault(feet, spring, rise, .1, glazed, curve), 9, ATA + "metro_steel_cladding",
-				spec.shed().arched() ? "minecraft:light_gray_concrete" : palette.blockId(Role.ROOF), GLASS, true, true);
+		final boolean arched = spec.shed().arched();
+		final boolean older = arched && manner != Manner.GLAZED && manner != Manner.MODERNE;
+		// glass from gutter to gutter where the words ask for it, else in bands; the sheds of the older looks are slated and boarded between them
+		final double[] glazed = palette.roofMaterialGlass() || arched && !older ? new double[]{0, .94} : older ? new double[]{0, .3, .44, .6, .72, .84} : new double[]{0, .22, .5, .72};
+		m.shed(a0, a1, d0, d1, !head, new RoomModel.Vault(feet, spring, rise, .1, glazed, curve), 9, older ? ATA + "steel_panel_dark" : ATA + "metro_steel_cladding",
+				older ? skin.roof() : arched ? "minecraft:light_gray_concrete" : palette.blockId(Role.ROOF), older ? "minecraft:spruce_planks" : null, GLASS, true, true);
 	}
 }

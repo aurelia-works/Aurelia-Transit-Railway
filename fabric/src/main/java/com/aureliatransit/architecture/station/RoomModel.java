@@ -170,7 +170,7 @@ final class RoomModel {
 		return in(i, y, k) ? pieces[at(i, y, k)] : null;
 	}
 
-	private int space(int i, int y, int k) {
+	int space(int i, int y, int k) {
 		return in(i, y, k) ? space[at(i, y, k)] : OPEN;
 	}
 
@@ -1375,6 +1375,26 @@ final class RoomModel {
 		}
 	}
 
+	/** A tapering stone on a pedestal, on whatever is highest at a point: what ends a classical cornice. */
+	void obelisk(double a, double d, String stone) {
+		final int i = i(d);
+		final int k = k(a);
+		final int y = highest(i, k);
+		final String slab = slabOf(stone);
+		for (int di = -1; di <= 1; di++) {
+			for (int dk = -1; dk <= 1; dk++) {
+				fix(i + di, y, k + dk, Role.WALL, stone, Side.STREET, "");
+				if (slab != null && (di != 0 || dk != 0)) {
+					fix(i + di, y + 1, k + dk, Role.WALL, slab, Side.STREET, "type=bottom");
+				}
+			}
+		}
+		for (int h = 1; h <= 4; h++) {
+			fix(i, y + h, k, Role.WALL, stone, Side.STREET, "");
+		}
+		fix(i, y + 5, k, Role.WALL, "minecraft:lightning_rod", Side.STREET, "facing=up");
+	}
+
 	/** Atlas under the globe, on a pedestal, on whatever is highest at a point. */
 	void globe(double a, double d, String stone, String bronze) {
 		final int i = i(d);
@@ -1501,7 +1521,12 @@ final class RoomModel {
 		}
 	}
 
-	private void repaint(int i, int y, int k, String block) {
+	/** Another tile in a floor that is laid. */
+	void lay(int i, int y, int k, String block) {
+		pieces[at(i, y, k)] = new Piece(Role.FLOOR, block, Side.TRACKS, "", "");
+	}
+
+	void repaint(int i, int y, int k, String block) {
 		final Piece was = piece(i, y, k);
 		if (was != null && was.role() == Role.WALL && space(i, y, k) == SOLID) {
 			pieces[at(i, y, k)] = new Piece(Role.WALL, block, was.front(), "", "");
@@ -1510,6 +1535,11 @@ final class RoomModel {
 
 	/** A stepped gable on the wall line at {@code d}: a panel {@code shoulder} high over the eaves, then steps to a peak, coped in stone, a finial on top. */
 	void gablet(double ca, double half, double d, int eaves, int shoulder, int rise, int step, String wall, String cope, String medallion) {
+		gablet(ca, half, d, eaves, shoulder, rise, step, wall, cope, medallion, true);
+	}
+
+	/** The same, with or without its finial. */
+	void gablet(double ca, double half, double d, int eaves, int shoulder, int rise, int step, String wall, String cope, String medallion, boolean finial) {
 		final int i = i(d);
 		final int mid = k(ca);
 		final int wide = (int) Math.round(half * S);
@@ -1529,7 +1559,9 @@ final class RoomModel {
 				}
 			}
 		}
-		stack(i, mid, peak + 1, cope, "minecraft:sandstone_wall", "minecraft:lightning_rod");
+		if (finial) {
+			stack(i, mid, peak + 1, cope, "minecraft:sandstone_wall", "minecraft:lightning_rod");
+		}
 	}
 
 	/** Blocks one on another on whatever is under them. */
@@ -1615,6 +1647,20 @@ final class RoomModel {
 				if (piece(i + n + 1, y + 3, k) != null) {
 					break;
 				}
+			}
+		}
+	}
+
+	/** A painted board along a wall at a height, and under it an awning of slabs, two cells deep, in stripes; none where a door or a pier breaks the wall. */
+	void fascia(double a0, double a1, double d, int y, String board, List<String> stripes) {
+		final int line = line(a0, d);
+		for (int x = k(a0); x < k(a1); x++) {
+			if (!wall(line, x, y)) {
+				continue;
+			}
+			repaint(faceI(line, x, 0), y, faceK(line, x, 0), board);
+			for (int out = 1; out <= 2 && !stripes.isEmpty(); out++) {
+				fix(faceI(line, x, out), y - 1, faceK(line, x, out), Role.BUILDING_ROOF, stripes.get(Math.floorMod(x, stripes.size())), face, out == 1 ? "type=top" : "type=bottom");
 			}
 		}
 	}
@@ -1713,6 +1759,18 @@ final class RoomModel {
 				for (int q = 1; q < y; q++) {
 					fix(i(d) + c / wide, q, first + c % wide, q == y - 1 ? Role.COLUMN_CAP : Role.COLUMN, q == 1 || q == y - 1 ? cap : shaft, Side.STREET, "");
 				}
+			}
+		}
+	}
+
+	/** The stretch of a wall or a fascia a name goes on, and a cell each side of it, in another material. */
+	void nameboard(String text, double a, double d, int y, String block) {
+		final int line = line(a, d);
+		for (int x = along(a, d) - text.length() / 2 - 1; x <= along(a, d) + (text.length() + 1) / 2; x++) {
+			final int i = faceI(line, x, 0);
+			final int k = faceK(line, x, 0);
+			if (board(line, x, y) && piece(i, y, k).state().isEmpty()) {
+				pieces[at(i, y, k)] = new Piece(piece(i, y, k).role(), block, piece(i, y, k).front(), "", "");
 			}
 		}
 	}
@@ -1838,8 +1896,9 @@ final class RoomModel {
 						final int ci = i + right.di * w;
 						final int ck = k + right.dk * w;
 						open(ci, y + 1, ck, 4);
+						trodden.set(at(ci, y, ck));
 						for (int q = from + 1; q <= y; q++) {
-							solid(ci, q, ck, Role.FLOOR, stairFill(block), Side.TRACKS);
+							solid(ci, q, ck, Role.FLOOR, fill(block), Side.TRACKS);
 						}
 					}
 					i += up.di;
@@ -1855,6 +1914,9 @@ final class RoomModel {
 
 	private static final String CLADDING = "aurelia_transit_architecture:metro_steel_cladding";
 
+	/** The steps and landings of every flight. */
+	private final BitSet trodden = new BitSet();
+
 	/** Panels up to the handrail beside every escalator whose side stands open, down to whatever is under it. */
 	private void clad() {
 		for (final int[] e : escalators) {
@@ -1862,6 +1924,13 @@ final class RoomModel {
 			final int k = e[2] + e[5];
 			if (piece(i, e[1], k) != null || space(i, e[1], k) == SOLID) {
 				continue;
+			}
+			int foot = e[1] + 1;
+			while (foot > e[3] && piece(i, foot, k) == null) {
+				foot--;
+			}
+			if (trodden.get(at(i, foot, k))) {
+				continue; // a flight with a landing climbs beside it, a little lower
 			}
 			for (int y = e[1] + 1; y > e[3] && piece(i, y, k) == null; y--) {
 				solid(i, y, k, Role.WALL, CLADDING, Side.STREET);
@@ -1914,16 +1983,25 @@ final class RoomModel {
 			final int ci = i + right.di * w;
 			final int ck = k + right.dk * w;
 			for (int q = from + 1; q < y; q++) {
-				solid(ci, q, ck, Role.FLOOR, stairFill(block), Side.TRACKS);
+				solid(ci, q, ck, Role.FLOOR, fill(block), Side.TRACKS);
 			}
 			open(ci, y + 1, ck, y == to ? 3 : 4); // a fourth cell to climb into, none at the top
+			trodden.set(at(ci, y, ck));
 			solid(ci, y, ck, Role.STAIR, block, up);
 			pieces[at(ci, y, ck)] = new Piece(Role.STAIR, block, up, "", "");
 		}
 	}
 
-	private static String stairFill(String block) {
-		return block.startsWith("minecraft:") ? block.replace("_brick_stairs", "_bricks").replace("_stairs", "") : "aurelia_transit_architecture:metro_pale_concrete";
+	/** What closes a flight underneath: its own stone, or for the mod's steps what the site says. */
+	private String fill(String block) {
+		return !block.startsWith("minecraft:") ? stringer : STAIRS.entrySet().stream().filter(e -> e.getValue().equals(block)).map(Map.Entry::getKey).sorted().findFirst().orElse(stringer);
+	}
+
+	private String stringer = "aurelia_transit_architecture:metro_pale_concrete";
+
+	/** What the site's flights are closed with underneath, where its steps are not of stone. */
+	void stringer(String block) {
+		stringer = block;
 	}
 
 	private void open(int i, int y, int k, int high) {
@@ -2049,6 +2127,11 @@ final class RoomModel {
 	 * Ribs every {@code bay} metres stand on posts at each foot; the sheet between them is glazed in the given share of each span.
 	 */
 	void shed(double a0, double a1, double d0, double d1, boolean along, Vault vault, double bay, String rib, String sheet, String glass, boolean startScreen, boolean endScreen) {
+		shed(a0, a1, d0, d1, along, vault, bay, rib, sheet, null, glass, startScreen, endScreen);
+	}
+
+	/** The same with boarding ({@code lining}, or null) under the sheet between its glass. */
+	void shed(double a0, double a1, double d0, double d1, boolean along, Vault vault, double bay, String rib, String sheet, String lining, String glass, boolean startScreen, boolean endScreen) {
 		final int from = along ? k(a0) : i(d0);
 		final int to = (along ? k(a1) : i(d1)) - 1;
 		final int bays = Math.max(1, (int) Math.round((to - from) / (bay * S)));
@@ -2056,11 +2139,11 @@ final class RoomModel {
 		for (int b = 0; b <= bays; b++) {
 			ribs[b] = from + (int) Math.round((double) b * (to - from) / bays);
 		}
-		shed(a0, a1, d0, d1, along, vault, ribs, rib, sheet, glass, startScreen, endScreen);
+		shed(a0, a1, d0, d1, along, vault, ribs, rib, sheet, lining, glass, startScreen, endScreen);
 	}
 
 	/** The same with its ribs, and the posts under them, in given rows or columns. */
-	private void shed(double a0, double a1, double d0, double d1, boolean along, Vault vault, int[] ribs, String rib, String sheet, String glass, boolean startScreen, boolean endScreen) {
+	private void shed(double a0, double a1, double d0, double d1, boolean along, Vault vault, int[] ribs, String rib, String sheet, String lining, String glass, boolean startScreen, boolean endScreen) {
 		final int i0 = i(d0);
 		final int i1 = i(d1) - 1;
 		final int k0 = k(a0);
@@ -2104,7 +2187,11 @@ final class RoomModel {
 			for (int x = across0; x <= across1; x++) {
 				final int t = top[x - across0];
 				final int low = lowest(top, x - across0);
-				final int next = Math.min(x > across0 ? top[x - across0 - 1] : t, x < across1 ? top[x - across0 + 1] : t);
+				// two cells deep under a slope, and as far in from the sheet where that stands steep
+				int foot = low;
+				for (int n = Math.max(across0, x - 2); n <= Math.min(across1, x + 2); n++) {
+					foot = Math.min(foot, lowest(top, n - across0) + 1);
+				}
 				final int i = along ? x : l;
 				final int k = along ? l : x;
 				final boolean purlin = purlins[x - across0];
@@ -2113,14 +2200,20 @@ final class RoomModel {
 					// on a building's cornice as a wall plate at the foot of the sheet, or further on where neither fits
 					rested = fix(i, low - 1, k, Role.RIB, rib, along ? Side.RIGHT : Side.TRACKS, "")
 							|| t > low && fix(i, sill++, k, Role.RIB, rib, along ? Side.RIGHT : Side.TRACKS, "");
+					if (lining != null) {
+						fix(i, low - 2, k, Role.RIB, rib, along ? Side.RIGHT : Side.TRACKS, ""); // and under the boarding
+					}
 				}
 				for (int y = sill; y <= t; y++) {
 					fix(i, y, k, clear[x - across0] ? Role.ROOF_LIGHT : Role.ROOF, clear[x - across0] ? glass : sheet, Side.TRACKS, "");
 				}
 				if (onRib) {
-					for (int y = low - 1; y >= Math.min(low, next) - 2; y--) {
+					for (int y = low - 1; y >= Math.min(low, foot) - 2; y--) {
 						fix(i, y, k, Role.RIB, rib, along ? Side.TRACKS : Side.RIGHT, "");
 					}
+				}
+				if (lining != null && !onRib && !clear[x - across0]) {
+					fix(i, low - 1, k, Role.ROOF, lining, Side.TRACKS, "");
 				}
 				if (l == from && startScreen || l == to && endScreen) {
 					// over people's heads even where the roof springs from the ground
@@ -2146,7 +2239,7 @@ final class RoomModel {
 
 	/** A hall of glass across the tracks: one vault away from the street, on posts that stand on the platforms, in the rows given. */
 	void crossHall(double half, double d0, double d1, double[] rows, double spring, double rise, String rib, String sheet, String glass) {
-		shed(-half, half, d0, d1, false, new Vault(new double[]{-half, half}, spring, rise, 0, new double[]{0, .85}, Curve.ROUND), Arrays.stream(rows).mapToInt(this::i).toArray(), rib, sheet, glass, false, false);
+		shed(-half, half, d0, d1, false, new Vault(new double[]{-half, half}, spring, rise, 0, new double[]{0, .85}, Curve.ROUND), Arrays.stream(rows).mapToInt(this::i).toArray(), rib, sheet, null, glass, false, false);
 		for (final double a : new double[]{-half, half}) {
 			for (int i = i(d0); i < i(d1); i++) {
 				curtain(i, a < 0 ? k(a) : k(a) - 1, (int) spring, Math.floorMod(i - i(d0), 5) == 0, rib, glass, Side.RIGHT);
@@ -2398,15 +2491,17 @@ final class RoomModel {
 	// Fittings
 
 	/** What a room's fittings are made of. */
-	record Kit(String bench, String lamp, String light, String counter, String machine, String accent) {
+	record Kit(String bench, String lamp, String light, String counter, String machine, String accent, RoomDecor.Finish finish) {
 
 		Kit(String bench, String lamp, String light, String counter, String machine) {
-			this(bench, lamp, light, counter, machine, null);
+			this(bench, lamp, light, counter, machine, null, null);
 		}
 	}
 
 	/** Fits out every room for its use: light, then what stands along the walls, then what stands free, never in a kept cell. */
 	void furnish(Kit kit) {
+		finish = kit.finish();
+		decor = finish == null ? null : new RoomDecor(this, finish);
 		line();
 		clad();
 		squares.forEach(square -> setOut(square, kit));
@@ -2423,6 +2518,9 @@ final class RoomModel {
 			}
 			frame(room, floor);
 			panel(room, floor);
+			if (decor != null) {
+				decor.surfaces(room, floor);
+			}
 			light(room, floor, kit);
 			switch (room.use()) {
 				case HALL -> {
@@ -2440,6 +2538,10 @@ final class RoomModel {
 					}
 					hang(room, floor, 9, 2, "aurelia_transit_architecture:information_case", 7);
 					clocks(room, floor, 4);
+					if (decor != null) {
+						along(room, floor, 9, 3, List.of(kit.bench()), 1, "", "");
+						decor.greenery(room, floor);
+					}
 					benches(room, floor, kit, 15);
 				}
 				case WAITING -> {
@@ -2466,6 +2568,10 @@ final class RoomModel {
 			}
 		}
 	}
+
+	/** The finishes of the look being fitted out, or null where a site has none. */
+	private RoomDecor.Finish finish;
+	private RoomDecor decor;
 
 	/** Lines the outside of one part of a building where another part's room now stands against it: its face and its stone courses. */
 	private void line() {
@@ -2505,6 +2611,7 @@ final class RoomModel {
 
 	/** Cells between two beams of a ceiling, and the widest a beam goes without a pillar under it. */
 	private static final int FRAME = 9;
+	private static final int LOW = 9;
 	private static final int SPAN = 14;
 
 	/**
@@ -2549,12 +2656,14 @@ final class RoomModel {
 		final boolean clear = high >= 20 || high >= 14 && room.use() == Use.HALL;
 		final int rows = pillared.contains(room.id()) || lines.containsKey(room.id()) || clear ? 0 : (far - near) / SPAN;
 		final int deep = clear ? 1 + (far - near) / SPAN : 1;
+		final String beam = finish == null ? room.skin().trim() : finish.beam();
+		final String thin = finish == null ? null : slabOf(beam); // under a low ceiling a beam is half as deep
 		for (int l = from + 1 + offset; l < to; l += FRAME) {
 			pilaster(room, l, near, far, along, true);
 			for (int r = 1; r <= rows; r++) {
 				final int x = near + r * (far - near + 1) / (rows + 1);
 				final int top = ceiling(room, along ? x : l, along ? l : x);
-				if (top > 0 && shaftClear(room, along ? x : l, along ? l : x, top) && (!buried || solidFloor(room, along ? x : l, along ? l : x))) {
+				if (top > 0 && shaftClear(room, along ? x : l, along ? l : x, top) && solidFloor(room, along ? x : l, along ? l : x)) {
 					for (int y = room.floor() + 1; y < top; y++) {
 						solid(along ? x : l, y, along ? l : x, Role.WALL, room.skin().trim(), Side.STREET);
 					}
@@ -2564,8 +2673,14 @@ final class RoomModel {
 				final int i = along ? x : l;
 				final int k = along ? l : x;
 				final int top = ceiling(room, i, k);
+				if (thin != null && top - room.floor() <= LOW) {
+					if (top - room.floor() > 3 && free(i, top - 1, k)) {
+						set(i, top - 1, k, Role.WALL, thin, Side.TRACKS, "type=top");
+					}
+					continue;
+				}
 				for (int y = top - 1; y >= top - deep && top - room.floor() > 5 && piece(i, y, k) == null; y--) {
-					solid(i, y, k, Role.WALL, room.skin().trim(), Side.TRACKS);
+					solid(i, y, k, Role.WALL, beam, Side.TRACKS);
 				}
 			}
 		}
@@ -2687,8 +2802,13 @@ final class RoomModel {
 
 	/** The slab that goes with a room's stone, or null. */
 	private static String slab(Room room) {
-		final String stairs = STAIRS.get(room.skin().trim());
-		return stairs == null ? null : stairs.replace("_stairs", "_slab");
+		return slabOf(room.skin().trim());
+	}
+
+	/** The slab the game has for a stone or for planks, or null. */
+	static String slabOf(String block) {
+		final String stairs = STAIRS.get(block);
+		return stairs != null ? stairs.replace("_stairs", "_slab") : block.startsWith("minecraft:") && block.endsWith("_planks") ? block.replace("_planks", "_slab") : null;
 	}
 
 	private boolean opening(int i, int y, int k, Side side) {
@@ -2774,7 +2894,7 @@ final class RoomModel {
 		}
 	}
 
-	private boolean beside(int i, int y, int k, Side side) {
+	boolean beside(int i, int y, int k, Side side) {
 		return plain(i + side.di, y, k + side.dk) || plain(i + side.di + side.right().di, y, k + side.dk + side.right().dk);
 	}
 
@@ -2824,7 +2944,7 @@ final class RoomModel {
 	private final java.util.Set<Integer> pillared = new java.util.HashSet<>();
 
 	/** The height of the flat ceiling over a cell of a room's floor; 0 where there is none. */
-	private int ceiling(Room room, int i, int k) {
+	int ceiling(Room room, int i, int k) {
 		int y = room.floor() + 1;
 		while (space(i, y, k) == room.id() && piece(i, y, k) == null) {
 			y++;
@@ -2855,7 +2975,7 @@ final class RoomModel {
 			final int k = along ? l : x;
 			final int out = x == near ? -1 : 1;
 			final int top = ceiling(room, i, k);
-			boolean whole = top > 0 && shaftClear(room, i, k, top) && (!buried || solidFloor(room, i, k));
+			boolean whole = top > 0 && shaftClear(room, i, k, top) && solidFloor(room, i, k);
 			for (int y = room.floor() + 1; y < top && whole; y++) {
 				whole = space(along ? i + out : i, y, along ? k : k + out) == SOLID;
 			}
@@ -2905,11 +3025,11 @@ final class RoomModel {
 		return out;
 	}
 
-	private boolean free(int i, int y, int k) {
+	boolean free(int i, int y, int k) {
 		return in(i, y, k) && piece(i, y, k) == null && space(i, y, k) > 0 && !kept.get(at(i, y, k));
 	}
 
-	private Side wallBehind(int i, int y, int k) {
+	Side wallBehind(int i, int y, int k) {
 		for (final Side side : Side.values()) {
 			if (space(i + side.di, y, k + side.dk) == SOLID && piece(i + side.di, y, k + side.dk) != null && piece(i + side.di, y, k + side.dk).role() == Role.WALL) {
 				return side;
@@ -3149,7 +3269,7 @@ final class RoomModel {
 
 	/** What stands free in a big hall, clear of every way through it: an information desk in the middle, then kiosks and planters round it. */
 	private void middle(Room room, List<int[]> floor, Kit kit) {
-		final int count = Math.min(STANDS, floor.size() / STAND_ALONE);
+		final int count = decor == null ? Math.min(STANDS, floor.size() / STAND_ALONE) : Math.min(2 * STANDS, floor.size() / (STAND_ALONE * 2 / 3));
 		if (count == 0) {
 			return;
 		}
@@ -3167,6 +3287,8 @@ final class RoomModel {
 					desk(c, room, kit);
 				} else if (placed.size() % 2 == (count > 2 ? 1 : 0)) {
 					kiosk(c, room, placed.size(), kit.accent());
+				} else if (decor != null) {
+					decor.seats(c, room, kit.bench());
 				} else {
 					planter(c[0], c[1], c[2], room.skin().trim(), false);
 				}
@@ -3344,8 +3466,51 @@ final class RoomModel {
 		}
 	}
 
+	/** Seats on both sides of a glass screen, between two tubs of shrubs, on a platform; false, and nothing built, where anything stands or passes. */
+	boolean screen(double a, double d, boolean along, String stone, String glass, String bench) {
+		final int[][] cells = new int[SCREEN * 3][];
+		for (int n = 0; n < cells.length; n++) {
+			final int l = n / 3 - SCREEN / 2;
+			final int w = n % 3 - 1;
+			final int i = i(d) + (along ? w : l);
+			final int k = k(a) + (along ? l : w);
+			if (piece(i, 0, k) == null || !piece(i, 0, k).role().platformFloor()) {
+				return false;
+			}
+			for (int y = 1; y <= 4; y++) {
+				if (piece(i, y, k) != null || space(i, y, k) != OPEN || kept.get(at(i, y, k))) {
+					return false;
+				}
+			}
+			cells[n] = new int[]{i, k};
+		}
+		final String cap = slabOf(stone);
+		for (int n = 0; n < cells.length; n++) {
+			final int i = cells[n][0];
+			final int k = cells[n][1];
+			final int w = n % 3 - 1;
+			final boolean tub = n < 3 || n >= cells.length - 3;
+			if (tub) {
+				set(i, 1, k, Role.FIXTURE, stone, Side.STREET, "");
+				set(i, 2, k, Role.FIXTURE, w == 0 ? "minecraft:flowering_azalea_leaves" : "minecraft:azalea_leaves", Side.STREET, "persistent=true");
+			} else if (w == 0) {
+				set(i, 1, k, Role.FIXTURE, stone, Side.STREET, "");
+				set(i, 2, k, Role.FIXTURE, glass, Side.STREET, "");
+				if (cap != null) {
+					set(i, 3, k, Role.FIXTURE, cap, Side.STREET, "type=bottom");
+				}
+			} else {
+				set(i, 1, k, Role.BENCH, bench, along ? w < 0 ? Side.STREET : Side.TRACKS : w < 0 ? Side.LEFT : Side.RIGHT, "");
+			}
+		}
+		return true;
+	}
+
+	/** How long a screen with its tubs is, in cells. */
+	private static final int SCREEN = 7;
+
 	/** Greenery in a stone box of three cells square, with a tree in it out of doors. */
-	private void planter(int i, int y, int k, String stone, boolean tree) {
+	void planter(int i, int y, int k, String stone, boolean tree) {
 		for (int di = -1; di <= 1; di++) {
 			for (int dk = -1; dk <= 1; dk++) {
 				final boolean middle = di == 0 && dk == 0;
@@ -3360,36 +3525,55 @@ final class RoomModel {
 			set(i, y + 2, k, Role.FIXTURE, "minecraft:azalea_leaves", Side.STREET, "persistent=true");
 			return;
 		}
-		for (int h = 1; h <= 5; h++) {
-			set(i, y + h, k, Role.FIXTURE, "minecraft:birch_log", Side.STREET, "axis=y");
+		tree(i, y, k, finish == null ? "birch" : finish.tree());
+	}
+
+	/** A street tree in a box at a level: a round crown on a bare stem, a fir, or a palm. */
+	private void tree(int i, int y, int k, String wood) {
+		final boolean palm = wood.equals("jungle");
+		final boolean fir = wood.equals("spruce");
+		final int stem = palm ? 7 : fir ? 8 : 5;
+		for (int h = 1; h <= stem; h++) {
+			set(i, y + h, k, Role.FIXTURE, "minecraft:" + wood + "_log", Side.STREET, "axis=y");
 		}
-		for (int h = 4; h <= 7; h++) {
-			final int r = h == 4 || h == 5 ? 2 : 1;
-			for (int di = -r; di <= r; di++) {
-				for (int dk = -r; dk <= r; dk++) {
-					if (Math.abs(di) + Math.abs(dk) < (r == 2 ? 4 : h == 7 ? 2 : 3)) {
-						fix(i + di, y + h, k + dk, Role.FIXTURE, "minecraft:birch_leaves", Side.STREET, "persistent=true");
+		for (int h = palm ? stem : 3; h <= stem + 2; h++) {
+			final double r = palm ? h == stem + 1 ? 3.1 : h == stem ? 0 : 1.1 : fir ? h < 4 ? 0 : (h & 1) == 0 ? (stem + 4 - h) * .45 : (stem + 2 - h) * .4 : new double[]{0, 2.3, 2.9, 2.3, 1.5}[h - 3];
+			for (int di = -3; di <= 3; di++) {
+				for (int dk = -3; dk <= 3; dk++) {
+					if (Math.hypot(di, dk) <= r && (!palm || h != stem + 1 || di == 0 || dk == 0 || Math.abs(di) == 1 && Math.abs(dk) == 1)) {
+						fix(i + di, y + h, k + dk, Role.FIXTURE, "minecraft:" + wood + "_leaves", Side.STREET, "persistent=true");
 					}
 				}
 			}
+		}
+		for (final Side side : palm ? Side.values() : new Side[0]) { // the fronds hang at their ends
+			if (piece(i + 3 * side.di, y + stem + 1, k + 3 * side.dk) == null) {
+				continue;
+			}
+			fix(i + 3 * side.di, y + stem, k + 3 * side.dk, Role.FIXTURE, "minecraft:jungle_leaves", Side.STREET, "persistent=true");
 		}
 	}
 
 	/** The square before a station, to be set out alike on both sides of the way to its doors, which is {@code axis}. */
 	void square(double a0, double a1, double d0, double d1, double axis, int y) {
-		squares.add(new int[]{i(d0), i(d1) - 1, k(a0), k(a1) - 1, y + 1, k(axis)});
+		square(a0, a1, d0, d1, axis, y, 11);
+	}
+
+	/** The same with no tree nearer than {@code clear} cells to the way, so the front stands in sight. */
+	void square(double a0, double a1, double d0, double d1, double axis, int y, int clear) {
+		squares.add(new int[]{i(d0), i(d1) - 1, k(a0), k(a1) - 1, y + 1, k(axis), Math.max(11, clear)});
 	}
 
 	/** Trees, lamps and seats in a row between the kerb and the building, bollards along the kerb, bicycles by the far ends of the front. */
 	private void setOut(int[] s, Kit kit) {
 		final int row = s[0] + 5;
 		for (final int side : new int[]{-1, 1}) {
-			for (int n = 11; ; n += 7) {
+			for (int n = s[6]; ; n += 7) {
 				final int k = s[5] + side * n;
 				if (k - 3 < s[2] || k + 3 > s[3]) {
 					break;
 				}
-				if ((n - 11) % 14 == 0) {
+				if ((n - s[6]) % 14 == 0) {
 					if (bare(row - 1, row + 1, k - 1, k + 1, s[4], 9)) {
 						planter(row, s[4], k, SQUARE_STONE, true);
 						if (bare(row + 2, row + 2, k - 1, k + 1, s[4], 2)) {
@@ -3688,7 +3872,7 @@ final class RoomModel {
 	}
 
 	/** The height of the first piece over a passenger's feet, or of the site's top where the sky is. */
-	private int ceilingOver(int i, int feet, int k) {
+	int ceilingOver(int i, int feet, int k) {
 		int y = feet;
 		while (in(i, y, k) && piece(i, y, k) == null) {
 			y++;
@@ -3699,9 +3883,12 @@ final class RoomModel {
 	/** Steps from a lamp within which a floor counts as lit. */
 	private static final int LIT = 11;
 
+	/** The great lamps hung so far, and their rooms: what they light needs no other lamp. */
+	private final List<int[]> chandeliers = new ArrayList<>();
+
 	/** A lamp over a floor cell: a panel in a low ceiling, else a pendant, on a rod where the ceiling is high; none where the sky is above. */
 	private void lamp(Room room, int i, int floor, int k, Kit kit, List<int[]> lamps) {
-		if (space(i, floor + 1, k) != room.id()) {
+		if (space(i, floor + 1, k) != room.id() || chandeliers.stream().anyMatch(l -> l[3] == room.id() && Math.abs(l[0] - i) + Math.abs(l[2] - k) < 12)) {
 			return;
 		}
 		final int y = ceilingOver(i, floor + 1, k);
@@ -3718,8 +3905,14 @@ final class RoomModel {
 			lamps.add(new int[]{i, y - 1, k});
 		} else {
 			final int low = Math.max(floor + 6, y - 12);
-			set(i, low, k, Role.FIXTURE, kit.lamp(), Side.TRACKS, "");
-			for (int h = low + 1; h < y; h++) {
+			int rod = low + 1;
+			if (decor != null && y - low > 3 && room.use() == Use.HALL && decor.chandelier(i, low, k, kit.lamp(), kit.accent() != null)) {
+				rod++;
+				chandeliers.add(new int[]{i, low, k, room.id()});
+			} else {
+				set(i, low, k, Role.FIXTURE, kit.lamp(), Side.TRACKS, "");
+			}
+			for (int h = rod; h < y; h++) {
 				set(i, h, k, Role.FIXTURE, PlanState.DROP_ROD, Side.RIGHT, PlanState.PLAIN_ROD);
 			}
 			lamps.add(new int[]{i, low, k});

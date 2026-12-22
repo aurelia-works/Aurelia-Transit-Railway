@@ -53,6 +53,10 @@ final class DesignedSite extends StationSite {
 	private static final int UP = 7;
 	private static final int BRIDGE_TOP = 13;
 	private static final int DOWN = -8;
+	/** The widest arch a train shed is given, as wide as the greatest real ones (St Pancras and Hamburg span 73 metres). */
+	private static final double SPAN = 112;
+	/** How long a waiting room on a platform is. */
+	private static final int ROOM = 14;
 
 	/** What a design is drawn from; all lengths in blocks. */
 	private record Plan(StationSpec spec, StationLook look, TrackLayout rail, StationScale scale, Crossing crossing, int hall, int deep, int left, int right, int end,
@@ -261,6 +265,7 @@ final class DesignedSite extends StationSite {
 
 	@Override
 	void build(RoomModel m, String name) {
+		m.stringer(look.skin().trim());
 		final int[] towers = look.towers(p.scale(), p.hall());
 		final List<boolean[]> towerOutlines = new ArrayList<>();
 		for (final int s : towers) {
@@ -272,8 +277,9 @@ final class DesignedSite extends StationSite {
 		final boolean[] hall = box(m, -p.hall(), p.hall(), -look.proud(p.scale()), p.deep());
 		m.mass(hall, look.skin(), p.hallTop(), look.hallRoof(p.scale(), m(p.hall()), m(-look.proud(p.scale())), m(p.deep())), storey(0, room("booking hall", Use.HALL, null)));
 		final int stairHall = p.crossing() == Crossing.STAIR_HALL ? STAIR_ROOM : 0;
-		if (stairHall > 0) {
-			m.mass(box(m, p.hall() - 1, p.hall() + stairHall, 0, p.deep()), look.skin(), BRIDGE_TOP + 1, look.towerRoof(m(stairHall / 2.0)), storey(0, room("stair hall", Use.PASSAGE, null)));
+		final boolean[] stairs = stairHall > 0 ? box(m, p.hall() - 1, p.hall() + stairHall, 0, p.deep()) : null;
+		if (stairs != null) {
+			m.mass(stairs, look.skin(), BRIDGE_TOP + 1, look.towerRoof(m(stairHall / 2.0)), storey(0, room("stair hall", Use.PASSAGE, null)));
 		}
 		final List<boolean[]> wings = new ArrayList<>();
 		for (final int s : new int[]{-1, 1}) {
@@ -282,7 +288,7 @@ final class DesignedSite extends StationSite {
 		final int edge = p.hall() + Math.max(p.left(), p.right() + stairHall) + p.end();
 		m.paving(box(m, -edge - 3, edge + 3, 1 - FORECOURT, p.deep()), 0, look.paving());
 		if (p.spec().features().square()) {
-			m.square(m(-edge - 3), m(edge + 3), m(1 - FORECOURT), 0, 0, 0);
+			m.square(m(-edge - 3), m(edge + 3), m(1 - FORECOURT), 0, 0, 0, p.hall() + stairHall + 3);
 		}
 		if (p.head()) {
 			concourse(m);
@@ -318,20 +324,25 @@ final class DesignedSite extends StationSite {
 			default -> {
 			}
 		}
+		waitingRooms(m);
 		doors(m);
 		look.front(m, name, new StationLook.Front(p.scale(), p.hall(), p.deep(), p.hallTop(), p.wingTop(), hall, wings, p.left(), p.right(), stairHall, p.end(), towers,
 				towerOutlines, p.crossing() == Crossing.GALLERY));
+		if (stairs != null) {
+			look.block(m, stairs);
+		}
 		gateLine(m);
 		m.overGates(kit());
 		if (look.daylit(p.scale())) {
 			m.skylight(box(m, -p.hall() + 4, p.hall() - 4, 3, p.deep() - 3), p.hallTop(), "minecraft:glass");
 		}
 		roofs(m);
+		screens(m);
 	}
 
 	/** Where a train shed's vaults start: over its side walls, and clear over a footbridge inside it. */
 	private int spring() {
-		return p.crossing() == Crossing.NONE || p.crossing() == Crossing.SUBWAY ? 9 : 15;
+		return p.crossing() == Crossing.NONE || p.crossing() == Crossing.SUBWAY ? 11 : 15;
 	}
 
 	/** A through station's train shed is as long as its platforms, however far the building reaches past them. */
@@ -456,6 +467,11 @@ final class DesignedSite extends StationSite {
 				// unless the footbridge's stair comes down against the wall there
 				if (waits && p.beside() && !(s > 0 && p.crossing() == Crossing.BESIDE && p.bridgeAt() - p.bridge() - 12 < from + at * BAY + 5)) {
 					m.cut(middle(s, from, at), m(p.deep()), door(3, 1, 4));
+				}
+				if (lot.use() == Use.SHOP || lot.use() == Use.CAFE) {
+					final double near = s * (from + at * BAY);
+					final double far = s * (from + (at + lot.bays()) * BAY);
+					look.shopfront(m, m(Math.min(near, far)), m(Math.max(near, far)), m(front), at + (s < 0 ? 0 : 1), !p.grand());
 				}
 				if (p.grand() && lot.use() == Use.TICKETS) {
 					m.cut(middle(s, from, at + 1), m(front), door(3, 1, 4));
@@ -721,6 +737,74 @@ final class DesignedSite extends StationSite {
 		look.concourse(m, outline);
 	}
 
+	/** A glazed waiting room on every island wide enough to pass it on both sides, and on a long one a buffet: past the foot of the stairs, or a little way down from the buffers. */
+	private void waitingRooms(RoomModel m) {
+		final int shift = p.railway() - p.rail().buildingWidth();
+		final int half = (railWidth(p) + 1) / 2;
+		final RoomModel.Skin plain = look.bridge().skin();
+		final RoomModel.Skin skin = new RoomModel.Skin(plain.wall(), plain.trim(), plain.plinth(), null, look.skin().floor(), null, null, plain.roof(), plain.roofStairs(), plain.roofSlab(), plain.glass());
+		for (final TrackLayout.PlatformBand band : p.rail().platforms()) {
+			final int wide = Math.min(7, band.width() - 7);
+			if (!band.island() || wide < 5) {
+				continue;
+			}
+			final int near = band.uMin() + (band.width() - wide) / 2;
+			final int stairs = p.bridge() + 22;
+			final int[] starts = p.head() ? new int[]{p.buffers() + 22, p.buffers() + 58} : new int[]{p.bridgeAt() + stairs, p.bridgeAt() - stairs - ROOM};
+			for (int n = 0; n < 2; n++) {
+				final int from = starts[n];
+				if (p.head() ? from + ROOM > p.buffers() + band.length() * 3 / 4 : from + ROOM > p.along(band.vFrom()) - 6 || from < p.along(band.vTo()) + 6) {
+					continue;
+				}
+				final int a0 = p.head() ? half - near - wide : from;
+				final int d0 = p.head() ? from : near + shift;
+				final int a1 = a0 + (p.head() ? wide : ROOM);
+				final int d1 = d0 + (p.head() ? ROOM : wide);
+				final boolean buffet = n == 1;
+				m.mass(box(m, a0, a1, d0, d1), skin, 4, flat(0), storey(0, room((buffet ? "buffet " : "waiting room ") + band.number(), buffet ? Use.CAFE : Use.WAITING, null)));
+				// doors in the middle of both long sides, glass beside them and in the ends
+				for (final int side : new int[]{0, wide - 1}) {
+					for (final int at : new int[]{-4, 0, 4}) {
+						final Cut cut = at == 0 ? door(2, 1, 3) : new Cut(3, 2, 2, 0, Head.FLAT, false, 0);
+						if (p.head()) {
+							m.cutAcross(m(a0 + side), m(from + ROOM / 2 + at), cut);
+						} else {
+							m.cut(m(from + ROOM / 2 + at), m(d0 + side), cut);
+						}
+					}
+				}
+				for (final int end : new int[]{0, ROOM - 1}) {
+					final Cut cut = new Cut(Math.min(3, wide - 2), 2, 2, 0, Head.FLAT, false, 0);
+					if (p.head()) {
+						m.cut(m(a0 + wide / 2), m(from + end), cut);
+					} else {
+						m.cutAcross(m(from + end), m(d0 + wide / 2), cut);
+					}
+				}
+			}
+		}
+	}
+
+	/** Seats back to back along the islands, clear of whatever stands on them. */
+	private void screens(RoomModel m) {
+		final int shift = p.railway() - p.rail().buildingWidth();
+		final int half = (railWidth(p) + 1) / 2;
+		for (final TrackLayout.PlatformBand band : p.rail().platforms()) {
+			if (!band.island() || band.width() < 9) {
+				continue;
+			}
+			final double middle = (band.uMin() + band.uMax() + 1) / 2.0;
+			final int from = p.head() ? p.buffers() + 12 : p.along(band.vTo()) + 12;
+			final int to = p.head() ? p.buffers() + band.length() - 12 : p.along(band.vFrom()) - 12;
+			for (int l = from; l <= to; l++) {
+				if (p.head() ? m.screen(m(half - middle), m(l), false, look.stone(), look.skin().glass(), look.kit().bench())
+						: m.screen(m(l), m(middle + shift), true, look.stone(), look.skin().glass(), look.kit().bench())) {
+					l += 24;
+				}
+			}
+		}
+	}
+
 	// Roofs over the platforms
 
 	private void roofs(RoomModel m) {
@@ -769,7 +853,7 @@ final class DesignedSite extends StationSite {
 		}
 		middles.sort(null);
 		// a row of vaults or pitched roofs has one to every one or two platforms
-		final int spans = (int) Math.ceil((last - first) / (p.spec().shed() == ShedShape.MULTI_ARCH || p.spec().shed() == ShedShape.GABLED ? 36.0 : 66.0));
+		final int spans = (int) Math.ceil((last - first) / (p.spec().shed() == ShedShape.MULTI_ARCH || p.spec().shed() == ShedShape.GABLED ? 36.0 : SPAN));
 		for (int n = 1; n < spans; n++) {
 			final double want = first + n * (last - first) / spans;
 			final double near = middles.stream().min(java.util.Comparator.comparingDouble(x -> Math.abs(x - want))).orElse(last); // side platforms alone give nothing to stand on
