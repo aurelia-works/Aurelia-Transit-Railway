@@ -45,7 +45,7 @@ public final class PacketUpdateData extends PacketRequestResponseBase {
 
 	@Override
 	protected SerializedDataBase getDataInstance(JsonReader jsonReader) {
-		return new UpdateDataRequest(jsonReader, new MinecraftClientData());
+		return DepotFrequencyLimit.read(jsonReader);
 	}
 
 	@Nonnull
