@@ -469,6 +469,11 @@ final class StationLook {
 				case GLAZED -> grand ? window(5, 1, 8).plain() : window(5, 1, Math.min(5, f.wingTop() - 2)).plain();
 			};
 			free(m, a0, a1, 0, front);
+			if (manner == Manner.GLAZED) {
+				// fins between the sheets and a shelf over them
+				m.piers(a0, a1, 0, m(6), 5, 1, 1, front.high(), ATA + "steel_panel_dark", ATA + "steel_panel_dark");
+				m.brow(a0, a1, 0, front.high() + 1, 2, "minecraft:smooth_stone_slab");
+			}
 			if (grand && manner != Manner.GLAZED) {
 				// a second storey of windows over a course, lower than the first
 				free(m, a0, a1, 0, manner == Manner.MODERNE ? window(4, 7, 2) : window(3, 8, 3, manner == Manner.TOWERED ? Head.ROUND : manner == Manner.GABLED ? Head.SEGMENT : Head.FLAT));
@@ -840,7 +845,16 @@ final class StationLook {
 		}
 		m.porch(m(-half - 3), m(half + 3), d - m(5), m(f.deep() + 1), top + 1, ATA + "uk_concrete_canopy", skin.trim());
 		m.colonnade(m(-half - 1), m(half + 1), d - m(4), m(6), top + 1, 1, ATA + "steel_column_round", ATA + "steel_column_round");
-		named(m, name, 0, d - m(5), top + 1);
+		if (f.scale() == StationScale.COMPACT) {
+			named(m, name, 0, d - m(5), top + 1);
+			return;
+		}
+		if (!m.standing(name, 0, d - m(4), top + 2, m(2 * half + 2), "minecraft:" + accent() + "_concrete")) {
+			named(m, name, 0, d - m(5), top + 1);
+		}
+		// under the great roof a low one over the doors, with the name again where those who come in look
+		m.porch(m(clear[0] - 2), m(clear[1] + 3), d - m(3), d, 5, ATA + "steel_panel_dark", ATA + "shop_fascia_" + accent());
+		m.placard(name, 0, d - m(2), 6, ATA + "steel_panel_dark");
 	}
 
 	// Over the platforms

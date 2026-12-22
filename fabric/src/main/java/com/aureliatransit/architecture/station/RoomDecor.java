@@ -247,7 +247,7 @@ final class RoomDecor {
 		int last = Integer.MIN_VALUE;
 		for (final int[] c : floor) {
 			final Side wall = m.wallBehind(c[0], c[1], c[2]);
-			if (wall == null || placed >= floor.size() / 120) {
+			if (wall == null || placed >= floor.size() / 120 || m.counterBehind(c, wall)) {
 				continue;
 			}
 			final int run = wall.di != 0 ? c[2] : c[0];

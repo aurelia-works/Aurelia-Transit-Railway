@@ -647,18 +647,30 @@ final class RoomModel {
 		final int l1 = (along ? k(a1) : i(d1)) - 1;
 		final int x = along ? i(d0) : k(a0);
 		final int bays = Math.max(1, (l1 - l0) / 8);
+		// how high each bay stands on a building: over its roof the wall is a strip of clerestory lights, square-headed, or plain where there is no height for them
+		final int[] feet = new int[bays];
+		for (int l = l0; l < l1; l++) {
+			final int bay = (int) ((double) (l - l0) * bays / (l1 - l0));
+			for (int y = feet[bay]; y <= top; y++) {
+				if (space(along ? x : l, y, along ? l : x) != OPEN || piece(along ? x : l, y, along ? l : x) != null) {
+					feet[bay] = y + 1;
+				}
+			}
+		}
 		for (int l = l0; l <= l1; l++) {
 			final int b = (int) Math.round((double) (l - l0) * bays / (l1 - l0));
 			final int off = Math.abs(l - l0 - (int) Math.round((double) b * (l1 - l0) / bays));
+			final int foot = feet[Math.min(bays - 1, (int) ((double) (l - l0) * bays / (l1 - l0)))];
+			final int sill = foot == 0 ? 3 : foot + 1;
 			for (int y = 0; y <= top; y++) {
 				final int i = along ? x : l;
 				final int k = along ? l : x;
 				if (space(i, y, k) != OPEN || piece(i, y, k) != null) {
 					continue;
 				}
-				final int crown = top - 3 - (off == 2 ? 1 : 0);
-				if (top >= 8 && off >= 2 && y >= 3 && y <= crown) {
-					solid(i, y, k, Role.WINDOW, off == 4 || y == 5 ? skin.trim() : skin.glass(), out);
+				final int crown = top - 3 - (off == 2 && foot == 0 ? 1 : 0);
+				if (top >= 8 && off >= 2 && y >= sill && y <= crown && top - 3 - sill >= 1) {
+					solid(i, y, k, Role.WINDOW, off == 4 || y == sill + 2 && top - 3 - sill >= 5 ? skin.trim() : skin.glass(), out);
 					space[at(i, y, k)] = PANE;
 				} else {
 					solid(i, y, k, y == 0 ? Role.FLOOR : Role.WALL, y <= 1 ? skin.plinth() : y == top || y == 2 && top >= 8 ? skin.trim() : skin.wall(), out);
@@ -1817,6 +1829,45 @@ final class RoomModel {
 		}
 	}
 
+	/** A name in letters of blocks along the edge of a roof, centred, read from the street; false, and nothing built, where it is wider than {@code room} or has no letters. */
+	boolean standing(String text, double a, double d, int y, double room, String block) {
+		final List<int[]> cells = BigLetters.cells(text);
+		final int wide = cells.stream().mapToInt(c -> c[0] + 1).max().orElse(0);
+		if (wide == 0 || wide > room * S) {
+			return false;
+		}
+		final Side reads = face.opposite().right();
+		final int step = reads.di + reads.dk;
+		final int line = line(a, d);
+		final int from = along(a, d) - step * (wide / 2);
+		for (final int[] c : cells) {
+			fix(faceI(line, from + step * c[0], 0), y + c[1], faceK(line, from + step * c[0], 0), Role.WALL, block, face, "");
+		}
+		return true;
+	}
+
+	/** A name on a strip of its own that stands on a porch, one cell behind the porch's edge. */
+	void placard(String text, double a, double d, int y, String board) {
+		final int line = line(a, d);
+		final int x = along(a, d);
+		final int half = Math.max(2, (text.length() + 3) / 4);
+		for (int w = -half; w <= half; w++) {
+			fix(faceI(line, x + w, 0), y, faceK(line, x + w, 0), Role.WALL, board, face, "");
+		}
+		face(line, x, 1, y, Role.FIXTURE, PlanFitOut.LETTERING, "");
+		written(faceI(line, x, 1), y, faceK(line, x, 1), text);
+	}
+
+	/** A shelf of slabs that shades the windows under it, {@code out} cells deep, along a whole wall. */
+	void brow(double a0, double a1, double d, int y, int out, String slab) {
+		final int line = line(a0, d);
+		for (int x = k(a0); x < k(a1); x++) {
+			for (int n = 1; n <= out && wall(line, x, y); n++) {
+				face(line, x, n, y, Role.WALL, slab, "type=top");
+			}
+		}
+	}
+
 	void written(int i, int y, int k, String text) {
 		final Piece p = piece(i, y, k);
 		pieces[at(i, y, k)] = new Piece(p.role(), p.block(), p.front(), p.state(), text);
@@ -2199,7 +2250,9 @@ final class RoomModel {
 			for (int n = Math.max(across0, x - 4); n <= Math.min(across1, x + 4) && !held; n++) {
 				held = purlins[n - across0] && lowest(top, n - across0) <= top[x - across0];
 			}
-			purlins[x - across0] |= !held;
+			// a canopy's sheet is a few pixels deep, so a step in it is open to the sky unless a purlin closes it
+			final int low = lowest(top, x - across0);
+			purlins[x - across0] |= !held || sheet.contains("canopy") && (x > across0 && top[x - across0 - 1] < low || x < across1 && top[x - across0 + 1] < low);
 		}
 		for (int l = from; l <= to; l++) {
 			final int row = l;
@@ -2596,6 +2649,7 @@ final class RoomModel {
 					benches(room, floor, kit, 15);
 				}
 				case WAITING -> {
+					posters(room, floor);
 					along(room, floor, 5, 3, List.of(kit.bench()), 1, "", "");
 					hang(room, floor, 11, 2, "aurelia_transit_architecture:information_case", 5);
 					clocks(room, floor, 3);
@@ -2603,9 +2657,14 @@ final class RoomModel {
 				}
 				case TICKETS -> {
 					counter(room, floor, kit);
+					posters(room, floor);
 					along(room, floor, machines(floor, 14), 4, List.of(kit.machine()), 2, "half=lower", "half=upper");
 					hang(room, floor, 7, 2, "aurelia_transit_architecture:information_case", 3);
 					clocks(room, floor, 3);
+					if (decor != null) {
+						along(room, floor, 6, 3, List.of(kit.bench()), 1, "", "");
+						decor.greenery(room, floor);
+					}
 					benches(room, floor, kit, 9);
 				}
 				case SHOP -> shop(room, floor, kit);
@@ -2613,7 +2672,13 @@ final class RoomModel {
 				case LOUNGE -> lounge(room, floor);
 				case OFFICE -> office(room, floor);
 				case TOILETS -> toilets(room, floor);
-				case PASSAGE -> hang(room, floor, 12, 2, "aurelia_transit_architecture:information_case", 6);
+				case PASSAGE -> {
+					posters(room, floor);
+					hang(room, floor, 12, 2, "aurelia_transit_architecture:information_case", 6);
+					if (decor != null) {
+						along(room, floor, 12, 3, List.of(kit.bench()), 1, "", "");
+					}
+				}
 				case PLAIN -> {
 				}
 			}
@@ -3110,7 +3175,7 @@ final class RoomModel {
 		int placed = 0;
 		for (final Map.Entry<List<Object>, List<int[]>> entry : groups.entrySet()) {
 			final Side wall = (Side) entry.getKey().get(0);
-			final List<int[]> cells = entry.getValue().stream().filter(c -> free(c[0], c[1], c[2]) && passes(c, wall.opposite())
+			final List<int[]> cells = entry.getValue().stream().filter(c -> free(c[0], c[1], c[2]) && passes(c, wall.opposite()) && !counterBehind(c, wall)
 					&& (high == 1 || free(c[0], c[1] + 1, c[2]) && space(c[0] + wall.di, c[1] + 1, c[2] + wall.dk) == SOLID)).toList();
 			if (cells.size() < Math.min(group, 2)) {
 				continue;
@@ -3123,6 +3188,17 @@ final class RoomModel {
 				}
 			}
 		}
+	}
+
+	/** Whether a cell is where people stand at a counter's windows. */
+	boolean counterBehind(int[] c, Side wall) {
+		for (int w = -1; w <= 1; w++) {
+			final Piece behind = piece(c[0] + wall.di + w * wall.dk, c[1] + 1, c[2] + wall.dk + w * wall.di);
+			if (behind != null && behind.role() == Role.FIXTURE) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** Whether the wall behind a cell runs with the street. */
@@ -3179,6 +3255,24 @@ final class RoomModel {
 			set(s.i(), room.floor() + 2, s.k(), Role.FIXTURE, PlanState.KIOSK, s.wall().opposite(), "half=upper,offset=flush_back");
 		}
 	}
+
+	/** Posters round a lit advertisement, together on the middle of each wall that is long and bare enough. */
+	private void posters(Room room, List<int[]> floor) {
+		if (decor == null) {
+			return; // a measured station keeps to what hangs in it
+		}
+		final int y = room.floor() + 2;
+		for (final Side wall : Side.values()) {
+			final List<int[]> along = floor.stream().filter(c -> wallBehind(c[0], y, c[2]) == wall).toList();
+			final Stretch s = along.isEmpty() ? null : stretch(along, POSTERS, (i, k, on) -> on == wall && piece(i, y, k) == null && space(i, y, k) == room.id() && !kept.get(at(i, y, k))
+					&& broad(i, y, k, on) && plain(i + on.di, y, k + on.dk));
+			for (int w = 0; s != null && w < POSTERS; w++) {
+				set(s.i() + w * wall.right().di, y, s.k() + w * wall.right().dk, Role.FIXTURE, w == POSTERS / 2 ? "aurelia_transit_architecture:ad_screen" : "aurelia_transit_architecture:information_case", wall.opposite(), "");
+			}
+		}
+	}
+
+	private static final int POSTERS = 3;
 
 	/** Clocks along a big room's walls, or one in the middle of a small room's. */
 	private void clocks(Room room, List<int[]> floor, int up) {
