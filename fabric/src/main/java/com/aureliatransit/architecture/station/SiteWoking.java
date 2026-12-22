@@ -66,7 +66,7 @@ final class SiteWoking extends RealSite {
 		final boolean[] east = m.polygon(26.6, 7.9, 26.6, .2, 26.3, -1.1, 25.6, -2.1, 24.6, -2.7, 23.6, -2.8, 20.2, -2.8, 20.2, 7.9);
 		m.mass(hall, SOUTHERN, 11, flat(1), storey(0, room("booking hall", Use.HALL, null)));
 		m.mass(west, SOUTHERN, 10, flat(1), storey(0, room("waiting room", Use.WAITING, null)), storey(5, room("tea room", Use.CAFE, null)));
-		m.mass(east, SOUTHERN, 10, flat(1), storey(0, room("ticket office", Use.TICKETS, null)), storey(5, room("meeting room", Use.WAITING, null)));
+		m.mass(east, SOUTHERN, 10, flat(1), storey(0, room("ticket office", Use.TICKETS, null)), storey(5, room("meeting room", Use.LOUNGE, null)));
 		m.mass(m.rect(26, 47, -.4, 7.9), SOUTHERN, 5, flat(1), storey(0, room("shop", Use.SHOP, m.rect(26, 33.5, -1, 8)),
 				room("toilets", Use.TOILETS, m.rect(33.5, 40.6, -1, 8)), room("cycle store", Use.PLAIN, null)));
 		m.mass(m.polygon(33, .2, 33, -10.2, 33.5, -11.5, 34.8, -12, 41.2, -12, 41.2, .2), SOUTHERN, 5, flat(1), storey(0, room("pavilion shop", Use.SHOP, null)));

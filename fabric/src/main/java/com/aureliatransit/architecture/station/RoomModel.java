@@ -53,7 +53,7 @@ final class RoomModel {
 
 	/** What a room is for; it decides the fittings. */
 	enum Use {
-		HALL, TICKETS, WAITING, SHOP, CAFE, OFFICE, TOILETS, PASSAGE, PLAIN
+		HALL, TICKETS, WAITING, LOUNGE, SHOP, CAFE, OFFICE, TOILETS, PASSAGE, PLAIN
 	}
 
 	/** The materials of a building. A null lining leaves walls one block thick; a null ceiling leaves the slab above in sight. */
@@ -1820,7 +1820,7 @@ final class RoomModel {
 			switch (room.use()) {
 				case HALL -> {
 					board(room, floor);
-					along(room, floor, 12, 4, List.of(kit.machine()), 2, "half=lower", "half=upper");
+					along(room, floor, machines(floor, 12), 4, List.of(kit.machine()), 2, "half=lower", "half=upper");
 					hang(room, floor, 9, 2, "aurelia_transit_architecture:information_case", 7);
 					clocks(room, floor, 4);
 					benches(room, floor, kit, 15);
@@ -1833,13 +1833,14 @@ final class RoomModel {
 				}
 				case TICKETS -> {
 					counter(room, floor, kit);
-					along(room, floor, 8, 4, List.of(kit.machine()), 2, "half=lower", "half=upper");
+					along(room, floor, machines(floor, 8), 4, List.of(kit.machine()), 2, "half=lower", "half=upper");
 					hang(room, floor, 7, 2, "aurelia_transit_architecture:information_case", 3);
 					clocks(room, floor, 3);
 					benches(room, floor, kit, 9);
 				}
 				case SHOP -> shop(room, floor, kit);
 				case CAFE -> cafe(room, floor, kit);
+				case LOUNGE -> lounge(room, floor);
 				case OFFICE -> office(room, floor);
 				case TOILETS -> toilets(room, floor);
 				case PASSAGE -> hang(room, floor, 12, 2, "aurelia_transit_architecture:information_case", 6);
@@ -1869,6 +1870,12 @@ final class RoomModel {
 							if (beside > 0 && (di == 0 || dk == 0)) {
 								skin = rooms.get(beside).skin();
 							}
+						}
+					}
+					if (opening && indoors && skin == null) { // the middle of a wall, in sight beside a doorway
+						for (final Side side : Side.values()) {
+							final int near = space(i + 2 * side.di, y, k + 2 * side.dk);
+							skin = near > 0 ? rooms.get(near).skin() : skin;
 						}
 					}
 					if (indoors && skin != null && skin.lining() != null && (was.block().equals(skin.wall()) || was.block().equals(skin.plinth()) || was.block().equals(skin.trim()) && !opening)) {
@@ -1954,9 +1961,10 @@ final class RoomModel {
 	private void panel(Room room, List<int[]> floor) {
 		final String plaster = room.skin().lining();
 		final String trim = room.skin().trim();
-		if (plaster == null || room.use() != Use.HALL && room.use() != Use.WAITING && room.use() != Use.TICKETS && room.use() != Use.CAFE) {
+		if (plaster == null || room.use() != Use.HALL && room.use() != Use.WAITING && room.use() != Use.LOUNGE && room.use() != Use.TICKETS && room.use() != Use.CAFE) {
 			return;
 		}
+		bays(room, floor);
 		for (final int[] c : floor) {
 			final int top = ceilingOver(c[0], c[1], c[2]) - 1;
 			final int high = top - c[1];
@@ -1972,6 +1980,53 @@ final class RoomModel {
 				moulding(c[0], top, c[2], trim + "_stairs");
 			}
 		}
+	}
+
+	/** Cells between two pilasters on a high blank wall. */
+	private static final int BAY = 6;
+
+	/** Pilasters that divide the high blank walls of a room into bays, the same distance apart along each whole length of wall. */
+	private void bays(Room room, List<int[]> floor) {
+		final java.util.Set<Integer> cells = new java.util.HashSet<>();
+		for (final int[] c : floor) {
+			cells.add(c[0] * width + c[2]);
+		}
+		for (final Side side : Side.values()) {
+			final Side on = side.right();
+			for (final int[] c : floor) {
+				if (!blank(cells, room, c[0], c[2], side) || blank(cells, room, c[0] - on.di, c[2] - on.dk, side)) {
+					continue;
+				}
+				int run = 1;
+				while (blank(cells, room, c[0] + run * on.di, c[2] + run * on.dk, side)) {
+					run++;
+				}
+				final int n = run / (BAY + 1);
+				for (int b = 1; b <= n; b++) {
+					final int at = (int) Math.round(b * (run + 1) / (n + 1.0)) - 1;
+					final int i = c[0] + at * on.di;
+					final int k = c[2] + at * on.dk;
+					final int top = ceilingOver(i, room.floor() + 1, k);
+					for (int y = room.floor() + 1; y < top; y++) {
+						solid(i, y, k, Role.WALL, room.skin().trim(), Side.STREET);
+					}
+				}
+			}
+		}
+	}
+
+	/** Whether a floor cell has a whole plain wall beside it, from the floor to a high ceiling, and nothing in front of it. */
+	private boolean blank(java.util.Set<Integer> cells, Room room, int i, int k, Side side) {
+		if (!in(i, room.floor() + 1, k) || !cells.contains(i * width + k)) {
+			return false;
+		}
+		final int top = ceilingOver(i, room.floor() + 1, k);
+		for (int y = room.floor() + 1; y < top; y++) {
+			if (!plain(i + side.di, y, k + side.dk) || !free(i, y, k)) {
+				return false;
+			}
+		}
+		return top - room.floor() > COURSED && in(i, top, k);
 	}
 
 	/** A length of moulding against the wall beside a cell, or round a corner of it; {@link #mitre} turns its ends. */
@@ -2117,6 +2172,14 @@ final class RoomModel {
 			}
 		}
 		return null;
+	}
+
+	/** The most groups of ticket machines a room has, however long its walls. */
+	private static final int MACHINES = 6;
+
+	/** Cells from one group of ticket machines to the next along a room's walls. */
+	private int machines(List<int[]> floor, int least) {
+		return Math.max(least, (int) floor.stream().filter(c -> wallBehind(c[0], c[1], c[2]) != null).count() / MACHINES);
 	}
 
 	/** Groups of a fitting along the walls: {@code group} in a row, a group every {@code pitch} cells, clear of windows when tall. */
@@ -2345,6 +2408,40 @@ final class RoomModel {
 	}
 
 	/** Desks in rows with a chair at each, shelves of files along the walls. */
+	/** A drawing room: books along the walls and pairs of sofas on a rug, a low table between them. */
+	private void lounge(Room room, List<int[]> floor) {
+		for (final int[] c : floor) {
+			final Side wall = wallBehind(c[0], c[1], c[2]);
+			if (wall == null || Math.floorMod(wall.di != 0 ? c[2] : c[0], 17) >= 4 || !free(c[0], c[1], c[2]) || !free(c[0], c[1] + 1, c[2])) {
+				continue;
+			}
+			final int i = c[0] + wall.di;
+			final int k = c[2] + wall.dk;
+			final Side on = wall.right();
+			if (space(i, c[1] + 1, k) == SOLID && space(i + on.di, c[1], k + on.dk) == SOLID && space(i - on.di, c[1], k - on.dk) == SOLID) {
+				set(c[0], c[1], c[2], Role.FIXTURE, "minecraft:bookshelf", Side.STREET, "");
+				set(c[0], c[1] + 1, c[2], Role.FIXTURE, "minecraft:bookshelf", Side.STREET, "");
+			}
+		}
+		final List<int[]> groups = new ArrayList<>();
+		for (final int[] c : floor) {
+			if (!around(room, c, 3) || groups.stream().anyMatch(g -> Math.abs(g[0] - c[0]) < 8 && Math.abs(g[2] - c[2]) < 8)) {
+				continue;
+			}
+			groups.add(c);
+			for (int di = -2; di <= 2; di++) {
+				for (int dk = -2; dk <= 2; dk++) {
+					pieces[at(c[0] + di, c[1] - 1, c[2] + dk)] = new Piece(Role.FLOOR, "minecraft:red_wool", Side.STREET, "", "");
+				}
+			}
+			for (int dk = -1; dk <= 1; dk++) {
+				set(c[0] - 2, c[1], c[2] + dk, Role.FIXTURE, "minecraft:dark_oak_stairs", Side.STREET, "half=bottom,shape=straight");
+				set(c[0], c[1], c[2] + dk, Role.FIXTURE, "minecraft:dark_oak_slab", Side.STREET, "type=bottom");
+				set(c[0] + 2, c[1], c[2] + dk, Role.FIXTURE, "minecraft:dark_oak_stairs", Side.TRACKS, "half=bottom,shape=straight");
+			}
+		}
+	}
+
 	private void office(Room room, List<int[]> floor) {
 		along(room, floor, 9, 3, List.of("aurelia_transit_architecture:shop_shelf_files", "minecraft:bookshelf"), 1, "", "");
 		for (final int[] c : floor) {

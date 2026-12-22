@@ -115,13 +115,13 @@ final class SiteStPancras extends RealSite {
 		m.mass(clock, GOTHIC, CLOCK_TOP, new RoomModel.Roof(0, java.util.List.of(SiteStPancras::crown), true),
 				floors("clock tower ", Use.PLAIN, new int[]{G, 0, 9, 17, 25, EAVES, LOFTY}, "porch", "vestibule", "store", "study", "archive", "clock keeper's room", "clock chamber"));
 		m.mass(tower, GOTHIC, WEST_TOP, new RoomModel.Roof(0, java.util.List.of(SiteStPancras::pavilion), true),
-				floors("grand stair ", Use.WAITING, new int[]{G, 0, 9, 17, 25, EAVES, LOFTY, 51}, "hall", "first landing", "second landing", "third landing", "fourth landing", "tower room", "smoking room", "water tank room"));
-		m.mass(middle, GOTHIC, EAVES, slates, storey(G, room("booking hall", Use.HALL, null)), storey(9, room("ladies' coffee room", Use.CAFE, null)), storey(17, room("reading room", Use.WAITING, null)),
-				storey(25, room("music room", Use.WAITING, null)));
-		m.mass(west, GOTHIC, EAVES, slates, floors("", Use.WAITING, FLOORS, "hotel lobby", "restaurant", "west lounge", "west drawing room", "west sitting room"));
+				floors("grand stair ", Use.LOUNGE, new int[]{G, 0, 9, 17, 25, EAVES, LOFTY, 51}, "hall", "first landing", "second landing", "third landing", "fourth landing", "tower room", "smoking room", "water tank room"));
+		m.mass(middle, GOTHIC, EAVES, slates, storey(G, room("booking hall", Use.HALL, null)), storey(9, room("ladies' coffee room", Use.CAFE, null)), storey(17, room("reading room", Use.LOUNGE, null)),
+				storey(25, room("music room", Use.LOUNGE, null)));
+		m.mass(west, GOTHIC, EAVES, slates, floors("", Use.LOUNGE, FLOORS, "hotel lobby", "restaurant", "west lounge", "west drawing room", "west sitting room"));
 		m.mass(east, GOTHIC, EAVES, slates, floors("", Use.TICKETS, FLOORS, "travel centre", "ticket office", "east lounge", "east drawing room", "east sitting room"));
 		m.mass(corner, GOTHIC, EAVES, pitched(true, ridge((REAR - 26.6) / 2, 4.8, 66, 75, 1.9)), floors("corner ", Use.OFFICE, FLOORS, "kiosk", "parcels office", "office", "study", "attic"));
-		m.mass(curve, GOTHIC, EAVES, pitched(true, hip(1.25, 11)), floors("", Use.WAITING, FLOORS, "hotel bar", "dining room", "curved lounge", "curved drawing room", "curved sitting room"));
+		m.mass(curve, GOTHIC, EAVES, pitched(true, hip(1.25, 11)), floors("", Use.LOUNGE, FLOORS, "hotel bar", "dining room", "curved lounge", "curved drawing room", "curved sitting room"));
 		m.mass(wing, GOTHIC, EAVES, steep, split(m, FLOORS, "wing shops", "wing dining room", "wing lounge", "wing study", "wing sitting room"));
 		sides(m);
 
@@ -152,7 +152,9 @@ final class SiteStPancras extends RealSite {
 	private static Storey[] floors(String side, Use use, int[] levels, String... names) {
 		final Storey[] out = new Storey[levels.length];
 		for (int n = 0; n < levels.length; n++) {
-			out[n] = storey(levels[n], room(side + names[n], levels[n] > 0 && use == Use.TICKETS ? Use.WAITING : use, null));
+			final String name = names[n];
+			final Use upstairs = name.contains("landing") || name.contains("tank") ? Use.PASSAGE : name.contains("restaurant") || name.contains("dining") || name.contains("bar") ? Use.CAFE : Use.LOUNGE;
+			out[n] = storey(levels[n], room(side + name, use == Use.LOUNGE || levels[n] > 0 && use == Use.TICKETS ? upstairs : use, null));
 		}
 		return out;
 	}
@@ -161,7 +163,7 @@ final class SiteStPancras extends RealSite {
 	private static Storey[] split(RoomModel m, int[] levels, String... names) {
 		final Storey[] out = new Storey[levels.length];
 		for (int n = 0; n < levels.length; n++) {
-			final Use use = levels[n] == G ? Use.SHOP : levels[n] == 0 ? Use.CAFE : Use.WAITING;
+			final Use use = levels[n] == G ? Use.SHOP : levels[n] == 0 ? Use.CAFE : Use.LOUNGE;
 			final Part front = room("front " + names[n], use, m.rect(-76, -55, WING - 1, -42));
 			out[n] = storey(levels[n], front, room("back " + names[n], use, null));
 		}

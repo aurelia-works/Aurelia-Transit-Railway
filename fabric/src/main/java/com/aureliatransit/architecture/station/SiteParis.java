@@ -103,7 +103,7 @@ final class SiteParis extends RealSite {
 			final String side = s < 0 ? "west " : "east ";
 			m.mass(strip(m, s, MID - 21.7, MID, .6, 14), LIMESTONE, PAVILION, flat(2), storey(0, room(side + "booking hall", Use.TICKETS, null)),
 					storey(UP, room(side + "offices", Use.OFFICE, null)), storey(THIRD, room(side + "board room", Use.OFFICE, null)));
-			m.mass(strip(m, s, HALF - .6, MID - 21.1, FRONT, BACK), LIMESTONE, WING, flat(2), storey(0, room(side + (s < 0 ? "café" : "shops"), s < 0 ? Use.CAFE : Use.SHOP, null)), storey(UP, room(side + "lounge", Use.WAITING, null)));
+			m.mass(strip(m, s, HALF - .6, MID - 21.1, FRONT, BACK), LIMESTONE, WING, flat(2), storey(0, room(side + (s < 0 ? "café" : "shops"), s < 0 ? Use.CAFE : Use.SHOP, null)), storey(UP, room(side + "lounge", Use.LOUNGE, null)));
 			if (s > 0) {
 				continue;
 			}

@@ -92,7 +92,7 @@ final class SiteFrankfurt extends RealSite {
 			m.mass(strip(m, s, 23.4, 30, 4, BACK), SANDSTONE, WING, pitched(true, hip(.6, 5)), storey(0, room(side + "side hall", Use.HALL, null)), storey(UP, room(side + "stair landing", Use.PLAIN, null)));
 			m.mass(strip(m, s, 29.4, 97, 27, BACK), SANDSTONE, WING, pitched(true, hip(.7, 7)),
 					storey(0, room(side + "travel centre", Use.TICKETS, strip(m, s, 23, first, 26, 62)), room(side + "food hall", Use.CAFE, strip(m, s, first, second, 26, 62)), room(side + "market", Use.SHOP, null)),
-					storey(UP, room(side + "lounge", Use.WAITING, strip(m, s, 23, upper, 26, 62)), room(side + "offices", Use.OFFICE, null)));
+					storey(UP, room(side + "lounge", Use.LOUNGE, strip(m, s, 23, upper, 26, 62)), room(side + "offices", Use.OFFICE, null)));
 			m.mass(strip(m, s, 96.4, 130, 38, BACK), SANDSTONE, WING + 4, pitched(true, hip(1, 9)), storey(0, room(side + "bookshop", Use.SHOP, null)), storey(UP, room(side + "archive", Use.OFFICE, null)));
 		}
 		m.paving(m.rect(1, 269, -20, BACK), 0, "aurelia_transit_architecture:platform_paving_dark");

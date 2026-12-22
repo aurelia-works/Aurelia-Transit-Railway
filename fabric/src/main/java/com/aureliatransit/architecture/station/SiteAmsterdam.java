@@ -95,7 +95,7 @@ final class SiteAmsterdam extends RealSite {
 			m.mass(towers[t], CUYPERS, 30, pitched(true, hip(2.4, 11)), storey(G, room(tower, Use.PLAIN, null)), storey(UP, room(tower + " clock room", Use.PLAIN, null)));
 		}
 		// the middle of the front stands under its own steep roof, the bays beside the towers under a low one
-		m.mass(front, CUYPERS, 23, pitched(true, hip(1, 4), (a, d, edge) -> Math.min(14, 2.2 * StationGeometry.BLOCKS_PER_METRE * Math.min(Math.min(a - 143.4, 162.6 - a), Math.min(d + 29.6, -14 - d)))), storey(G, room("central hall", Use.HALL, null)), storey(UP, room("royal salon", Use.WAITING, null)));
+		m.mass(front, CUYPERS, 23, pitched(true, hip(1, 4), (a, d, edge) -> Math.min(14, 2.2 * StationGeometry.BLOCKS_PER_METRE * Math.min(Math.min(a - 143.4, 162.6 - a), Math.min(d + 29.6, -14 - d)))), storey(G, room("central hall", Use.HALL, null)), storey(UP, room("royal salon", Use.LOUNGE, null)));
 		m.mass(back, CUYPERS, 21, pitched(true, hip(1, 8)), storey(G, room("ticket hall", Use.TICKETS, null)), storey(UP, room("long gallery", Use.OFFICE, null)));
 		m.gallery(m.rect(130.8, 143.4, -15, 1), 0, CUYPERS.floor());
 		m.gallery(m.rect(163, 175.1, -15, 1), 0, CUYPERS.floor());
@@ -114,8 +114,8 @@ final class SiteAmsterdam extends RealSite {
 						room("second class buffet", Use.CAFE, null)),
 				storey(UP, room("pay office", Use.OFFICE, m.rect(174, e[0], -19, 1)), room("east upper landing", Use.WAITING, m.rect(e[0], e[1], -19, 1)),
 						room("telegraph office", Use.OFFICE, null)));
-		m.mass(royal, CUYPERS, EAVES + 2, pitched(true, hip(1.8, 13)), storey(G, room("royal hall", Use.WAITING, null)), storey(0, room("royal waiting room", Use.WAITING, null)),
-				storey(UP, room("royal gallery", Use.WAITING, null)));
+		m.mass(royal, CUYPERS, EAVES + 2, pitched(true, hip(1.8, 13)), storey(G, room("royal hall", Use.LOUNGE, null)), storey(0, room("royal waiting room", Use.LOUNGE, null)),
+				storey(UP, room("royal gallery", Use.LOUNGE, null)));
 		final double split = m.between(1, 60, BAY, 3, 30);
 		m.mass(range, CUYPERS, UP, pitched(true, hip(1, 6)), storey(G, room("bicycle store", Use.PLAIN, m.rect(0, split, -13, 1)), room("left luggage", Use.SHOP, null)),
 				storey(0, room("train crew room", Use.OFFICE, m.rect(0, split, -13, 1)), room("lost property", Use.SHOP, null)));
