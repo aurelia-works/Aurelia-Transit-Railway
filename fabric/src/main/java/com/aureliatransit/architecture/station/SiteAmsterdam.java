@@ -20,7 +20,7 @@ import com.aureliatransit.architecture.station.RoomModel.Use;
  * towers and the central windows. Estimated: platform 13/14, how high the tracks lie over the street, the height of the sheds,
  * the tunnels' width and every room behind the front. Left out: the bus hall on the river side.
  */
-final class SiteAmsterdam extends RealSite {
+final class SiteAmsterdam extends StationSite {
 
 	private static final String BRICK = "aurelia_transit_architecture:amsterdam_red_brick";
 	private static final String STONE = "minecraft:smooth_sandstone";

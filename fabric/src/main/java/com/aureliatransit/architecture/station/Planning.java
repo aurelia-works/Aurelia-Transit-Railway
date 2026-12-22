@@ -1236,8 +1236,8 @@ final class Planning extends PlanLineSigns {
 	}
 
 	/** A real station from its measurements: its rooms first, then the railway's own passes round them. */
-	void measured() {
-		final RealSite site = RealSite.of(spec.real());
+	void site() {
+		final StationSite site = StationSite.of(spec);
 		site.model(spec.name()).build(this, site.head(), 0);
 		floors();
 		railNodes();

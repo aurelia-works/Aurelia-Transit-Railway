@@ -21,7 +21,7 @@ import com.aureliatransit.architecture.station.RoomModel.Use;
  * wings. Estimated: the depth of the front ranges and every room but the three great halls. The luggage platforms are left out
  * and the platforms stop at 235 m of their 320.
  */
-final class SiteMilan extends RealSite {
+final class SiteMilan extends StationSite {
 
 	private static final String STONE = "aurelia_transit_architecture:roma_travertine";
 	private static final String TRIM = "minecraft:smooth_quartz";

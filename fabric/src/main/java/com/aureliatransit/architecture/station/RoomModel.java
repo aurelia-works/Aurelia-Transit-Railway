@@ -288,6 +288,7 @@ final class RoomModel {
 
 	/** A building: every cell of the outline from the lowest storey to {@code top} becomes a room, a wall, a floor or the roof. The first building to claim a cell keeps it. */
 	void mass(boolean[] outline, Skin skin, int top, Roof roof, Storey... storeys) {
+		tops.put(outline, top);
 		final boolean[] inner = shrink(outline);
 		final boolean[] clear = skin.lining() == null ? inner : shrink(inner);
 		final BitSet mine = new BitSet();
@@ -362,6 +363,13 @@ final class RoomModel {
 			parapet(outline, inner, top, skin, roof.parapet(), mine);
 		}
 	}
+
+	/** The wall top of the building an outline was given to {@link #mass} for. */
+	int top(boolean[] outline) {
+		return tops.get(outline);
+	}
+
+	private final Map<boolean[], Integer> tops = new java.util.IdentityHashMap<>();
 
 	private int groundOf(int y) {
 		return Math.min(y, 0);
@@ -603,6 +611,40 @@ final class RoomModel {
 		grounds.add(bounds(area, from));
 	}
 
+	/**
+	 * A wall in the open along the edge of a station, one block thick: a plinth, piers standing out on the side away from the
+	 * tracks at every bay, a coping, and between the piers round-headed windows where it is high enough to need them.
+	 */
+	void flank(double a0, double a1, double d0, double d1, int top, Side out, Skin skin) {
+		final boolean along = out == Side.STREET || out == Side.TRACKS;
+		final int l0 = along ? k(a0) : i(d0);
+		final int l1 = (along ? k(a1) : i(d1)) - 1;
+		final int x = along ? i(d0) : k(a0);
+		final int bays = Math.max(1, (l1 - l0) / 8);
+		for (int l = l0; l <= l1; l++) {
+			final int b = (int) Math.round((double) (l - l0) * bays / (l1 - l0));
+			final int off = Math.abs(l - l0 - (int) Math.round((double) b * (l1 - l0) / bays));
+			for (int y = 0; y <= top; y++) {
+				final int i = along ? x : l;
+				final int k = along ? l : x;
+				if (space(i, y, k) != OPEN || piece(i, y, k) != null) {
+					continue;
+				}
+				final int crown = top - 3 - (off == 2 ? 1 : 0);
+				if (top >= 8 && off >= 2 && y >= 3 && y <= crown) {
+					solid(i, y, k, Role.WINDOW, off == 4 || y == 5 ? skin.trim() : skin.glass(), out);
+					space[at(i, y, k)] = PANE;
+				} else {
+					solid(i, y, k, y == 0 ? Role.FLOOR : Role.WALL, y <= 1 ? skin.plinth() : y == top || y == 2 && top >= 8 ? skin.trim() : skin.wall(), out);
+				}
+				if (off == 0 && y < top && in(i + out.di, y, k + out.dk) && space(i + out.di, y, k + out.dk) == OPEN && piece(i + out.di, y, k + out.dk) == null) {
+					solid(i + out.di, y, k + out.dk, y == 0 ? Role.FLOOR : Role.WALL, y <= 1 ? skin.plinth() : y == top - 1 ? skin.trim() : skin.wall(), out);
+				}
+			}
+		}
+		grounds.add(along ? new int[]{x, x, l0, l1, 0} : new int[]{l0, l1, x, x, 0});
+	}
+
 	/** Marks a platform's floor, which the platform rules lay; only what rises through it is planned here. */
 	void platform(int i0, int i1, int k0, int k1) {
 		for (int i = i0; i <= i1; i++) {
@@ -727,6 +769,25 @@ final class RoomModel {
 	void row(double a0, double a1, double d, double pitch, Cut cut) {
 		for (final int first : bays(k(a0), k(a1), pitch, cut.wide())) {
 			cut(i(d), first + cut.wide() / 2, cut, false);
+		}
+	}
+
+	/** As {@link #row}, leaving out each bay where something is cut already or a wall inside meets the opening. */
+	void rowWhereWhole(double a0, double a1, double d, double pitch, Cut cut) {
+		for (final int first : bays(k(a0), k(a1), pitch, cut.wide())) {
+			boolean whole = false;
+			for (int n = 0; n < 5 && !whole; n++) {
+				final int i = i(d) + (n + 1) / 2 * ((n & 1) == 0 ? 1 : -1);
+				whole = true;
+				for (int w = 0; w < cut.wide() && whole; w++) {
+					for (int y = cut.y(); y < cut.y() + cut.high() && whole; y++) {
+						whole = space(i, y, first + w) == SOLID && through(i, y, first + w, Side.TRACKS) != null;
+					}
+				}
+			}
+			if (whole) {
+				cut(i(d), first + cut.wide() / 2, cut, false);
+			}
 		}
 	}
 
@@ -964,6 +1025,12 @@ final class RoomModel {
 
 	private boolean wall(int line, int x, int y) {
 		return space(faceI(line, x, 0), y, faceK(line, x, 0)) == SOLID;
+	}
+
+	/** A wall, or the edge of a porch's roof: anything a sign can be fixed to. */
+	private boolean board(int line, int x, int y) {
+		final Piece piece = piece(faceI(line, x, 0), y, faceK(line, x, 0));
+		return wall(line, x, y) || piece != null && piece.role() == Role.BUILDING_ROOF;
 	}
 
 	/** One block {@code out} cells proud of the wall being faced, in the open air. */
@@ -1407,6 +1474,26 @@ final class RoomModel {
 		}
 	}
 
+	/** Columns under the front edge of a porch at {@code y}, in equal bays, each on a base and under a capital. */
+	void colonnade(double a0, double a1, double d, double pitch, int y, int wide, String shaft, String cap) {
+		for (final int first : bays(k(a0), k(a1), pitch, wide)) {
+			boolean clear = true;
+			for (int c = 0; c < wide * wide && clear; c++) {
+				final int k = first + c % wide;
+				final int i = i(d) + c / wide;
+				clear = piece(i, 0, k) != null && piece(i, y, k) != null;
+				for (int q = 1; q < y && clear; q++) {
+					clear = piece(i, q, k) == null && !kept.get(at(i, q, k));
+				}
+			}
+			for (int c = 0; c < wide * wide && clear; c++) {
+				for (int q = 1; q < y; q++) {
+					fix(i(d) + c / wide, q, first + c % wide, q == y - 1 ? Role.COLUMN_CAP : Role.COLUMN, q == 1 || q == y - 1 ? cap : shaft, Side.STREET, "");
+				}
+			}
+		}
+	}
+
 	/** A name in letters on a wall, centred, read from in front of it. */
 	void lettering(String text, double a, double d, int y) {
 		final String word = text.toLowerCase(java.util.Locale.ROOT);
@@ -1418,7 +1505,7 @@ final class RoomModel {
 		for (int n = 0; n < word.length(); n++) {
 			final char c = word.charAt(n);
 			final int x = from + step * n;
-			if ((c >= 'a' && c <= 'z' || c >= '0' && c <= '9') && wall(line, x, y)) {
+			if ((c >= 'a' && c <= 'z' || c >= '0' && c <= '9') && board(line, x, y)) {
 				face(line, x, 1, y, Role.FIXTURE, PlanFitOut.LETTER, "letter=" + c);
 			}
 		}
@@ -1676,7 +1763,8 @@ final class RoomModel {
 					for (int y = low - 1; y >= Math.min(low, next) - 2; y--) {
 						fix(i, y, k, Role.RIB, rib, along ? Side.TRACKS : Side.RIGHT, "");
 					}
-				} else if (purlin) {
+				} else if (purlin || x > across0 && purlins[x - across0 - 1] && space(along ? x - 1 : l, low - 1, along ? l : x - 1) != OPEN) {
+					// one cell further on where a building stands in the purlin's own place
 					fix(i, low - 1, k, Role.RIB, rib, along ? Side.RIGHT : Side.TRACKS, "");
 				}
 				if (l == from && startScreen || l == to && endScreen) {
@@ -1706,6 +1794,9 @@ final class RoomModel {
 
 	/** A post from the floor under a point up to {@code y}; it stands on a wall when one is under it. */
 	private void post(int i, int k, int y, String block) {
+		if (space(i, y + 1, k) != OPEN) {
+			return; // a building stands where the roof would be
+		}
 		int low = y;
 		// under the rib it carries
 		while (low > y0 && piece(i, low - 1, k) != null && piece(i, low - 1, k).role() == Role.RIB) {
@@ -1730,45 +1821,75 @@ final class RoomModel {
 		}
 	}
 
-	/** A platform canopy: posts in rows, a beam across them at every post and one along each row, a flat roof and a hanging valance. */
+	/** A platform canopy along the front: {@link #canopy(double, double, double, double, boolean, int, double, double[], String, String, String, String, CanopyShape)} with a flat roof. */
 	void canopy(double a0, double a1, double d0, double d1, int y, double bay, double[] rows, String post, String beam, String sheet, String edge) {
-		final int i0 = i(d0);
-		final int i1 = i(d1) - 1;
-		final int k0 = k(a0);
-		final int k1 = k(a1) - 1;
-		for (int i = i0; i <= i1; i++) {
-			for (int k = k0; k <= k1; k++) {
-				final boolean rim = i == i0 || i == i1 || k == k0 || k == k1;
-				final Side out = i == i0 ? Side.STREET : i == i1 ? Side.TRACKS : k == k0 ? Side.LEFT : Side.RIGHT;
-				fix(i, y, k, rim ? Role.ROOF_EDGE : Role.ROOF, rim ? edge : sheet, rim ? out : Side.TRACKS, "");
+		canopy(a0, a1, d0, d1, true, y, bay, rows, post, beam, sheet, edge, CanopyShape.FLAT);
+	}
+
+	/**
+	 * A platform canopy: posts in rows, a beam across them at every post and one along each row, a roof and a hanging valance.
+	 * It runs along the front, or away from the street ({@code along} false); the rows are distances across it. The roof is flat,
+	 * or slopes up from its edges to a ridge, or up to its edges from a gutter in the middle.
+	 */
+	void canopy(double a0, double a1, double d0, double d1, boolean along, int y, double bay, double[] rows, String post, String beam, String sheet, String edge, CanopyShape shape) {
+		final int x0 = along ? i(d0) : k(a0);
+		final int x1 = (along ? i(d1) : k(a1)) - 1;
+		final int l0 = along ? k(a0) : i(d0);
+		final int l1 = (along ? k(a1) : i(d1)) - 1;
+		final Side low = along ? Side.STREET : Side.LEFT;
+		final Side start = along ? Side.LEFT : Side.STREET;
+		final int[] up = new int[x1 - x0 + 1];
+		for (int x = x0; x <= x1; x++) {
+			final int in = Math.min(x - x0, x1 - x);
+			// one block up in two cells, from the cell inside the edge
+			up[x - x0] = shape == CanopyShape.FLAT || x1 - x0 < 6 ? 0 : shape == CanopyShape.GABLE ? Math.min(2, in / 2) : Math.min(2, Math.abs(2 * x - x0 - x1) / 4);
+		}
+		for (int x = x0; x <= x1; x++) {
+			for (int l = l0; l <= l1; l++) {
+				final boolean rim = x == x0 || x == x1 || l == l0 || l == l1;
+				final Side out = x == x0 ? low : x == x1 ? low.opposite() : l == l0 ? start : start.opposite();
+				fix(along ? x : l, y + up[x - x0], along ? l : x, rim ? Role.ROOF_EDGE : Role.ROOF, rim ? edge : sheet, rim ? out : Side.TRACKS, "");
 			}
 		}
-		final int n = Math.max(1, (int) Math.round((k1 - k0 - 4) / (bay * S)));
+		final int n = Math.max(1, (int) Math.round((l1 - l0 - 4) / (bay * S)));
 		for (int p = 0; p <= n; p++) {
-			final int k = k0 + 2 + p * (k1 - k0 - 4) / n;
+			// a beam whose posts would all stand in a doorway's or a stair's way moves along the roof until one is clear
+			int l = l0 + 2 + p * (l1 - l0 - 4) / n;
 			boolean any = false;
-			for (final double row : rows) {
-				final int i = i(row);
-				boolean clear = piece(i, 0, k) != null && piece(i, y, k) != null && piece(i, y, k).role().roofPart();
-				for (int q = 1; q < y; q++) {
-					clear &= piece(i, q, k) == null && space(i, q, k) == OPEN && !kept.get(at(i, Math.min(q, 3), k));
-				}
-				if (!clear) {
+			for (final int off : new int[]{0, -1, 1, -2, 2, -3, 3}) {
+				final int at = l + off;
+				if (any || at <= l0 || at >= l1) {
 					continue;
 				}
-				any = true;
-				for (int q = 1; q < y; q++) {
-					set(i, q, k, q == y - 1 ? Role.COLUMN_CAP : Role.COLUMN, post, Side.TRACKS, "");
+				for (final double row : rows) {
+					final int x = along ? i(row) : k(row);
+					final int i = along ? x : at;
+					final int k = along ? at : x;
+					final int top = y + up[Math.max(0, Math.min(up.length - 1, x - x0))];
+					boolean clear = piece(i, 0, k) != null && piece(i, top, k) != null && piece(i, top, k).role().roofPart();
+					for (int q = 1; q < top; q++) {
+						clear &= piece(i, q, k) == null && space(i, q, k) == OPEN && !kept.get(at(i, Math.min(q, 3), k));
+					}
+					if (!clear) {
+						continue;
+					}
+					any = true;
+					for (int q = 1; q < top; q++) {
+						set(i, q, k, q == top - 1 ? Role.COLUMN_CAP : Role.COLUMN, post, Side.TRACKS, "");
+					}
+				}
+				if (any) {
+					l = at;
 				}
 			}
-			for (int i = i0 + 1; i < i1 && any; i++) {
-				fix(i, y - 1, k, Role.RIB, beam, Side.TRACKS, "");
+			for (int x = x0 + 1; x < x1 && any; x++) {
+				fix(along ? x : l, y + up[x - x0] - 1, along ? l : x, Role.RIB, beam, along ? Side.TRACKS : Side.RIGHT, "");
 			}
 		}
-		final int[] beams = java.util.stream.IntStream.concat(Arrays.stream(rows).mapToInt(this::i), java.util.stream.IntStream.of(i0 + 1, i1 - 1)).toArray();
-		for (final int i : beams) {
-			for (int k = k0 + 1; k < k1; k++) {
-				fix(i, y - 1, k, Role.RIB, beam, Side.RIGHT, "");
+		final int[] beams = java.util.stream.IntStream.concat(Arrays.stream(rows).mapToInt(row -> along ? i(row) : k(row)), java.util.stream.IntStream.of(x0 + 1, x1 - 1)).toArray();
+		for (final int x : beams) {
+			for (int l = l0 + 1; l < l1; l++) {
+				fix(along ? x : l, y + up[x - x0] - 1, along ? l : x, Role.RIB, beam, along ? Side.RIGHT : Side.TRACKS, "");
 			}
 		}
 	}
@@ -2779,7 +2900,7 @@ final class RoomModel {
 				for (int k = 0; k < width; k++) {
 					final int cell = at(i, y, k);
 					final int id = space[cell];
-					if (id > 0 && stands(i, y, k)) {
+					if (id > 0 && stands(i, y, k) && (piece(i, y - 1, k).role().flatFloor() || piece(i, y - 1, k).role() == Role.STAIR)) {
 						all[id]++;
 						if (reach.get(cell)) {
 							seen[id]++;

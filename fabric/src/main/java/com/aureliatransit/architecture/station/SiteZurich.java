@@ -22,7 +22,7 @@ import com.aureliatransit.architecture.station.RoomModel.Use;
  * platforms, spaced evenly under the measured roof, and every room but the hall. Left out: the low-level stations and the shopping
  * street under the hall, and the roofs and platforms past 354 m.
  */
-final class SiteZurich extends RealSite {
+final class SiteZurich extends StationSite {
 
 	private static final String STONE = "aurelia_transit_architecture:frankfurt_sandstone_ashlar";
 	private static final String RUSTIC = "aurelia_transit_architecture:frankfurt_sandstone_rusticated";

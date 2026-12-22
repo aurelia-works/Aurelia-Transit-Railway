@@ -24,7 +24,7 @@ import com.aureliatransit.architecture.station.RoomModel.Use;
  * 22 m, the 12 m dome's top at 45 m. Estimated: the rooms and the platforms' spacing. A deliberate change: the real tracks run in
  * beside the building, with their own halls; here they end behind it, so that its front can face the street.
  */
-final class SiteMumbai extends RealSite {
+final class SiteMumbai extends StationSite {
 
 	private static final String STONE = "aurelia_transit_architecture:uk_yellow_stock_brick";
 	private static final String TRIM = "minecraft:smooth_sandstone";

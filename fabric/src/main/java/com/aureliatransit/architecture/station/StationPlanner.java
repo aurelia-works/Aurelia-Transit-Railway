@@ -75,8 +75,8 @@ public final class StationPlanner {
 			PlanFreehand.plan(planning);
 			return planning.finish();
 		}
-		if (spec.real().measured()) {
-			planning.measured();
+		if (StationSite.covers(spec)) {
+			planning.site();
 			return planning.finish();
 		}
 		planning.underpass();

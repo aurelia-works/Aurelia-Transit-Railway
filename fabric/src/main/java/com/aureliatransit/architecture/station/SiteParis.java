@@ -22,7 +22,7 @@ import com.aureliatransit.architecture.station.RoomModel.Use;
  * other platforms, spaced evenly from the measured one, and every room. The nave's columns stand on platforms, so it is 43 m wide
  * where the real one is 35. Left out: the glass hall of 2001 beside the front, the low-level station and the platforms past 250 m.
  */
-final class SiteParis extends RealSite {
+final class SiteParis extends StationSite {
 
 	private static final String STONE = "aurelia_transit_architecture:antwerp_ornate_limestone";
 	private static final String TRIM = "minecraft:smooth_quartz";

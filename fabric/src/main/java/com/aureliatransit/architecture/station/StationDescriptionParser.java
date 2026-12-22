@@ -43,6 +43,8 @@ public final class StationDescriptionParser {
 	static final int LARGE_TERMINUS_LENGTH = 200;
 	/** What the station classes default to when nothing says otherwise (blocks, 1.5 to the metre): see docs/STATION_GENERATOR.md. */
 	static final int HALT_LENGTH = 75;
+	/** The narrowest platform a station with a building gets unless a width is given: 3.3 m, room for a stair and a way past it. */
+	static final int BUILDING_NARROW_WIDTH = 5;
 	static final int HALT_WIDTH = 5;
 	/** A tram stop's platforms, unless the words say: long enough for a three-car tram and its stop signs. */
 	static final int TRAM_LENGTH = 40;
@@ -2807,7 +2809,7 @@ public final class StationDescriptionParser {
 			if (tracks != null || length != null || width != null || !listed.isEmpty() || !looks.isEmpty() || roof != null || shed != null || terminus || hub || scale != null) {
 				warn(real.label() + " is built at its real size and shape; the words for tracks, platforms, building and roof are left out");
 			}
-			return RealSite.spec(real).name(name.isEmpty() ? real.label() : name).options(options).facing(facing).seed(seed).build();
+			return StationSite.spec(real).name(name.isEmpty() ? real.label() : name).options(options).facing(facing).seed(seed).build();
 		}
 
 		private StationSpec resolve(boolean blank) {
@@ -3020,11 +3022,11 @@ public final class StationDescriptionParser {
 							+ " each platform gets one stair");
 				}
 			} else if (narrow) {
-				builder.platformWidth(StationSpec.MIN_WIDTH);
+				builder.platformWidth(buildingComing ? BUILDING_NARROW_WIDTH : StationSpec.MIN_WIDTH);
 			} else if (wide) {
 				builder.platformWidth(layout == PlatformLayout.ISLAND ? 14 : 12);
 			} else if (small) {
-				builder.platformWidth(StationSpec.MIN_WIDTH);
+				builder.platformWidth(buildingComing ? BUILDING_NARROW_WIDTH : StationSpec.MIN_WIDTH);
 			} else if (impliedHalt(buildingComing, builder.build().trackCount(), stairGroup)) {
 				// no class named, but the station amounts to a halt: it gets a halt's platforms, as "halt class" would give it
 				builder.platformWidth(HALT_WIDTH);

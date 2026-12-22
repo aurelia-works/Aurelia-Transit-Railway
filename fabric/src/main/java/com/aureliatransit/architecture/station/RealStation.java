@@ -59,7 +59,7 @@ public enum RealStation {
 		HALL_OVER_TRACKS,
 		/** A great train shed over the platforms, a station building beside them and footbridges across (Hamburg Hbf). */
 		TRAIN_SHED,
-		/** Built whole from its measurements, building and railway both ({@link RealSite}). */
+		/** Built whole from its measurements, building and railway both ({@link StationSite}). */
 		MEASURED
 	}
 
@@ -105,12 +105,7 @@ public enum RealStation {
 		return kind == Kind.TRAIN_SHED;
 	}
 
-	/** Where a measured station is entered from the street, in the plan's columns: {@code u, floor, v}, then a point towards it {@code u, v}. */
-	public int[] entrance() {
-		return RealSite.of(this).entrance();
-	}
-
-	/** True for a real station built whole from its measurements ({@link RealSite}). */
+	/** True for a real station built whole from its measurements ({@link StationSite}). */
 	public boolean measured() {
 		return kind == Kind.MEASURED;
 	}

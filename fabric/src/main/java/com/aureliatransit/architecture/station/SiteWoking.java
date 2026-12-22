@@ -15,7 +15,7 @@ import com.aureliatransit.architecture.station.RoomModel.Use;
  * Scaled off a square-on photograph: the central block 7.4 m to its coping, the wings about 7 m, the entrance canopy 3 m up.
  * Estimated: what each room is used for, and the sizes of rooms behind the booking hall.
  */
-final class SiteWoking extends RealSite {
+final class SiteWoking extends StationSite {
 
 	private static final String BRICK = "minecraft:bricks";
 	private static final String CREAM = "aurelia_transit_architecture:uk_white_render";

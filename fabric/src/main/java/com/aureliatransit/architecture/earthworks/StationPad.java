@@ -44,7 +44,7 @@ public final class StationPad {
 		this.plan = plan;
 		this.frame = frame;
 		final int depth = StationPlacement.depth(plan.spec());
-		if (depth != 0 && !plan.spec().real().measured() || plan.spec().isAirport()) {
+		if (depth != 0 && StationPlacement.entrance(plan.spec()) == null || plan.spec().isAirport()) {
 			return;
 		}
 		int uMin = Integer.MAX_VALUE;

@@ -22,9 +22,9 @@ public final class StationPlacement {
 			final AirportGeometry airport = AirportGeometry.of(spec.airport());
 			return new int[]{-1, depth(spec), (airport.apronV0() + airport.apronV1()) / 2};
 		}
-		if (spec.real().measured()) {
+		if (StationSite.covers(spec)) {
 			// on the ground outside its street, in line with the way in
-			final int[] entrance = spec.real().entrance();
+			final int[] entrance = StationSite.of(spec).entrance();
 			return layout.terminus() ? new int[]{entrance[0], depth(spec), layout.vMax() + 1} : new int[]{-1, depth(spec), entrance[2]};
 		}
 		if (layout.terminus()) {
@@ -42,6 +42,14 @@ public final class StationPlacement {
 	}
 
 	/**
+	 * Where a station planned as one site ({@link StationSite}) is entered from the street, in the plan's columns: {@code u, floor, v}, then
+	 * a point towards the station {@code u, v}. Null for any other.
+	 */
+	public static int[] entrance(StationSpec spec) {
+		return StationSite.covers(spec) ? StationSite.of(spec).entrance() : null;
+	}
+
+	/**
 	 * How far below the street an underground station's rail level is: the box's ceiling slab is the street's surface, so a
 	 * player standing on it (where the station is planned from) is at local {@link StationGeometry#UPPER_WALK_Y}; a deep station's street is {@link StationOptions#streetDepth} up. 0 for a
 	 * station at ground level; an elevated station's is minus its deck's rise, its rails that far over the ground. An airport is 1: its pavement and grass replace the ground's top layer, flush with the field round
@@ -54,9 +62,9 @@ public final class StationPlacement {
 		if (spec.options().deepStation()) {
 			return spec.options().streetDepth();
 		}
-		if (spec.real().measured()) {
+		if (StationSite.covers(spec)) {
 			// its paving takes the place of the ground's top layer, so a passenger walks in from the grass without a step
-			return 1 - RealSite.of(spec.real()).rise();
+			return 1 - StationSite.of(spec).rise();
 		}
 		if (spec.options().elevated()) {
 			return -spec.options().deckRise();

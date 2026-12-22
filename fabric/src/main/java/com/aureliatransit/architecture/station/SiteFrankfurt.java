@@ -19,7 +19,7 @@ import com.aureliatransit.architecture.station.RoomModel.Use;
  * 30 m arch as the ruler: the front's cornices, arches, pylons and the Atlas over it. Estimated: where the platforms lie in the
  * halls (none are mapped), the rooms of the wings, and that the platforms end with the halls.
  */
-final class SiteFrankfurt extends RealSite {
+final class SiteFrankfurt extends StationSite {
 
 	private static final String STONE = "aurelia_transit_architecture:frankfurt_sandstone_ashlar";
 	private static final String RUSTIC = "aurelia_transit_architecture:frankfurt_sandstone_rusticated";

@@ -432,7 +432,7 @@ public final class StationAudit {
 				fail(Topic.ROOF, "A roof covers " + (openCovered * 100 / openFloor) + "% of the open platforms although none was requested", "Choose \"no roof\" or open platforms for the roof, or set each platform's roof in the platform list.");
 			} else if (floor == 0) {
 				pass(Topic.ROOF, "Open platforms, no roof, as requested");
-			} else if (spec.real().measured()) {
+			} else if (StationSite.covers(spec)) {
 				pass(Topic.ROOF, "The " + what + " cover " + (covered * 100 / floor) + "% of the platforms, the part roofed at the real station");
 			} else if (covered == floor) {
 				pass(Topic.ROOF, "The " + what + " cover 100% of the " + (openFloor > 0 ? "roofed " : "") + "platform area"
@@ -950,7 +950,7 @@ public final class StationAudit {
 				medianAccess();
 				return;
 			}
-			if (spec.real().measured()) {
+			if (StationSite.covers(spec)) {
 				measuredGrid();
 				walkedAccess();
 				return;
@@ -1039,7 +1039,7 @@ public final class StationAudit {
 				pass(Topic.FARE_LINE, "Open fare line: anyone walks past the check-in poles, as asked");
 				return;
 			}
-			final boolean measured = spec.real().measured();
+			final boolean measured = StationSite.covers(spec);
 			if (measured && plan.blocks().stream().noneMatch(block -> block.role() == Role.GATE)) {
 				pass(Topic.FARE_LINE, "Open station: the real one has no fare gates");
 				return;
@@ -1141,7 +1141,7 @@ public final class StationAudit {
 		private boolean deepFloor(int u, int y, int v) {
 			final PlannedBlock block = at(u, y - 1, v);
 			if (block == null) {
-				return y == streetY && !dug(u, y - 1, v) && !(spec.real().measured() && trackColumn(u, v));
+				return y == streetY && !dug(u, y - 1, v) && !(StationSite.covers(spec) && trackColumn(u, v));
 			}
 			return block.role().flatFloor() || block.role() == Role.BUILDING_ROOF || block.role() == Role.STAIR
 					|| block.role() == Role.ESCALATOR && block.blockId().equals(StylePalette.MTR_ESCALATOR_STEP);
@@ -1166,7 +1166,7 @@ public final class StationAudit {
 			for (int u = 0; u < layout.width(); u++) {
 				for (int v = dvMin; v <= dvMax; v++) {
 					// a measured station is entered from its street front: past its other sides the ground is the railway's
-					final boolean edge = spec.real().measured() ? layout.terminus() ? v == dvMax : u == 0
+					final boolean edge = StationSite.covers(spec) ? layout.terminus() ? v == dvMax : u == 0
 							: u == 0 || u == layout.width() - 1 || v == dvMin || v == dvMax;
 					if (edge && deepStand(u, street, v) && !seen[deepIndex(u, street, v)]) {
 						seen[deepIndex(u, street, v)] = true;
@@ -1281,7 +1281,7 @@ public final class StationAudit {
 
 		/** The walk's grid for a measured station: its street in front, its tunnels under the tracks and its bridges over them. */
 		private void measuredGrid() {
-			streetY = 1 - RealSite.of(spec.real()).rise();
+			streetY = 1 - StationSite.of(spec).rise();
 			dyMin = Math.min(streetY, plan.blocks().stream().mapToInt(PlannedBlock::y).min().orElse(0)) - 2;
 			dyMax = StationGeometry.WALK_Y + 24;
 			dvMin = Math.min(layout.vMin(), plan.footprint().vMin());
@@ -1601,7 +1601,7 @@ public final class StationAudit {
 				pass(Topic.LIGHTING, "No indoor areas, no lighting needed");
 				return;
 			}
-			if (spec.real().measured()) {
+			if (StationSite.covers(spec)) {
 				roomLighting();
 				return;
 			}
@@ -1717,7 +1717,7 @@ public final class StationAudit {
 				if (block.blockId().contains("clock")) {
 					clock = true;
 				}
-				if (block.role() == Role.BENCH && (layout.indoor(block.u(), block.v()) || spec.real().measured() && dug(block.u(), block.y() + 1, block.v()))) {
+				if (block.role() == Role.BENCH && (layout.indoor(block.u(), block.v()) || StationSite.covers(spec) && dug(block.u(), block.y() + 1, block.v()))) {
 					bench = true;
 				}
 			}
@@ -1725,7 +1725,7 @@ public final class StationAudit {
 			if (!window) {
 				missing.add("ticket window");
 			}
-			if (!gate && !spec.real().measured()) { // a measured station has gates where the real one does
+			if (!gate && !StationSite.covers(spec)) { // a measured station has gates where the real one does
 				missing.add("fare gates");
 			}
 			if (!board && spec.features().departureBoards()) {

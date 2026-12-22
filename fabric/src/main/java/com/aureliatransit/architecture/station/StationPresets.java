@@ -27,7 +27,7 @@ public final class StationPresets {
 			new Preset("utrecht", BuildingStyle.NONE, "utrecht centraal"),
 			new Preset("hamburg_hbf", BuildingStyle.CLINKER, "hamburg hauptbahnhof"),
 			// a preset that only names its station (Amsterdam, Frankfurt, Zurich, Paris, Milan, Mumbai, St Pancras) is built from measurements:
-			// see RealSite. The others are platformed tracks on one surface level (see docs/STATION_PRESETS.md): Antwerp's 6+4+4 stacked levels on one level, Grand Central's 30 upper-level tracks (of 44), Beijing South's
+			// see StationSite. The others are platformed tracks on one surface level (see docs/STATION_PRESETS.md): Antwerp's 6+4+4 stacked levels on one level, Grand Central's 30 upper-level tracks (of 44), Beijing South's
 			// 24 faces paired into islands, and Hua Lamphong's 14-track arched terminus (BuildingStyle.BANGKOK)
 			new Preset("amsterdam", BuildingStyle.AMSTERDAM, "amsterdam centraal"),
 			new Preset("st_pancras", BuildingStyle.GOTHIC_BRICK, "st pancras international"),

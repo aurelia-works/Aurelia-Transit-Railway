@@ -19,7 +19,7 @@ import com.aureliatransit.architecture.station.RoomModel.Use;
  * Estimated: every room behind the hall, the stairs' places on the platforms, and how high the street lies over the rails.
  * Changed on purpose: the platforms, which curve by some 8 m over their length, are straight; the bridge ends square.
  */
-final class SiteSurbiton extends RealSite {
+final class SiteSurbiton extends StationSite {
 
 	private static final String RENDER = "aurelia_transit_architecture:uk_white_render";
 	private static final String STONE = "minecraft:smooth_quartz";

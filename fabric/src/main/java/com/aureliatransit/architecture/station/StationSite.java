@@ -9,7 +9,7 @@ import java.util.List;
  * its buildings, so the railway fits the building rather than the building the railway. Each site says in its own comment what
  * was measured (OpenStreetMap outlines), what was scaled off photographs and what is an estimate.
  */
-abstract class RealSite {
+abstract class StationSite {
 
 	/** A platform: metres along the front and from the street, and which of its two sides trains stop at (the nearer, the further; for a head station the left, the right). */
 	record Deck(double a0, double a1, double d0, double d1, boolean near, boolean far) {
@@ -25,7 +25,7 @@ abstract class RealSite {
 	private final double buffers;
 	private final List<Deck> decks;
 
-	RealSite(double a0, double a1, double d0, double d1, int low, int high, double buffers, Deck... decks) {
+	StationSite(double a0, double a1, double d0, double d1, int low, int high, double buffers, Deck... decks) {
 		this.a0 = a0;
 		this.a1 = a1;
 		this.d0 = d0;
@@ -58,7 +58,16 @@ abstract class RealSite {
 		return buffers > 0;
 	}
 
-	static RealSite of(RealStation station) {
+	/** Whether a station is planned as one whole site: a real one from its measurements, any other its design fits. */
+	static boolean covers(StationSpec spec) {
+		return spec.real().measured() || DesignedSite.fits(spec);
+	}
+
+	static StationSite of(StationSpec spec) {
+		return spec.real().measured() ? of(spec.real()) : DesignedSite.of(spec);
+	}
+
+	private static StationSite of(RealStation station) {
 		return switch (station) {
 			case WOKING -> new SiteWoking();
 			case AMSTERDAM_CENTRAAL -> new SiteAmsterdam();
@@ -73,7 +82,7 @@ abstract class RealSite {
 		};
 	}
 
-	private RoomModel empty() {
+	RoomModel empty() {
 		return new RoomModel(a0, a1, d0, d1, low, high);
 	}
 
@@ -121,7 +130,7 @@ abstract class RealSite {
 
 	/** The spec a real station is planned from: what the words may still choose is its name, facing, gates and block swaps. */
 	static StationSpec.Builder spec(RealStation station) {
-		final RealSite site = of(station);
+		final StationSite site = of(station);
 		final TrackLayout layout = site.layout();
 		final List<PlatformSpec> platforms = new ArrayList<>();
 		int longest = StationSpec.MIN_LENGTH;

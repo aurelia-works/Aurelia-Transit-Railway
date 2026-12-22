@@ -27,7 +27,7 @@ import com.aureliatransit.architecture.station.RoomModel.Use;
  * square, its curve in three steps; platforms 1 to 4, which begin where the old shed ends, are drawn forward under it; and the clock
  * tower stops at 69 m, the height the planner allows.
  */
-final class SiteStPancras extends RealSite {
+final class SiteStPancras extends StationSite {
 
 	private static final String BRICK = "minecraft:bricks";
 	private static final String STONE = "minecraft:smooth_sandstone";

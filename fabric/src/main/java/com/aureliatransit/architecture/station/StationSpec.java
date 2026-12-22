@@ -180,7 +180,7 @@ public record StationSpec(int trackCount, PlatformLayout platformLayout, int pla
 
 	/** A station building beside the tracks (a through station's); a terminus has its head building across the track ends. */
 	public boolean sideBuilding() {
-		return hasBuilding() && !terminus && !real.measured();
+		return hasBuilding() && !terminus && !StationSite.covers(this);
 	}
 
 	/** The scale the station building (a side building or a terminus's head building) is built at; compact without one. */

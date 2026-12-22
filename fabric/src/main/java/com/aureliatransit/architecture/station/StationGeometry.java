@@ -302,9 +302,14 @@ public final class StationGeometry {
 			final AirportGeometry airport = AirportGeometry.of(spec.airport());
 			return new TrackLayout(airport.width(), airport.length(), 0, List.of(), List.of());
 		}
-		if (spec.real().measured()) {
-			return RealSite.of(spec.real()).layout();
+		if (StationSite.covers(spec)) {
+			return StationSite.of(spec).layout();
 		}
+		return railway(spec);
+	}
+
+	/** The tracks and platforms the spec asks for side by side, with room for the planner's own building and none for a {@link StationSite}'s. */
+	static TrackLayout railway(StationSpec spec) {
 		final String bands = bandPattern(spec);
 		// room for a ballast shoulder and a cess path beside an outer track whose side is open (no street, building or box); a
 		// median station's tracks keep the same room to the highway's barriers, so it lines up with the road's median; an

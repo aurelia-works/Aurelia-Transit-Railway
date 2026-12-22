@@ -1003,8 +1003,8 @@ public final class StudioApi {
 	 * the side building's entrance), on the first spot with three clear blocks, looking at the door; null without a building.
 	 */
 	private static String street(LocalFrame frame, StationSpec spec, TrackLayout layout, Map<Long, String> idAt) {
-		if (spec.real().measured()) {
-			final int[] from = spec.real().entrance();
+		final int[] from = StationPlacement.entrance(spec);
+		if (from != null) {
 			return "{\"x\":" + frame.x(from[0], from[2]) + ",\"y\":" + (from[1] + 1) + ",\"z\":" + frame.z(from[0], from[2]) + ",\"tx\":" + frame.x(from[3], from[4]) + ",\"tz\":"
 					+ frame.z(from[3], from[4]) + "}";
 		}
