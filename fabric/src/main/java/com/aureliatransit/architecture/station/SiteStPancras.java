@@ -223,9 +223,9 @@ final class SiteStPancras extends RealSite {
 	/** Paired lancets on the three floors over the first, front and back. */
 	private static void upper(RoomModel m, double a0, double a1, double b0, double b1) {
 		for (final double[] wall : new double[][]{{a0, a1, FRONT}, {b0, b1, REAR - .3}}) {
-			m.row(wall[0], wall[1], wall[2], BAY, window(4, 11, 5, Head.POINTED).lights(1));
-			m.row(wall[0], wall[1], wall[2], BAY, window(4, 19, 4, Head.ROUND).lights(1));
-			m.row(wall[0], wall[1], wall[2], BAY, window(4, 27, 4, Head.POINTED).lights(1));
+			m.row(wall[0], wall[1], wall[2], BAY, window(4, 11, 5, Head.POINTED).lights(1).plain());
+			m.row(wall[0], wall[1], wall[2], BAY, window(4, 19, 4, Head.ROUND).lights(1).plain());
+			m.row(wall[0], wall[1], wall[2], BAY, window(4, 27, 4, Head.POINTED).lights(1).plain());
 		}
 	}
 
@@ -242,8 +242,8 @@ final class SiteStPancras extends RealSite {
 
 	/** A stretch of the front between the hall and a tower. */
 	private static void range(RoomModel m, double a0, double a1, boolean[] outline) {
-		m.row(a0 + 1.4, a1 - 1.4, FRONT, BAY, portal(4, G + 1, 6, Head.POINTED).lights(1));
-		m.row(a0 + 1.4, a1 - 1.4, FRONT, BAY, window(4, 2, 5, Head.POINTED).lights(1));
+		m.row(a0 + 1.4, a1 - 1.4, FRONT, BAY, portal(4, G + 1, 6, Head.POINTED).lights(1).plain());
+		m.row(a0 + 1.4, a1 - 1.4, FRONT, BAY, window(4, 2, 5, Head.POINTED).lights(1).plain());
 		// the west range's back wall is clear of the shed only from its foot on
 		final double rear = Math.max(a0 + 1.4, WEST_FOOT + 1);
 		m.row(rear, a1 - 1.4, REAR - .3, BAY * 2, door(4, 1, 5));
@@ -310,14 +310,14 @@ final class SiteStPancras extends RealSite {
 			m.cut(WEST_A + s, -38, window(3, G + 2, 5, Head.POINTED));
 		}
 		for (final int y : new int[]{2, 11, 19, 27, 35, 44, 53}) {
-			m.row(-42, -27, -38, 4.6, window(4, y, 5, Head.POINTED).lights(1));
-			m.row(-42, -27, REAR - .3, 4.6, window(4, y, 5, Head.POINTED).lights(1));
+			m.row(-42, -27, -38, 4.6, window(4, y, 5, Head.POINTED).lights(1).plain());
+			m.row(-42, -27, REAR - .3, 4.6, window(4, y, 5, Head.POINTED).lights(1).plain());
 			if (y > EAVES) {
-				m.rowAcross(-43, -37, REAR - 1, 4.6, window(4, y, 5, Head.POINTED).lights(1));
+				m.rowAcross(-43, -37, REAR - 1, 4.6, window(4, y, 5, Head.POINTED).lights(1).plain());
 			}
 			if (y > EAVES + 14) {
 				// over the front's ridge
-				m.rowAcross(-26.3, -37, REAR - 1, 4.6, window(4, y, 5, Head.POINTED).lights(1));
+				m.rowAcross(-26.3, -37, REAR - 1, 4.6, window(4, y, 5, Head.POINTED).lights(1).plain());
 			}
 		}
 		stringing(m, outline);
@@ -344,7 +344,7 @@ final class SiteStPancras extends RealSite {
 	/** The curve in three steps and the wing that comes forward to the street. */
 	private static void wing(RoomModel m, boolean[] curve, boolean[] wing) {
 		for (final int y : FLOORS) {
-			final RoomModel.Cut light = window(4, y + 2, y > 9 ? 4 : 5, Head.POINTED).lights(1);
+			final RoomModel.Cut light = window(4, y + 2, y > 9 ? 4 : 5, Head.POINTED).lights(1).plain();
 			m.cut(-45.4, -34.5, light);
 			m.cut(-50.2, -39.5, light);
 			m.cutAcross(-48, -37, light);
@@ -353,11 +353,11 @@ final class SiteStPancras extends RealSite {
 			m.cutAcross(-42.7, -20, door(3, y + 1, 4));
 			m.cutAcross(-55.7, -20, door(3, y + 1, 4));
 			m.cut(-64.6, -42, door(3, y + 1, 4));
-			m.row(-74, -56.4, WING, BAY, y == G ? portal(4, G + 1, 6, Head.POINTED).lights(1) : light);
+			m.row(-74, -56.4, WING, BAY, y == G ? portal(4, G + 1, 6, Head.POINTED).lights(1).plain() : light);
 			m.row(-74, -56.4, REAR - .3, BAY, light);
 			m.rowAcross(-75, WING + 1, -43, BAY, light);
 			m.rowAcross(-75, -41, REAR - 1, BAY, light);
-			m.rowAcross(-55.4, WING + 2, -46, BAY, y == G ? portal(4, G + 1, 6, Head.POINTED).lights(1) : light);
+			m.rowAcross(-55.4, WING + 2, -46, BAY, y == G ? portal(4, G + 1, 6, Head.POINTED).lights(1).plain() : light);
 		}
 		stringing(m, curve);
 		stringing(m, wing);

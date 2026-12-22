@@ -650,6 +650,11 @@ final class RoomModel {
 			return new Cut(wide, y, high, open, head, dressed, cells);
 		}
 
+		/** Without the stone surround: the wall runs up to the glass, as between windows that stand close. */
+		Cut plain() {
+			return new Cut(wide, y, high, open, head, false, light);
+		}
+
 		private boolean bar(int w, int h) {
 			return light > 0 && (w % (light + 1) == light || high >= 6 && h == high * 3 / 5);
 		}
@@ -2946,6 +2951,12 @@ final class RoomModel {
 			for (int y = y0; y < -2 && !used; y++) {
 				used = pieces[(y - y0) * depth * width + c] != null && pieces[(y - y0) * depth * width + c].role() != Role.WALL || space[(y - y0) * depth * width + c] > 0;
 			}
+			// and nothing is filled up where nothing stands, round a terminus's forecourt
+			boolean bare = head && depth - 1 - c / width + shift >= plan.layout.platformLength();
+			for (int y = y0; y <= 0 && bare; y++) {
+				bare = pieces[(y - y0) * depth * width + c] == null;
+			}
+			used |= bare;
 			if (used) {
 				final int u = head ? width - 1 - c % width : c / width;
 				final int v = head ? depth - 1 - c / width + shift : width - 1 - c % width;

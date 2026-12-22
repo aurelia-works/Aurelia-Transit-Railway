@@ -53,4 +53,17 @@ class MeasuredGroundTest {
 		final long stops = plan.blocks().stream().filter(b -> b.role() == Role.BUFFER_STOP && b.y() == StationGeometry.PLATFORM_Y).count();
 		assertEquals(layout.tracks().size() * (2L * StationGeometry.ENVELOPE_HALF_WIDTH + 1), stops, "buffer stop cells across the tracks");
 	}
+
+	/** The foundations under a terminus's head once rose to rail level round St Pancras' forecourt, eight blocks over the street, and shut its doors in. */
+	@Test
+	void noWallRisesRoundTheForecourt() {
+		final StationSpec spec = StationDescriptionParser.parse("st pancras international").spec();
+		final StationPlan plan = StationPlanner.plan(spec);
+		final LocalFrame frame = StationPlacement.sunk(spec, LocalFrame.inFrontOf(0, GROUND + 1, 0, Heading.SOUTH, plan.layout()));
+		final Set<String> built = new HashSet<>();
+		plan.blocks().forEach(b -> built.add(b.u() + " " + b.v()));
+		final long walls = SiteSurvey.survey(plan, frame, FLAT, true).ops().stream().filter(op -> op.kind() == WorldOp.Kind.FILL && op.y() > GROUND && frame.v(op.x(), op.z()) >= plan.layout().platformLength()
+				&& !built.contains(frame.u(op.x(), op.z()) + " " + frame.v(op.x(), op.z()))).count();
+		assertEquals(0, walls, "foundation over the ground where nothing is built");
+	}
 }
