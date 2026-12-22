@@ -1,0 +1,47 @@
+package com.aureliatransit.architecture.station;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import com.aureliatransit.architecture.earthworks.StationPad;
+import java.util.HashSet;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+
+/** A measured station's street lies level with the ground, one block over its track bed: building it once left turf on the ballast between the tracks. */
+class MeasuredGroundTest {
+
+	private static final int GROUND = 63;
+
+	private static final SiteProbe FLAT = new SiteProbe() {
+		@Override
+		public CellKind kind(int x, int y, int z) {
+			return y < 0 ? CellKind.PROTECTED : y <= GROUND ? CellKind.SOLID : CellKind.AIR;
+		}
+
+		@Override
+		public boolean sturdyTop(int x, int y, int z) {
+			return y <= GROUND;
+		}
+
+		@Override
+		public String describe(int x, int y, int z) {
+			return "minecraft:grass_block";
+		}
+	};
+
+	@Test
+	void noTurfIsLeftOnTheTrackBed() {
+		final StationSpec spec = StationDescriptionParser.parse("woking station").spec();
+		final StationPlan plan = StationPlanner.plan(spec);
+		final LocalFrame frame = StationPlacement.sunk(spec, LocalFrame.inFrontOf(0, GROUND + 1, 0, Heading.SOUTH, plan.layout()));
+		final StationPad pad = StationPad.start(plan, frame);
+		pad.step(FLAT, Long.MAX_VALUE);
+		final Set<String> changed = new HashSet<>();
+		pad.merge(SiteSurvey.survey(plan, frame, FLAT, true), FLAT).ops().forEach(op -> changed.add(op.x() + " " + op.y() + " " + op.z()));
+		final long buried = plan.blocks().stream().filter(b -> b.role() == Role.TRACK_BED).filter(b -> {
+			final int y = frame.y(b.y()) + 1;
+			return y <= GROUND && !changed.contains(frame.x(b.u(), b.v()) + " " + y + " " + frame.z(b.u(), b.v()));
+		}).count();
+		assertEquals(0, buried, "track bed cells with turf on them");
+	}
+}

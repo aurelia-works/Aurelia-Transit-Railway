@@ -1258,6 +1258,33 @@ final class Planning extends PlanLineSigns {
 		edgeRailings();
 		wallFixings();
 		lineDiagrams();
+		openTrackBed();
+	}
+
+	/**
+	 * The ground a station's street lies level with is higher than its track bed. The trains' envelopes clear it over the tracks;
+	 * this clears it over the ballast and the cess beside them, which would otherwise stay under turf.
+	 */
+	private void openTrackBed() {
+		final int ground = StationPlacement.depth(spec) - 1;
+		final Map<Integer, java.util.TreeSet<Integer>> bed = new java.util.TreeMap<>();
+		cells.forEach((cell, block) -> {
+			if (block.role() == Role.TRACK_BED && cell.y() == -1 && ground > cell.y() && !cells.containsKey(new Cell(cell.u(), 0, cell.v()))) {
+				bed.computeIfAbsent(cell.u(), u -> new java.util.TreeSet<>()).add(cell.v());
+			}
+		});
+		bed.forEach((u, rows) -> {
+			int from = rows.first();
+			int to = from;
+			for (final int v : rows.tailSet(from, false)) {
+				if (v != to + 1) {
+					extraHeadroom.add(new Box(u, 0, from, u, ground, to));
+					from = v;
+				}
+				to = v;
+			}
+			extraHeadroom.add(new Box(u, 0, from, u, ground, to));
+		});
 	}
 
 	StationPlan finish() {
