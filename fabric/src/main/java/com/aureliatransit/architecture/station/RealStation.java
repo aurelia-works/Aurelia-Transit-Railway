@@ -32,7 +32,11 @@ public enum RealStation {
 	 * Here {@code hallDepth} is the shed's length along the tracks, {@code hallHeight} its height and {@code waves} the nave and
 	 * its two aisles.
 	 */
-	HAMBURG_HBF("hamburg hauptbahnhof", Operator.DB, 5, 150, 37, 3, Kind.TRAIN_SHED);
+	HAMBURG_HBF("hamburg hauptbahnhof", Operator.DB, 5, 150, 37, 3, Kind.TRAIN_SHED),
+	/** Woking (Southern Railway, 1938): see {@link SiteWoking}. */
+	WOKING("woking station", Operator.NONE, 0, 0, 0, 0, Kind.MEASURED),
+	/** Amsterdam Centraal (Cuypers, 1889): see {@link SiteAmsterdam}. */
+	AMSTERDAM_CENTRAAL("amsterdam centraal", Operator.NS, 0, 0, 0, 0, Kind.MEASURED);
 
 	/** What kind of real station: which of the planner's rules build it. */
 	public enum Kind {
@@ -40,7 +44,9 @@ public enum RealStation {
 		/** One closed hall over all the tracks, its floor the concourse, streets at both sides (Utrecht Centraal). */
 		HALL_OVER_TRACKS,
 		/** A great train shed over the platforms, a station building beside them and footbridges across (Hamburg Hbf). */
-		TRAIN_SHED
+		TRAIN_SHED,
+		/** Built whole from its measurements, building and railway both ({@link RealSite}). */
+		MEASURED
 	}
 
 	/** Hamburg's shed: the middle span's share of the whole width (73 of 114 m). */
@@ -85,6 +91,11 @@ public enum RealStation {
 		return kind == Kind.TRAIN_SHED;
 	}
 
+	/** True for a real station built whole from its measurements ({@link RealSite}). */
+	public boolean measured() {
+		return kind == Kind.MEASURED;
+	}
+
 	/** The share of a train shed's width under its middle span; 1 when it has one span. */
 	public double naveShare() {
 		return this == HAMBURG_HBF ? HAMBURG_NAVE : 1;
@@ -102,7 +113,7 @@ public enum RealStation {
 	/** The station's own name, for its name signs: "Utrecht Centraal". */
 	public String label() {
 		final StringBuilder label = new StringBuilder();
-		for (final String word : phrase.split(" ")) {
+		for (final String word : (this == WOKING ? "woking" : phrase).split(" ")) {
 			if (!word.isEmpty()) {
 				label.append(label.isEmpty() ? "" : " ").append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
 			}

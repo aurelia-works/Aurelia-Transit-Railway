@@ -75,6 +75,10 @@ public final class StationPlanner {
 			PlanFreehand.plan(planning);
 			return planning.finish();
 		}
+		if (spec.real().measured()) {
+			planning.measured();
+			return planning.finish();
+		}
 		planning.underpass();
 		planning.median();
 		planning.escalators();

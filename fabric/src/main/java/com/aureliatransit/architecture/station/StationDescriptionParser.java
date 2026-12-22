@@ -1890,7 +1890,7 @@ public final class StationDescriptionParser {
 				if (real == null) {
 					real = named;
 					realAt = i;
-					note(i, "the real " + named.label() + ": its " + (named.trainShed() ? "train shed, building and bridges" : "hall over the tracks")
+					note(i, named.measured() ? "the real " + named.label() + ", built from its measurements at 1.5 blocks to the metre" : "the real " + named.label() + ": its " + (named.trainShed() ? "train shed, building and bridges" : "hall over the tracks")
 							+ ", " + named.islands() + " island platforms and " + named.operator().name() + " signs");
 				} else if (real != named) {
 					warn("two real stations given; the first (" + real.label() + ") is built");
@@ -2802,7 +2802,18 @@ public final class StationDescriptionParser {
 			return cityStationName != null && (real == null || real == RealStation.NONE) && looks.size() == 1 && !mixing ? cityStationName : "";
 		}
 
+		/** A real station built from its measurements: the words choose its name, facing, gates and block swaps, nothing it is measured by. */
+		private StationSpec measured() {
+			if (tracks != null || length != null || width != null || !listed.isEmpty() || !looks.isEmpty() || roof != null || shed != null || terminus || hub || scale != null) {
+				warn(real.label() + " is built at its real size and shape; the words for tracks, platforms, building and roof are left out");
+			}
+			return RealSite.spec(real).name(name.isEmpty() ? real.label() : name).options(options).facing(facing).seed(seed).build();
+		}
+
 		private StationSpec resolve(boolean blank) {
+			if (real != null && real.measured()) {
+				return measured();
+			}
 			applyReal();
 			medianDefaults();
 			undergroundDefaults();

@@ -1,0 +1,146 @@
+package com.aureliatransit.architecture.station;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+/**
+ * A real station built from its measurements at 1.5 blocks to the metre. Its platforms and tracks come from the same metres as
+ * its buildings, so the railway fits the building rather than the building the railway. Each site says in its own comment what
+ * was measured (OpenStreetMap outlines), what was scaled off photographs and what is an estimate.
+ */
+abstract class RealSite {
+
+	/** A platform: metres along the front and from the street, and which of its two sides trains stop at (the nearer, the further; for a head station the left, the right). */
+	record Deck(double a0, double a1, double d0, double d1, boolean near, boolean far) {
+	}
+
+	private final double a0;
+	private final double a1;
+	private final double d0;
+	private final double d1;
+	private final int low;
+	private final int high;
+	/** Metres from the street to the buffer stops of a head station; 0 for a through station. */
+	private final double buffers;
+	private final List<Deck> decks;
+
+	RealSite(double a0, double a1, double d0, double d1, int low, int high, double buffers, Deck... decks) {
+		this.a0 = a0;
+		this.a1 = a1;
+		this.d0 = d0;
+		this.d1 = d1;
+		this.low = low;
+		this.high = high;
+		this.buffers = buffers;
+		this.decks = List.of(decks);
+	}
+
+	/** Buildings, ways up and roofs; the platforms are marked already. */
+	abstract void build(RoomModel m, String name);
+
+	/** Where a passenger comes from the street, for the walk that proves every room is reached: {@code a, d, floor}. */
+	abstract double[] street();
+
+	abstract RoomModel.Kit kit();
+
+	/** Blocks the rails lie over the street. */
+	int rise() {
+		return 0;
+	}
+
+	/** Whether its trains run under wires. */
+	boolean wires() {
+		return true;
+	}
+
+	boolean head() {
+		return buffers > 0;
+	}
+
+	static RealSite of(RealStation station) {
+		return switch (station) {
+			case WOKING -> new SiteWoking();
+			case AMSTERDAM_CENTRAAL -> new SiteAmsterdam();
+			default -> throw new IllegalArgumentException(station + " has no measured site");
+		};
+	}
+
+	private RoomModel empty() {
+		return new RoomModel(a0, a1, d0, d1, low, high);
+	}
+
+	TrackLayout layout() {
+		final RoomModel m = new RoomModel(a0, a1, d0, d1, 0, 0);
+		final List<TrackLayout.PlatformBand> bands = new ArrayList<>();
+		final List<TrackLayout.Track> tracks = new ArrayList<>();
+		final List<Deck> order = new ArrayList<>(decks);
+		order.sort(head() ? Comparator.comparingDouble(Deck::a0).reversed() : Comparator.comparingDouble(Deck::d0));
+		final int zone = head() ? m.depth - m.i(buffers) : m.width;
+		for (final Deck deck : order) {
+			final int uMin = head() ? m.width - m.k(deck.a1()) : m.i(deck.d0());
+			final int uMax = head() ? m.width - 1 - m.k(deck.a0()) : m.i(deck.d1()) - 1;
+			final int vFrom = head() ? m.depth - m.i(deck.d1()) : m.width - m.k(deck.a1());
+			final int vTo = head() ? zone - 1 : m.width - 1 - m.k(deck.a0());
+			// a head station is seen from its street, so its left is the plan's high side
+			final boolean lower = head() ? deck.far() : deck.near();
+			final boolean upper = head() ? deck.near() : deck.far();
+			if (lower) {
+				tracks.add(new TrackLayout.Track(tracks.size() + 1, uMin - StationGeometry.EDGE_OFFSET, false, true));
+			}
+			bands.add(new TrackLayout.PlatformBand(bands.size() + 1, uMin, uMax, lower, upper, vFrom, vTo));
+			if (upper) {
+				tracks.add(new TrackLayout.Track(tracks.size() + 1, uMax + StationGeometry.EDGE_OFFSET, true, false));
+			}
+		}
+		return new TrackLayout(head() ? m.width : m.depth, zone, 0, tracks, bands, 0, head() ? m.i(buffers) : 0);
+	}
+
+	/** The building stone and platform kit a site shares with the generator's looks. */
+	abstract BuildingStyle look();
+
+	abstract StationStyle style();
+
+	/** The spec a real station is planned from: what the words may still choose is its name, facing, gates and block swaps. */
+	static StationSpec.Builder spec(RealStation station) {
+		final RealSite site = of(station);
+		final TrackLayout layout = site.layout();
+		final List<PlatformSpec> platforms = new ArrayList<>();
+		int longest = StationSpec.MIN_LENGTH;
+		for (final TrackLayout.PlatformBand band : layout.platforms()) {
+			platforms.add(new PlatformSpec(band.island() ? PlatformSpec.Kind.ISLAND : PlatformSpec.Kind.SIDE,
+					Math.max(StationSpec.MIN_WIDTH, Math.min(StationSpec.MAX_WIDTH, band.width())), 0, PlatformSpec.Roof.STATION));
+			longest = Math.max(longest, band.length());
+		}
+		return StationSpec.builder().real(station).platforms(platforms).trackCount(StationSpec.listedTracks(platforms)).platformWidth(StationSpec.DEFAULT_SIDE_WIDTH)
+				.platformLength(Math.min(StationSpec.MAX_LENGTH, longest - 1)).terminus(site.head()).building(site.look()).style(site.style()).roof(RoofType.CANOPY).trackBed(TrackBed.GRAVEL)
+				.operator(station.operator()).stepFree(true);
+	}
+
+	/** The whole model, proved: buildings round the marked platforms, clearances kept, rooms fitted out and railed. */
+	RoomModel model(String name) {
+		final RoomModel m = empty();
+		build(m, name);
+		final TrackLayout layout = layout();
+		for (final TrackLayout.Track track : layout.tracks()) {
+			final int u = head() ? m.width - 1 - track.u() : track.u();
+			if (head()) {
+				m.clearance(m.i(buffers), m.depth - 1, u - 1, u + 1, 0, StationGeometry.ENVELOPE_HEIGHT - 1);
+			} else {
+				m.clearance(u - 1, u + 1, 0, m.width - 1, 0, StationGeometry.ENVELOPE_HEIGHT - 1);
+			}
+		}
+		m.furnish(kit());
+		final double[] street = street();
+		m.guard(street[0], street[1], (int) street[2], "aurelia_transit_architecture:handrail");
+		m.prove(street[0], street[1], (int) street[2]);
+		return m;
+	}
+
+	/** Marks the platforms' floors; a site calls it once its buildings stand, before it cuts doors and stairs through them. */
+	void platforms(RoomModel m) {
+		for (final Deck deck : decks) {
+			m.platform(m.i(deck.d0()), m.i(deck.d1()) - 1, m.k(deck.a0()), m.k(deck.a1()) - 1);
+		}
+	}
+}

@@ -49,6 +49,9 @@ public final class StationPlacement {
 		if (spec.options().deepStation()) {
 			return spec.options().streetDepth();
 		}
+		if (spec.real().measured()) {
+			return -RealSite.of(spec.real()).rise();
+		}
 		if (spec.options().elevated()) {
 			return -spec.options().deckRise();
 		}

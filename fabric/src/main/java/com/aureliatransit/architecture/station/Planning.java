@@ -1235,6 +1235,31 @@ final class Planning extends PlanLineSigns {
 		return block != null && (block.role() == Role.WALL || block.role() == Role.WINDOW);
 	}
 
+	/** A real station from its measurements: its rooms first, then the railway's own passes round them. */
+	void measured() {
+		final RealSite site = RealSite.of(spec.real());
+		site.model(spec.name()).build(this, site.head(), 0);
+		floors();
+		railNodes();
+		trackBed();
+		if (site.head()) {
+			bayEnds();
+		}
+		platformEquipment();
+		benchesAndBins();
+		nameSigns();
+		speakers();
+		cameras();
+		endFences();
+		if (site.wires()) {
+			overheadLine();
+		}
+		stairRails();
+		edgeRailings();
+		wallFixings();
+		lineDiagrams();
+	}
+
 	StationPlan finish() {
 		if (air != null) {
 			return airportPlan();
