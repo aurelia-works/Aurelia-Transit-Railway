@@ -2,6 +2,7 @@ package com.aureliatransit.architecture.station;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -121,11 +122,13 @@ final class RoomModel {
 	private final Piece[] pieces;
 	private final short[] space;
 	/** Cells fittings keep out of: in front of doors, at the foot and head of stairs. */
-	private final boolean[] kept;
+	private final BitSet kept = new BitSet();
 	private final List<Room> rooms = new ArrayList<>();
+	/** The box of each room's cells, by room: {@code {top, i0, i1, k0, k1}}. */
+	private final Map<Integer, int[]> extents = new HashMap<>();
 	private final List<String> faults = new ArrayList<>();
 	private final List<int[]> grounds = new ArrayList<>();
-	private boolean[] reach;
+	private BitSet reach;
 
 	RoomModel(double a0, double a1, double d0, double d1, int y0, int y1) {
 		this.a0 = a0;
@@ -136,7 +139,6 @@ final class RoomModel {
 		this.height = y1 - y0 + 1;
 		this.pieces = new Piece[width * depth * height];
 		this.space = new short[pieces.length];
-		this.kept = new boolean[pieces.length];
 		rooms.add(new Room(0, "outside", Use.PLAIN, 0, null));
 	}
 
@@ -181,6 +183,17 @@ final class RoomModel {
 		if (set(i, y, k, role, block, front, "")) {
 			space[at(i, y, k)] = SOLID;
 		}
+	}
+
+	/** Gives a cell to a room, and the room the box that holds all its cells. */
+	private void inside(int id, int i, int y, int k) {
+		space[at(i, y, k)] = (short) id;
+		final int[] box = extents.computeIfAbsent(id, r -> new int[]{y, i, i, k, k});
+		box[0] = Math.max(box[0], y);
+		box[1] = Math.min(box[1], i);
+		box[2] = Math.max(box[2], i);
+		box[3] = Math.min(box[3], k);
+		box[4] = Math.max(box[4], k);
 	}
 
 	List<String> faults() {
@@ -277,11 +290,11 @@ final class RoomModel {
 	void mass(boolean[] outline, Skin skin, int top, Roof roof, Storey... storeys) {
 		final boolean[] inner = shrink(outline);
 		final boolean[] clear = skin.lining() == null ? inner : shrink(inner);
-		final boolean[] mine = new boolean[pieces.length];
+		final BitSet mine = new BitSet();
 		final int base = storeys[0].y();
 		for (int y = base; y <= Math.min(top + 40, y0 + height - 1); y++) {
 			for (int c = 0; c < outline.length; c++) {
-				mine[(y - y0) * depth * width + c] = outline[c] && space[(y - y0) * depth * width + c] == OPEN;
+				mine.set((y - y0) * depth * width + c, outline[c] && space[(y - y0) * depth * width + c] == OPEN);
 			}
 		}
 		if (base == groundOf(base)) {
@@ -317,7 +330,7 @@ final class RoomModel {
 					final boolean tall = s > 0 && clear[c] && !split && label[c] != 0 && label[c] == below[c];
 					for (int y = from; y <= to; y++) {
 						final int cell = at(i, y, k);
-						if (!mine[cell]) {
+						if (!mine.get(cell)) {
 							continue;
 						}
 						final boolean slab = y == from || y == to && s + 1 == storeys.length;
@@ -333,7 +346,7 @@ final class RoomModel {
 								&& !continues(storeys, s, label[c], c)) {
 							solid(i, y, k, Role.BUILDING_ROOF, skin.ceiling(), Side.TRACKS);
 						} else {
-							space[cell] = (short) label[c];
+							inside(label[c], i, y, k);
 							pieces[cell] = null;
 						}
 					}
@@ -384,12 +397,12 @@ final class RoomModel {
 		return new int[]{i0, i1, k0, k1, y};
 	}
 
-	private void parapet(boolean[] outline, boolean[] inner, int top, Skin skin, int high, boolean[] mine) {
+	private void parapet(boolean[] outline, boolean[] inner, int top, Skin skin, int high, BitSet mine) {
 		for (int i = 0; i < depth; i++) {
 			for (int k = 0; k < width; k++) {
 				final int c = i * width + k;
 				for (int h = 1; h <= high && outline[c] && !inner[c]; h++) {
-					if (mine[at(i, top + h, k)]) {
+					if (mine.get(at(i, top + h, k))) {
 						solid(i, top + h, k, Role.WALL, h == high ? skin.trim() : skin.wall(), Side.STREET);
 					}
 				}
@@ -398,7 +411,7 @@ final class RoomModel {
 	}
 
 	/** One height field over the outline, stepped in stairs and slabs; the room below stays open to it unless a loft closes it off. */
-	private void pitch(boolean[] outline, boolean[] inner, int[] label, int top, Skin skin, Roof roof, boolean[] mine) {
+	private void pitch(boolean[] outline, boolean[] inner, int[] label, int top, Skin skin, Roof roof, BitSet mine) {
 		final int[] edge = edges(outline);
 		final int[] half = new int[outline.length];
 		for (int c = 0; c < outline.length; c++) {
@@ -439,11 +452,15 @@ final class RoomModel {
 						faults.add("roof higher than the site at " + i + "," + k);
 						break;
 					}
-					if (!mine[cell] || y == 0 && pieces[cell] != null && roof.loft() && inner[c]) {
+					if (!mine.get(cell) || y == 0 && pieces[cell] != null && roof.loft() && inner[c]) {
 						continue;
 					}
 					if (y < from) {
-						space[cell] = (short) (roof.loft() ? LOFT : label[c]);
+						if (roof.loft()) {
+							space[cell] = LOFT;
+						} else {
+							inside(label[c], i, top + y, k);
+						}
 						pieces[cell] = null;
 						continue;
 					}
@@ -887,7 +904,7 @@ final class RoomModel {
 				final int ci = c[0] + in.di * n;
 				final int ck = c[1] + in.dk * n;
 				if (in(ci, y, ck)) {
-					kept[at(ci, y, ck)] = true;
+					kept.set(at(ci, y, ck));
 				}
 			}
 		}
@@ -1516,7 +1533,7 @@ final class RoomModel {
 					final int ci = i + up.di * n + right.di * w;
 					final int ck = k + up.dk * n + right.dk * w;
 					if (in(ci, floor + h, ck)) {
-						kept[at(ci, floor + h, ck)] = true;
+						kept.set(at(ci, floor + h, ck));
 					}
 				}
 			}
@@ -1729,7 +1746,7 @@ final class RoomModel {
 				final int i = i(row);
 				boolean clear = piece(i, 0, k) != null && piece(i, y, k) != null && piece(i, y, k).role().roofPart();
 				for (int q = 1; q < y; q++) {
-					clear &= piece(i, q, k) == null && space(i, q, k) == OPEN && !kept[at(i, Math.min(q, 3), k)];
+					clear &= piece(i, q, k) == null && space(i, q, k) == OPEN && !kept.get(at(i, Math.min(q, 3), k));
 				}
 				if (!clear) {
 					continue;
@@ -1779,7 +1796,7 @@ final class RoomModel {
 			}
 			for (int n2 = -3; n2 <= 3; n2++) {
 				for (int h = 1; h <= 2; h++) {
-					kept[at(i + n2, floor + h, k)] = true;
+					kept.set(at(i + n2, floor + h, k));
 				}
 			}
 		}
@@ -2151,9 +2168,10 @@ final class RoomModel {
 	/** The cells a passenger can stand in on every floor of a room: its own, its galleries, its landings. */
 	private List<int[]> floorsOf(Room room) {
 		final List<int[]> out = new ArrayList<>();
-		for (int y = room.floor() + 1; y < y0 + height - 1; y++) {
-			for (int i = 0; i < depth; i++) {
-				for (int k = 0; k < width; k++) {
+		final int[] box = extents.getOrDefault(room.id(), new int[]{room.floor(), 0, -1, 0, -1});
+		for (int y = room.floor() + 1; y <= Math.min(box[0], y0 + height - 2); y++) {
+			for (int i = box[1]; i <= box[2]; i++) {
+				for (int k = box[3]; k <= box[4]; k++) {
 					if (space(i, y, k) == room.id() && piece(i, y, k) == null && space(i, y - 1, k) == SOLID && piece(i, y - 1, k).role().flatFloor()) {
 						out.add(new int[]{i, y, k});
 					}
@@ -2164,7 +2182,7 @@ final class RoomModel {
 	}
 
 	private boolean free(int i, int y, int k) {
-		return in(i, y, k) && piece(i, y, k) == null && space(i, y, k) > 0 && !kept[at(i, y, k)];
+		return in(i, y, k) && piece(i, y, k) == null && space(i, y, k) > 0 && !kept.get(at(i, y, k));
 	}
 
 	private Side wallBehind(int i, int y, int k) {
@@ -2213,7 +2231,7 @@ final class RoomModel {
 			final Side wall = wallBehind(c[0], c[1] + up - 1, c[2]);
 			final int y = c[1] + up - 1;
 			if (wall == null || Math.floorMod(wall.di != 0 ? c[2] : c[0], pitch) != phase % pitch || piece(c[0], y, c[2]) != null || space(c[0], y, c[2]) != room.id()
-					|| piece(c[0], y - 1, c[2]) != null || kept[at(c[0], Math.min(y, c[1] + 2), c[2])]) {
+					|| piece(c[0], y - 1, c[2]) != null || kept.get(at(c[0], Math.min(y, c[1] + 2), c[2]))) {
 				continue;
 			}
 			set(c[0], y, c[2], Role.FIXTURE, block, wall.opposite(), "");
@@ -2346,8 +2364,8 @@ final class RoomModel {
 				final int i = s.i() + (way == 0 ? -1 : wide) * along.di + n * front.di;
 				final int k = s.k() + (way == 0 ? -1 : wide) * along.dk + n * front.dk;
 				if (in(i, room.floor() + 2, k)) {
-					kept[at(i, room.floor() + 1, k)] = true;
-					kept[at(i, room.floor() + 2, k)] = true;
+					kept.set(at(i, room.floor() + 1, k));
+					kept.set(at(i, room.floor() + 2, k));
 				}
 			}
 			for (int w = 0; w < wide; w++) {
@@ -2356,7 +2374,7 @@ final class RoomModel {
 					final int k = s.k() + w * along.dk + n * front.dk;
 					final boolean end = w == 0 || w == wide - 1;
 					if (n < 2 && !end) {
-						kept[at(i, room.floor() + 1, k)] = true;
+						kept.set(at(i, room.floor() + 1, k));
 						continue;
 					}
 					if (w == way && n == 1) {
@@ -2387,7 +2405,7 @@ final class RoomModel {
 				for (int dk = -2; dk <= 2 && clear; dk++) {
 					final int i = c[0] + di;
 					final int k = c[2] + dk;
-					clear = in(i, c[1], k) && space(i, c[1], k) == room.id() && space(i, c[1] - 1, k) == SOLID && !kept[at(i, c[1], k)]
+					clear = in(i, c[1], k) && space(i, c[1], k) == room.id() && space(i, c[1] - 1, k) == SOLID && !kept.get(at(i, c[1], k))
 							&& (piece(i, c[1], k) == null || piece(i, c[1], k).role() == Role.BENCH);
 				}
 			}
@@ -2547,7 +2565,7 @@ final class RoomModel {
 	/** Steps from a light within which a floor is bright enough to read a timetable by. */
 	private static final int BRIGHT = 7;
 
-	/** Unseen light between the lamps, wherever they leave a room's floor dim. */
+	/** Unseen light between the lamps, wherever they leave a room's floor or a tall hall's walls dim. */
 	private void brighten(Room room, List<int[]> lamps) {
 		for (final int[] c : floorsOf(room)) {
 			final int y = c[1] + 3;
@@ -2555,6 +2573,20 @@ final class RoomModel {
 					&& lamps.stream().noneMatch(l -> Math.abs(l[0] - c[0]) + Math.abs(l[1] - c[1]) + Math.abs(l[2] - c[2]) <= BRIGHT)) {
 				set(c[0], y, c[2], Role.FIXTURE, PlanRoofs.CANOPY_LIGHT, Side.TRACKS, PlanRoofs.CANOPY_LIGHT_STATE);
 				lamps.add(new int[]{c[0], y, c[2]});
+			}
+		}
+		// the walls of a hall too tall for its lamps, up to its ceiling
+		final int[] box = extents.getOrDefault(room.id(), new int[]{room.floor(), 0, -1, 0, -1});
+		for (int y = room.floor() + TALL / 2; y <= box[0] && box[0] - room.floor() >= TALL; y++) {
+			for (int i = box[1]; i <= box[2]; i++) {
+				for (int k = box[3]; k <= box[4]; k++) {
+					final int[] c = {i, y, k};
+					if (space(i, y, k) == room.id() && piece(i, y, k) == null && wallBehind(i, y, k) != null
+							&& lamps.stream().noneMatch(l -> Math.abs(l[0] - c[0]) + Math.abs(l[1] - c[1]) + Math.abs(l[2] - c[2]) <= BRIGHT)) {
+						set(i, y, k, Role.FIXTURE, PlanRoofs.CANOPY_LIGHT, Side.TRACKS, PlanRoofs.CANOPY_LIGHT_STATE);
+						lamps.add(c);
+					}
+				}
 			}
 		}
 	}
@@ -2630,7 +2662,7 @@ final class RoomModel {
 		for (int y = y0 + 1; y < y0 + height - 3; y++) {
 			for (int i = 1; i < depth - 1; i++) {
 				for (int k = 1; k < width - 1; k++) {
-					if (!reach[at(i, y, k)] || piece(i, y, k) != null || piece(i, y - 1, k).role() == Role.PLATFORM_SURFACE && !wellBeside(i, y, k)) {
+					if (!reach.get(at(i, y, k)) || piece(i, y, k) != null || piece(i, y - 1, k).role() == Role.PLATFORM_SURFACE && !wellBeside(i, y, k)) {
 						continue;
 					}
 					for (final Side side : Side.values()) {
@@ -2682,7 +2714,7 @@ final class RoomModel {
 
 	/** Every cell a passenger reaches on foot from a point; lifts are not counted, so a floor they alone serve is reported. */
 	void walk(double a, double d, int floor) {
-		reach = new boolean[pieces.length];
+		reach = new BitSet();
 		final ArrayDeque<int[]> queue = new ArrayDeque<>();
 		final int[] start = {i(d), floor + 1, k(a)};
 		if (!stands(start[0], start[1], start[2])) {
@@ -2690,7 +2722,7 @@ final class RoomModel {
 			return;
 		}
 		queue.add(start);
-		reach[at(start[0], start[1], start[2])] = true;
+		reach.set(at(start[0], start[1], start[2]));
 		while (!queue.isEmpty()) {
 			final int[] c = queue.poll();
 			final boolean onStair = piece(c[0], c[1] - 1, c[2]).role() == Role.STAIR;
@@ -2699,11 +2731,11 @@ final class RoomModel {
 					final int i = c[0] + side.di;
 					final int y = c[1] + dy;
 					final int k = c[2] + side.dk;
-					if (!in(i, y - 1, k) || !in(i, y + 1, k) || reach[at(i, y, k)] || !stands(i, y, k)
+					if (!in(i, y - 1, k) || !in(i, y + 1, k) || reach.get(at(i, y, k)) || !stands(i, y, k)
 							|| dy != 0 && !onStair && piece(i, y - 1, k).role() != Role.STAIR) {
 						continue;
 					}
-					reach[at(i, y, k)] = true;
+					reach.set(at(i, y, k));
 					queue.add(new int[]{i, y, k});
 				}
 			}
@@ -2723,7 +2755,7 @@ final class RoomModel {
 					final int id = space[cell];
 					if (id > 0 && stands(i, y, k)) {
 						all[id]++;
-						if (reach[cell]) {
+						if (reach.get(cell)) {
 							seen[id]++;
 						} else {
 							missed[id] = "a" + Math.round(a0 + (k - MARGIN) / S) + " d" + Math.round(d0 + (i - MARGIN) / S) + " y" + (y - 1);
@@ -2744,7 +2776,7 @@ final class RoomModel {
 	void proveReached(double a, double d, String what) {
 		for (int i = i(d) - 2; i <= i(d) + 2; i++) {
 			for (int k = k(a) - 20; k <= k(a) + 20; k++) {
-				if (in(i, 1, k) && reach[at(i, 1, k)] && piece(i, 0, k).role() == Role.PLATFORM_SURFACE) {
+				if (in(i, 1, k) && reach.get(at(i, 1, k)) && piece(i, 0, k).role() == Role.PLATFORM_SURFACE) {
 					return;
 				}
 			}
@@ -2754,20 +2786,20 @@ final class RoomModel {
 
 	/** Pieces that touch nothing that stands on the ground. */
 	private void loose() {
-		final boolean[] seen = new boolean[pieces.length];
+		final BitSet seen = new BitSet();
 		final ArrayDeque<Integer> queue = new ArrayDeque<>();
 		for (int cell = 0; cell < pieces.length; cell++) {
 			final Piece p = pieces[cell];
 			if (p != null && (p.role() == Role.PLATFORM_SURFACE || p.role() == Role.FLOOR && y0 + cell / (depth * width) <= 0 || p.role() == Role.FOUNDATION)) {
-				seen[cell] = true;
+				seen.set(cell);
 				queue.add(cell);
 			}
 		}
 		spread(queue, seen);
 		int groups = 0;
 		for (int cell = 0; cell < pieces.length; cell++) {
-			if (pieces[cell] != null && !seen[cell] && !pieces[cell].block().equals(PlanRoofs.CANOPY_LIGHT)) {
-				seen[cell] = true;
+			if (pieces[cell] != null && !seen.get(cell) && !pieces[cell].block().equals(PlanRoofs.CANOPY_LIGHT)) {
+				seen.set(cell);
 				queue.add(cell);
 				final int size = spread(queue, seen);
 				if (groups++ < 6) {
@@ -2777,7 +2809,7 @@ final class RoomModel {
 		}
 	}
 
-	private int spread(ArrayDeque<Integer> queue, boolean[] seen) {
+	private int spread(ArrayDeque<Integer> queue, BitSet seen) {
 		int n = 0;
 		final int layer = depth * width;
 		while (!queue.isEmpty()) {
@@ -2785,8 +2817,8 @@ final class RoomModel {
 			n++;
 			for (final int step : new int[]{1, -1, width, -width, layer, -layer}) {
 				final int next = c + step;
-				if (next >= 0 && next < pieces.length && pieces[next] != null && !seen[next]) {
-					seen[next] = true;
+				if (next >= 0 && next < pieces.length && pieces[next] != null && !seen.get(next)) {
+					seen.set(next);
 					queue.add(next);
 				}
 			}
@@ -2800,11 +2832,11 @@ final class RoomModel {
 	 */
 	private List<int[]> hollows() {
 		final List<int[]> out = new ArrayList<>();
-		final boolean[] done = new boolean[pieces.length];
+		final BitSet done = new BitSet();
 		for (int y = y0; y < y0 + height; y++) {
 			for (int i = 0; i < depth; i++) {
 				for (int k = 0; k < width; k++) {
-					if (done[at(i, y, k)] || !hollow(i, y, k)) {
+					if (done.get(at(i, y, k)) || !hollow(i, y, k)) {
 						continue;
 					}
 					int k1 = k;
@@ -2824,7 +2856,7 @@ final class RoomModel {
 					}
 					for (int by = y; by <= y1; by++) {
 						for (int bi = i; bi <= i1; bi++) {
-							java.util.Arrays.fill(done, at(bi, by, k), at(bi, by, k1) + 1, true);
+							done.set(at(bi, by, k), at(bi, by, k1) + 1);
 						}
 					}
 					out.add(new int[]{0, y, i, i1, k, k1, y1 - y + 1});

@@ -323,7 +323,8 @@ abstract class PlanState {
 		}
 		// a screen carries the display style it is set to when built
 		final String text = role == Role.NAME_SIGN ? spec.name() : screen(blockId) ? palette.screenStyle().id() : "";
-		cells.put(cell, new PlannedBlock(u, y, v, role, blockId, front, text, state));
+		// states are put together block by block, a few hundred different ones over a whole station: keep one of each
+		cells.put(cell, new PlannedBlock(u, y, v, role, blockId, front, text, state.intern()));
 		return true;
 	}
 
