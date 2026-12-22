@@ -456,10 +456,12 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 	/** Route control: the fallback master switch and the per-route editor. */
 	private void initRoutes() {
 		final int left = columnLeft();
-		addDrawableChild(ButtonWidget.builder(masterLabel(), b -> {
+		final ButtonWidget master = addDrawableChild(ButtonWidget.builder(masterLabel(), b -> {
 			RouteControlSettings.setFallbackMaster(!RouteControlSettings.fallbackMaster());
 			b.setMessage(masterLabel());
-		}).dimensions(left, top, BUTTON_WIDTH, 20).build()).setTooltip(Tooltip.of(Text.translatable("gui.aurelia.control.master.tooltip")));
+		}).dimensions(left, top, BUTTON_WIDTH, 20).build());
+		master.setTooltip(Tooltip.of(Text.translatable("gui.aurelia.control.master.tooltip")));
+		master.active = ClientOperators.isOperatorOrCreative(client);
 		addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.tools.control"), b -> client.setScreen(new RouteControlScreen(this)))
 				.dimensions(left, top + ROW, BUTTON_WIDTH, 20).build());
 	}

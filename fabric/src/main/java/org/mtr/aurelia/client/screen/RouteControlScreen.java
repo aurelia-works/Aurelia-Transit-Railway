@@ -4,6 +4,7 @@ import org.mtr.atr.compat.ClientCompat;
 import org.mtr.aurelia.client.MtrBridge;
 import org.mtr.aurelia.client.ui.AureliaChrome;
 import org.mtr.aurelia.client.ui.AureliaPalette;
+import org.mtr.aurelia.dashboard.UnifiedDashboardClient;
 import org.mtr.aurelia.route.RouteControl;
 import org.mtr.aurelia.route.RouteControlSettings;
 import org.mtr.aurelia.route.RouteControlStore;
@@ -189,8 +190,13 @@ public final class RouteControlScreen extends Screen {
 		return Text.translatable("gui.aurelia.control.after_stop", afterStop + 1, station).getString();
 	}
 
+	/** The server takes route control only from players who may use the dashboard. */
+	private boolean canEdit() {
+		return MtrBridge.canEdit() && UnifiedDashboardClient.canOpenDashboard(client);
+	}
+
 	private void updateButtons() {
-		final boolean canEdit = MtrBridge.canEdit();
+		final boolean canEdit = canEdit();
 		final boolean hasRoute = selectedRoute != null && stopCount() > 0;
 		fallbackButton.active = canEdit && hasRoute;
 		final Integer stop = stopList.selectedValue();
@@ -226,7 +232,7 @@ public final class RouteControlScreen extends Screen {
 	}
 
 	private void toggleFallback() {
-		if (!MtrBridge.canEdit() || selectedRoute == null) {
+		if (!canEdit() || selectedRoute == null) {
 			return;
 		}
 		save(control.withFallback(!control.fallback()));
@@ -234,7 +240,7 @@ public final class RouteControlScreen extends Screen {
 	}
 
 	private void cyclePlatform() {
-		if (!MtrBridge.canEdit() || selectedRoute == null) {
+		if (!canEdit() || selectedRoute == null) {
 			return;
 		}
 		final Integer stop = stopList.selectedValue();
@@ -253,7 +259,7 @@ public final class RouteControlScreen extends Screen {
 	}
 
 	private void addWaypoint() {
-		if (!MtrBridge.canEdit() || selectedRoute == null) {
+		if (!canEdit() || selectedRoute == null) {
 			return;
 		}
 		final String[] parts = waypointField.getText().strip().split("[,;\\s]+");
@@ -275,7 +281,7 @@ public final class RouteControlScreen extends Screen {
 	}
 
 	private void addWaypointAtRail() {
-		if (!MtrBridge.canEdit() || selectedRoute == null || client.player == null) {
+		if (!canEdit() || selectedRoute == null || client.player == null) {
 			return;
 		}
 		final long[] node = MtrBridge.nearestRailNode(client.player.getX(), client.player.getY(), client.player.getZ(), RAIL_SNAP_DISTANCE);
@@ -289,7 +295,7 @@ public final class RouteControlScreen extends Screen {
 	}
 
 	private void moveWaypoint(int delta) {
-		if (!MtrBridge.canEdit()) {
+		if (!canEdit()) {
 			return;
 		}
 		final Integer waypoint = waypointList.selectedValue();
@@ -314,7 +320,7 @@ public final class RouteControlScreen extends Screen {
 	}
 
 	private void removeWaypoint() {
-		if (!MtrBridge.canEdit()) {
+		if (!canEdit()) {
 			return;
 		}
 		final Integer waypoint = waypointList.selectedValue();

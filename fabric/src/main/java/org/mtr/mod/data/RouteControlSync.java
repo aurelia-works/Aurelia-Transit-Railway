@@ -10,15 +10,17 @@ import net.minecraft.network.PacketByteBuf;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
-import net.minecraft.world.GameMode;
 import net.minecraft.world.PersistentState;
 import org.mtr.atr.compat.Compat;
+import org.mtr.aurelia.Operators;
+import org.mtr.aurelia.dashboard.DashboardPackets;
 import org.mtr.aurelia.route.RouteControl;
 
 /**
  * Saves {@link RouteControlOptions} in the overworld's data folder ({@code atr_route_control.dat}), sends them to
- * every player on join and after each change, and takes changes from players who may edit MTR data (creative or
- * survival, as MTR). Same shape as {@link DepotOptionsSync}.
+ * every player on join and after each change, and takes changes from players who may use the dashboard
+ * ({@link DashboardPackets#mayEdit}). The world's master switch is a server setting ({@link Operators#isOperatorOrCreative}).
+ * Same shape as {@link DepotOptionsSync}.
  */
 public final class RouteControlSync {
 
@@ -66,8 +68,7 @@ public final class RouteControlSync {
 	}
 
 	private static void set(MinecraftServer server, ServerPlayerEntity player, long routeId, RouteControl control) {
-		final GameMode gameMode = player.interactionManager.getGameMode();
-		if (gameMode != GameMode.CREATIVE && gameMode != GameMode.SURVIVAL) {
+		if (!DashboardPackets.mayEdit(player)) {
 			return;
 		}
 		final State state = state(server);
@@ -80,8 +81,7 @@ public final class RouteControlSync {
 	}
 
 	private static void setMaster(MinecraftServer server, ServerPlayerEntity player, boolean fallbackMaster) {
-		final GameMode gameMode = player.interactionManager.getGameMode();
-		if (gameMode != GameMode.CREATIVE && gameMode != GameMode.SURVIVAL) {
+		if (!DashboardPackets.isEditingMode(player) || !Operators.isOperatorOrCreative(player)) {
 			return;
 		}
 		final State state = state(server);
