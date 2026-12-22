@@ -477,7 +477,7 @@ public final class StationGeometry {
 	 * escalator bank and the platform bank), a bored tube's few rows of bore running on.
 	 */
 	public static int deepEndRows(StationSpec spec) {
-		return spec.options().type() == UndergroundType.CUT_AND_COVER ? PlanDeep.boxEndRows(spec.options().streetDepth()) : RAMP_LENGTH;
+		return spec.options().type() == UndergroundType.CUT_AND_COVER || spec.options().type() == UndergroundType.UNDER_TERMINAL ? PlanDeep.boxEndRows(spec.options().streetDepth()) : RAMP_LENGTH;
 	}
 
 	/** Rows before a deep tube station's platforms taken by its escalator shaft and ticket hall; 0 for a box. */

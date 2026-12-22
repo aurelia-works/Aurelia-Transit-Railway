@@ -60,11 +60,11 @@ abstract class StationSite {
 
 	/** Whether a station is planned as one whole site: a real one from its measurements, any other its design fits. */
 	static boolean covers(StationSpec spec) {
-		return spec.real().measured() || DesignedSite.fits(spec);
+		return spec.real().measured() || DesignedSite.fits(spec) || UndergroundSite.fits(spec);
 	}
 
 	static StationSite of(StationSpec spec) {
-		return spec.real().measured() ? of(spec.real()) : DesignedSite.of(spec);
+		return spec.real().measured() ? of(spec.real()) : spec.options().underground() ? UndergroundSite.of(spec) : DesignedSite.of(spec);
 	}
 
 	private static StationSite of(RealStation station) {

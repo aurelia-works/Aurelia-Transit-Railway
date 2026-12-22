@@ -182,7 +182,7 @@ public final class LayoutValidator {
 			// an airport's railway station is dug under its terminal, down to the box's floor
 			final AirportStation rail = plan.spec().isAirport() ? AirportStation.of(plan.spec()) : null;
 			// a median station's hall is at the street, under its deck
-			final int minY = StationSite.covers(plan.spec()) ? -StationSite.of(plan.spec()).rise() + MIN_Y : plan.spec().options().raised() ? -plan.spec().options().deckRise()
+			final int minY = StationSite.covers(plan.spec()) ? -Math.max(0, StationSite.of(plan.spec()).rise()) + MIN_Y : plan.spec().options().raised() ? -plan.spec().options().deckRise()
 					: plan.spec().underpass() ? StationGeometry.UNDERPASS_FLOOR_Y : rail != null ? rail.dy() + MIN_Y : MIN_Y;
 			// platforms and buildings drawn in the station editor may stand past the footprint, inside their own outlines
 			final java.util.Set<Long> drawn = DrawnShape.cellsOf(plan.spec().options().shapes());
