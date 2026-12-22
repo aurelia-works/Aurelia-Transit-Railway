@@ -84,7 +84,7 @@ public record SubSurface(StationSpec spec, int du, int dy, int dv) {
 						StationLayout.of(host, main).bridgeV() - box.width() / 2 - BRIDGE_CLEAR));
 		final int dv = across + (box.width() - 1) / 2;
 		// the box's street floor on the ground's top: under a deck the street the hall stands on, else the row under the rails
-		final int ground = host.options().raised() ? -host.options().deckRise() : -1;
+		final int ground = ViaductSite.fits(host) ? -ViaductSite.of(host).rise() : host.options().raised() ? -host.options().deckRise() : -1;
 		return new SubSurface(spec, du, ground - StationGeometry.UPPER_FLOOR_Y, dv);
 	}
 

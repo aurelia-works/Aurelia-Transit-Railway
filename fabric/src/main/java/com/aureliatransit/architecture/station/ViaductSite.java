@@ -39,19 +39,19 @@ final class ViaductSite extends StationSite {
 	private final StationLook look;
 	private final TrackLayout rail;
 	private final StationScale scale;
-	/** Blocks across the viaduct, parapets included, and the street under it. */
+	/** Blocks across the viaduct, parapets included, and the street under it, whose paving takes the place of the ground's top layer. */
 	private final int wide;
 	private final int street;
 	private final int hall;
 
 	private ViaductSite(StationSpec spec, TrackLayout rail, int wide) {
-		super(m(-half(rail) - 1), m(half(rail) + 1), m(-FORECOURT), m(wide + BEHIND), -spec.options().deckRise() - 1, StationLook.HIGHEST, 0, decks(rail));
+		super(m(-half(rail) - 1), m(half(rail) + 1), m(-FORECOURT), m(wide + BEHIND), -spec.options().deckRise() - 2, StationLook.HIGHEST, 0, decks(rail));
 		this.spec = spec;
 		this.rail = rail;
 		this.wide = wide;
 		look = StationLook.of(spec);
 		scale = size(spec, rail);
-		street = -spec.options().deckRise();
+		street = -spec.options().deckRise() - 1;
 		hall = Math.min(half(rail) - 18, scale == StationScale.GRAND ? 24 : scale == StationScale.CITY ? 19 : 15);
 	}
 
@@ -262,11 +262,12 @@ final class ViaductSite extends StationSite {
 			m.porch(m(-hall + 1), m(hall - 1), m(-4), 0, street + high + 2, look.cap(), look.stone());
 			m.lettering(name, 0, m(-4), street + high + 2);
 		}
-		m.row(m(OFFICE + 1 - free), m(free + 1), m(wide), m(8), new Cut(5, street + 1, high, 3, look.head(), true, 0));
+		m.rowWhereWhole(m(OFFICE + 1 - free), m(free + 1), m(wide), m(8), new Cut(5, street + 1, high, 3, look.head(), true, 0));
 		m.ticketWindows(m(OFFICE / 2 - free), m(wide - 8), 4, street, Side.TRACKS);
 		m.cutAcross(m(OFFICE - free), m(wide - 4), door(2, street + 1, 3));
 		for (final int s : new int[]{-1, 1}) {
-			for (int i = 7; i < wide - 5; i += 9) {
+			// clear of the clerks' room, which takes the width of a small hall
+			for (int i = 7; i < wide - (s < 0 || hall < 19 ? 11 : 5); i += 9) {
 				if (scale != StationScale.COMPACT) {
 					m.pillar(m(s * (hall - 11) - (s > 0 ? 2 : 0)), m(i), 2, street, look.skin().wall(), look.stone());
 				}

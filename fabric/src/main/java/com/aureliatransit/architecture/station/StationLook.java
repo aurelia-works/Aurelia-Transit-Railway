@@ -297,8 +297,9 @@ final class StationLook {
 		}
 		m.porch(-half - m(1), half + m(1), front - m(4), front, street + 5, ATA + "uk_concrete_canopy", skin.trim());
 		m.lettering(name, 0, front - m(4), street + 5);
+		final boolean shallow = front > m(-8);
 		for (final int s : new int[]{-1, 1}) {
-			m.cutAcross(s * half, front / 2, arched() ? window(3, street + 3, high - 3, head()).lights(1) : window(4, street + 3, high - 2).plain());
+			m.cutAcross(s * half, front / 2, shallow ? window(2, street + 3, high - 3) : arched() ? window(3, street + 3, high - 3, head()).lights(1) : window(4, street + 3, high - 2).plain());
 		}
 	}
 
@@ -364,7 +365,7 @@ final class StationLook {
 				case GABLED -> window(3, 2, 3, Head.SEGMENT).lights(1);
 				case CLASSICAL, TOWERED -> grand ? window(3, 2, 8, Head.ROUND).lights(1) : window(3, 2, 4, Head.ROUND);
 				case MODERNE -> grand ? window(4, 2, 7).lights(1) : window(4, 2, 3);
-				case GLAZED -> grand ? window(5, 1, 8).plain() : window(5, 1, 5).plain();
+				case GLAZED -> grand ? window(5, 1, 8).plain() : window(5, 1, Math.min(5, f.wingTop() - 2)).plain();
 			};
 			free(m, a0, a1, 0, front);
 			final Cut back = switch (manner) {
@@ -416,7 +417,7 @@ final class StationLook {
 	private void ends(RoomModel m, Front f) {
 		for (final int s : new int[]{-1, 1}) {
 			final int at = f.hall() + (s < 0 ? f.left() : f.right() + f.stairHall()) + f.end();
-			final Cut cut = manner == Manner.GLAZED ? window(5, 1, 5).plain() : window(3, 2, f.scale() == StationScale.COMPACT ? 3 : 4, head());
+			final Cut cut = manner == Manner.GLAZED ? window(5, 1, Math.min(5, f.wingTop() - 2)).plain() : window(3, 2, f.scale() == StationScale.COMPACT ? 3 : 4, head());
 			for (int d = f.scale() == StationScale.GRAND ? 4 : 6; d < f.deep() - 3; d += d == 4 ? 9 : 7) {
 				m.cutAcross(m(s * at), m(d), cut);
 			}
@@ -545,7 +546,7 @@ final class StationLook {
 			final int high = m.top(tower);
 			final double a = middle(f, s);
 			final double face = m(towerFrom(f.scale()));
-			opened(m, f, s, wide, 7);
+			opened(m, f, s, wide, Math.min(7, top - 2));
 			m.cut(a, face, window(3, 2, 5, Head.ROUND).lights(1));
 			m.cut(a, face, window(3, 9, high - 17, Head.ROUND).lights(1));
 			for (final int y : new int[]{7, top, high - 8}) {

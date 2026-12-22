@@ -1492,10 +1492,14 @@ final class RoomModel {
 	}
 
 	/** A round dial on a wall that faces the street, in a raised ring of stone, the clock at its middle. */
-	void dial(double a, double d, int y, double r, String ring, String stone, String clock) {
+	void dial(double a, double d, int high, double r, String ring, String stone, String clock) {
 		final int n = (int) Math.ceil(r);
 		final int line = line(a, d);
 		final int x = along(a, d);
+		int y = high;
+		while (y > high - 4 && !wall(line, x, y + n - 1)) {
+			y--; // the wall it hangs on ends lower
+		}
 		for (int w = -n; w <= n; w++) {
 			for (int h = -n; h <= n; h++) {
 				if (w * w + h * h <= r * r + 0.5) {
@@ -1819,11 +1823,16 @@ final class RoomModel {
 					}
 				}
 			}
-			final int bi = i - in.di + 2 * right.di;
-			final int bk = k - in.dk + 2 * right.dk;
-			if (piece(bi, floor + 2, bk) == null) {
-				set(bi, floor + 2, bk, Role.LIFT, StylePalette.MTR_LIFT_BUTTONS, in, "unlocked=true");
-			} else {
+			boolean called = false;
+			for (final int w : new int[]{2, -1}) { // beside the doors on the right, or on the left
+				final int bi = i - in.di + w * right.di;
+				final int bk = k - in.dk + w * right.dk;
+				if (!called && piece(bi, floor + 2, bk) == null) {
+					set(bi, floor + 2, bk, Role.LIFT, StylePalette.MTR_LIFT_BUTTONS, in, "unlocked=true");
+					called = true;
+				}
+			}
+			if (!called) {
 				faults.add("no room for a lift button at a" + a + " d" + d + " y" + floor);
 			}
 		}
@@ -1882,7 +1891,7 @@ final class RoomModel {
 				s++;
 			}
 			final double q = Math.max(-1, Math.min(1, 2.0 * (x - feet[s]) / (feet[s + 1] - feet[s]) - 1));
-			purlins[x - across0] = Math.min(x - feet[s], feet[s + 1] - x) % 5 == 0;
+			purlins[x - across0] = Math.min(x - feet[s], feet[s + 1] - x) % 5 == 0 || x == (feet[s] + feet[s + 1]) / 2;
 			final double wide = (double) (feet[s + 1] - feet[s]) / widest(feet);
 			final double curve = vault.curve() == Curve.STRAIGHT ? 1 - Math.abs(2.0 * (x - feet[0]) / (feet[feet.length - 1] - feet[0]) - 1) : vault.curve() == Curve.POINTED ? Math.sqrt(Math.max(0, 1 - Math.pow((Math.abs(q) + 0.45) / 1.45, 2))) / Math.sqrt(1 - Math.pow(0.45 / 1.45, 2)) : Math.sqrt(1 - q * q);
 			top[x - across0] = (int) Math.round(vault.spring() + vault.rise() * (vault.curve() == Curve.STRAIGHT ? 1 : wide) * curve + (Math.abs(q) < vault.lantern() ? 2 : 0));
@@ -1890,32 +1899,44 @@ final class RoomModel {
 				clear[x - across0] |= Math.abs(q) >= vault.glazed()[g] && Math.abs(q) <= vault.glazed()[g + 1];
 			}
 		}
+		// and wherever the sheet dips between two of them
+		for (int x = across0; x <= across1; x++) {
+			boolean held = false;
+			for (int n = Math.max(across0, x - 4); n <= Math.min(across1, x + 4) && !held; n++) {
+				held = purlins[n - across0] && lowest(top, n - across0) <= top[x - across0];
+			}
+			purlins[x - across0] |= !held;
+		}
 		for (int l = from; l <= to; l++) {
 			final int row = l;
 			final boolean onRib = Arrays.stream(ribs).anyMatch(r -> r == row);
+			boolean rested = true;
 			for (int x = across0; x <= across1; x++) {
 				final int t = top[x - across0];
+				final int low = lowest(top, x - across0);
 				final int next = Math.min(x > across0 ? top[x - across0 - 1] : t, x < across1 ? top[x - across0 + 1] : t);
-				final int low = Math.min(t, next + 1);
 				final int i = along ? x : l;
 				final int k = along ? l : x;
 				final boolean purlin = purlins[x - across0];
-				for (int y = low; y <= t; y++) {
+				int sill = low;
+				if (!onRib && (purlin || !rested)) {
+					// on a building's cornice as a wall plate at the foot of the sheet, or further on where neither fits
+					rested = fix(i, low - 1, k, Role.RIB, rib, along ? Side.RIGHT : Side.TRACKS, "")
+							|| t > low && fix(i, sill++, k, Role.RIB, rib, along ? Side.RIGHT : Side.TRACKS, "");
+				}
+				for (int y = sill; y <= t; y++) {
 					fix(i, y, k, clear[x - across0] ? Role.ROOF_LIGHT : Role.ROOF, clear[x - across0] ? glass : sheet, Side.TRACKS, "");
 				}
 				if (onRib) {
 					for (int y = low - 1; y >= Math.min(low, next) - 2; y--) {
 						fix(i, y, k, Role.RIB, rib, along ? Side.TRACKS : Side.RIGHT, "");
 					}
-				} else if (purlin || x > across0 && purlins[x - across0 - 1] && space(along ? x - 1 : l, low - 1, along ? l : x - 1) != OPEN) {
-					// one cell further on where a building stands in the purlin's own place
-					fix(i, low - 1, k, Role.RIB, rib, along ? Side.RIGHT : Side.TRACKS, "");
 				}
 				if (l == from && startScreen || l == to && endScreen) {
 					// over people's heads even where the roof springs from the ground
-					final int sill = Math.max(8, (int) vault.spring()) + 1;
-					for (int y = sill; y < low - 1; y++) {
-						final boolean bar = y == sill || Math.floorMod(x - across0, 5) == 2;
+					final int screenSill = Math.max(8, (int) vault.spring()) + 1;
+					for (int y = screenSill; y < low - 1; y++) {
+						final boolean bar = y == screenSill || Math.floorMod(x - across0, 5) == 2;
 						fix(i, y, k, bar ? Role.RIB : Role.ROOF_LIGHT, bar ? rib : glass, along ? Side.RIGHT : Side.TRACKS, "");
 					}
 				}
@@ -1926,6 +1947,11 @@ final class RoomModel {
 				}
 			}
 		}
+	}
+
+	/** The lowest cell of a curved sheet in one of its columns, down to the next column's. */
+	private static int lowest(int[] top, int x) {
+		return Math.min(top[x], Math.min(x > 0 ? top[x - 1] : top[x], x + 1 < top.length ? top[x + 1] : top[x]) + 1);
 	}
 
 	/** A hall of glass across the tracks: one vault away from the street, on posts that stand on the platforms, in the rows given. */
@@ -2019,8 +2045,9 @@ final class RoomModel {
 		final int[] up = new int[x1 - x0 + 1];
 		for (int x = x0; x <= x1; x++) {
 			final int in = Math.min(x - x0, x1 - x);
+			final int inner = Math.max(x0 + 1, Math.min(x1 - 1, x));
 			// one block up in two cells, from the cell inside the edge
-			up[x - x0] = shape == CanopyShape.FLAT || x1 - x0 < 6 ? 0 : shape == CanopyShape.GABLE ? Math.min(2, in / 2) : Math.min(2, Math.abs(2 * x - x0 - x1) / 4);
+			up[x - x0] = shape == CanopyShape.FLAT || x1 - x0 < 6 ? 0 : shape == CanopyShape.GABLE ? Math.min(2, in / 2) : Math.min(2, Math.abs(2 * inner - x0 - x1) / 4);
 		}
 		for (int x = x0; x <= x1; x++) {
 			for (int l = l0; l <= l1; l++) {
@@ -2064,7 +2091,7 @@ final class RoomModel {
 				fix(along ? x : l, y + up[x - x0] - 1, along ? l : x, Role.RIB, beam, along ? Side.TRACKS : Side.RIGHT, "");
 			}
 		}
-		final int[] beams = java.util.stream.IntStream.concat(Arrays.stream(rows).mapToInt(row -> along ? i(row) : k(row)), java.util.stream.IntStream.of(x0 + 1, x1 - 1)).toArray();
+		final int[] beams = java.util.stream.IntStream.concat(Arrays.stream(rows).mapToInt(row -> along ? i(row) : k(row)), java.util.stream.IntStream.of(x0 + 1, (x0 + x1) / 2, x1 - 1)).toArray(); // the middle one under the ridge or the gutter
 		for (final int x : beams) {
 			for (int l = l0 + 1; l < l1; l++) {
 				fix(along ? x : l, y + up[x - x0] - 1, along ? l : x, Role.RIB, beam, along ? Side.RIGHT : Side.TRACKS, "");
@@ -2192,7 +2219,7 @@ final class RoomModel {
 				}
 				case TICKETS -> {
 					counter(room, floor, kit);
-					along(room, floor, machines(floor, 8), 4, List.of(kit.machine()), 2, "half=lower", "half=upper");
+					along(room, floor, machines(floor, 14), 4, List.of(kit.machine()), 2, "half=lower", "half=upper");
 					hang(room, floor, 7, 2, "aurelia_transit_architecture:information_case", 3);
 					clocks(room, floor, 3);
 					benches(room, floor, kit, 9);
@@ -2482,6 +2509,12 @@ final class RoomModel {
 			for (int y = room.floor() + 1; y < top && whole; y++) {
 				whole = space(along ? i + out : i, y, along ? k : k + out) == SOLID;
 			}
+			// it narrows no way past a lift or a stair that stands in the room
+			for (int n1 = 1; n1 <= 2 && whole; n1++) {
+				for (int side = -1; side <= 1 && whole; side++) {
+					whole = free(along ? i - n1 * out : i + side, room.floor() + 1, along ? k + side : k - n1 * out);
+				}
+			}
 			if (whole) {
 				n++;
 				for (int y = room.floor() + 1; y < top && build; y++) {
@@ -2697,10 +2730,16 @@ final class RoomModel {
 			final Side front = s.wall().opposite();
 			final Side along = s.wall().right();
 			// the staff's way in, at the end that is not in a corner of the room
-			final int way = free(s.i() - along.di + front.di, room.floor() + 1, s.k() - along.dk + front.dk) ? 0 : wide - 1;
-			if (way > 0 && !free(s.i() + wide * along.di + front.di, room.floor() + 1, s.k() + wide * along.dk + front.dk)) {
+			boolean before = true;
+			boolean after = true;
+			for (int n = 1; n <= 3; n++) {
+				before &= free(s.i() - along.di + n * front.di, room.floor() + 1, s.k() - along.dk + n * front.dk);
+				after &= free(s.i() + wide * along.di + n * front.di, room.floor() + 1, s.k() + wide * along.dk + n * front.dk);
+			}
+			if (!before && !after) {
 				continue;
 			}
+			final int way = before ? 0 : wide - 1;
 			for (int n = 1; n < 5; n++) { // nothing is stood in it later
 				final int i = s.i() + (way == 0 ? -1 : wide) * along.di + n * front.di;
 				final int k = s.k() + (way == 0 ? -1 : wide) * along.dk + n * front.dk;
@@ -2719,6 +2758,8 @@ final class RoomModel {
 						continue;
 					}
 					if (w == way && n == 1) {
+						kept.set(at(i, room.floor() + 1, k));
+						kept.set(at(i, room.floor() + 2, k));
 						continue;
 					}
 					solid(i, room.floor() + 3, k, Role.WALL, room.skin().trim(), front);
@@ -3234,7 +3275,7 @@ final class RoomModel {
 					for (final Side side : Side.values()) {
 						final int ni = i + side.di;
 						final int nk = k + side.dk;
-						if (clear(ni, y, nk) && clear(ni, y - 1, nk) && clear(ni, y - 2, nk) && space(ni, y - 1, nk) != OPEN || drops(ni, y, nk)) {
+						if (clear(ni, y, nk) && clear(ni, y - 1, nk) && clear(ni, y - 2, nk) && space(ni, y - 1, nk) != OPEN || drops(ni, y, nk, floor)) {
 							rails.add(new int[]{i, y, k});
 							break;
 						}
@@ -3250,8 +3291,9 @@ final class RoomModel {
 		reach = null;
 	}
 
-	private boolean drops(int i, int y, int k) {
-		return clear(i, y, k) && clear(i, y - 1, k) && clear(i, y - 2, k) && y - 3 >= y0 && piece(i, y - 3, k) == null;
+	/** A drop of two blocks or more out of doors, where the ground lies at the street's floor. */
+	private boolean drops(int i, int y, int k, int ground) {
+		return clear(i, y, k) && clear(i, y - 1, k) && clear(i, y - 2, k) && y - 3 >= Math.max(y0, ground) && piece(i, y - 3, k) == null;
 	}
 
 	/** A stairwell's opening beside a platform cell, as against the platform's own edge over the track. */

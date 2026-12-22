@@ -946,13 +946,13 @@ public final class StationAudit {
 				deepAccess();
 				return;
 			}
-			if (spec.options().raised()) {
-				medianAccess();
-				return;
-			}
 			if (StationSite.covers(spec)) {
 				measuredGrid();
 				walkedAccess();
+				return;
+			}
+			if (spec.options().raised()) {
+				medianAccess();
 				return;
 			}
 			final Ground[] grid = groundGrid();

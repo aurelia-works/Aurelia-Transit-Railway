@@ -44,6 +44,11 @@ abstract class StationSite {
 
 	abstract RoomModel.Kit kit();
 
+	/** The lowest row anything of it stands on. */
+	int low() {
+		return low;
+	}
+
 	/** Blocks the rails lie over the street. */
 	int rise() {
 		return 0;
