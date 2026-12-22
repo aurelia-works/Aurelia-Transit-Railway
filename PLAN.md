@@ -26,7 +26,7 @@ Feature freeze is December 19. The December 20 target is a playable candidate. P
 - Decoration uses plain blocks. Block entities only where something changes live (PIDS, departure boards, clocks, gates).
 - Branded liveries live in the separate ATR Liveries pack. Jah's Metropolis material is private and never shipped.
 - New saved data goes under new keys or in new files, so old worlds load unchanged.
-- One phase per branch and PR. Merge commits, never squash. A PR merges after green CI (`ci-ok`) and a PASS from a fresh `verify-pr` reviewer on its head commit.
+- One phase per branch and PR. Merging and review: [TEAM.md](TEAM.md#independent-review).
 - Creative and op players only for the generators.
 
 ## Direction (Jah, 2026-11-08)

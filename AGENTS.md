@@ -1,8 +1,6 @@
 # Aurelia Transit Railway
 
-Read by Claude Code (through `CLAUDE.md`), Codex, Gemini and other agents.
-
-Roles, handoffs and the paths that need Jahmeer's permission: [TEAM.md](TEAM.md).
+Read by every coding agent (Claude Code loads it through `CLAUDE.md`). Ownership, review, release authority and protected paths: [TEAM.md](TEAM.md). What station generation has to do: [SPEC.md](SPEC.md).
 
 A fork of Minecraft Transit Railway 4.0.5 for Fabric 1.20.1 and 1.20.4. The mod id stays `mtr`, so MTR add-ons and worlds must keep working. The plan and what is open: `PLAN.md`.
 
@@ -21,11 +19,25 @@ A fork of Minecraft Transit Railway 4.0.5 for Fabric 1.20.1 and 1.20.4. The mod 
 - Old worlds, saved data and configs must load unchanged. New saved data goes under new keys or in new files.
 - Block and item ids never change. Old items that were replaced stay registered.
 
+## How to work
+- **One owner, one outcome.** Investigation, implementation, checking and refinement are one task. Carry it to its done-when check. A plan, a document or a first working version is not the end of it.
+- **Decide what can be undone.** Choose reversible things yourself and say what you chose. Ask only for what [TEAM.md](TEAM.md) keeps with Jahmeer or what cannot be taken back, and do not ask again for something already approved. If one part is blocked, go on with the rest.
+- **Challenge assumptions**, the request's included, with evidence. If a simpler design does the job, build that.
+- **Leave less code.** Improve a shared rule before adding a special case. Delete what the change replaces once the replacement is proven and old worlds and saved edits are safe.
+- **Bugs:** reproduce first (a failing test, a game test or exact steps), then fix.
+- **Checkpoints:** commit locally at every state worth returning to, and keep `HANDOFF.md` able to resume the work.
+- **Say what kind of fact it is:** measured, estimated or unknown. Never present an estimate as a measurement.
+
+## Checking
+- Match the check to the risk. While working, compile and run the affected test classes. Run wider checks once, when the change is done. CI runs the full suites.
+- Evidence stays valid until something it depends on changes. Reuse it instead of repeating an unchanged build, benchmark or review.
+- Anything visible is judged by opening the rendered result, from the same camera before and after. Refine it as often as the pictures show something worth fixing: that loop belongs to the builder and is not a review round. Station Studio (offline) is the quick way to get the pictures.
+- Formal review is separate and bounded: see [TEAM.md](TEAM.md#independent-review).
+
 ## Rule 1: tests
 - A new test is allowed when it guards a real failure: a bug that came back, or add-on or saved-world compatibility. It also has to be worth its CI time: no real-time waits and no long sweeps without a reason.
 - Never write a test only to get a green run or to cover code you just wrote.
-- Never skip, disable or weaken a test to make CI pass. Fix the code.
-- Run the affected test classes once when the change is done. CI runs the full suites.
+- Never skip, disable or weaken a test to make CI pass. Fix the code. If the behaviour was changed on purpose and the test guards the old behaviour, say so and let Jahmeer decide about the test.
 
 ## Pull requests
 - Target `aurelia-works/Aurelia-Transit-Railway` on `master`. Confirm the repository before opening the PR and return its URL. GitHub's branch comparison links may target upstream MTR. Never post there or to upstream Core.
@@ -35,10 +47,4 @@ A fork of Minecraft Transit Railway 4.0.5 for Fabric 1.20.1 and 1.20.4. The mod 
 ## CI
 - [CI](.github/workflows/ci.yml) defines build targets, four ATA shards, game tests, documentation skips and merge queue behavior. Check the actual event and `ci-ok` before merging.
 - Use the [evidence headings](.github/workflows/pr-evidence.yml) What changed, Testing, Risk and How to revert.
-
-## How to work
-- One session, one task. One phase or fix per branch and PR; merge commits, never squash.
-- Bugs: reproduce first (a failing test that already exists, a game test, or exact steps), then fix.
-- Anything visible is judged from same-camera before and after shots, not from passing tests. Station Studio (offline) is the quick way to get them.
-- Review findings: fix what is both likely and harmful. Skip rare, made-up scenarios, and do not run the same review again and again.
-- Keep changes small and in the style of the code around them.
+- One coherent change per branch and PR. Merge commits, never squash.
