@@ -10,6 +10,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -39,6 +40,8 @@ class StationArchitectureTest {
 			"two track japanese station, 35 long, station building, named Kawai",
 			"three track concrete station, 32 long, 10 wide platforms, city station building with footbridge, stairs both ways, seed w27");
 	private static final int BY_CHANCE = 8;
+	/** Blocks of two halves that do not stand without each other. */
+	private static final Set<String> TWO_HIGH = Set.of("aurelia_transit_architecture:entrance_pylon", "aurelia_transit_architecture:passenger_info_kiosk", "aurelia_transit_architecture:ticket_vending_machine");
 
 	private static final String[] STYLES = {"modern", "amsterdam", "antwerp", "hamburg", "berlin", "zurich", "victorian", "art deco", "tokyo", "bangkok", "paris", "concrete"};
 	private static final String[] KINDS = {" station, small station building with footbridge", " station, city station building with underpass", " terminus, city station building", " elevated station"};
@@ -74,6 +77,11 @@ class StationArchitectureTest {
 		assertEquals(0, name == 0 ? 0 : letters % name, "a name with letters missing: " + words);
 		final Map<StationPlanner.Cell, PlannedBlock> cells = cells(plan);
 		for (final PlannedBlock block : plan.blocks()) {
+			if (TWO_HIGH.contains(block.blockId()) && !block.state().contains("half=upper")) {
+				// a kiosk without its upper half falls down in the world, and the build stopped there
+				final PlannedBlock over = cells.get(new StationPlanner.Cell(block.u(), block.y() + 1, block.v()));
+				assertTrue(over != null && over.blockId().equals(block.blockId()) && over.state().contains("half=upper"), "half of " + block + ": " + words);
+			}
 			if (block.role() == Role.STAIR && block.blockId().contains("stair")) {
 				// beams hung across the stairs down to the undercrofts of St Pancras and Milan
 				for (int y = 2; y <= 3; y++) {

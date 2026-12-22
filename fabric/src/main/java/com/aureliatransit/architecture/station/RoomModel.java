@@ -3742,7 +3742,8 @@ final class RoomModel {
 		for (int y = 1; y <= 3; y++) {
 			set(cells[4][0], y, cells[4][1], Role.FIXTURE, stone, Side.STREET, "");
 		}
-		set(cells[1][0], 1, cells[1][1], Role.FIXTURE, PlanState.KIOSK, along ? Side.LEFT : Side.STREET, "");
+		set(cells[1][0], 1, cells[1][1], Role.FIXTURE, PlanState.KIOSK, along ? Side.LEFT : Side.STREET, "half=lower,offset=flush_back");
+		set(cells[1][0], 2, cells[1][1], Role.FIXTURE, PlanState.KIOSK, along ? Side.LEFT : Side.STREET, "half=upper,offset=flush_back");
 		set(cells[7][0], 1, cells[7][1], Role.FIXTURE, StationPlanner.HELP_POINT, along ? Side.RIGHT : Side.TRACKS, "");
 		return true;
 	}
