@@ -247,6 +247,7 @@ public final class StationActions {
 			StationHologram.clear(player);
 			out.accept(Text.literal("Building " + job.total() + " changes, " + StationBuildSettings.blocksPerTick(player.getServer())
 					+ " per tick. Cancel stops it.").formatted(Formatting.GREEN));
+			setAside(world, pending, pending.frame(), out);
 		});
 		if (StationSessions.task(id) != null) {
 			out.accept(Text.literal("Surveying a big site before building; cancel stops it.").formatted(Formatting.GRAY));
@@ -316,8 +317,8 @@ public final class StationActions {
 			final LocalDir front = built.plan().blocks().stream()
 					.filter(b -> b.u() == cell.u() && b.y() == cell.y() && b.v() == cell.v())
 					.map(com.aureliatransit.architecture.station.PlannedBlock::front).findFirst().orElse(LocalDir.PLUS_V);
-			if (!StationOverrides.put(world, frame, cell, new StationOverride(blockId, front))) {
-				error(player, "This station has too many fine edits; remove one first.");
+			if (!StationOverrides.put(world, frame, cell, new StationOverride(blockId, front).over(built.plan().over(cell)))) {
+				error(player, StationOverrides.count(world, frame) == 0 ? "This world already holds fine edits for as many stations as it can." : "This station has too many fine edits; remove one first.");
 				return false;
 			}
 			player.sendMessage(Text.literal("Fine edit saved: " + blockId + " at cell " + cell.u() + ", " + cell.y() + ", " + cell.v()
@@ -453,11 +454,21 @@ public final class StationActions {
 			StationSessions.discard(id);
 			StationHologram.clear(player);
 			out.accept(Text.literal("Rebuilding: " + job.kept() + " cells stay as they are, " + job.total() + " changes.").formatted(Formatting.GREEN));
+			setAside(world, pending, built.frame(), out);
 		});
 		if (StationSessions.task(id) != null) {
 			out.accept(Text.literal("Surveying a big site before rebuilding; cancel stops it.").formatted(Formatting.GRAY));
 		}
 		return !failed[0];
+	}
+
+	/** Says so when saved edits do not fit the new plan: they are kept, and come back with a plan they fit. */
+	private static void setAside(ServerWorld world, StationSessions.Pending pending, LocalFrame frame, Consumer<Text> out) {
+		final int aside = StationOverrides.setAside(world, pending.plan(), frame);
+		if (aside > 0) {
+			out.accept(Text.literal(aside + " saved fine edit" + (aside == 1 ? " does" : "s do") + " not fit this station's new shape. "
+					+ (aside == 1 ? "It is" : "They are") + " kept, and used again by a plan with the old shape.").formatted(Formatting.YELLOW));
+		}
 	}
 
 	public static boolean status(ServerPlayerEntity player) {

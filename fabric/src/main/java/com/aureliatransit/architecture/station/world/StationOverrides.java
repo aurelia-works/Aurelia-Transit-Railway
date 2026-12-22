@@ -38,27 +38,33 @@ public final class StationOverrides {
 		return state.stations.getOrDefault(new Key(world.getRegistryKey().getValue().toString(), frame), Map.of());
 	}
 
-	/** This plan with the station's saved edits applied last. */
+	/** This plan with the station's saved edits that still fit it applied last. The others stay saved: see {@link #setAside}. */
 	public static StationPlan apply(ServerWorld world, StationPlan plan, LocalFrame frame) {
-		final Map<StationPlanner.Cell, StationOverride> cells = get(world, frame);
-		return cells.isEmpty() ? plan : plan.withOverrides(cells);
+		return plan.withOverrides(plan.fitting(get(world, frame)));
 	}
 
-	/** Saves one cell edit; {@code override} of air clears the cell. False when the station's map is full. */
+	/** How many of the station's saved edits do not fit this plan: they were made on another layout, and are kept but not applied. */
+	public static int setAside(ServerWorld world, StationPlan plan, LocalFrame frame) {
+		final Map<StationPlanner.Cell, StationOverride> cells = get(world, frame);
+		return cells.size() - plan.fitting(cells).size();
+	}
+
+	/** Saves one cell edit; {@code override} of air clears the cell. False when the station's map, or the world's list of stations, is full. */
 	public static boolean put(ServerWorld world, LocalFrame frame, StationPlanner.Cell cell, StationOverride override) {
 		final State state = state(world.getServer());
 		final Key key = new Key(world.getRegistryKey().getValue().toString(), frame);
-		final Map<StationPlanner.Cell, StationOverride> cells = state.stations.computeIfAbsent(key, k -> new LinkedHashMap<>());
-		if (!cells.containsKey(cell) && cells.size() >= MAX_CELLS) {
+		// a full list turns a new edit away: it never drops an older station's
+		if (!state.stations.containsKey(key) && state.stations.size() >= MAX_STATIONS) {
 			return false;
 		}
-		cells.put(cell, override);
-		state.markDirty();
-		// drop the oldest stations rather than grow a world's save without bound
-		while (state.stations.size() > MAX_STATIONS) {
-			final Key oldest = state.stations.keySet().iterator().next();
-			state.stations.remove(oldest);
+		final Map<StationPlanner.Cell, StationOverride> cells = state.stations.computeIfAbsent(key, k -> new LinkedHashMap<>());
+		final StationOverride earlier = cells.get(cell);
+		if (earlier == null && cells.size() >= MAX_CELLS) {
+			return false;
 		}
+		// a second edit of a cell still stands on what the plan had there, not on the first edit
+		cells.put(cell, earlier == null ? override : override.over(earlier.over()));
+		state.markDirty();
 		return true;
 	}
 
@@ -105,7 +111,7 @@ public final class StationOverrides {
 				for (int j = 0; j < saved.size() && cells.size() < MAX_CELLS; j++) {
 					final NbtCompound cell = saved.getCompound(j);
 					cells.put(new StationPlanner.Cell(cell.getInt("u"), cell.getInt("y"), cell.getInt("v")),
-							new StationOverride(cell.getString("id"), dir(cell.getString("front")), cell.getString("state")));
+							new StationOverride(cell.getString("id"), dir(cell.getString("front")), cell.getString("state"), cell.getString("over")));
 				}
 				if (!cells.isEmpty()) {
 					state.stations.put(key, cells);
@@ -133,6 +139,9 @@ public final class StationOverrides {
 					saved.putString("id", cell.getValue().blockId());
 					saved.putString("front", cell.getValue().front().name());
 					saved.putString("state", cell.getValue().state());
+					if (!cell.getValue().over().isEmpty()) {
+						saved.putString("over", cell.getValue().over());
+					}
 					cells.add(saved);
 				}
 				entry.put("cells", cells);

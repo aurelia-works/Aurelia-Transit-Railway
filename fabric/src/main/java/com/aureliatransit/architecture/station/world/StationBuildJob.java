@@ -648,7 +648,7 @@ public final class StationBuildJob {
 	 */
 	private BlockState postProcessAsPlanned(BlockState state, BlockPos pos) {
 		// Rods only read down. The layer below is complete, so it has the display joins missing from the raw plan.
-		// A rebuild can retain a legacy rod with stale hangers. Keep its planned state authoritative there.
+		// A rebuild shapes its rods once the station is finished (hangers()), the ones it kept among them.
 		if (mode == Mode.BUILD && state.getBlock() instanceof DropRodBlock) {
 			final BlockPos below = pos.down();
 			return state.getStateForNeighborUpdate(Direction.DOWN, world.getBlockState(below), world, pos, below);
@@ -705,6 +705,11 @@ public final class StationBuildJob {
 			if (part(cell.getValue().getBlock()) == Part.ESCALATOR) {
 				steps.add(() -> escalator(cell.getKey()));
 			}
+		}
+		if (mode == Mode.REBUILD) {
+			// a rod kept from the last build takes its hangers from what hangs under it now, from the lowest up
+			planned.entrySet().stream().filter(cell -> cell.getValue().getBlock() instanceof DropRodBlock).map(Map.Entry::getKey)
+					.sorted(java.util.Comparator.comparingInt(BlockPos::getY)).forEach(rod -> steps.add(() -> hangers(rod)));
 		}
 		for (int i = 0; i < screenCells.size(); i++) {
 			final int screen = i;
@@ -785,6 +790,20 @@ public final class StationBuildJob {
 		final BlockState shaped = escalator(state) ? Block.postProcessState(state, world, pos) : state;
 		if (shaped != state && escalator(shaped)) {
 			world.setBlockState(pos, shaped, Block.NOTIFY_LISTENERS);
+		}
+	}
+
+	private void hangers(BlockPos pos) {
+		if (!probe.loaded(pos.getX(), pos.getZ())) {
+			return;
+		}
+		final BlockState state = world.getBlockState(pos);
+		if (state.getBlock() instanceof DropRodBlock) {
+			final BlockPos below = pos.down();
+			final BlockState hung = state.getStateForNeighborUpdate(Direction.DOWN, world.getBlockState(below), world, pos, below);
+			if (hung != state) {
+				world.setBlockState(pos, hung, Block.NOTIFY_LISTENERS);
+			}
 		}
 	}
 
