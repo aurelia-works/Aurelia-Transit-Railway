@@ -67,9 +67,9 @@ public record SubSurface(StationSpec spec, int du, int dy, int dv) {
 
 	/** The box station of a deep station's sub-surface level, by itself: its platforms wide enough for flights of their own where the station is one design. */
 	static StationSpec box(StationSpec deep) {
-		final String words = "2 track underground station, side platforms, " + (StationSite.covers(deep) ? 6 : PLATFORM_WIDTH) + " wide platforms, " + LENGTH + " long, green tiles, tfl signs"
-				+ (deep.stepFree() ? ", step-free" : "");
-		return StationDescriptionParser.parse(words).spec().toBuilder().name(deep.name()).build().under();
+		final String words = "2 track underground station, side platforms, " + LENGTH + " long, green tiles, tfl signs" + (deep.stepFree() ? ", step-free" : "");
+		// narrower than a station of its own: its stairs come up between its platforms and the hall
+		return StationDescriptionParser.parse(words).spec().toBuilder().name(deep.name()).platformWidth(StationSite.covers(deep) ? 6 : PLATFORM_WIDTH).build().under();
 	}
 
 	/**

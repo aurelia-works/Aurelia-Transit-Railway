@@ -2672,6 +2672,20 @@ public final class StationDescriptionParser {
 				};
 			}
 			options = options.withUnderground(true).withTile(tile == null ? "" : tile);
+			boxPlatformWidth("stairs");
+		}
+
+		/** The least platform a dug station's flights leave room to pass on both sides of. */
+		private void boxPlatformWidth(String flights) {
+			if (narrow || small) {
+				narrow = false;
+				small = false;
+				warn("a box station's platform needs " + BOX_PLATFORM_WIDTH + " columns for its " + flights + "; \"narrow\" and \"small\" are left out");
+			}
+			if (width != null && width < BOX_PLATFORM_WIDTH) {
+				warn("a box station's platform needs " + BOX_PLATFORM_WIDTH + " columns for its " + flights + "; using " + BOX_PLATFORM_WIDTH);
+				width = BOX_PLATFORM_WIDTH;
+			}
 		}
 
 		/**
@@ -2732,19 +2746,17 @@ public final class StationDescriptionParser {
 					defaulted.add("width " + tubeWidth + " (a bored tube's platform)");
 				}
 			}
-			if (!tube && (narrow || small)) {
-				narrow = false;
-				small = false;
-				warn("a box station's platform needs " + BOX_PLATFORM_WIDTH + " columns for its escalator bank; \"narrow\" and \"small\" are left out");
-			}
-			if (!tube && width != null && width < BOX_PLATFORM_WIDTH) {
-				warn("a box station's platform needs " + BOX_PLATFORM_WIDTH + " columns for its escalator bank; using " + BOX_PLATFORM_WIDTH);
-				width = BOX_PLATFORM_WIDTH;
+			if (!tube) {
+				boxPlatformWidth("escalator bank");
 			}
 			if (depthAsked > 0 && (depthAsked < StationOptions.MIN_DEPTH || depthAsked > StationOptions.MAX_DEPTH)) {
 				warn(depthAsked + " blocks deep is outside " + StationOptions.MIN_DEPTH + "-" + StationOptions.MAX_DEPTH + "; using "
 						+ Math.max(StationOptions.MIN_DEPTH, Math.min(StationOptions.MAX_DEPTH, depthAsked)));
 				depthAsked = Math.max(StationOptions.MIN_DEPTH, Math.min(StationOptions.MAX_DEPTH, depthAsked));
+			}
+			if (depthAsked > 0 && deepType == UndergroundType.DEEP_STACKED && depthAsked < UndergroundStack.least(subSurfaceAt >= 0)) {
+				warn("two platforms one over the other need " + UndergroundStack.least(subSurfaceAt >= 0) + " blocks of depth" + (subSurfaceAt >= 0 ? " under another line" : "") + "; using that");
+				depthAsked = UndergroundStack.least(subSurfaceAt >= 0);
 			}
 			if (style == null) {
 				style = StationStyle.METRO;

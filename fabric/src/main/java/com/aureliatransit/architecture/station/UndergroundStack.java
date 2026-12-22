@@ -96,7 +96,12 @@ final class UndergroundStack {
 
 	/** Whether a street is deep enough for the platforms, and another line under it, to lie one over the other. */
 	static boolean fits(StationOptions options) {
-		return options.streetDepth() >= StationGeometry.STACK_RISE + (options.subSurface() ? 22 : 14);
+		return options.streetDepth() >= least(options.subSurface());
+	}
+
+	/** The least depth of the street, over another line's box or not. */
+	static int least(boolean subSurface) {
+		return StationGeometry.STACK_RISE + (subSurface ? 22 : 14);
 	}
 
 	int top() {
@@ -234,7 +239,7 @@ final class UndergroundStack {
 		if (other != null) {
 			interchange(site, m);
 		}
-		openings(m);
+		openings(site, m);
 		hall(site, m);
 		front(site, m, name);
 		steel(site, m);
@@ -255,14 +260,16 @@ final class UndergroundStack {
 	}
 
 	/** From the box to both platforms, and to the rooms at its foot. */
-	private void openings(RoomModel m) {
+	private void openings(UndergroundSite site, RoomModel m) {
 		for (final int level : new int[]{0, upper}) {
 			for (int x = x0 + 5; x < x1 - 3; x += 10) {
-				m.cut(m(x), m(z0 - 1), door(5, level + 1, 4));
+				if (x - 3 >= site.firstRow() && x + 3 <= site.lastRow()) { // the box may be longer than its platforms
+					m.cut(m(x), m(z0 - 1), door(5, level + 1, 4));
+				}
 			}
 		}
 		for (int n = 0; n < 3; n++) {
-			m.cut(m((bay(n) + (n == 2 ? x1 : bay(n + 1))) / 2), m(z1 + 1), door(2, 1, 3));
+			m.cut(m(n == 2 ? bay(n) + 4 : (bay(n) + bay(n + 1)) / 2), m(z1 + 1), door(2, 1, 3)); // the last one clear of the lift
 		}
 	}
 

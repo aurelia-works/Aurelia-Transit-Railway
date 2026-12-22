@@ -166,6 +166,11 @@ final class ViaductSite extends StationSite {
 	}
 
 	@Override
+	String choice() {
+		return look.choice();
+	}
+
+	@Override
 	BuildingStyle look() {
 		return spec.building();
 	}
@@ -204,6 +209,7 @@ final class ViaductSite extends StationSite {
 			m.buttresses(m(wide), street, BAY, look.skin().wall(), look.stone());
 		}
 		fronts(m, name, out, shops);
+		m.overGates(kit());
 		roofs(m);
 	}
 
@@ -238,7 +244,7 @@ final class ViaductSite extends StationSite {
 			n++;
 			final double[] slot = DesignedSite.slot(band, 1);
 			final int cells = (int) slot[3];
-			m.shaft("platform stair " + n, m(hall - 1), m(slot[0] + 1 + cells / 2), Side.RIGHT, street, 0, cells, look.tunnel(), look.steps());
+			m.shaft("platform stair " + n, m(hall - 1), m(slot[0] + 1 + cells / 2), Side.RIGHT, street, 0, cells, look.tunnel(), look.steps(), spec.escalators());
 			if (spec.stepFree()) {
 				m.lift(m(-hall + (look.skin().lining() == null ? 0 : 1)), m(Math.max(band.uMin() + 3, Math.min(slot[2] - 1, band.uMax() - 2))), Side.RIGHT, look.lift(), look.stone(), look.cap(), street, 0);
 			}

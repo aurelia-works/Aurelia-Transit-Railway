@@ -181,9 +181,10 @@ abstract class StationSite {
 	}
 
 	/** The whole model, proved: buildings round the marked platforms, clearances kept, rooms fitted out and railed. */
-	RoomModel model(String name) {
+	RoomModel model(StationSpec spec) {
 		final RoomModel m = empty();
-		build(m, name);
+		m.features(spec.features());
+		build(m, spec.name());
 		final TrackLayout layout = layout();
 		for (final TrackLayout.Track track : layout.tracks()) {
 			final int u = head() ? m.width - 1 - track.u() : track.u();

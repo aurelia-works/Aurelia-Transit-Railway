@@ -55,6 +55,8 @@ final class UndergroundSite extends StationSite {
 	private static final int PAVILION = 9;
 	private static final int BEFORE = 12;
 	private static final int PAST = 7;
+	/** Cells beside a flight from which a passenger walks there rather than squeezes. */
+	private static final int LEDGE = 4;
 
 	/** A platform's cells, ends included; {@code low} and {@code high} say on which sides trains stop. */
 	private record Band(int z0, int z1, boolean low, boolean high, int x0, int x1, int level) {
@@ -133,7 +135,7 @@ final class UndergroundSite extends StationSite {
 	static boolean fits(StationSpec spec) {
 		final StationOptions o = spec.options();
 		return o.underground() && !o.type().within() && !spec.isAirport() && spec.real() == RealStation.NONE && !o.raised() && o.lowerTracks() == 0 && o.drawn().isEmpty() && o.shapes().isEmpty()
-				&& (o.stacked() ? UndergroundStack.fits(o) : !o.subSurface());
+				&& !spec.travelators() && !spec.mezzanine() && (o.stacked() ? UndergroundStack.fits(o) : !o.subSurface());
 	}
 
 	static UndergroundSite of(StationSpec spec) {
@@ -251,10 +253,13 @@ final class UndergroundSite extends StationSite {
 			end = gate + tail;
 		}
 		final int span = Math.max(wide, kind == Kind.VESTIBULES ? 16 : Math.max(30, Math.min(48, long_ / 6)));
-		final int hall0 = low - (span - wide) / 2;
-		final int hall1 = hall0 + span - 1;
+		// a hall wider than its box leaves no ledge beside a flight that climbs along the box's own wall
+		final int before = (span - wide) / 2;
+		final int after = span - wide - before;
+		final int hall0 = low - (before < LEDGE && bands.get(0).z0() == low ? 0 : before);
+		final int hall1 = high + (after < LEDGE && bands.get(bands.size() - 1).z1() == high ? 0 : after);
 		final int out = Math.max(end + 11, Math.max(to, -from) + THROAT + 1);
-		final int beside = kind == Kind.VESTIBULES ? 14 : 5;
+		final int beside = kind == Kind.VESTIBULES ? Math.max(14, RoomModel.run(rise) + 6) : 5;
 		return new Plan(spec, look, kind, depth, bands, tracks, from, to, low, high, hall0, hall1, level, gate, end, ends, -out, out + 1, hall0 - beside, hall1 + 1 + beside);
 	}
 
@@ -316,6 +321,10 @@ final class UndergroundSite extends StationSite {
 		return p.to();
 	}
 
+	int firstRow() {
+		return p.from();
+	}
+
 	int firstColumn() {
 		return p.z0();
 	}
@@ -374,9 +383,10 @@ final class UndergroundSite extends StationSite {
 	}
 
 	@Override
-	RoomModel model(String name) {
+	RoomModel model(StationSpec spec) {
 		final RoomModel m = empty();
-		build(m, name);
+		m.features(spec.features());
+		build(m, spec.name());
 		m.invert(UndergroundLook.BED);
 		final TrackLayout layout = layout();
 		for (final TrackLayout.Track track : layout.tracks()) {
@@ -614,10 +624,11 @@ final class UndergroundSite extends StationSite {
 
 	private Flight flight(Band b, int rise) {
 		final int room = b.wide() - (b.island() ? 6 : 3);
+		// a stair is three cells wide at least, two to walk on beside its rail; a narrow platform close under the street has nothing else
 		if (rise <= 7) {
-			return new Flight(1, room >= 5 ? 3 : 2);
+			return room >= 4 ? new Flight(1, 3) : new Flight(0, 4);
 		}
-		return new Flight(2, rise <= 9 && room >= 7 ? 2 : 0);
+		return new Flight(2, rise <= 9 && room >= 7 ? 3 : 0);
 	}
 
 	/** A flight up from a platform, its first step at row {@code foot} out from the middle, climbing outwards to a concourse. */
@@ -630,7 +641,9 @@ final class UndergroundSite extends StationSite {
 	/** A flight across {@code z} and up: its stair on the side of the greater z. */
 	private void flight(RoomModel m, int s, int foot, int z, int from, int to, Flight f) {
 		final int k = k(s * foot);
-		m.escalators(s > 0 ? i(z + 2 * f.escalators() - 1) : i(z), k, out(s), from, to, f.escalators(), look.soffit);
+		if (f.escalators() > 0) {
+			m.escalators(s > 0 ? i(z + 2 * f.escalators() - 1) : i(z), k, out(s), from, to, f.escalators(), look.soffit);
+		}
 		if (f.stair() > 0) {
 			final int first = z + 2 * f.escalators();
 			m.stairs(m(s * (foot + 2)), m(s > 0 ? first + f.stair() - 1 : first), out(s), from, to, f.stair(), look.stairs);
@@ -649,9 +662,9 @@ final class UndergroundSite extends StationSite {
 		if (p.kind() == Kind.NAVE) {
 			// the ticket hall looks out over the platforms between its flights
 			final int wall = s * (p.gate() - p.landing(s) - 1);
-			final int low = Math.max(p.hall0(), p.rail0()) + 1;
-			final int high = Math.min(p.hall1(), p.rail1()) - 1;
-			m.cutAcross(m(wall), m((low + high + 1) / 2.0), door(high - low + 1, p.level() + 1, ground - p.level() - 4));
+			final int low = Math.max(p.hall0(), p.rail0()) + (p.bands().get(0).z0() == p.rail0() ? 0 : 1); // a flight may climb along the wall
+			final int high = Math.min(p.hall1(), p.rail1()) - (p.bands().get(p.bands().size() - 1).z1() == p.rail1() ? 0 : 1);
+			m.cutAcross(m(wall), m(low + (high - low + 1) / 2), door(high - low + 1, p.level() + 1, ground - p.level() - 4));
 		}
 		for (final Band b : p.bands()) {
 			climb(m, b, s, foot, p.level());
@@ -695,6 +708,7 @@ final class UndergroundSite extends StationSite {
 			m.shaftLift(m(p.end() - 3), m(p.hall0() + 4), Side.LEFT, c.glass(), look.cap, look.cap, ATA + "metro_pale_concrete", p.level(), ground);
 		} else {
 			// beside the escalators, its door the way they face
+			m.lane(end(m, s, p.end() - 8 - (ground - p.level()) - 4, p.end() - 8, p.middle() + 6, p.middle() + 8), p.level());
 			m.shaftLift(m(s * (p.end() - 7)), m(p.middle() + (s > 0 ? 7 : 6)), s > 0 ? Side.LEFT : Side.RIGHT, c.glass(), look.cap, look.cap, ATA + "metro_pale_concrete", p.level(), ground);
 		}
 	}
@@ -804,11 +818,11 @@ final class UndergroundSite extends StationSite {
 		final int wall = side < 0 ? p.hall0() - 1 : p.hall1() + 1;
 		final int rise = ground - p.level();
 		final int foot = wall + side * 3;
-		final int head = foot + side * rise;
+		final int head = foot + side * RoomModel.run(rise);
 		final int iw = i(wall);
 		final String what = side(s) + " stair " + (side < 0 ? "left" : "right");
 		m.dig(what, Use.PLAIN, p.level(), look.concourse, side < 0 ? box(m, x - 2, x + 3, head + 1, wall) : box(m, x - 2, x + 3, wall + 1, head),
-				(i, k) -> p.level() + Math.max(0, Math.abs(i - iw) - 3), (i, k) -> Math.abs(i - iw) <= 2 ? ground - 1 : ground, (i, y, k, role) -> look.concourse.wall());
+				(i, k) -> p.level() + Math.max(0, RoomModel.climbed(Math.abs(i - iw) - 3, rise)), (i, k) -> Math.abs(i - iw) <= 2 ? ground - 1 : ground, (i, y, k, role) -> look.concourse.wall());
 		m.cut(m(x), m(wall), door(5, p.level() + 1, 3));
 		m.stairs(m(side < 0 ? x + 2 : x - 2), m(foot), side < 0 ? Side.STREET : Side.TRACKS, p.level(), ground, 5, look.stairs);
 		parapet(m, s, side);
@@ -833,8 +847,11 @@ final class UndergroundSite extends StationSite {
 	private void parapet(RoomModel m, int s, int side) {
 		final int x = s * (p.end() - 6);
 		final int wall = side < 0 ? p.hall0() - 1 : p.hall1() + 1;
-		final int from = wall + side * 3;
-		final int to = wall + side * (3 + ground - p.level());
+		final int to = wall + side * (3 + RoomModel.run(ground - p.level()));
+		int from = wall + side * 3;
+		while (side * from < side * to && m.piece(i(from + side), ground, k(x)) != null) {
+			from += side; // a deep stair's foot lies under the pavement
+		}
 		for (int z = from; side * z <= side * to; z += side) {
 			for (int at = x - 3; at <= x + 3; at++) {
 				if (z == from || Math.abs(at - x) == 3) {
@@ -874,7 +891,9 @@ final class UndergroundSite extends StationSite {
 			final double wall = m(b.low() ? b.z1() + 1 : b.z0() - 1);
 			// past the foot of the escalators, and under them where they are high enough
 			for (int x = foot + 5; x > Math.max(from, p.from()) + 3; x -= x > foot ? b.low() ? 17 : 10 : 10) {
-				m.cut(m(x), wall, arch(4, 1, 4, Head.ROUND));
+				if (x + 3 <= p.to()) { // the shaft may reach past a short platform
+					m.cut(m(x), wall, arch(4, 1, 4, Head.ROUND));
+				}
 			}
 		}
 		if (p.spec().stepFree()) {

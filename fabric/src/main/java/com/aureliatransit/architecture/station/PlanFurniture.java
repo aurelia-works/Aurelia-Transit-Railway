@@ -299,7 +299,7 @@ abstract class PlanFurniture extends PlanRoofs {
 				}
 				// never by or under a stair flight or a travelator, never beside the edge, and with room in front to sit; a
 				// two-seat bench (two benches side by side) with a bin beside it
-				if (u < 0 || inEdgeZone(band, u) || nearStairs(band, v) || nearStairs(band, v + 1)
+				if (u < 0 || inEdgeZone(band, u) || beforeDoor(u, v) || nearStairs(band, v) || nearStairs(band, v + 1)
 						|| nearTravelator(band, u, v) || nearTravelator(band, u, v + 1) || pastTheLanes(band, v, v + 2)
 						|| taken(u, StationGeometry.WALK_Y, v) || taken(u, StationGeometry.WALK_Y, v + 1) || !seatRoom(u, v, front)) {
 					continue;
@@ -307,11 +307,21 @@ abstract class PlanFurniture extends PlanRoofs {
 				put(Role.BENCH, u, StationGeometry.WALK_Y, v, front);
 				put(Role.BENCH, u, StationGeometry.WALK_Y, v + 1, front);
 				// the bin after the pair, when that cell is still platform (else the bench stands without one)
-				if (v + 2 <= band.vTo()) {
+				if (v + 2 <= band.vTo() - (StationSite.covers(spec) ? 1 : 0)) { // a site rails its platforms' ends
 					put(Role.BIN, u, StationGeometry.WALK_Y, v + 2, front);
 				}
 			}
 		}
+	}
+
+	/** Whether a bench at (u, v) and (u, v + 1) with its bin would stand in front of a door. */
+	private boolean beforeDoor(int u, int v) {
+		for (int n = 0; n <= 2; n++) {
+			if (doorsteps.contains(new Cell(u, StationGeometry.WALK_Y, v + n))) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**

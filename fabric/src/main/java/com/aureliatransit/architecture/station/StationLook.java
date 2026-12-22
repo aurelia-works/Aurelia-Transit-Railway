@@ -168,8 +168,21 @@ final class StationLook {
 		return new Skin(ATA + "metro_pale_concrete", skin.trim(), ATA + "metro_pale_concrete", null, GRANITE, null, null, ATA + "metro_pale_concrete", cornice, "minecraft:smooth_stone_slab", skin.glass());
 	}
 
+	private static final String[] ACCENTS = {"blue", "green", "red", "orange"};
+
+	/** What the seed decides of it, by name. */
+	String choice() {
+		return manner == Manner.GLAZED ? " accent " + accent() : "";
+	}
+
+	private String accent() {
+		return ACCENTS[(int) Math.floorMod(seed >> 3, (long) ACCENTS.length)];
+	}
+
+	/** The later looks have one colour of their own, which passengers meet again on the gates, the machines and the stalls. */
 	RoomModel.Kit kit() {
-		return new RoomModel.Kit(ATA + (bench == 0 ? "wooden_bench" : "steel_bench"), ATA + "hall_pendant_lamp", ATA + "metro_recessed_light", skin.trim(), ATA + "ticket_vending_machine");
+		return new RoomModel.Kit(ATA + (bench == 0 ? "wooden_bench" : "steel_bench"), ATA + "hall_pendant_lamp", ATA + "metro_recessed_light", skin.trim(), ATA + "ticket_vending_machine",
+				manner == Manner.GLAZED ? ATA + "shop_fascia_" + accent() : null);
 	}
 
 	/** Whether this look crosses its tracks by a bridge when the words leave it open; the older ones tunnel. */
@@ -196,6 +209,11 @@ final class StationLook {
 			case CITY -> manner == Manner.GABLED ? 11 : 14;
 			case GRAND -> manner == Manner.GLAZED ? 19 : manner == Manner.TOWERED ? 23 : 22;
 		});
+	}
+
+	/** Whether a hall of this look is lit from its flat roof. */
+	boolean daylit(StationScale scale) {
+		return crown == Crown.PLAIN && scale != StationScale.COMPACT && (manner == Manner.GLAZED || manner == Manner.MODERNE);
 	}
 
 	int wingTop(StationScale scale) {
@@ -341,6 +359,8 @@ final class StationLook {
 	void front(RoomModel m, String name, Front f) {
 		wings(m, f);
 		ends(m, f);
+		upper(m, f);
+		m.pylon(name, m(f.hall()), m(-proud(f.scale())));
 		switch (manner) {
 			case GABLED -> gabled(m, name, f);
 			case CLASSICAL -> classical(m, name, f);
@@ -413,13 +433,41 @@ final class StationLook {
 		}
 	}
 
+	/** The sides and the backs that show over lower roofs and over the platforms: the same bays as the front, window and pier. */
+	private void upper(RoomModel m, Front f) {
+		final Side[] sides = {Side.LEFT, Side.RIGHT, Side.TRACKS};
+		for (final Side side : sides) {
+			sided(m, f.outline(), side, f.wingTop() + 2);
+			for (final boolean[] tower : f.towers()) {
+				m.bays(tower, side, 9, window(3, 9, m.top(tower) - 17, head()).lights(1), m(towerWide(f.scale())), null, null);
+			}
+		}
+	}
+
+	/** The hall across the ends of a terminus's tracks: a cornice of its own, and bays where its ends show. */
+	void concourse(RoomModel m, boolean[] outline) {
+		trims(m, outline);
+		sided(m, outline, Side.LEFT, 2);
+		sided(m, outline, Side.RIGHT, 2);
+	}
+
+	/** One side of a building in this look's bays, its windows from a height up. */
+	void sided(RoomModel m, boolean[] outline, Side side, int low) {
+		final int high = Math.min(7, m.top(outline) - low - 1);
+		switch (manner) {
+			case GABLED -> m.bays(outline, side, low, window(3, low, high, Head.SEGMENT).lights(1), m(7), skin.wall(), ATA + "uk_red_brick_dressing");
+			case CLASSICAL, TOWERED -> m.bays(outline, side, low, window(3, low, high, Head.ROUND).lights(1), m(7), skin.wall(), skin.trim());
+			case MODERNE -> m.bays(outline, side, low, window(4, low, high).lights(1), m(7), skin.trim(), skin.trim());
+			case GLAZED -> m.bays(outline, side, low, window(5, low, high).plain(), m(6), null, null);
+		}
+	}
+
 	/** Windows in the end walls. */
 	private void ends(RoomModel m, Front f) {
 		for (final int s : new int[]{-1, 1}) {
 			final int at = f.hall() + (s < 0 ? f.left() : f.right() + f.stairHall()) + f.end();
-			final Cut cut = manner == Manner.GLAZED ? window(5, 1, Math.min(5, f.wingTop() - 2)).plain() : window(3, 2, f.scale() == StationScale.COMPACT ? 3 : 4, head());
-			for (int d = f.scale() == StationScale.GRAND ? 4 : 6; d < f.deep() - 3; d += d == 4 ? 9 : 7) {
-				m.cutAcross(m(s * at), m(d), cut);
+			for (final boolean[] wing : f.wings()) {
+				sided(m, wing, s < 0 ? Side.LEFT : Side.RIGHT, 2);
 			}
 			if (f.end() > 0) {
 				final int middle = s * (at - f.end() / 2);
@@ -653,7 +701,7 @@ final class StationLook {
 		final StylePalette palette = StylePalette.of(spec);
 		// glass from gutter to gutter where the words ask for it, else in bands
 		final double[] glazed = palette.roofMaterialGlass() ? new double[]{0, .94} : new double[]{0, .22, .5, .72};
-		m.shed(a0, a1, d0, d1, !head, new RoomModel.Vault(feet, spring, rise, .1, glazed, curve), 9, ATA + "steel_column_square",
+		m.shed(a0, a1, d0, d1, !head, new RoomModel.Vault(feet, spring, rise, .1, glazed, curve), 9, ATA + "metro_steel_cladding",
 				spec.shed().arched() ? "minecraft:light_gray_concrete" : palette.blockId(Role.ROOF), GLASS, true, true);
 	}
 }

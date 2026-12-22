@@ -73,7 +73,7 @@ final class UndergroundHead {
 		this.ground = ground;
 		this.rail0 = rail0;
 		this.rail1 = rail1;
-		final int n = Math.max(1, Math.round(ground / 9f));
+		final int n = Math.max(1, Math.min(Math.round(ground / 9f), ground / 8)); // no gallery so low that its flights come down to people's heads
 		levels = new int[n + 1];
 		for (int j = 0; j <= n; j++) {
 			levels[j] = ground * j / n;
@@ -418,7 +418,8 @@ final class UndergroundHead {
 		for (int r = 0; r < n; r++) {
 			final int x = back + 1 + (gates - back - 1 - n * step) / 2 + r * step + step / 2;
 			for (final int z : new int[]{z0 - 1, z1 + 1}) {
-				m.cut(UndergroundSite.m(x), UndergroundSite.m(z), look.glazed ? window(6, ground + 2, spring - ground - 3).plain() : window(9, ground + 4, spring - ground - 2, Head.ROUND).lights(2));
+				// but where a lift stands against the wall
+				m.rowWhereWhole(UndergroundSite.m(x - 5), UndergroundSite.m(x + 6), UndergroundSite.m(z), UndergroundSite.m(11), look.glazed ? window(6, ground + 2, spring - ground - 3).plain() : window(9, ground + 4, spring - ground - 2, Head.ROUND).lights(2));
 			}
 		}
 		// under the street the side walls carry on the ribs and the lines of the floors

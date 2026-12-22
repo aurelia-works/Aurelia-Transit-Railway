@@ -431,7 +431,7 @@ abstract class PlanState {
 		// a departure board stands at the back of its block, and a screen's hangers miss the slim chord of a roof truss: a short
 		// girder as deep as the block joins them, over the board or under the truss
 		final boolean board = below != null && below.blockId().equals(PlanFurniture.CONCOURSE_BOARD);
-		final boolean truss = !hanger.equals(PLAIN_ROD) && blockId(u, top, v).equals(GIRDER);
+		final boolean truss = !hanger.equals(PLAIN_ROD) && blockId(u, top, v).equals(GIRDER) && !chordAlong(u, top, v, clockwise(below.front()));
 		for (int h = y + 1; h < top; h++) {
 			if (board && h == y + 1 || truss && h == top - 1) {
 				put(Role.FIXTURE, u, h, v, clockwise(below.front()), GIRDER);
@@ -443,6 +443,12 @@ abstract class PlanState {
 	}
 
 	private static final String GIRDER = "aurelia_transit_architecture:roof_truss";
+
+	/** Whether the roof truss at (u, y, v) runs on both ways along {@code dir}, so its chord lies over both ends of a screen that wide. */
+	private boolean chordAlong(int u, int y, int v, LocalDir dir) {
+		final int du = dir == LocalDir.PLUS_U || dir == LocalDir.MINUS_U ? 1 : 0;
+		return GIRDER.equals(blockId(u + du, y, v + 1 - du)) && GIRDER.equals(blockId(u - du, y, v - 1 + du));
+	}
 
 	/** How a rod meets a sloping canopy at (u, y, v), as a state to append ({@code DropRodBlock.REACH}). */
 	private String reach(int u, int y, int v) {
@@ -599,6 +605,9 @@ abstract class PlanState {
 		}
 		return true;
 	}
+
+	/** The walking cells in front of a planned building's doors, which no bench on a platform may take. */
+	final java.util.Set<Cell> doorsteps = new java.util.HashSet<>();
 
 	void keepClear(int u, int y, int v) {
 		air.add(new Cell(u, y, v));
