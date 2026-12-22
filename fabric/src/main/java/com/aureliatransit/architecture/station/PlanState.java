@@ -428,18 +428,25 @@ abstract class PlanState {
 		// over a hanging screen or sign the rod splits into hangers onto the stubs on its top, turned with it
 		final PlannedBlock below = cells.get(new Cell(u, y, v));
 		final String hanger = rodHanger(below);
+		// a departure board stands at the back of its block, and a screen's hangers miss the slim chord of a roof truss: a short
+		// girder as deep as the block joins them, over the board or under the truss
+		final boolean board = below != null && below.blockId().equals(PlanFurniture.CONCOURSE_BOARD);
+		final boolean truss = !hanger.equals(PLAIN_ROD) && blockId(u, top, v).equals(GIRDER);
 		for (int h = y + 1; h < top; h++) {
-			put(Role.FIXTURE, u, h, v, hanger.equals(PLAIN_ROD) ? LocalDir.PLUS_V : below.front(), DROP_ROD, hanger + (h == top - 1 ? reach(hanger, u, top, v) : ""));
+			if (board && h == y + 1 || truss && h == top - 1) {
+				put(Role.FIXTURE, u, h, v, clockwise(below.front()), GIRDER);
+			} else {
+				put(Role.FIXTURE, u, h, v, hanger.equals(PLAIN_ROD) ? LocalDir.PLUS_V : below.front(), DROP_ROD, hanger + (h == top - 1 ? reach(u, top, v) : ""));
+			}
 		}
 		return true;
 	}
 
-	/** How a rod with this hanger meets the roof block at (u, y, v), as a state to append ({@code DropRodBlock.REACH}). */
-	private String reach(String hanger, int u, int y, int v) {
-		final String roof = cells.get(new Cell(u, y, v)).blockId();
-		if (roof.equals("aurelia_transit_architecture:roof_truss")) {
-			return hanger.equals(PLAIN_ROD) ? "" : ",reach=truss";
-		}
+	private static final String GIRDER = "aurelia_transit_architecture:roof_truss";
+
+	/** How a rod meets a sloping canopy at (u, y, v), as a state to append ({@code DropRodBlock.REACH}). */
+	private String reach(int u, int y, int v) {
+		final String roof = blockId(u, y, v);
 		return roof.equals(StationPlanner.CANOPY_SLOPE_LOWER) ? ",reach=lower" : roof.equals(StationPlanner.CANOPY_SLOPE_UPPER) ? ",reach=upper" : "";
 	}
 
@@ -460,15 +467,12 @@ abstract class PlanState {
 
 	/**
 	 * The hangers of a rod over {@code below}, as the rod works them out in the world ({@code DropRodBlock}): both over a
-	 * hanging sign, a hanging clock or a one-block screen; down the back of a departure board; over the end block of a wide screen only the stub on its outer side (low at model
+	 * hanging sign, a hanging clock or a one-block screen; over the end block of a wide screen only the stub on its outer side (low at model
 	 * x 3-4, where the screen does not go on to its right; high at 12-13, where it does not go on to its left), none over a
 	 * middle block or anything else. The screen's left, seen from its front, is a quarter turn clockwise from its facing. A line
 	 * diagram strip drops its stubs where it joins, as a wide screen does.
 	 */
 	String rodHanger(PlannedBlock below) {
-		if (below != null && below.blockId().equals(PlanFurniture.CONCOURSE_BOARD)) {
-			return "hanger=back";
-		}
 		if (below == null || !below.blockId().equals(HANGING_CLOCK) && !below.blockId().equals(HANGING_PIDS) && !below.blockId().equals(HANGING_SIGN) && !below.blockId().equals(LINE_DIAGRAM)) {
 			return PLAIN_ROD;
 		}

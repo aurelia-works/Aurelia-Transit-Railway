@@ -119,10 +119,10 @@ final class ViaductSite extends StationSite {
 		}
 		final List<TrackLayout.PlatformBand> bands = new ArrayList<>();
 		for (final TrackLayout.PlatformBand band : rail.platforms()) {
-			bands.add(new TrackLayout.PlatformBand(band.number(), band.uMin() + shift, band.uMax() + shift, band.trackLeft(), band.trackRight(), row(m, band.vFrom()), row(m, band.vTo())));
+			bands.add(new TrackLayout.PlatformBand(band.number(), band.uMin() + shift, band.uMax() + shift, band.trackLeft(), band.trackRight(), row(m, band.vFrom()), row(m, band.vTo()),
+					rail.terminus() || band.deadEnd())); // at buffers on the deck, as at a through station's bays
 		}
-		final int zone = rail.terminus() ? row(m, rail.platformLength() - 1) + 1 : m.width;
-		return new TrackLayout(m.depth, zone, 0, tracks, bands, 0, m.width - zone);
+		return new TrackLayout(m.depth, m.width, 0, tracks, bands, 0, 0);
 	}
 
 	/**

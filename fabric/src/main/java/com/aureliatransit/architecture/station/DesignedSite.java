@@ -403,6 +403,11 @@ final class DesignedSite extends StationSite {
 				: new Lot[]{new Lot("waiting room", Use.WAITING, 3), new Lot("toilets", Use.TOILETS, 1), new Lot("newsagent", Use.SHOP, 2), new Lot("chemist", Use.SHOP, bays - 6)};
 	}
 
+	@Override
+	String choice() {
+		return "towers " + java.util.Arrays.toString(look.towers(p.scale(), p.hall()));
+	}
+
 	/** The middle cell of a wing's bay, the mirror of the other side's. */
 	private static double middle(int s, int from, int bay) {
 		return m(s < 0 ? -from - (bay + 1) * BAY + 3 : from + bay * BAY + 2);
@@ -719,7 +724,8 @@ final class DesignedSite extends StationSite {
 			}
 		}
 		middles.sort(null);
-		final int spans = (int) Math.ceil((last - first) / 66.0);
+		// a row of vaults or pitched roofs has one to every one or two platforms
+		final int spans = (int) Math.ceil((last - first) / (p.spec().shed() == ShedShape.MULTI_ARCH || p.spec().shed() == ShedShape.GABLED ? 36.0 : 66.0));
 		for (int n = 1; n < spans; n++) {
 			final double want = first + n * (last - first) / spans;
 			final double near = middles.stream().min(java.util.Comparator.comparingDouble(x -> Math.abs(x - want))).orElse(last); // side platforms alone give nothing to stand on

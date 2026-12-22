@@ -38,17 +38,8 @@
     {
       "when": {
         "facing": "north",
-        "hanger": "back"
-      },
-      "apply": {
-        "model": "aurelia_transit_architecture:block/drop_rod_hanger_back"
-      }
-    },
-    {
-      "when": {
-        "facing": "north",
         "hanger": "both",
-        "reach": "truss|lower|upper"
+        "reach": "lower|upper"
       },
       "apply": {
         "model": "aurelia_transit_architecture:block/drop_rod_yoke"
@@ -58,7 +49,7 @@
       "when": {
         "facing": "north",
         "hanger": "low",
-        "reach": "truss|lower|upper"
+        "reach": "lower|upper"
       },
       "apply": {
         "model": "aurelia_transit_architecture:block/drop_rod_yoke_low"
@@ -68,7 +59,7 @@
       "when": {
         "facing": "north",
         "hanger": "high",
-        "reach": "truss|lower|upper"
+        "reach": "lower|upper"
       },
       "apply": {
         "model": "aurelia_transit_architecture:block/drop_rod_yoke_high"
@@ -76,26 +67,6 @@
     },
     {
       "when": {
-        "facing": "north",
-        "hanger": "back",
-        "reach": "lower"
-      },
-      "apply": {
-        "model": "aurelia_transit_architecture:block/drop_rod_reach_lower_back"
-      }
-    },
-    {
-      "when": {
-        "facing": "north",
-        "hanger": "back",
-        "reach": "upper"
-      },
-      "apply": {
-        "model": "aurelia_transit_architecture:block/drop_rod_reach_upper_back"
-      }
-    },
-    {
-      "when": {
         "facing": "east",
         "hanger": "both"
       },
@@ -127,18 +98,8 @@
     {
       "when": {
         "facing": "east",
-        "hanger": "back"
-      },
-      "apply": {
-        "model": "aurelia_transit_architecture:block/drop_rod_hanger_back",
-        "y": 90
-      }
-    },
-    {
-      "when": {
-        "facing": "east",
         "hanger": "both",
-        "reach": "truss|lower|upper"
+        "reach": "lower|upper"
       },
       "apply": {
         "model": "aurelia_transit_architecture:block/drop_rod_yoke",
@@ -149,7 +110,7 @@
       "when": {
         "facing": "east",
         "hanger": "low",
-        "reach": "truss|lower|upper"
+        "reach": "lower|upper"
       },
       "apply": {
         "model": "aurelia_transit_architecture:block/drop_rod_yoke_low",
@@ -160,32 +121,10 @@
       "when": {
         "facing": "east",
         "hanger": "high",
-        "reach": "truss|lower|upper"
+        "reach": "lower|upper"
       },
       "apply": {
         "model": "aurelia_transit_architecture:block/drop_rod_yoke_high",
-        "y": 90
-      }
-    },
-    {
-      "when": {
-        "facing": "east",
-        "hanger": "back",
-        "reach": "lower"
-      },
-      "apply": {
-        "model": "aurelia_transit_architecture:block/drop_rod_reach_lower_back",
-        "y": 90
-      }
-    },
-    {
-      "when": {
-        "facing": "east",
-        "hanger": "back",
-        "reach": "upper"
-      },
-      "apply": {
-        "model": "aurelia_transit_architecture:block/drop_rod_reach_upper_back",
         "y": 90
       }
     },
@@ -222,18 +161,8 @@
     {
       "when": {
         "facing": "south",
-        "hanger": "back"
-      },
-      "apply": {
-        "model": "aurelia_transit_architecture:block/drop_rod_hanger_back",
-        "y": 180
-      }
-    },
-    {
-      "when": {
-        "facing": "south",
         "hanger": "both",
-        "reach": "truss|lower|upper"
+        "reach": "lower|upper"
       },
       "apply": {
         "model": "aurelia_transit_architecture:block/drop_rod_yoke",
@@ -244,7 +173,7 @@
       "when": {
         "facing": "south",
         "hanger": "low",
-        "reach": "truss|lower|upper"
+        "reach": "lower|upper"
       },
       "apply": {
         "model": "aurelia_transit_architecture:block/drop_rod_yoke_low",
@@ -255,32 +184,10 @@
       "when": {
         "facing": "south",
         "hanger": "high",
-        "reach": "truss|lower|upper"
+        "reach": "lower|upper"
       },
       "apply": {
         "model": "aurelia_transit_architecture:block/drop_rod_yoke_high",
-        "y": 180
-      }
-    },
-    {
-      "when": {
-        "facing": "south",
-        "hanger": "back",
-        "reach": "lower"
-      },
-      "apply": {
-        "model": "aurelia_transit_architecture:block/drop_rod_reach_lower_back",
-        "y": 180
-      }
-    },
-    {
-      "when": {
-        "facing": "south",
-        "hanger": "back",
-        "reach": "upper"
-      },
-      "apply": {
-        "model": "aurelia_transit_architecture:block/drop_rod_reach_upper_back",
         "y": 180
       }
     },
@@ -317,18 +224,8 @@
     {
       "when": {
         "facing": "west",
-        "hanger": "back"
-      },
-      "apply": {
-        "model": "aurelia_transit_architecture:block/drop_rod_hanger_back",
-        "y": 270
-      }
-    },
-    {
-      "when": {
-        "facing": "west",
         "hanger": "both",
-        "reach": "truss|lower|upper"
+        "reach": "lower|upper"
       },
       "apply": {
         "model": "aurelia_transit_architecture:block/drop_rod_yoke",
@@ -339,7 +236,7 @@
       "when": {
         "facing": "west",
         "hanger": "low",
-        "reach": "truss|lower|upper"
+        "reach": "lower|upper"
       },
       "apply": {
         "model": "aurelia_transit_architecture:block/drop_rod_yoke_low",
@@ -350,32 +247,10 @@
       "when": {
         "facing": "west",
         "hanger": "high",
-        "reach": "truss|lower|upper"
+        "reach": "lower|upper"
       },
       "apply": {
         "model": "aurelia_transit_architecture:block/drop_rod_yoke_high",
-        "y": 270
-      }
-    },
-    {
-      "when": {
-        "facing": "west",
-        "hanger": "back",
-        "reach": "lower"
-      },
-      "apply": {
-        "model": "aurelia_transit_architecture:block/drop_rod_reach_lower_back",
-        "y": 270
-      }
-    },
-    {
-      "when": {
-        "facing": "west",
-        "hanger": "back",
-        "reach": "upper"
-      },
-      "apply": {
-        "model": "aurelia_transit_architecture:block/drop_rod_reach_upper_back",
         "y": 270
       }
     },

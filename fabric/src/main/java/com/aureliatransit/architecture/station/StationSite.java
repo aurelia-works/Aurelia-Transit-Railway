@@ -49,6 +49,11 @@ abstract class StationSite {
 		return low;
 	}
 
+	/** What the seed decides of its buildings, by name; empty for nothing. */
+	String choice() {
+		return "";
+	}
+
 	/** Blocks the rails lie over the street. */
 	int rise() {
 		return 0;

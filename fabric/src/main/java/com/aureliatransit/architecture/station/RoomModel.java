@@ -1874,9 +1874,9 @@ final class RoomModel {
 
 	// Roofs over platforms
 
-	/** A shed roof's line between its feet: arched, pointed, or one straight pitch from the first foot to the last with the others under it. */
+	/** A shed roof's line between its feet: arched, pointed, a pitched roof to each two feet, or one straight pitch from the first foot to the last with the others under it. */
 	enum Curve {
-		ROUND, POINTED, STRAIGHT
+		ROUND, POINTED, GABLED, STRAIGHT
 	}
 
 	/** A canopy's section: how high its underside is over a point across it, and whether that point is glazed. */
@@ -1923,7 +1923,7 @@ final class RoomModel {
 			final double q = Math.max(-1, Math.min(1, 2.0 * (x - feet[s]) / (feet[s + 1] - feet[s]) - 1));
 			purlins[x - across0] = Math.min(x - feet[s], feet[s + 1] - x) % 5 == 0 || x == (feet[s] + feet[s + 1]) / 2;
 			final double wide = (double) (feet[s + 1] - feet[s]) / widest(feet);
-			final double curve = vault.curve() == Curve.STRAIGHT ? 1 - Math.abs(2.0 * (x - feet[0]) / (feet[feet.length - 1] - feet[0]) - 1) : vault.curve() == Curve.POINTED ? Math.sqrt(Math.max(0, 1 - Math.pow((Math.abs(q) + 0.45) / 1.45, 2))) / Math.sqrt(1 - Math.pow(0.45 / 1.45, 2)) : Math.sqrt(1 - q * q);
+			final double curve = vault.curve() == Curve.STRAIGHT ? 1 - Math.abs(2.0 * (x - feet[0]) / (feet[feet.length - 1] - feet[0]) - 1) : vault.curve() == Curve.GABLED ? 1 - Math.abs(q) : vault.curve() == Curve.POINTED ? Math.sqrt(Math.max(0, 1 - Math.pow((Math.abs(q) + 0.45) / 1.45, 2))) / Math.sqrt(1 - Math.pow(0.45 / 1.45, 2)) : Math.sqrt(1 - q * q);
 			top[x - across0] = (int) Math.round(vault.spring() + vault.rise() * (vault.curve() == Curve.STRAIGHT ? 1 : wide) * curve + (Math.abs(q) < vault.lantern() ? 2 : 0));
 			for (int g = 0; g + 1 < vault.glazed().length; g += 2) {
 				clear[x - across0] |= Math.abs(q) >= vault.glazed()[g] && Math.abs(q) <= vault.glazed()[g + 1];

@@ -3,9 +3,7 @@ package com.aureliatransit.architecture.block;
 import com.aureliatransit.architecture.block.wayfinding.WayfindingSignBlock;
 import com.aureliatransit.architecture.live.PidsBlock;
 import com.aureliatransit.architecture.registry.InteractiveBlocks;
-import com.aureliatransit.architecture.registry.LiveBlocks;
 import com.aureliatransit.architecture.registry.ModBlocks;
-import com.aureliatransit.architecture.registry.StationFittingBlocks;
 import com.aureliatransit.architecture.registry.WayfindingBlocks;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -37,12 +35,9 @@ import static com.aureliatransit.architecture.util.Shapes.box;
  */
 public class DropRodBlock extends Block {
 
-	/**
-	 * What the rod lands on, in the model of the block below: a screen's two top stubs (low at x 3-4, high at x 12-13), or
-	 * the top of a departure board, which stands at the back of its block.
-	 */
+	/** Which of a screen block's two top stubs the rod lands on, in the screen's model: low at x 3-4, high at x 12-13. */
 	public enum Hanger implements StringIdentifiable {
-		NONE, BOTH, LOW, HIGH, BACK;
+		NONE, BOTH, LOW, HIGH;
 
 		@Override
 		public String asString() {
@@ -56,11 +51,10 @@ public class DropRodBlock extends Block {
 	}
 
 	/**
-	 * How the rod meets the block above: straight; by a yoke joining its hangers to the slim chord of a roof truss; or run on
-	 * up to a sloping canopy, whose underside is part of the way up its block.
+	 * How the rod meets the block above: straight, or run on up to a sloping canopy, whose underside is part of the way up its block.
 	 */
 	public enum Reach implements StringIdentifiable {
-		NONE, TRUSS, LOWER, UPPER;
+		NONE, LOWER, UPPER;
 
 		@Override
 		public String asString() {
@@ -68,7 +62,7 @@ public class DropRodBlock extends Block {
 		}
 
 		static Reach under(BlockState above) {
-			return above.isOf(StationFittingBlocks.ROOF_TRUSS) ? TRUSS : above.isOf(ModBlocks.CANOPY_SLOPE_LOWER) ? LOWER : above.isOf(ModBlocks.CANOPY_SLOPE_UPPER) ? UPPER : NONE;
+			return above.isOf(ModBlocks.CANOPY_SLOPE_LOWER) ? LOWER : above.isOf(ModBlocks.CANOPY_SLOPE_UPPER) ? UPPER : NONE;
 		}
 	}
 
@@ -89,8 +83,6 @@ public class DropRodBlock extends Block {
 			shapes.put(Hanger.BOTH, VoxelShapes.union(low, high));
 			shapes.put(Hanger.LOW, low);
 			shapes.put(Hanger.HIGH, high);
-			final Direction back = facing.getOpposite();
-			shapes.put(Hanger.BACK, ROD.offset(back.getOffsetX() / 4.0, 0, back.getOffsetZ() / 4.0));
 			HANGERS.put(facing, shapes);
 		}
 	}
@@ -151,9 +143,6 @@ public class DropRodBlock extends Block {
 		// a hanging sign's stubs, and a hanging clock's, are where a one-block screen's are
 		if (below.isOf(WayfindingBlocks.HANGING_WAYFINDING_SIGN) || below.isOf(InteractiveBlocks.HANGING_DIGITAL_CLOCK)) {
 			return state.with(FACING, facing).with(HANGER, Hanger.BOTH);
-		}
-		if (below.isOf(LiveBlocks.CONCOURSE_BOARD)) {
-			return state.with(FACING, facing).with(HANGER, Hanger.BACK);
 		}
 		// the line signs drop the stub on a side joined to the next block of the row (x 3-4 on the left, 12-13 on the right)
 		if (below.isOf(WayfindingBlocks.LINE_DIAGRAM) || below.isOf(WayfindingBlocks.NEXT_STATIONS_SIGN) || below.isOf(WayfindingBlocks.NEXT_TRAIN_DISPLAY)) {

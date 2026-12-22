@@ -641,14 +641,19 @@ final class StationLook {
 	void shed(RoomModel m, StationSpec spec, boolean head, double[] feet, double a0, double a1, double d0, double d1, int spring) {
 		final RoomModel.Curve curve = switch (spec.shed()) {
 			case POINTED -> RoomModel.Curve.POINTED;
-			case GABLED, FLAT -> RoomModel.Curve.STRAIGHT;
+			case GABLED -> RoomModel.Curve.GABLED;
+			case FLAT -> RoomModel.Curve.STRAIGHT;
 			case ARCH, MULTI_ARCH -> RoomModel.Curve.ROUND;
 		};
 		double widest = 0;
 		for (int n = 0; n + 1 < feet.length; n++) {
 			widest = Math.max(widest, feet[n + 1] - feet[n]);
 		}
-		final double rise = Math.min(28, widest * StationGeometry.BLOCKS_PER_METRE * (curve == RoomModel.Curve.STRAIGHT ? .22 : .38));
-		m.shed(a0, a1, d0, d1, !head, new RoomModel.Vault(feet, spring, rise, .1, new double[]{0, .22, .5, .72}, curve), 9, ATA + "steel_column_square", "minecraft:light_gray_concrete", GLASS, true, true);
+		final double rise = curve == RoomModel.Curve.STRAIGHT ? 2 : Math.min(28, widest * StationGeometry.BLOCKS_PER_METRE * (curve == RoomModel.Curve.GABLED ? .3 : .38));
+		final StylePalette palette = StylePalette.of(spec);
+		// glass from gutter to gutter where the words ask for it, else in bands
+		final double[] glazed = palette.roofMaterialGlass() ? new double[]{0, .94} : new double[]{0, .22, .5, .72};
+		m.shed(a0, a1, d0, d1, !head, new RoomModel.Vault(feet, spring, rise, .1, glazed, curve), 9, ATA + "steel_column_square",
+				spec.shed().arched() ? "minecraft:light_gray_concrete" : palette.blockId(Role.ROOF), GLASS, true, true);
 	}
 }
