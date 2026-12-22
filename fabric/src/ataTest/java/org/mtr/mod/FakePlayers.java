@@ -17,6 +17,8 @@ import java.lang.reflect.Field;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 
 /** A server and players that hold only what the network handlers read, made without starting a server. */
@@ -35,6 +37,7 @@ public final class FakePlayers {
 	public static final class Server extends MinecraftDedicatedServer {
 
 		private Deque<Runnable> queued;
+		private Set<UUID> operators;
 
 		private Server() {
 			super(null, null, null, null, null, null, null, null);
@@ -47,6 +50,12 @@ public final class FakePlayers {
 			}
 		}
 
+		/** Level 2 for an operator; everyone else is a plain player, as on a dedicated server. */
+		@Override
+		public int getPermissionLevel(GameProfile profile) {
+			return operators.contains(profile.getId()) ? 2 : 0;
+		}
+
 		public void runQueued() {
 			synchronized (queued) {
 				while (!queued.isEmpty()) {
@@ -56,30 +65,10 @@ public final class FakePlayers {
 		}
 	}
 
-	public static final class Player extends ServerPlayerEntity {
-
-		private UUID id;
-		private boolean operator;
-
-		private Player() {
-			super(null, null, null);
-		}
-
-		@Override
-		public UUID getUuid() {
-			return id;
-		}
-
-		/** Level 2 for an operator; everyone else is a plain player, as on a dedicated server. */
-		@Override
-		public boolean hasPermissionLevel(int level) {
-			return operator;
-		}
-	}
-
 	public static Server server() {
 		final Server server = make(Server.class);
 		server.queued = new ArrayDeque<>();
+		server.operators = new HashSet<>();
 		set(MinecraftServer.class, server, "worlds", new HashMap<>() {
 			@Override
 			public Object get(Object key) {
@@ -89,16 +78,20 @@ public final class FakePlayers {
 		return server;
 	}
 
-	public static Player player(Server server, GameMode gameMode, boolean operator) {
-		final Player player = make(Player.class);
-		player.id = UUID.randomUUID();
-		player.operator = operator;
+	/** A plain ServerPlayerEntity, not a subclass: its constructor differs between 1.20.1 and 1.20.4, and both builds compile this. */
+	public static ServerPlayerEntity player(Server server, GameMode gameMode, boolean operator) {
+		final ServerPlayerEntity player = make(ServerPlayerEntity.class);
+		final UUID id = UUID.randomUUID();
+		if (operator) {
+			server.operators.add(id);
+		}
 		final ServerPlayerInteractionManager interactionManager = make(ServerPlayerInteractionManager.class);
 		set(ServerPlayerInteractionManager.class, interactionManager, "gameMode", gameMode);
 		set(ServerPlayerEntity.class, player, "interactionManager", interactionManager);
 		set(ServerPlayerEntity.class, player, "server", server);
+		set(Entity.class, player, "uuid", id);
 		set(Entity.class, player, "world", make(ServerWorld.class));
-		set(PlayerEntity.class, player, "gameProfile", new GameProfile(player.id, "player"));
+		set(PlayerEntity.class, player, "gameProfile", new GameProfile(id, "player"));
 		set(PlayerEntity.class, player, "inventory", new PlayerInventory(player));
 		return player;
 	}

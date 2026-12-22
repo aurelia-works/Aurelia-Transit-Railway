@@ -6,6 +6,7 @@ import com.aureliatransit.architecture.station.world.StationSystems;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.Bootstrap;
 import net.minecraft.SharedConstants;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.world.GameMode;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -37,7 +38,7 @@ class DisconnectThreadTest {
 	@Test
 	void whatAPlayerHadIsForgottenOnTheServerThread() throws Exception {
 		final FakePlayers.Server server = FakePlayers.server();
-		final FakePlayers.Player player = FakePlayers.player(server, GameMode.CREATIVE, false);
+		final ServerPlayerEntity player = FakePlayers.player(server, GameMode.CREATIVE, false);
 		final UUID id = player.getUuid();
 
 		StationSessions.setParticlePreview(id, true);

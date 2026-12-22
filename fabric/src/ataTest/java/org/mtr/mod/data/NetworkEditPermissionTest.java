@@ -73,7 +73,7 @@ class NetworkEditPermissionTest {
 	/** Whether the handler went on to the world's saved data for this player. */
 	private static String taken(Class<?> sync, String name, GameMode gameMode, boolean operator, boolean carriesDashboard, Object... arguments) throws Exception {
 		final FakePlayers.Server server = FakePlayers.server();
-		final FakePlayers.Player player = FakePlayers.player(server, gameMode, operator);
+		final ServerPlayerEntity player = FakePlayers.player(server, gameMode, operator);
 		if (carriesDashboard) {
 			player.getInventory().setStack(20, new ItemStack(dashboard));
 		}
