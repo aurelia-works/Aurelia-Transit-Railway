@@ -128,6 +128,8 @@ final class RoomModel {
 	private final Map<Integer, int[]> extents = new HashMap<>();
 	private final List<String> faults = new ArrayList<>();
 	private final List<int[]> grounds = new ArrayList<>();
+	/** The cells of the walls that stand in the open along the edge of the station. */
+	private final BitSet flanks = new BitSet();
 	/** Escalator steps, each with the floor it climbs from and the way to its free side: {@code {i, y, k, from, di, dk}}. */
 	private final List<int[]> escalators = new ArrayList<>();
 	/** Forecourts to set out once the building stands: {@code {i0, i1, k0, k1, y, axis}}. */
@@ -676,6 +678,7 @@ final class RoomModel {
 				if (space(i, y, k) != OPEN || piece(i, y, k) != null) {
 					continue;
 				}
+				flanks.set(at(i, y, k));
 				final int crown = top - 3 - (off == 2 && foot == 0 ? 1 : 0);
 				if (top >= 8 && off >= 2 && y >= sill && y <= crown && top - 3 - sill >= 1) {
 					solid(i, y, k, Role.WINDOW, off == 4 || y == sill + 2 && top - 3 - sill >= 5 ? skin.trim() : skin.glass(), out);
@@ -2292,15 +2295,14 @@ final class RoomModel {
 				final int k = along ? l : x;
 				final boolean purlin = purlins[x - across0];
 				int sill = low;
+				final boolean boarded = lining != null && !clear[x - across0];
+				final String bar = boarded ? lining : rib;
 				if (!onRib && (purlin || !rested)) {
 					// on a building's cornice as a wall plate at the foot of the sheet, or further on where neither fits
-					rested = fix(i, low - 1, k, Role.RIB, rib, along ? Side.RIGHT : Side.TRACKS, "")
+					rested = fix(i, low - 1, k, Role.RIB, bar, along ? Side.RIGHT : Side.TRACKS, "")
 							|| t > low && fix(i, sill++, k, Role.RIB, rib, along ? Side.RIGHT : Side.TRACKS, "");
 					if (!rested && sill == low && piece(i, low - 1, k) != null && piece(i, low - 1, k).role() == Role.BUILDING_ROOF) {
 						fix(i, sill++, k, Role.RIB, rib, along ? Side.RIGHT : Side.TRACKS, ""); // as an upstand as far as it lies on a flat roof
-					}
-					if (lining != null) {
-						fix(i, low - 2, k, Role.RIB, rib, along ? Side.RIGHT : Side.TRACKS, ""); // and under the boarding
 					}
 				}
 				// a kerb of the ribs' iron round the glass of a boarded roof
@@ -2313,10 +2315,13 @@ final class RoomModel {
 						fix(i, y, k, Role.RIB, rib, along ? Side.TRACKS : Side.RIGHT, "");
 					}
 				}
-				if (lining != null && !onRib && !clear[x - across0]) {
+				if (boarded && !onRib) {
+					if (purlin) {
+						fix(i, low - 2, k, Role.RIB, lining, along ? Side.RIGHT : Side.TRACKS, "");
+					}
 					// down to the boards of the lower column beside it, so no step shows the back of the slates
 					final int beside = Math.min(x > across0 ? lowest(top, x - across0 - 1) : low, x < across1 ? lowest(top, x - across0 + 1) : low);
-					for (int y = low - 1; y >= Math.max(beside, low - 4); y--) {
+					for (int y = low - 1; y >= Math.max(beside, low - 9); y--) {
 						fix(i, y, k, Role.ROOF, lining, Side.TRACKS, "");
 					}
 					fix(i, low - 1, k, Role.ROOF, lining, Side.TRACKS, "");
@@ -2325,14 +2330,22 @@ final class RoomModel {
 					// over people's heads even where the roof springs from the ground
 					final int screenSill = Math.max(8, (int) vault.spring()) + 1;
 					for (int y = screenSill; y < low - 1; y++) {
-						final boolean bar = y == screenSill || Math.floorMod(x - across0, 5) == 2;
-						fix(i, y, k, bar ? Role.RIB : Role.ROOF_LIGHT, bar ? rib : glass, along ? Side.RIGHT : Side.TRACKS, "");
+						final boolean frame = y == screenSill || Math.floorMod(x - across0, 5) == 2;
+						fix(i, y, k, frame ? Role.RIB : Role.ROOF_LIGHT, frame ? rib : glass, along ? Side.RIGHT : Side.TRACKS, "");
 					}
 				}
 			}
 			if (onRib) {
 				for (final int foot : feet) {
 					post(along ? foot : l, along ? l : foot, top[foot - across0] - 1, rib);
+				}
+				// the ribs come down the walls beside the tracks as iron piers
+				for (final int side : new int[]{across0 - 1, across0, across1, across1 + 1}) {
+					final int i = along ? side : l;
+					final int k = along ? l : side;
+					for (int y = 1; y <= vault.spring() && in(i, y, k) && flanks.get(at(i, y, k)); y++) {
+						solid(i, y, k, Role.WALL, rib, piece(i, y, k).front());
+					}
 				}
 			}
 		}
@@ -2671,6 +2684,7 @@ final class RoomModel {
 			panel(room, floor);
 			if (decor != null) {
 				decor.surfaces(room, floor);
+				decor.notices(room, floor);
 			}
 			light(room, floor, kit);
 			switch (room.use()) {
@@ -3498,7 +3512,7 @@ final class RoomModel {
 
 	/** What stands free in a big hall, clear of every way through it: an information desk in the middle, then kiosks and planters round it. */
 	private void middle(Room room, List<int[]> floor, Kit kit) {
-		final int count = decor == null ? Math.min(STANDS, floor.size() / STAND_ALONE) : Math.min(2 * STANDS, floor.size() / (STAND_ALONE / 3));
+		final int count = decor == null ? Math.min(STANDS, floor.size() / STAND_ALONE) : Math.min(3 * STANDS, floor.size() / (STAND_ALONE / 4));
 		if (count == 0) {
 			return;
 		}
@@ -3703,18 +3717,66 @@ final class RoomModel {
 		}
 	}
 
-	/** Seats on both sides of a low wall that ends in a shrub each way, on a platform; false, and nothing built, where anything stands or passes. */
-	boolean screen(double a, double d, boolean along, String stone, String bench) {
-		final int[][] cells = new int[SCREEN * 3][];
+	/** The cells three across and {@code length} along the middle of a platform, row by row, or null where anything stands or passes. */
+	private int[][] middle(double a, double d, boolean along, int length) {
+		final int[][] cells = new int[length * 3][];
 		for (int n = 0; n < cells.length; n++) {
-			final int l = n / 3 - SCREEN / 2;
+			final int l = n / 3 - length / 2;
 			final int w = n % 3 - 1;
 			final int i = i(d) + (along ? w : l);
 			final int k = k(a) + (along ? l : w);
 			if (!clearFloor(i, k)) {
-				return false;
+				return null;
 			}
 			cells[n] = new int[]{i, k};
+		}
+		return cells;
+	}
+
+	/** A pillar in the middle of a platform with train times on one side and help on the other; false, and nothing built, where anything stands or passes. */
+	boolean pillar(double a, double d, boolean along, String stone) {
+		final int[][] cells = middle(a, d, along, 3);
+		if (cells == null) {
+			return false;
+		}
+		for (int y = 1; y <= 3; y++) {
+			set(cells[4][0], y, cells[4][1], Role.FIXTURE, stone, Side.STREET, "");
+		}
+		set(cells[1][0], 1, cells[1][1], Role.FIXTURE, PlanState.KIOSK, along ? Side.LEFT : Side.STREET, "");
+		set(cells[7][0], 1, cells[7][1], Role.FIXTURE, StationPlanner.HELP_POINT, along ? Side.RIGHT : Side.TRACKS, "");
+		return true;
+	}
+
+	/** A stall in the middle of a platform, open to both edges: shelves back to back behind two counters, under a roof on four posts; false, and nothing built, where anything stands or passes. */
+	boolean stall(double a, double d, boolean along, Kit kit, String goods) {
+		final int[][] cells = middle(a, d, along, 7);
+		if (cells == null || Arrays.stream(cells).anyMatch(c -> piece(c[0], 4, c[1]) != null)) {
+			return false;
+		}
+		final String roof = slabOf(kit.counter());
+		for (int n = 3; n < cells.length - 3; n++) { // a row more is left free at each end
+			final int i = cells[n][0];
+			final int k = cells[n][1];
+			final int w = n % 3 - 1;
+			final boolean end = n < 6 || n >= cells.length - 6;
+			final Side out = w == 0 && end ? along ? n < 6 ? Side.LEFT : Side.RIGHT : n < 6 ? Side.STREET : Side.TRACKS : along ? w < 0 || w == 0 && n % 2 == 0 ? Side.STREET : Side.TRACKS : w < 0 || w == 0 && n % 2 == 0 ? Side.LEFT : Side.RIGHT;
+			for (int y = 1; y <= 3; y++) {
+				if (w != 0 && (end || y == 1)) {
+					set(i, y, k, Role.FIXTURE, kit.counter(), out, "");
+				} else if (w == 0) {
+					set(i, y, k, Role.FIXTURE, goods, out, "");
+				}
+			}
+			set(i, 4, k, Role.FIXTURE, roof == null ? kit.counter() : roof, out, roof == null ? "" : "type=bottom");
+		}
+		return true;
+	}
+
+	/** Seats on both sides of a low wall that ends in a shrub each way, on a platform; false, and nothing built, where anything stands or passes. */
+	boolean screen(double a, double d, boolean along, String stone, String bench) {
+		final int[][] cells = middle(a, d, along, SCREEN);
+		if (cells == null) {
+			return false;
 		}
 		final String cap = slabOf(stone);
 		for (int n = 0; n < cells.length; n++) {

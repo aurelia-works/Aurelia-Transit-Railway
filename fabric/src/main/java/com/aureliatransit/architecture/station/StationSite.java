@@ -262,9 +262,17 @@ abstract class StationSite {
 				}
 			}
 			// in steps as long as the choice of a start, so another start is another row of seats
+			int stands = 0;
 			for (double l = from + (ENDS + start - 4) * cell; l <= to - ENDS * cell; l += StationSeed.BENCH_SPREAD * cell) {
-				if (m.screen(head() ? (deck.a0() + deck.a1()) / 2 : l, head() ? l : (deck.d0() + deck.d1()) / 2, !head(), kit.counter(), kit.bench())) {
-					l += 2 * StationSeed.BENCH_SPREAD * cell;
+				final double a = head() ? (deck.a0() + deck.a1()) / 2 : l;
+				final double d = head() ? l : (deck.d0() + deck.d1()) / 2;
+				// seats by turns with something to read or to buy
+				final boolean stood = stands % 4 == 1 ? m.pillar(a, d, !head(), kit.counter())
+						: stands % 4 == 3 && m.stall(a, d, !head(), kit, "aurelia_transit_architecture:shop_shelf_" + (stands % 8 == 3 ? "news" : "snacks"))
+						|| m.screen(a, d, !head(), kit.counter(), kit.bench());
+				if (stood) {
+					stands++;
+					l += StationSeed.BENCH_SPREAD * cell;
 				}
 			}
 		}

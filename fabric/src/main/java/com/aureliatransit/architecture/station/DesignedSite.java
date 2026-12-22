@@ -131,7 +131,11 @@ final class DesignedSite extends StationSite {
 
 	/** The shortest platforms that have room along them for the stairs this station needs. */
 	static int shortest(StationSpec spec) {
-		return level(spec) || spec.hub() ? 20 : spec.mezzanine() ? 48 : spec.buildingScale() == StationScale.COMPACT ? 30 : 40;
+		if (spec.terminus() || spec.hub() || spec.trackCount() == 1 && !spec.mezzanine()) {
+			return 20;
+		}
+		// platforms shorter than the building have their lift past their ends
+		return spec.mezzanine() || spec.buildingScale() == StationScale.GRAND ? 48 : spec.buildingScale() == StationScale.COMPACT && spec.platformLayout() == PlatformLayout.ISLAND ? 30 : 40;
 	}
 
 	static DesignedSite of(StationSpec spec) {
@@ -351,8 +355,9 @@ final class DesignedSite extends StationSite {
 			// a terminus is walled in along its outer tracks, up to the roof where it has one
 			final int rail = (railWidth(p) + 1) / 2;
 			final int top = shed ? spring() - 2 : 4;
-			m.flank(m(rail - railWidth(p) - 1), m(rail - railWidth(p)), m(p.deep()), m(p.front() - 1), top, Side.LEFT, look.skin());
-			m.flank(m(rail), m(rail + 1), m(p.deep()), m(p.front() - 1), top, Side.RIGHT, look.skin());
+			final double last = m(p.front() - .5); // a whole block less stopped short of the platforms' ends at some lengths
+			m.flank(m(rail - railWidth(p) - 1), m(rail - railWidth(p)), m(p.deep()), last, top, Side.LEFT, look.skin());
+			m.flank(m(rail), m(rail + 1), m(p.deep()), last, top, Side.RIGHT, look.skin());
 		} else if (shed) {
 			m.flank(m(shedFrom()), m(shedTo()), m(near()), m(near() + 1), spring() - 2, Side.STREET, look.skin());
 			m.flank(m(shedFrom()), m(shedTo()), m(p.front() - 2), m(p.front() - 1), spring() - 2, Side.TRACKS, look.skin());
@@ -513,7 +518,7 @@ final class DesignedSite extends StationSite {
 					m.cut(middle(s, from, at), m(front), door(3, 1, 4));
 				}
 				// unless the footbridge's stair comes down against the wall there
-				if (waits && p.beside() && !(s > 0 && p.crossing() == Crossing.BESIDE && p.bridgeAt() - p.bridge() - 12 < from + at * BAY + 5)) {
+				if (waits && p.beside() && onPlatform(s * (from + (at + 1) * BAY)) && !(s > 0 && p.crossing() == Crossing.BESIDE && p.bridgeAt() - p.bridge() - 12 < from + at * BAY + 5)) {
 					m.cut(middle(s, from, at), m(p.deep()), door(3, 1, 4));
 				}
 				if (lot.use() == Use.SHOP || lot.use() == Use.CAFE) {
@@ -536,9 +541,16 @@ final class DesignedSite extends StationSite {
 			if (p.head()) {
 				m.row(m(-half), m(half), m(p.deep()), m(7), opening(Math.min(8, p.hallTop() - 3)));
 			} else {
-				m.rowWhereWhole(m(-half), m(half), m(p.deep()), m(5), door(3, 1, 4)); // a short platform's stair stands before some
+				final TrackLayout.PlatformBand band = p.rail().platforms().get(0);
+				m.rowWhereWhole(m(Math.max(-half, p.along(band.vTo()))), m(Math.min(half, p.along(band.vFrom()) + 1)), m(p.deep()), m(5), door(3, 1, 4)); // a short platform's stair stands before some
 			}
 		}
+	}
+
+	/** Whether the platform along the building reaches a place; a door past its end would be a way round the gates. */
+	private boolean onPlatform(double x) {
+		final TrackLayout.PlatformBand band = p.rail().platforms().get(0);
+		return x - 3 >= p.along(band.vTo()) && x + 3 <= p.along(band.vFrom()) + 1;
 	}
 
 	/** A way from the hall to a terminus's concourse; under a low ceiling an arch would come down to people's heads. */
@@ -923,8 +935,8 @@ final class DesignedSite extends StationSite {
 			}
 		}
 		middles.sort(null);
-		// a row of vaults or pitched roofs has one to every one or two platforms
-		final int spans = (int) Math.ceil((last - first) / (p.spec().shed() == ShedShape.MULTI_ARCH || p.spec().shed() == ShedShape.GABLED ? 36.0 : SPAN));
+		// a row of vaults or pitched roofs has one to every one or two platforms, a level roof columns on each
+		final int spans = (int) Math.ceil((last - first) / (p.spec().shed() == ShedShape.MULTI_ARCH || p.spec().shed() == ShedShape.GABLED ? 36.0 : p.spec().shed() == ShedShape.FLAT ? 30.0 : SPAN));
 		for (int n = 1; n < spans; n++) {
 			final double want = first + n * (last - first) / spans;
 			final double near = middles.stream().min(java.util.Comparator.comparingDouble(x -> Math.abs(x - want))).orElse(last); // side platforms alone give nothing to stand on

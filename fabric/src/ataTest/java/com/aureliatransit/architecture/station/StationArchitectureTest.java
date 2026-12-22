@@ -35,6 +35,8 @@ class StationArchitectureTest {
 			"four track milan interchange hub, 160 long, named Porta Nuova",
 			"six track modern hub, 180 long, canopies, city station building, named Kreuzfeld",
 			"two track teddington terminus, 24 long, small station building, named Lynford",
+			"1 track real paris station, 32 long, gable canopies, named Alpha Centraal", // doors past the platform's end were a way round the gates
+			"two track japanese station, 35 long, station building, named Kawai",
 			"three track concrete station, 32 long, 10 wide platforms, city station building with footbridge, stairs both ways, seed w27");
 	private static final int BY_CHANCE = 8;
 
@@ -62,7 +64,10 @@ class StationArchitectureTest {
 		}
 		final StationPlan plan = StationPlanner.plan(spec);
 		assertEquals(List.of(), LayoutValidator.validate(plan), words);
-		assertTrue(StationAudit.audit(plan).buildable(), words);
+		final StationAudit.Result audit = StationAudit.audit(plan);
+		assertTrue(audit.buildable(), words);
+		// the gates of a short station could be walked round, which the audit only warns of
+		assertTrue(audit.checks().stream().noneMatch(c -> c.topic() == StationAudit.Topic.FARE_LINE && c.status() != StationAudit.Status.PASS), words);
 		final long letters = plan.blocks().stream().filter(b -> b.blockId().equals(PlanFitOut.LETTER)).count();
 		final long name = spec.name().toLowerCase(java.util.Locale.ROOT).chars().filter(c -> c >= 'a' && c <= 'z').count();
 		// piers stood before half the letters of a small station's name
