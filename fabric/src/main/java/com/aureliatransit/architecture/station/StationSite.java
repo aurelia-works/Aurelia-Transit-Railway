@@ -123,6 +123,18 @@ abstract class StationSite {
 				: new int[]{i, (int) street[2], m.width - 1 - k, i + 10, m.width - 1 - k};
 	}
 
+	/**
+	 * A railway of its own within the station, planned by the same passes as any other: its layout, how many platforms come before
+	 * its first, and where its frame lies in the plan's: a cell {@code u, y, v} of it moved, or turned a quarter first where it runs {@code across}.
+	 */
+	record Line(TrackLayout layout, int after, boolean across, int du, int dy, int dv) {
+	}
+
+	/** The station's railways where it has several over each other; empty for one, the whole layout. */
+	List<Line> lines() {
+		return List.of();
+	}
+
 	/** The building stone and platform kit a site shares with the generator's looks. */
 	abstract BuildingStyle look();
 

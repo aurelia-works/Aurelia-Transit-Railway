@@ -1239,6 +1239,15 @@ final class Planning extends PlanLineSigns {
 	void site() {
 		final StationSite site = StationSite.of(spec);
 		site.model(spec.name()).build(this, site.head(), 0);
+		for (final StationSite.Line line : site.lines()) {
+			new LineFrame(this, line).plan(() -> railway(site));
+		}
+		if (site.lines().isEmpty()) {
+			railway(site);
+		}
+	}
+
+	private void railway(StationSite site) {
 		floors();
 		railNodes();
 		trackBed();
@@ -1265,6 +1274,9 @@ final class Planning extends PlanLineSigns {
 	 * this clears it over the ballast and the cess beside them, which would otherwise stay under turf.
 	 */
 	private void openTrackBed() {
+		if (spec.options().underground()) {
+			return; // its trenches are rooms, dug already
+		}
 		final int ground = StationPlacement.depth(spec) - 1;
 		final Map<Integer, java.util.TreeSet<Integer>> bed = new java.util.TreeMap<>();
 		cells.forEach((cell, block) -> {

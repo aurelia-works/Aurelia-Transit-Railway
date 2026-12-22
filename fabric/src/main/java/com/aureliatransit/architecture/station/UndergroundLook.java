@@ -20,6 +20,8 @@ final class UndergroundLook {
 	}
 
 	private static final String ATA = "aurelia_transit_architecture:";
+	/** The slab the rails lie on. */
+	static final String BED = "minecraft:polished_andesite";
 	private static final String QUARTZ = "minecraft:smooth_quartz";
 
 	/** The walls beside the trains, the band their names stand on, and the lining of tunnels with its rings. */

@@ -2510,8 +2510,8 @@ final class RoomModel {
 			final Side front = s.wall().opposite();
 			final Side along = s.wall().right();
 			// the staff's way in, at the end that is not in a corner of the room
-			final int way = free(s.i() - along.di + front.di, room.floor() + 1, s.k() - along.dk + front.dk) ? 0 : wide - 1;
-			if (way > 0 && !free(s.i() + wide * along.di + front.di, room.floor() + 1, s.k() + wide * along.dk + front.dk)) {
+			final int way = wayOut(s.i() - along.di, room.floor() + 1, s.k() - along.dk, front) ? 0 : wide - 1;
+			if (way > 0 && !wayOut(s.i() + wide * along.di, room.floor() + 1, s.k() + wide * along.dk, front)) {
 				continue;
 			}
 			for (int n = 1; n < 5; n++) { // nothing is stood in it later
@@ -2549,6 +2549,16 @@ final class RoomModel {
 			}
 			return;
 		}
+	}
+
+	/** Whether a doorway at a counter's end opens onto free floor, and that on into the room. */
+	private boolean wayOut(int i, int y, int k, Side front) {
+		for (int n = 1; n <= (buried ? 3 : 1); n++) {
+			if (!free(i + n * front.di, y, k + n * front.dk)) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/** Pairs of benches back to back in the open middle of a big room. */
@@ -3109,7 +3119,7 @@ final class RoomModel {
 	/**
 	 * A space of any section, dug column by column: open between the floor and the ceiling given for each column, and lined
 	 * wherever it meets earth. What was built before stays, so spaces that meet are joined by openings like any others. A floor
-	 * below the site is left out: the track bed's.
+	 * below the room's own level is a track's bed; below the site it is left out.
 	 */
 	void dig(String name, Use use, int level, Skin skin, boolean[] area, Level floor, Level ceiling, Lining lining) {
 		final int id = named(name, use, level, skin).id();
@@ -3128,7 +3138,7 @@ final class RoomModel {
 					continue;
 				}
 				if (y == low || y == high) {
-					final Role role = y == low ? Role.FLOOR : Role.BUILDING_ROOF;
+					final Role role = y > low ? Role.BUILDING_ROOF : y < level ? Role.TRACK_BED : Role.FLOOR;
 					line(i, y, k, role, lining.at(i, y, k, role), Side.TRACKS);
 					if (y == low) {
 						dug.add(new int[]{i, y, k});
@@ -3153,7 +3163,7 @@ final class RoomModel {
 
 	/** One block of a dug space's lining; glass in it is a window. */
 	private void line(int i, int y, int k, Role role, String block, Side front) {
-		final boolean glass = role != Role.FLOOR && block.contains("glass");
+		final boolean glass = role != Role.FLOOR && role != Role.TRACK_BED && block.contains("glass");
 		solid(i, y, k, glass ? Role.WINDOW : role, block, front);
 	}
 
@@ -3163,6 +3173,17 @@ final class RoomModel {
 	/** Whether a cell is still as it was before anything was built. */
 	boolean earth(int i, int y, int k) {
 		return in(i, y, k) && space(i, y, k) == OPEN && piece(i, y, k) == null;
+	}
+
+	/** A slab under every trench a track runs in: wherever the space at rail level has no floor. */
+	void invert(String block) {
+		for (int i = 0; i < depth; i++) {
+			for (int k = 0; k < width; k++) {
+				if (space(i, 0, k) > 0 && piece(i, 0, k) == null && earth(i, -1, k)) {
+					solid(i, -1, k, Role.TRACK_BED, block, Side.TRACKS);
+				}
+			}
+		}
 	}
 
 	/** Takes the floor and the end walls out of a track's way through a room, and gives the way to the room. */
@@ -3242,6 +3263,38 @@ final class RoomModel {
 			}
 		}
 		return true;
+	}
+
+	/** Posts one over another, each from a floor to what is over it, from one level up to another; none where the first does not fit. */
+	void posts(int i, int k, int wide, int from, int to, String shaft, String cap) {
+		int floor = from;
+		while (floor < to && post(i, k, wide, floor, shaft, cap)) {
+			do {
+				floor++;
+			} while (space(i, floor + 1, k) == SOLID && floor < to);
+		}
+	}
+
+	/** A beam two blocks high from wall to wall across a room; none where it would meet anything or come down on a passenger's head. */
+	void strut(int i0, int i1, int y, int k, String block) {
+		for (int i = i0; i <= i1; i++) {
+			for (int h = -4; h <= 2; h++) {
+				final Piece p = piece(i, y + h, k);
+				if (p != null && (h >= 0 && h < 2 && p.role() != Role.WALL || climbs(p) || p.role() == Role.ESCALATOR) || kept.get(at(i, y + h, k))) {
+					return;
+				}
+			}
+			if (space(i, y, k) <= 0 && piece(i, y, k) == null) {
+				return;
+			}
+		}
+		for (int i = i0; i <= i1; i++) {
+			for (int h = 0; h < 2; h++) {
+				if (piece(i, y + h, k) == null) {
+					solid(i, y + h, k, Role.WALL, block, Side.LEFT);
+				}
+			}
+		}
 	}
 
 	/** A post under something that hangs in a room, down to the floor; none where a passenger walks or a train runs under it. */
