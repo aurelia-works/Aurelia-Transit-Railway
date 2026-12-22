@@ -1,9 +1,10 @@
-**Aurelia Transit Railway 1.2.0** (`4.0.5+atr.1.2.0`): an independent, maintained **fork of Minecraft Transit Railway (MTR) 4.0.5** for **Minecraft 1.20.1 and 1.20.4, Fabric**.
+**Aurelia Transit Railway 1.2.1** (`4.0.5+atr.1.2.1`): an independent, maintained **fork of Minecraft Transit Railway (MTR) 4.0.5** for **Minecraft 1.20.1 and 1.20.4, Fabric**.
 
 - **Credit & License:** Based on [Minecraft Transit Railway](https://modrinth.com/mod/minecraft-transit-railway) by **Jonathan Ho (`jonafanho`)** and the MTR contributors, MIT licensed. Full credit to Jonathan Ho for the original mod.
 - **IMPORTANT — Delete MTR before installing:** You **must remove/delete the original MTR jar** from your `mods` folder before putting ATR in its place. Do **not** run both at the same time. The mod id stays `mtr`, so existing MTR 4.0.5 worlds and train packs keep working as a drop-in replacement.
 - **Two jars:** `-mc1.20.1.jar` for Minecraft 1.20.1 and `-mc1.20.4.jar` for 1.20.4. Use the one that matches your game.
 - **English only for now.** The text and the announcer voices are English.
+- **1.2.1 is a security and stability update. Update servers first:** until now any survival or creative player on a server could change route control, depot options and timetables, and a modified client could freeze the server or keep players from joining. It also fixes a crash while chunks load near stations, new in 1.2.0. Worlds, saves and settings load as they are.
 - **New in 1.2.0:**
   - **Engine & FPS overhaul:** upgraded simulation engine (fork PRs #9 to #18), skipped ticks while paused in single-player, faster client rail sync, cached signal/area lookups, faster Iris shader shadow checks, cached and view-culled far rails, and pre-fetched data ahead of fast trains.
   - **Station architecture:** underground box termini with landmark buildings on the deck (West Kowloon, Grand Central), elevated termini ending every track at buffers on the deck (Frankford), lower-level crossing lines under elevated and ground-level stations (Berlin Hbf), plus Station Studio and Stratos improvements.

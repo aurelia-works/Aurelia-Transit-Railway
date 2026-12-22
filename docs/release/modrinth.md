@@ -32,4 +32,4 @@ Aurelia Transit Railway (ATR) is an independent, maintained **fork of [Minecraft
 
 Source and issues: https://github.com/aurelia-works/Aurelia-Transit-Railway
 
-**Version:** 1.2.0 (`4.0.5+atr.1.2.0`), Minecraft 1.20.1 and 1.20.4, Fabric.
+**Version:** 1.2.1 (`4.0.5+atr.1.2.1`), Minecraft 1.20.1 and 1.20.4, Fabric.

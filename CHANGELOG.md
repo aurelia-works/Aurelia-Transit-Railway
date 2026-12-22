@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2.1 (4.0.5+atr.1.2.1), Minecraft 1.20.1 and 1.20.4, Fabric
+
+### Security
+- The server takes route control, depot options and clock-face timetables only from players who may use the dashboard: operators, creative players, and survival players carrying a dashboard. The world's master switch for route control needs an operator or creative mode.
+- The system map's requests through the server can no longer be sent on to other addresses.
+- A depot frequency out of range can no longer freeze the server for good.
+- Route control and depot options can no longer grow until nobody can join the world.
+
+### Fixed
+- Chunk building threads no longer corrupt the station and platform lookup added in 1.2.0, which could crash the game or lose station colours.
+- What the server keeps about a player who leaves is cleared on the server thread, so a disconnect no longer changes it in the middle of a tick.
+
 ## 1.2.0 (4.0.5+atr.1.2.0), Minecraft 1.20.1 and 1.20.4, Fabric
 
 ### Added
