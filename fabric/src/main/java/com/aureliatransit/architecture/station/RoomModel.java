@@ -1816,17 +1816,31 @@ final class RoomModel {
 		final Side reads = face.opposite().right();
 		final int step = reads.di + reads.dk;
 		final int from = along(a, d) - step * (word.length() / 2);
+		// one letter without a place would leave a name nobody can read, so the whole of it goes on one sign instead
+		boolean letters = features.nameLetters();
+		for (int n = 0; n < word.length() && letters; n++) {
+			letters = word.charAt(n) == ' ' || lettered(line, from + step * n, y);
+		}
 		for (int n = 0; n < word.length(); n++) {
 			final char c = word.charAt(n);
 			final int x = from + step * n;
-			if (!features.nameLetters() && board(line, x, y) && space(faceI(line, x, 1), y, faceK(line, x, 1)) == OPEN && piece(faceI(line, x, 1), y, faceK(line, x, 1)) == null) {
-				// one plain band with the name on it
-				face(line, x, 1, y, Role.FIXTURE, PlanFitOut.LETTERING, "");
-				written(faceI(line, x, 1), y, faceK(line, x, 1), text);
-			} else if (features.nameLetters() && (c >= 'a' && c <= 'z' || c >= '0' && c <= '9') && board(line, x, y)) {
+			if (!letters && lettered(line, x, y)) {
+				sign(line, x, y, text);
+			} else if (letters && (c >= 'a' && c <= 'z' || c >= '0' && c <= '9') && board(line, x, y)) {
 				face(line, x, 1, y, Role.FIXTURE, PlanFitOut.LETTER, "letter=" + c);
 			}
 		}
+	}
+
+	/** One cell of a plain band with the name on it; cells side by side join into one. */
+	private void sign(int line, int x, int y, String text) {
+		face(line, x, 1, y, Role.FIXTURE, PlanFitOut.LETTERING, "");
+		written(faceI(line, x, 1), y, faceK(line, x, 1), text);
+	}
+
+	/** Whether a letter can hang on a wall or a fascia, with open air before it. */
+	private boolean lettered(int line, int x, int y) {
+		return board(line, x, y) && space(faceI(line, x, 1), y, faceK(line, x, 1)) == OPEN && piece(faceI(line, x, 1), y, faceK(line, x, 1)) == null;
 	}
 
 	/** A name in letters of blocks along the edge of a roof, centred, read from the street; false, and nothing built, where it is wider than {@code room} or has no letters. */
@@ -1852,10 +1866,10 @@ final class RoomModel {
 		final int x = along(a, d);
 		final int half = Math.max(2, (text.length() + 3) / 4);
 		for (int w = -half; w <= half; w++) {
-			fix(faceI(line, x + w, 0), y, faceK(line, x + w, 0), Role.WALL, board, face, "");
+			if (fix(faceI(line, x + w, 0), y, faceK(line, x + w, 0), Role.WALL, board, face, "") && lettered(line, x + w, y)) {
+				sign(line, x + w, y, text);
+			}
 		}
-		face(line, x, 1, y, Role.FIXTURE, PlanFitOut.LETTERING, "");
-		written(faceI(line, x, 1), y, faceK(line, x, 1), text);
 	}
 
 	/** A shelf of slabs that shades the windows under it, {@code out} cells deep, along a whole wall. */

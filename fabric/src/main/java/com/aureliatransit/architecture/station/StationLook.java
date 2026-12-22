@@ -672,36 +672,39 @@ final class StationLook {
 			named(m, name, 0, d - m(5), 7);
 			return;
 		}
+		if (f.scale() == StationScale.COMPACT) {
+			// one wide door between two windows and two piers, the name in the frieze over them
+			m.cut(0, d, portal(4, 1, top - 4, Head.ROUND));
+			for (final int s : new int[]{-1, 1}) {
+				m.cut(m(s * (half - 3)), d, window(2, 2, top - 6, Head.ROUND));
+			}
+			m.piers(m(-half + 2), m(half - 2), d, m(2 * half), 6, 1, 1, top - 3, skin.wall(), skin.trim());
+			m.cornice(f.outline(), top - 1, cornice);
+			named(m, name, 0, d, top - 2);
+			return;
+		}
 		final int doors = grand ? 5 : 3;
 		final double pitch = m((2 * half - 4.0) / doors);
 		final int wide = Math.min(7, (2 * half - 4) / doors - 3);
-		if (f.scale() == StationScale.COMPACT) {
-			m.row(m(-half + 2), m(half - 2), d, pitch, portal(wide, 1, top - 4, Head.ROUND));
-		} else {
-			// doors under a course, the hall's great windows over them, columns through both
-			m.row(m(-half + 2), m(half - 2), d, pitch, portal(wide, 1, 5, Head.FLAT));
-			m.band(f.outline(), 6, 6, skin.trim());
-			// a glass roof on iron over the doors, and obelisks at the ends of the cornice
-			m.porch(m(-half + 2), m(half - 2), d - m(4), d, 6, GLASS, ATA + "steel_panel_dark");
-			for (final int s : new int[]{-1, 1}) {
-				m.obelisk(m(s * (half - 1)), d + m(1), skin.trim());
-			}
-			m.rowWhereWhole(m(-half + 2), m(half - 2), d, pitch, window(wide, 8, top - 10, Head.ROUND).lights(wide > 5 ? 3 : wide > 4 ? 2 : 0));
-			if (!f.gallery()) {
-				m.rowWhereWhole(m(-half + 2), m(half - 2), m(f.deep()), pitch, window(wide, 9, top - 11, Head.ROUND).lights(wide > 5 ? 3 : wide > 4 ? 2 : 0));
-			}
+		// doors under a course, the hall's great windows over them, columns through both
+		m.row(m(-half + 2), m(half - 2), d, pitch, portal(wide, 1, 5, Head.FLAT));
+		m.band(f.outline(), 6, 6, skin.trim());
+		// a glass roof on iron over the doors, and obelisks at the ends of the cornice
+		m.porch(m(-half + 2), m(half - 2), d - m(4), d, 6, GLASS, ATA + "steel_panel_dark");
+		for (final int s : new int[]{-1, 1}) {
+			m.obelisk(m(s * (half - 1)), d + m(1), skin.trim());
+		}
+		m.rowWhereWhole(m(-half + 2), m(half - 2), d, pitch, window(wide, 8, top - 10, Head.ROUND).lights(wide > 5 ? 3 : wide > 4 ? 2 : 0));
+		if (!f.gallery()) {
+			m.rowWhereWhole(m(-half + 2), m(half - 2), m(f.deep()), pitch, window(wide, 9, top - 11, Head.ROUND).lights(wide > 5 ? 3 : wide > 4 ? 2 : 0));
 		}
 		m.piers(m(-half + 2), m(half - 2), d, pitch, wide, 2, 1, top - 2, skin.wall(), skin.trim());
 		m.cornice(f.outline(), top - 1, cornice);
-		if (f.scale() == StationScale.COMPACT) {
-			named(m, name, 0, d, top - 2);
-		} else {
-			named(m, name, 0, d - m(4), 6);
-		}
+		named(m, name, 0, d - m(4), 6);
 		if (crown == Crown.DOME) {
 			m.gablet(0, m(6), d, top, 5, 4, 1, skin.wall(), skin.trim(), null);
 			m.dial(0, d, top + 5, 2.2, skin.trim(), "minecraft:white_concrete", CLOCK);
-		} else if (f.scale() != StationScale.COMPACT) {
+		} else {
 			m.dial(0, d, top + 4, 2.2, skin.trim(), "minecraft:white_concrete", CLOCK);
 		}
 	}

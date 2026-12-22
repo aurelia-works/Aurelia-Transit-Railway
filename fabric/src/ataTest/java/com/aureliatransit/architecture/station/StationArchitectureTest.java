@@ -29,6 +29,7 @@ class StationArchitectureTest {
 			"three track bangkok terminus, 120 long, city station building, train shed, named Bayfront",
 			"six track art deco station, three island platforms, 200 long, grand station building with footbridge, train shed, named Luxor Road",
 			"two track art deco elevated station, side platforms, 120 long, named Palisade",
+			"three track milan station, 150 long, small station building, named Borgo Secco",
 			"four track modern station, two island platforms, 96 long, station building with footbridge and underpass, bus station, parking, named Riverside",
 			"two track stacked deep tube station, 50 blocks deep, 150 long, named Alder");
 	private static final int BY_CHANCE = 8;
@@ -58,6 +59,10 @@ class StationArchitectureTest {
 		final StationPlan plan = StationPlanner.plan(spec);
 		assertEquals(List.of(), LayoutValidator.validate(plan), words);
 		assertTrue(StationAudit.audit(plan).buildable(), words);
+		final long letters = plan.blocks().stream().filter(b -> b.blockId().equals(PlanFitOut.LETTER)).count();
+		final long name = spec.name().toLowerCase(java.util.Locale.ROOT).chars().filter(c -> c >= 'a' && c <= 'z').count();
+		// piers stood before half the letters of a small station's name
+		assertEquals(0, name == 0 ? 0 : letters % name, "a name with letters missing: " + words);
 		final Map<StationPlanner.Cell, PlannedBlock> cells = cells(plan);
 		for (final PlannedBlock block : plan.blocks()) {
 			if (block.role() == Role.STAIR && block.blockId().contains("stair")) {
