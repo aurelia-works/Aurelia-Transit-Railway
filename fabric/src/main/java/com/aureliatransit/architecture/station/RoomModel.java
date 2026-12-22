@@ -581,6 +581,13 @@ final class RoomModel {
 		grounds.add(bounds(area, y));
 	}
 
+	/** Another surface on one cell of paving. */
+	void resurface(int i, int y, int k, String block, Side front) {
+		if (in(i, y, k) && piece(i, y, k) != null && piece(i, y, k).role() == Role.FLOOR) {
+			pieces[at(i, y, k)] = new Piece(Role.FLOOR, block, front, "", "");
+		}
+	}
+
 	/** As {@link #paving}, on ground that is dug under: it asks for no support of its own. */
 	void pave(boolean[] area, int y, String block) {
 		for (int c = 0; c < area.length; c++) {
@@ -1651,6 +1658,9 @@ final class RoomModel {
 		}
 	}
 
+	/** The farthest a strip of awning goes from a pier it hangs on. */
+	private static final int BRACKET = 6;
+
 	/** A painted board along a wall at a height, and under it an awning of slabs, two cells deep, in stripes; none where a door or a pier breaks the wall. */
 	void fascia(double a0, double a1, double d, int y, String board, List<String> stripes) {
 		final int line = line(a0, d);
@@ -1659,8 +1669,19 @@ final class RoomModel {
 				continue;
 			}
 			repaint(faceI(line, x, 0), y, faceK(line, x, 0), board);
-			for (int out = 1; out <= 2 && !stripes.isEmpty(); out++) {
-				fix(faceI(line, x, out), y - 1, faceK(line, x, out), Role.BUILDING_ROOF, stripes.get(Math.floorMod(x, stripes.size())), face, out == 1 ? "type=top" : "type=bottom");
+			// the awning hangs on the piers between the windows under the board
+			int from = x;
+			while (wall(line, from - 1, y) && !wall(line, from, y - 1) && x - from < BRACKET) {
+				from--;
+			}
+			int to = x;
+			while (wall(line, to + 1, y) && !wall(line, to, y - 1) && to - x < BRACKET) {
+				to++;
+			}
+			for (int out = 1; out <= 2 && !stripes.isEmpty() && (wall(line, from, y - 1) || wall(line, to, y - 1)); out++) {
+				// it slopes away from the wall: a step whose foot carries the slab before it
+				final String slab = stripes.get(Math.floorMod(x, stripes.size()));
+				fix(faceI(line, x, out), y - 1, faceK(line, x, out), Role.BUILDING_ROOF, out == 1 ? slab.replace("_slab", "_stairs") : slab, out == 1 ? face.opposite() : face, out == 1 ? StationPlanner.PITCH_STATE : "type=bottom");
 			}
 		}
 	}
@@ -1796,7 +1817,7 @@ final class RoomModel {
 		}
 	}
 
-	private void written(int i, int y, int k, String text) {
+	void written(int i, int y, int k, String text) {
 		final Piece p = piece(i, y, k);
 		pieces[at(i, y, k)] = new Piece(p.role(), p.block(), p.front(), p.state(), text);
 	}
@@ -2416,6 +2437,24 @@ final class RoomModel {
 		set(i, y, k, Role.GATE, out ? StylePalette.MTR_BARRIER_EXIT : StylePalette.MTR_BARRIER_ENTRANCE, out ? paid.opposite() : paid, "");
 	}
 
+	/** Whether the fare line is open: poles to check in at in place of gates, and nothing between them. */
+	private boolean open;
+
+	void openFares(boolean open) {
+		this.open = open;
+	}
+
+	/** Every how many cells a pole stands. */
+	private static final int POLES = 3;
+
+	private void poles(int i, int k, int di, int dk, int floor, int count, Side paid) {
+		for (int n = 0; n <= count; n += POLES) {
+			if (free(i + n * di, floor + 1, k + n * dk)) {
+				set(i + n * di, floor + 1, k + n * dk, Role.FIXTURE, PlanPlatforms.CARD_READER, paid.opposite(), "");
+			}
+		}
+	}
+
 	/** Gates across a room from wall to wall at a distance from the street: in and out by turns, glass where they end. */
 	void gates(double a0, double a1, double d, int floor, int count) {
 		final int i = i(d);
@@ -2428,6 +2467,10 @@ final class RoomModel {
 			to--;
 		}
 		final int first = (from + to - count) / 2;
+		if (open) {
+			poles(i, first, 0, 1, floor, count, Side.TRACKS);
+			return;
+		}
 		headers.add(new Header(space(i, floor + 1, first), true, i, first, count, floor, Side.STREET));
 		for (int k = from; k <= to; k++) {
 			final int n = k - first;
@@ -2462,6 +2505,10 @@ final class RoomModel {
 		}
 		final Side on = a < 0 ? Side.LEFT : Side.RIGHT;
 		final int first = (from + to - count) / 2;
+		if (open) {
+			poles(first, k, 1, 0, floor, count, on);
+			return;
+		}
 		headers.add(new Header(space(first, floor + 1, k), false, k, first, count, floor, on.opposite()));
 		for (int i = from; i <= to; i++) {
 			final int n = i - first;
@@ -2542,7 +2589,8 @@ final class RoomModel {
 					hang(room, floor, 9, 2, "aurelia_transit_architecture:information_case", 7);
 					clocks(room, floor, 4);
 					if (decor != null) {
-						along(room, floor, 9, 3, List.of(kit.bench()), 1, "", "");
+						// along the hall, in view of its boards; its end walls are for plants and posters
+						along(room, floor.stream().filter(this::facesAlong).toList(), 9, 3, List.of(kit.bench()), 1, "", "");
 						decor.greenery(room, floor);
 					}
 					benches(room, floor, kit, 15);
@@ -3049,24 +3097,38 @@ final class RoomModel {
 		return Math.max(least, (int) floor.stream().filter(c -> wallBehind(c[0], c[1], c[2]) != null).count() / MACHINES);
 	}
 
-	/** Groups of a fitting along the walls: {@code group} in a row, a group every {@code pitch} cells, clear of windows when tall. */
+	/** Groups of a fitting along the walls: {@code group} in a row, a group every {@code pitch} cells, clear of windows when tall; never one of a group on its own. */
 	private void along(Room room, List<int[]> floor, int pitch, int group, List<String> blocks, int high, String lower, String upper) {
-		int placed = 0;
+		final Map<List<Object>, List<int[]>> groups = new java.util.LinkedHashMap<>();
 		for (final int[] c : floor) {
 			final Side wall = wallBehind(c[0], c[1], c[2]);
-			if (wall == null || !free(c[0], c[1], c[2]) || high > 1 && (!free(c[0], c[1] + 1, c[2]) || space(c[0] + wall.di, c[1] + 1, c[2] + wall.dk) != SOLID)) {
-				continue;
-			}
-			final int run = wall.di != 0 ? c[2] : c[0];
-			if (Math.floorMod(run, pitch) >= group || !passes(c, wall.opposite())) {
-				continue;
-			}
-			final String block = blocks.get(placed++ % blocks.size());
-			set(c[0], c[1], c[2], block.equals(blockBench) ? Role.BENCH : Role.FIXTURE, block, wall.opposite(), lower);
-			if (high > 1) {
-				set(c[0], c[1] + 1, c[2], Role.FIXTURE, block, wall.opposite(), upper);
+			final int run = wall == null ? 0 : wall.di != 0 ? c[2] : c[0];
+			if (wall != null && Math.floorMod(run, pitch) < group) {
+				groups.computeIfAbsent(List.of(wall, wall.di != 0 ? c[0] : c[2], Math.floorDiv(run, pitch)), g -> new ArrayList<>()).add(c);
 			}
 		}
+		int placed = 0;
+		for (final Map.Entry<List<Object>, List<int[]>> entry : groups.entrySet()) {
+			final Side wall = (Side) entry.getKey().get(0);
+			final List<int[]> cells = entry.getValue().stream().filter(c -> free(c[0], c[1], c[2]) && passes(c, wall.opposite())
+					&& (high == 1 || free(c[0], c[1] + 1, c[2]) && space(c[0] + wall.di, c[1] + 1, c[2] + wall.dk) == SOLID)).toList();
+			if (cells.size() < Math.min(group, 2)) {
+				continue;
+			}
+			for (final int[] c : cells) {
+				final String block = blocks.get(placed++ % blocks.size());
+				set(c[0], c[1], c[2], block.equals(blockBench) ? Role.BENCH : Role.FIXTURE, block, wall.opposite(), lower);
+				if (high > 1) {
+					set(c[0], c[1] + 1, c[2], Role.FIXTURE, block, wall.opposite(), upper);
+				}
+			}
+		}
+	}
+
+	/** Whether the wall behind a cell runs with the street. */
+	private boolean facesAlong(int[] c) {
+		final Side wall = wallBehind(c[0], c[1], c[2]);
+		return wall != null && wall.di != 0;
 	}
 
 	/** Cells left clear before a fitting on a wall: room for one who uses it and for one who walks by. */
@@ -3089,7 +3151,7 @@ final class RoomModel {
 		for (final int[] c : floor) {
 			final Side wall = wallBehind(c[0], c[1] + up - 1, c[2]);
 			final int y = c[1] + up - 1;
-			if (wall == null || Math.floorMod(wall.di != 0 ? c[2] : c[0], pitch) != phase % pitch || piece(c[0], y, c[2]) != null || space(c[0], y, c[2]) != room.id()
+			if (wall == null || !broad(c[0], y, c[2], wall) || Math.floorMod(wall.di != 0 ? c[2] : c[0], pitch) != phase % pitch || piece(c[0], y, c[2]) != null || space(c[0], y, c[2]) != room.id()
 					|| piece(c[0], y - 1, c[2]) != null || kept.get(at(c[0], Math.min(y, c[1] + 2), c[2]))) {
 				continue;
 			}
@@ -3097,6 +3159,16 @@ final class RoomModel {
 			placed++;
 		}
 		return placed;
+	}
+
+	/** Whether the wall beside a cell goes on to both sides of it, so what hangs there hangs on a wall and not on the end of a screen. */
+	private boolean broad(int i, int y, int k, Side wall) {
+		for (int w = -1; w <= 1; w++) {
+			if (space(i + wall.di + w * wall.dk, y, k + wall.dk + w * wall.di) != SOLID) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/** One passenger information kiosk, flush against the wall people face. */
@@ -3113,7 +3185,7 @@ final class RoomModel {
 		final String clock = "aurelia_transit_architecture:station_analog_clock";
 		final int y = room.floor() + up;
 		if (hang(room, floor, 40, up, clock, 11) == 0) {
-			final Stretch s = stretch(floor, 1, (i, k, wall) -> free(i, y, k) && space(i, y, k) == room.id() && space(i + wall.di, y, k + wall.dk) == SOLID);
+			final Stretch s = stretch(floor, 1, (i, k, wall) -> free(i, y, k) && space(i, y, k) == room.id() && broad(i, y, k, wall));
 			if (s != null) {
 				set(s.i(), y, s.k(), Role.FIXTURE, clock, s.wall().opposite(), "");
 			}
@@ -3489,13 +3561,8 @@ final class RoomModel {
 			final int w = n % 3 - 1;
 			final int i = i(d) + (along ? w : l);
 			final int k = k(a) + (along ? l : w);
-			if (piece(i, 0, k) == null || !piece(i, 0, k).role().platformFloor()) {
+			if (!clearFloor(i, k)) {
 				return false;
-			}
-			for (int y = 1; y <= 4; y++) {
-				if (piece(i, y, k) != null || space(i, y, k) != OPEN || kept.get(at(i, y, k))) {
-					return false;
-				}
 			}
 			cells[n] = new int[]{i, k};
 		}
@@ -3521,6 +3588,76 @@ final class RoomModel {
 		return true;
 	}
 
+	/**
+	 * A moving walkway each way beside each other in the middle of a platform, let into its floor; false, and nothing built, where
+	 * anything stands or passes. Both are MTR's left halves, so each has its balustrade on its outer side.
+	 */
+	boolean walkway(double a, double d, boolean along, int length) {
+		final int i0 = i(d);
+		final int k0 = k(a);
+		for (int n = -1; n <= length; n++) {
+			for (int w = -1; w <= 2; w++) {
+				final int i = i0 + (along ? w : n);
+				final int k = k0 + (along ? n : w);
+				if (!clearFloor(i, k)) {
+					return false;
+				}
+			}
+		}
+		for (int n = 0; n < length; n++) {
+			for (int w = 0; w < 2; w++) {
+				final int i = i0 + (along ? w : n);
+				final int k = k0 + (along ? n : w);
+				moving(i, k, along ? w == 0 ? Side.LEFT : Side.RIGHT : w == 0 ? Side.TRACKS : Side.STREET, true);
+			}
+		}
+		return true;
+	}
+
+	/** The same along both sides of a platform with something down its middle: each two cells wide, one each way, {@code half} of a cell short of the middle's strip. */
+	boolean walkways(double a, double d, boolean along, int length) {
+		final int i0 = i(d);
+		final int k0 = k(a);
+		for (final boolean build : new boolean[]{false, true}) {
+			for (final int lane : new int[]{-1, 1}) {
+				for (int n = build ? 0 : -1; n < length + (build ? 0 : 1); n++) {
+					for (int w = 0; w < 2; w++) {
+						final int off = lane < 0 ? -3 + w : 2 + w;
+						final int i = i0 + (along ? off : n);
+						final int k = k0 + (along ? n : off);
+						if (build) {
+							final Side way = along ? lane < 0 ? Side.LEFT : Side.RIGHT : lane < 0 ? Side.TRACKS : Side.STREET;
+							// the left half is on the left of one who rides it
+							final boolean left = along ? way.right().di * (w == 0 ? 1 : -1) > 0 : way.right().dk * (w == 0 ? 1 : -1) > 0;
+							moving(i, k, way, left);
+						} else if (!clearFloor(i, k)) {
+							return false;
+						}
+					}
+				}
+			}
+		}
+		return true;
+	}
+
+	private boolean clearFloor(int i, int k) {
+		if (piece(i, 0, k) == null || !piece(i, 0, k).role().platformFloor()) {
+			return false;
+		}
+		for (int y = 1; y <= 4; y++) {
+			if (piece(i, y, k) != null || space(i, y, k) != OPEN || kept.get(at(i, y, k))) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private void moving(int i, int k, Side way, boolean left) {
+		final String side = left ? "side=left" : "side=right";
+		pieces[at(i, 0, k)] = new Piece(Role.ESCALATOR, StylePalette.MTR_ESCALATOR_STEP, way, side + ",direction=true,status=true", "");
+		set(i, 1, k, Role.ESCALATOR, StylePalette.MTR_ESCALATOR_SIDE, way, side);
+	}
+
 	/** How long a screen with its tubs is, in cells. */
 	private static final int SCREEN = 7;
 
@@ -3540,6 +3677,11 @@ final class RoomModel {
 			set(i, y + 2, k, Role.FIXTURE, "minecraft:azalea_leaves", Side.STREET, "persistent=true");
 			return;
 		}
+		tree(i, y, k);
+	}
+
+	/** A tree of the station's kind out of the ground at a level. */
+	void tree(int i, int y, int k) {
 		tree(i, y, k, finish == null ? "birch" : finish.tree());
 	}
 
@@ -4508,6 +4650,10 @@ final class RoomModel {
 	/** Gates across a room's way along the front, from wall to wall between two rows; the paid side is towards {@code paid}. */
 	void gatesAcross(int i0, int i1, int k, int floor, int count, Side paid) {
 		final int first = (i0 + i1 + 1 - count) / 2;
+		if (open) {
+			poles(first, k, 1, 0, floor, count, paid);
+			return;
+		}
 		for (int i = i0; i <= i1; i++) {
 			if (piece(i, floor + 1, k) != null || space(i, floor + 1, k) <= 0 && space(i, floor + 1, k) != DOORWAY) {
 				continue;

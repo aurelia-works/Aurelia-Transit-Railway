@@ -45,7 +45,7 @@ final class ViaductSite extends StationSite {
 	private final int hall;
 
 	private ViaductSite(StationSpec spec, TrackLayout rail, int wide) {
-		super(m(-half(rail) - 1), m(half(rail) + 1), m(-FORECOURT), m(wide + BEHIND), -spec.options().deckRise() - 2, StationLook.HIGHEST, 0, decks(rail));
+		super(m(-half(rail) - 1), m(half(rail) + 1), m(-FORECOURT - Forecourt.depth(spec)), m(wide + BEHIND), -spec.options().deckRise() - 2, StationLook.HIGHEST, 0, decks(rail));
 		this.spec = spec;
 		this.rail = rail;
 		this.wide = wide;
@@ -158,7 +158,7 @@ final class ViaductSite extends StationSite {
 
 	@Override
 	double[] street() {
-		return new double[]{0, m(-FORECOURT + 3), street};
+		return new double[]{0, m(-FORECOURT - Forecourt.depth(spec) + 3), street};
 	}
 
 	@Override
@@ -208,7 +208,8 @@ final class ViaductSite extends StationSite {
 		m.mass(box(m, -free, 1 - free + OFFICE, wide - 8, wide - 1), look.tunnel(), street + 5, flat(0), storey(street, room("ticket office", Use.OFFICE, null)));
 		m.mass(box(m, -hall, hall, 0, wide), look.skin(), -2, flat(0), storey(street, room("booking hall", Use.HALL, null)));
 		final List<boolean[]> shops = shops(m);
-		m.paving(box(m, -half(rail) - 4, half(rail) + 4, 1 - FORECOURT, wide + BEHIND), street, look.paving());
+		m.paving(box(m, -half(rail) - 4, half(rail) + 4, 1 - FORECOURT - Forecourt.depth(spec), wide + BEHIND), street, look.paving());
+		Forecourt.build(m, spec, m.i(m(-FORECOURT)), Math.max(0, m.k(m(-half(rail) - 4))), Math.min(m.width, m.k(m(half(rail) + 4))) - 1, m.k(0), street);
 		if (spec.features().square()) {
 			m.square(m(-half(rail) - 4), m(half(rail) + 4), m(1 - FORECOURT), 0, 0, street, hall + 3);
 		}

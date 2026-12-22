@@ -147,17 +147,21 @@ final class RoomDecor {
 				}
 			}
 		}
+		final String slab = finish.beam().endsWith("_planks") ? RoomModel.slabOf(finish.beam()) : "minecraft:cut_copper_slab";
+		m.set(i, low + 1, k, Role.FIXTURE, slab, Side.TRACKS, "type=double"); // the rod it hangs on comes down to its top
 		if (bar) {
 			for (int dk = -2; dk <= 2; dk++) {
-				m.set(i, low + 1, k + dk, Role.FIXTURE, "minecraft:end_rod", dk < 0 ? Side.LEFT : Side.RIGHT, "");
+				if (dk != 0) {
+					m.set(i, low + 1, k + dk, Role.FIXTURE, slab, Side.TRACKS, "type=bottom");
+				}
+				m.set(i, low, k + dk, Role.FIXTURE, "minecraft:end_rod", Side.TRACKS, "facing=down");
 			}
 			return true;
 		}
-		final String slab = RoomModel.slabOf(finish.beam()) != null ? RoomModel.slabOf(finish.beam()) : "minecraft:cut_copper_slab";
 		for (int di = -2; di <= 2; di++) {
 			for (int dk = -2; dk <= 2; dk++) {
 				final boolean ring = Math.max(Math.abs(di), Math.abs(dk)) == 2 && Math.abs(di) + Math.abs(dk) < 4;
-				if (ring || di == 0 || dk == 0) {
+				if (ring || di == 0 ^ dk == 0) {
 					m.set(i + di, low + 1, k + dk, Role.FIXTURE, slab, Side.TRACKS, "type=bottom");
 				}
 				if (ring && (di == 0 || dk == 0) || di == 0 && dk == 0) {

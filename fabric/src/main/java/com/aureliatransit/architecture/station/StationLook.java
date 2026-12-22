@@ -186,7 +186,7 @@ final class StationLook {
 
 	/** What the seed decides of it, by name. */
 	String choice() {
-		return manner == Manner.GLAZED ? " accent " + accent() + " " + crown + (slab ? " tower" : "") : "";
+		return manner == Manner.GLAZED ? " accent " + accent() + " " + crown : "";
 	}
 
 	private String accent() {
@@ -203,7 +203,7 @@ final class StationLook {
 	private static final String SPRUCE = "minecraft:spruce_planks";
 	private static final String TIMBER = "minecraft:spruce_planks";
 	private static final String WASH = "minecraft:white_terracotta";
-	private static final String GILT = ATA + "antwerp_gilded_ornament_trim";
+	private static final String STONE_BEAM = "minecraft:cut_sandstone";
 	private static final String GRANITE_RED = "minecraft:polished_granite";
 	private static final String BLACK = "minecraft:polished_blackstone";
 
@@ -224,8 +224,8 @@ final class StationLook {
 			case CLINKER -> new Finish(ATA + "metro_blue_grey_tile", 3, BLACK, RENDER, OAK, ATA + "hamburg_clinker_brick", false, "birch");
 			case MUMBAI -> new Finish(GRANITE_RED, 3, BLACK, "minecraft:terracotta", "minecraft:mangrove_planks", GRANITE_RED, true, "jungle");
 			case SANDSTONE -> new Finish(GRANITE_RED, 3, BLACK, RENDER, SPRUCE, GRANITE_RED, true, "birch");
-			case ANTWERP -> new Finish(GRANITE_RED, 3, BLACK, ATA + "antwerp_ornate_limestone", GILT, GRANITE_RED, true, "oak");
-			case BEAUX_ARTS -> new Finish(ATA + "roma_travertine", 3, BLACK, ATA + "roma_travertine", GILT, GRANITE_RED, true, "birch");
+			case ANTWERP -> new Finish(GRANITE_RED, 3, BLACK, ATA + "antwerp_ornate_limestone", STONE_BEAM, GRANITE_RED, true, "oak");
+			case BEAUX_ARTS -> new Finish(ATA + "roma_travertine", 3, BLACK, ATA + "roma_travertine", STONE_BEAM, GRANITE_RED, true, "birch");
 			case PARIS -> new Finish(TIMBER, 3, BLACK, RENDER, OAK, GRANITE_RED, true, "oak");
 			case MILAN -> new Finish(BLACK, 3, "minecraft:polished_deepslate", ATA + "roma_travertine", trim, GRANITE_RED, true, "spruce");
 			case ZURICH -> new Finish(TIMBER, 3, ANDESITE, RENDER, OAK, GRANITE_RED, true, "spruce");

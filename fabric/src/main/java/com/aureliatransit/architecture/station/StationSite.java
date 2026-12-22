@@ -207,6 +207,7 @@ abstract class StationSite {
 	RoomModel model(StationSpec spec) {
 		final RoomModel m = empty();
 		m.features(spec.features());
+		m.openFares(spec.options().openFareLine());
 		build(m, spec.name());
 		final TrackLayout layout = layout();
 		for (final TrackLayout.Track track : layout.tracks()) {
@@ -218,7 +219,7 @@ abstract class StationSite {
 				m.clearance(i - 1, i + 1, 0, flank() ? layout.trackEnd(track) + 1 : m.width - 1, 0, StationGeometry.ENVELOPE_HEIGHT - 1);
 			}
 		}
-		screens(m);
+		middles(m, spec);
 		m.furnish(kit());
 		final double[] street = street();
 		m.guard(street[0], street[1], (int) street[2], "aurelia_transit_architecture:handrail");
@@ -233,9 +234,14 @@ abstract class StationSite {
 	private static final int SEATED = 9;
 	private static final int ENDS = 12;
 	private static final int BETWEEN = 24;
+	/** How long a moving walkway is, in cells; a short platform has one down to half of it. */
+	private static final int WALKWAY = 16;
+	/** The narrowest platform with a moving walkway along each side of its middle. */
+	private static final int SIDES = 11;
 
-	/** Seats back to back along the middle of every platform wide enough to walk past them, clear of whatever stands on it. */
-	private void screens(RoomModel m) {
+	/** Seats back to back along the middle of every platform wide enough to walk past them, clear of whatever stands on it; moving walkways first where they are asked for. */
+	private void middles(RoomModel m, StationSpec spec) {
+		final int start = StationSeed.benchStart(spec.seed(), StationPlanner.PLATFORM_COLOURS.size());
 		final RoomModel.Kit kit = kit();
 		final double cell = 1 / StationGeometry.BLOCKS_PER_METRE;
 		for (final Deck deck : decks) {
@@ -245,9 +251,20 @@ abstract class StationSite {
 			}
 			final double from = head() ? Math.max(deck.d0(), buffers) : deck.a0();
 			final double to = head() ? deck.d1() : deck.a1();
-			for (double l = from + ENDS * cell; l <= to - ENDS * cell; l += cell) {
+			int n = 0;
+			for (int length = WALKWAY; spec.travelators() && n == 0 && length >= WALKWAY / 2; length -= WALKWAY / 4) {
+				for (double l = from + ENDS / 2 * cell; l <= to - (ENDS / 2 + length) * cell; l += cell) {
+					final double a = head() ? (deck.a0() + deck.a1()) / 2 : l;
+					final double d = head() ? l : (deck.d0() + deck.d1()) / 2;
+					if (m.walkway(head() ? a - cell : a, head() ? d : d - cell, !head(), length) || Math.round(across / cell) >= SIDES && m.walkways(a, d, !head(), length)) {
+						l += (length + (++n % 2 == 0 ? BETWEEN / 2 : 3)) * cell; // seats after every second
+					}
+				}
+			}
+			// in steps as long as the choice of a start, so another start is another row of seats
+			for (double l = from + (ENDS + start - 4) * cell; l <= to - ENDS * cell; l += StationSeed.BENCH_SPREAD * cell) {
 				if (m.screen(head() ? (deck.a0() + deck.a1()) / 2 : l, head() ? l : (deck.d0() + deck.d1()) / 2, !head(), kit.counter(), glass(), kit.bench())) {
-					l += BETWEEN * cell;
+					l += 2 * StationSeed.BENCH_SPREAD * cell;
 				}
 			}
 		}

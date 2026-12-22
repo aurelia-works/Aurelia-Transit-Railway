@@ -135,7 +135,7 @@ final class UndergroundSite extends StationSite {
 	static boolean fits(StationSpec spec) {
 		final StationOptions o = spec.options();
 		return o.underground() && !o.type().within() && !spec.isAirport() && spec.real() == RealStation.NONE && !o.raised() && o.lowerTracks() == 0 && o.drawn().isEmpty() && o.shapes().isEmpty()
-				&& !spec.travelators() && !spec.mezzanine() && (o.stacked() ? UndergroundStack.fits(o) : !o.subSurface());
+				&& !spec.mezzanine() && (o.stacked() ? UndergroundStack.fits(o) : !o.subSurface());
 	}
 
 	static UndergroundSite of(StationSpec spec) {
