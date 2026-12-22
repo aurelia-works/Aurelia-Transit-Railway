@@ -271,13 +271,13 @@ abstract class PlanBuilding extends PlanPlatforms {
 			// the Amsterdam look has two towers flanking the entrance, as its head building does (Amsterdam Centraal's
 			// clock on the right one, a wind dial on the left), and so does Hamburg Hbf, which RealStation gives two 45 m
 			// towers; one over the entrance when the block is too short for both
-			final boolean twoTowers = spec.building() == BuildingStyle.AMSTERDAM || spec.real() == RealStation.HAMBURG_HBF;
+			final boolean twoTowers = spec.building() == BuildingStyle.AMSTERDAM;
 			final int flank = door + 5;
 			if (twoTowers && vEntr - flank - 2 > vS && vEntr + flank + 2 < vE) {
-				clockTower(top, uS, uP, vEntr - flank, LocalDir.PLUS_U);
-				clockTower(top, uS, uP, vEntr + flank, LocalDir.PLUS_U);
+				clockTower(top, uS, vEntr - flank, LocalDir.PLUS_U);
+				clockTower(top, uS, vEntr + flank, LocalDir.PLUS_U);
 			} else {
-				clockTower(top, uS, uP, vEntr, LocalDir.PLUS_U);
+				clockTower(top, uS, vEntr, LocalDir.PLUS_U);
 			}
 		}
 		roof(top, uS, uP, vS, vE, sheet ? null : pitchedRoof());
@@ -510,27 +510,10 @@ abstract class PlanBuilding extends PlanPlatforms {
 	 * A grand station's clock tower centred on {@code vMid}, standing on the street wall {@code u0}: a hollow square shaft five
 	 * cells across rising {@link #TOWER_HEIGHT} above the roof, louvred openings, a clock face on every side but the one facing
 	 * {@code inward} (into the building), a cornice and a pyramid cap with a finial. Planned before the roof so the roof leaves
-	 * the tower open. A real station's tower is as high as the real one and as stout as a clock tower ({@link #tallTowerSize}),
-	 * as far as the building {@code u0..uP} holds it.
+	 * the tower open.
 	 */
-	void clockTower(int top, int u0, int uP, int vMid, LocalDir inward) {
-		final int real = spec.real().towerTopY();
-		int size = real > 0 ? tallTowerSize(real) : 5;
-		while (size > 5 && (u0 + size > uP || vMid - size / 2 <= site.vStart() || vMid + size / 2 >= site.vEnd())) {
-			size -= 2;
-		}
-		// the pyramid's point at the real height (Hamburg's 45 m), not its cornice
-		final int height = real > 0 ? real - top - (size - 1) / 2 - 1 : TOWER_HEIGHT;
-		tower(top, u0, vMid - size / 2, Math.max(TOWER_HEIGHT, height), inward, Cap.PYRAMID, true, false, size);
-	}
-
-	/**
-	 * Width of a real station's tall clock tower over the street to {@code topY}: an eighth of its height, as stout as the
-	 * slimmest real ones (Big Ben is 12 m across and 96 m high), odd so the clock sits in the middle. Hamburg's 45 m: 9 cells.
-	 */
-	static int tallTowerSize(int topY) {
-		final int size = Math.max(5, (topY + 7) / 8);
-		return size % 2 == 0 ? size + 1 : size;
+	void clockTower(int top, int u0, int vMid, LocalDir inward) {
+		tower(top, u0, vMid - 2, TOWER_HEIGHT, inward, Cap.PYRAMID, true, false, 5);
 	}
 
 	/** Copper domes, except white ones in Kuala Lumpur, stone ones in Mumbai and dark slate ones in Tokyo. */

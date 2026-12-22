@@ -98,7 +98,7 @@ public record StationPlan(StationSpec spec, TrackLayout layout, List<PlannedBloc
 		if (fit.size() * 2 < known) {
 			fit.clear();
 		}
-		if (spec.real().kind() != RealStation.Kind.MEASURED) {
+		if (spec.real() == RealStation.NONE) {
 			fit.putAll(old);
 		}
 		return fit;

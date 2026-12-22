@@ -38,7 +38,6 @@ final class SiteMumbai extends StationSite {
 
 	private static final double MID = 52.15;
 	private static final double WIDE = 104.3;
-	private static final double LEG = 26.1;
 	private static final double RANGE = 33.4;
 	private static final double HALL = 48;
 	private static final double BACK = 73.7;

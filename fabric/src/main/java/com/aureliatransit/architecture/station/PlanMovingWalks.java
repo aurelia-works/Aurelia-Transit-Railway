@@ -192,11 +192,6 @@ abstract class PlanMovingWalks extends PlanBridges {
 			return null;
 		}
 		final java.util.Set<Integer> lines = new java.util.HashSet<>(columnLines(band, roof(band)));
-		// a footbridge's piers stand only in its own row, which the lanes stay clear of; a real station's hall has pier rows
-		// all along
-		if (spec.real().hallOverTracks()) {
-			lines.addAll(bridgePierLines(band));
-		}
 		int low = -1;
 		for (int c = band.uMin() + 2; c + 1 <= band.uMax() - 2 && low < 0; c++) {
 			if (!lines.contains(c) && !lines.contains(c + 1)) {

@@ -400,8 +400,7 @@ public final class StationAudit {
 				if (block.role().platformFloor() && !inLower(block)) {
 					final TrackLayout.PlatformBand band = bandAt(block.u());
 					// the street entrance's paving is not a platform: no roof was asked for over it
-					if (band == null && StationGeometry.streetEntrance(spec) && (block.u() < StationGeometry.squareDepth(spec) + StationGeometry.streetWidth(spec)
-							|| spec.real().hallOverTracks() && block.u() >= plan.layout().width() - StationGeometry.streetWidth(spec))) {
+					if (band == null && StationGeometry.streetEntrance(spec) && block.u() < StationGeometry.squareDepth(spec) + StationGeometry.STREET_WIDTH) {
 						continue;
 					}
 					// paving past a platform's end (the floor beside a terminus overrun, a column's footing) is not where people wait

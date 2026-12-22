@@ -54,11 +54,6 @@ abstract class PlanRoofs extends PlanColumns {
 				purlinRight[i] = right > StationGeometry.MAX_CANTILEVER ? Math.min(armRight[i], right - StationGeometry.MAX_CANTILEVER) : 0;
 			}
 			for (int v = canopyStart(band); v <= canopyEnd(band); v++) {
-				// under a real station's hall its floor is the roof: no canopy and no girders under it, but in its two edge rows,
-				// where the canopy's girders run in to the piers inside its walls and carry the canopy's end
-				if (underHall(v) && Math.abs(v - site.bridgeV()) < bridgeWall() - 1) {
-					continue;
-				}
 				// on every column: an arm across the platform on its cap; between columns a girder along the line and an edge
 				// girder along each arm's end, resting on the arms
 				for (int i = 0; i < lines.size(); i++) {
@@ -754,17 +749,7 @@ abstract class PlanRoofs extends PlanColumns {
 		switch (spec.shed()) {
 			case FLAT -> {
 			}
-			case ARCH -> {
-				final List<Integer> cuts = valleyCuts(u0, n);
-				if (spec.real().trainShed() && cuts.size() == 4) {
-					// the nave springs from the column rows kept under its edges
-					naveAndAisles(rise, n, cuts.get(1), cuts.get(2), spec.real().roofTopY() - (hallBeamY() + 1));
-				} else if (spec.real().trainShed()) {
-					naveAndAisles(rise, n, spec.real().naveShare(), spec.real().roofTopY() - (hallBeamY() + 1));
-				} else {
-					vault(rise, 0, n - 1, Profile.ROUND, vaultRise());
-				}
-			}
+			case ARCH -> vault(rise, 0, n - 1, Profile.ROUND, vaultRise());
 			case POINTED -> vault(rise, 0, n - 1, Profile.POINTED, ARCH_RISE);
 			case MULTI_ARCH, GABLED -> {
 				// a valley between two neighbouring tracks with no platform between them: one vault per platform and its tracks
@@ -787,36 +772,6 @@ abstract class PlanRoofs extends PlanColumns {
 			}
 		}
 		return rise;
-	}
-
-	/**
-	 * A real train shed's cross-section (Hamburg): a round vault over the middle {@code share} of the width rising
-	 * {@code crown} over the frame, and a lower round aisle each side. The nave springs from the aisles' crowns, so a glazed
-	 * clerestory step stands between them, as in a basilica. With no room for aisles it is one vault.
-	 */
-	static void naveAndAisles(int[] rise, int n, double share, int crown) {
-		final int aisle = (int) Math.round(n * (1 - share) / 2);
-		naveAndAisles(rise, n, aisle, n - 1 - aisle, crown);
-	}
-
-	/** The same with the nave from {@code a} to {@code b}: the aisles are 0..a and b..n - 1, as wide as the column rows put them. */
-	static void naveAndAisles(int[] rise, int n, int a, int b, int crown) {
-		final int aisle = Math.max(a, n - 1 - b);
-		if (Math.min(a, n - 1 - b) < 4 || crown < 4) {
-			vault(rise, 0, n - 1, Profile.ROUND, ARCH_RISE);
-			return;
-		}
-		vault(rise, 0, a, Profile.ROUND, ARCH_RISE);
-		vault(rise, b, n - 1, Profile.ROUND, ARCH_RISE);
-		// the wider aisle vault's crown, as vault() sizes it from its span of aisle + 1 blocks
-		final int base = Math.min(crown - 2, (int) Math.round((aisle + 1) * ARCH_RISE));
-		final double half = (b - a) / 2.0;
-		final double centre = (a + b) / 2.0;
-		final int top = Math.min(MAX_VAULT_RISE, crown);
-		for (int u = a; u <= b; u++) {
-			final double x = Math.min(1, Math.abs(u - centre) / half);
-			rise[u] = Math.max(rise[u], base + (int) Math.round((top - base) * Math.sqrt(1 - x * x)));
-		}
 	}
 
 	/**

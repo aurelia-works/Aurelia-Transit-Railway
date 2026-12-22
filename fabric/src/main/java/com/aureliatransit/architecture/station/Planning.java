@@ -217,7 +217,7 @@ final class Planning extends PlanLineSigns {
 	 * fixture, not a {@link Role#NAME_SIGN}: the platform rows stay one per platform.
 	 */
 	void bridgeNameBoards() {
-		if (spec.name().isEmpty() || spec.style() != StationStyle.DUTCH || !site.bridge() || spec.real().hallOverTracks()
+		if (spec.name().isEmpty() || spec.style() != StationStyle.DUTCH || !site.bridge()
 				|| spec.options().underground()) {
 			return;
 		}

@@ -54,10 +54,8 @@ public final class StationGeometry {
 	public static final int CANOPY_HEADROOM = 6;
 	/** Platform canopies sit directly above their headroom, level with the footbridge deck. */
 	public static final int CANOPY_Y = WALK_Y + CANOPY_HEADROOM;
-	/** A compact flat hall's beams sit level with the canopies, a storey over the platforms ... */
+	/** A compact flat hall's beams sit level with the canopies, a storey over the platforms. */
 	public static final int HALL_BEAM_Y = CANOPY_Y;
-	/** ... and the hall roof on top of them. */
-	public static final int HALL_ROOF_Y = HALL_BEAM_Y + 1;
 	/** The frame of a wide vaulted shed, so the vault springs well above the trains. */
 	public static final int HIGH_HALL_BEAM_Y = 10;
 	/** The frame of a shed over a footbridge or beside a station building: above the bridge roof and the building's cornice. */
@@ -250,10 +248,6 @@ public final class StationGeometry {
 	 * accessor is kept so a wider corridor can be introduced in one place.
 	 */
 	public static int bridgeWidth(StationSpec spec, TrackLayout layout) {
-		if (spec.real().hallOverTracks()) {
-			// a real station's hall over the tracks is its footbridge, as deep along the tracks as the real one
-			return spec.real().hallDepth(layout.platformLength());
-		}
 		return spec.mezzanine() ? MEZZANINE_WIDTH : bridgeWidth(spec.buildingScale());
 	}
 
@@ -316,7 +310,7 @@ public final class StationGeometry {
 		// elevated deck the same room to its parapets
 		final int cess = spec.options().raised() ? MEDIAN_SIDE : cess(spec);
 		final int cessLeft = bands.charAt(0) == 'T' && (sideShift(spec) == 0 || spec.options().raised()) ? cess : 0;
-		final int cessRight = bands.charAt(bands.length() - 1) == 'T' && !(spec.real().hallOverTracks() && streetEntrance(spec)) ? cess : 0;
+		final int cessRight = bands.charAt(bands.length() - 1) == 'T' ? cess : 0;
 		final List<TrackLayout.Track> tracks = new ArrayList<>();
 		final List<TrackLayout.PlatformBand> platforms = new ArrayList<>();
 		// u of the previous band's last occupied column (track centre or platform uMax), and whether it was a track
@@ -390,8 +384,7 @@ public final class StationGeometry {
 			shiftedPlatforms.add(new TrackLayout.PlatformBand(band.number(), band.uMin() + shift, band.uMax() + shift, band.trackLeft(), band.trackRight(),
 					band.vFrom(), band.vTo(), band.deadEnd(), band.level()));
 		}
-		// a real station's hall is entered from the street beside the last track too
-		final int farStreet = spec.real().hallOverTracks() && streetEntrance(spec) ? streetWidth(spec) : spec.options().median() ? MEDIAN_CARRIAGEWAY : 0;
+		final int farStreet = spec.options().median() ? MEDIAN_CARRIAGEWAY : 0;
 		final int built = builtLength(spec.platformLength());
 		int zone = built;
 		if (allBayTerminus(spec)) {
@@ -414,7 +407,7 @@ public final class StationGeometry {
 		}
 		final int parking = lotDepth(spec);
 		return boxMargin(spec) + parking + (spec.sideBuilding() ? APRON + buildingDepth(spec.buildingScale())
-				: streetEntrance(spec) ? squareDepth(spec) + streetWidth(spec) : 0);
+				: streetEntrance(spec) ? squareDepth(spec) + STREET_WIDTH : 0);
 	}
 
 	/**
@@ -423,7 +416,7 @@ public final class StationGeometry {
 	 * walk along the entrance. 0 for any other station.
 	 */
 	public static int squareDepth(StationSpec spec) {
-		return spec.style() == StationStyle.DUTCH && spec.features().square() && !spec.real().hallOverTracks() && boxMargin(spec) == 0
+		return spec.style() == StationStyle.DUTCH && spec.features().square() && boxMargin(spec) == 0
 				&& !spec.tram() && streetEntrance(spec) ? SQUARE_DEPTH : 0;
 	}
 
@@ -488,25 +481,6 @@ public final class StationGeometry {
 
 	/** Columns of the street entrance beside the first track: a side platform's width, so its stair and lift fit as on one. */
 	public static final int STREET_WIDTH = 6;
-	/**
-	 * Columns beside the tracks at each end of a real station's hall (Utrecht Centraal: the Stationsplein and the
-	 * Jaarbeursplein, both at the hall's level): a broad stair up from the square, {@link #PLATEAU_STAIR} columns, then the
-	 * hall's floor inside its glass end wall, the unpaid end before the gate line, with ticket machines and a lift down to the
-	 * square.
-	 */
-	public static final int REAL_STREET_WIDTH = 18;
-
-	/**
-	 * Columns before a real station's hall floor at each end: a landing on the square, then the broad stair up, one step a
-	 * column, to the floor.
-	 */
-	public static final int PLATEAU_STAIR = STAIR_STEPS + 1;
-
-	/** Columns of the street entrance of this spec. */
-	public static int streetWidth(StationSpec spec) {
-		return spec.real().hallOverTracks() ? REAL_STREET_WIDTH : STREET_WIDTH;
-	}
-
 	/**
 	 * A through station with a footbridge but no building, whose outermost bands are both tracks (island platforms), gets a
 	 * street entrance beside its first track: otherwise nobody could reach the footbridge without walking across a track.
