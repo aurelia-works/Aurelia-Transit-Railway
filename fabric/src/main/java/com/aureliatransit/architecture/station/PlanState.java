@@ -129,17 +129,19 @@ abstract class PlanState {
 		// a real train shed is the station's whole mass, entered at its ends (Hamburg's Wandelhalle and bridges): beside it the
 		// building is the entrance block under its tower, not a wing along the full shed (10-24)
 		this.wingBays = site.building() && !spec.real().trainShed() ? wingBays(scale.wingSpan(length, named != null), length, site.vStart(), site.vEnd()) : 0;
-		// a side sheet that runs the length of the building needs a grand one with room for its end pavilions; else the generic one stays
-		// a front too long for the wings keeps its middle, so the city still shows (Amsterdam Centraal's long front is all of a piece)
-		final boolean shortWings = named != null && named.anchor() == Landmark.Anchor.SIDE && named.usesEnd()
-				&& (scale != StationScale.GRAND || wingBays < Landmarks.MIN_SIDE_WINGS);
-		final Landmark fitted = shortWings && scale == StationScale.GRAND && !named.compactOnly() && !named.key().equals(Landmarks.AMSTERDAM.key()) ? named.centre() : null;
+		// a side sheet with wings of its own stands whole on any building with wings that its pieces fit; a front too long for them
+		// keeps its middle, so the city still shows; else, and where the player asked for a small building, the generic one stays
+		final Landmark fitted = named == null || named.anchor() != Landmark.Anchor.SIDE ? named
+				: named.compactOnly() ? (scale == StationScale.COMPACT ? named : null)
+				: !named.usesEnd() ? named
+				: scale == StationScale.COMPACT ? null
+				: fits(named) ? named
+				: named.centre() != null && fits(named.centre()) ? named.centre() : null;
 		// a town terminus's front (69th Street, Frankford) is a small head house: on a grand head its concourse's galleries leave
 		// the ticket office no room, so a grand building keeps the generic head
 		final boolean townHead = named != null && named.anchor() == Landmark.Anchor.HEAD && scale == StationScale.GRAND
 				&& Landmarks.TOWN.contains(named);
-		this.landmark = townHead ? null : fitted != null ? fitted : named != null && named.anchor() == Landmark.Anchor.SIDE
-				&& (named.compactOnly() && scale != StationScale.COMPACT || shortWings) ? null : named;
+		this.landmark = townHead ? null : fitted;
 		for (final TrackLayout.PlatformBand band : layout.platforms()) {
 			canopySpans.put(band, canopySpan(spec, layout, site, band));
 		}
@@ -238,6 +240,12 @@ abstract class PlanState {
 		final int from = (length - span) / 2;
 		final int to = from + span - 1;
 		return Math.max(0, Math.min((vStart - from) / StationGeometry.BAY, (to - vEnd) / StationGeometry.BAY));
+	}
+
+	/** True when the side sheet stands whole on this building and its wings ({@link Landmark#fits}). */
+	private boolean fits(Landmark sheet) {
+		final int middle = site.entranceV();
+		return sheet.fits(middle - buildingTo(), middle - buildingFrom(), middle - site.vEnd(), middle - site.vStart());
 	}
 
 	/** First and last v the building and its wings stand on. */
@@ -379,17 +387,29 @@ abstract class PlanState {
 
 	/** The hanging wayfinding sign: its hanger stubs line up with a drop rod's hangers like a hanging screen's. */
 	static final String HANGING_SIGN = "aurelia_transit_architecture:hanging_wayfinding_sign";
+	static final String HANGING_CLOCK = "aurelia_transit_architecture:hanging_digital_clock";
 	/** The line diagram strip over a platform: hung from rods onto the stubs at its two ends, like a wide hanging screen. */
 	static final String LINE_DIAGRAM = "aurelia_transit_architecture:line_diagram";
 	/** The network map board on a concourse wall. */
 	static final String NETWORK_MAP = "aurelia_transit_architecture:network_map_board";
 
-	/** The y of the first roof, beam or rib above (u, y, v) within {@link #MAX_DROP} with every cell between free, or -1. */
+	String blockId(int u, int y, int v) {
+		final PlannedBlock block = cells.get(new Cell(u, y, v));
+		return block == null ? null : block.blockId();
+	}
+
+	/** True when (u, y, v) holds a canopy strip light. */
+	boolean isStrip(int u, int y, int v) {
+		final PlannedBlock strip = at(u, y, v);
+		return strip != null && strip.role().equals(Role.FIXTURE) && strip.blockId().equals(PlanRoofs.CANOPY_LIGHT);
+	}
+
+	/** The y of the first roof, beam, rib or pier head above (u, y, v) within {@link #MAX_DROP} with every cell between free, or -1. */
 	int ceilingAbove(int u, int y, int v) {
 		for (int h = y + 1; h <= y + MAX_DROP; h++) {
 			final PlannedBlock block = cells.get(new Cell(u, h, v));
 			if (block != null) {
-				return block.role().covers() || block.role() == Role.BEAM || block.role() == Role.RIB ? h : -1;
+				return block.role().covers() || block.role() == Role.BEAM || block.role() == Role.RIB || block.role() == Role.BRIDGE_PIER ? h : -1;
 			}
 		}
 		return -1;
@@ -397,36 +417,61 @@ abstract class PlanState {
 
 	/**
 	 * A rod from the fixture at (u, y, v) up to the first roof, beam or rib above it, when one is within {@link #MAX_DROP} and
-	 * every cell between is free; nothing otherwise.
+	 * every cell between is free; false otherwise. Under a sloping canopy the top rod runs on up to the slope's underside.
 	 */
-	void dropRod(int u, int y, int v) {
+	boolean dropRod(int u, int y, int v) {
 		final int top = ceilingAbove(u, y, v);
 		if (top < 0) {
-			return;
+			return false;
 		}
 		// over a hanging screen or sign the rod splits into hangers onto the stubs on its top, turned with it
 		final PlannedBlock below = cells.get(new Cell(u, y, v));
 		final String hanger = rodHanger(below);
 		for (int h = y + 1; h < top; h++) {
-			put(Role.FIXTURE, u, h, v, hanger.equals(PLAIN_ROD) ? LocalDir.PLUS_V : below.front(), DROP_ROD, hanger);
+			put(Role.FIXTURE, u, h, v, hanger.equals(PLAIN_ROD) ? LocalDir.PLUS_V : below.front(), DROP_ROD, hanger + (h == top - 1 ? reach(hanger, u, top, v) : ""));
+		}
+		return true;
+	}
+
+	/** How a rod with this hanger meets the roof block at (u, y, v), as a state to append ({@code DropRodBlock.REACH}). */
+	private String reach(String hanger, int u, int y, int v) {
+		final String roof = cells.get(new Cell(u, y, v)).blockId();
+		if (roof.equals("aurelia_transit_architecture:roof_truss")) {
+			return hanger.equals(PLAIN_ROD) ? "" : ",reach=truss";
+		}
+		return roof.equals(StationPlanner.CANOPY_SLOPE_LOWER) ? ",reach=lower" : roof.equals(StationPlanner.CANOPY_SLOPE_UPPER) ? ",reach=upper" : "";
+	}
+
+	/**
+	 * A flat roof's cell at (u, y, v) filled to the top of its block with the building's trim: a canopy's roof is a thin plate
+	 * at the bottom of its block, so a pier or rail standing on it or a name fixed to its edge would stand off it.
+	 */
+	void solidRoof(int u, int y, int v) {
+		final PlannedBlock roof = cells.get(new Cell(u, y, v));
+		if (roof != null && roof.role().covers() && (roof.blockId().contains("canopy") || roof.blockId().contains("glass_roof"))) {
+			cells.put(new Cell(u, y, v), new PlannedBlock(u, y, v, roof.role(), palette.building().trim(), roof.front(), "", ""));
 		}
 	}
+
 
 	/** A drop rod with no hangers: a plain rod. */
 	static final String PLAIN_ROD = "hanger=none";
 
 	/**
 	 * The hangers of a rod over {@code below}, as the rod works them out in the world ({@code DropRodBlock}): both over a
-	 * hanging sign or a one-block screen; over the end block of a wide screen only the stub on its outer side (low at model
+	 * hanging sign, a hanging clock or a one-block screen; down the back of a departure board; over the end block of a wide screen only the stub on its outer side (low at model
 	 * x 3-4, where the screen does not go on to its right; high at 12-13, where it does not go on to its left), none over a
 	 * middle block or anything else. The screen's left, seen from its front, is a quarter turn clockwise from its facing. A line
 	 * diagram strip drops its stubs where it joins, as a wide screen does.
 	 */
 	String rodHanger(PlannedBlock below) {
-		if (below == null || !below.blockId().equals(HANGING_PIDS) && !below.blockId().equals(HANGING_SIGN) && !below.blockId().equals(LINE_DIAGRAM)) {
+		if (below != null && below.blockId().equals(PlanFurniture.CONCOURSE_BOARD)) {
+			return "hanger=back";
+		}
+		if (below == null || !below.blockId().equals(HANGING_CLOCK) && !below.blockId().equals(HANGING_PIDS) && !below.blockId().equals(HANGING_SIGN) && !below.blockId().equals(LINE_DIAGRAM)) {
 			return PLAIN_ROD;
 		}
-		if (below.blockId().equals(HANGING_SIGN)) {
+		if (below.blockId().equals(HANGING_SIGN) || below.blockId().equals(HANGING_CLOCK)) {
 			return "hanger=both";
 		}
 		final LocalDir left = clockwise(below.front());
@@ -528,6 +573,11 @@ abstract class PlanState {
 	/** True when the cell must stay empty (a stair's headroom, an opening in a floor). */
 	boolean cleared(int u, int y, int v) {
 		return air.contains(new Cell(u, y, v));
+	}
+
+	/** Whether (u, v) has a platform to stand a post on: not the open well of a stair or lift down from it. */
+	boolean standing(int u, int v) {
+		return at(u, StationGeometry.PLATFORM_Y, v) != null;
 	}
 
 	/** The block planned at a cell, or null. */

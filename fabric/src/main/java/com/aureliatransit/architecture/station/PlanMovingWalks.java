@@ -48,7 +48,7 @@ abstract class PlanMovingWalks extends PlanBridges {
 				put(Role.ESCALATOR, u, y, v, up, StylePalette.MTR_ESCALATOR_STEP, "side=" + half + ",direction=" + runsUp + ",status=true");
 				put(Role.ESCALATOR, u, y + 1, v, up, StylePalette.MTR_ESCALATOR_SIDE, "side=" + half);
 				for (int below = StationGeometry.WALK_Y; below < y; below++) {
-					put(Role.BRIDGE_PIER, u, below, v, up, palette.building().pier());
+					put(Role.BRIDGE_PIER, u, below, v, up, palette.building().wall());
 				}
 				if (i < StationLayout.ESCALATOR_TOP) {
 					keepClear(u, y + 2, v);

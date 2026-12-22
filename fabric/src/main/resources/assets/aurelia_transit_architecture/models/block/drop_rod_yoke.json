@@ -1,0 +1,41 @@
+{
+  "parent": "block/block",
+  "textures": {
+    "particle": "aurelia_transit_architecture:block/live_body",
+    "b": "aurelia_transit_architecture:block/live_body"
+  },
+  "elements": [
+    {
+      "from": [
+        3,
+        15,
+        7.5
+      ],
+      "to": [
+        13,
+        16,
+        8.5
+      ],
+      "faces": {
+        "down": {
+          "texture": "#b"
+        },
+        "up": {
+          "texture": "#b"
+        },
+        "north": {
+          "texture": "#b"
+        },
+        "south": {
+          "texture": "#b"
+        },
+        "west": {
+          "texture": "#b"
+        },
+        "east": {
+          "texture": "#b"
+        }
+      }
+    }
+  ]
+}

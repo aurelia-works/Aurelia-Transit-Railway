@@ -832,8 +832,10 @@ abstract class PlanFurniture extends PlanRoofs {
 		if (spec.features().departureBoards()) {
 			put(Role.FIXTURE, door, y + 1, endWall, towardDoor, "aurelia_transit_architecture:concourse_board");
 		}
-		put(Role.FIXTURE, door, StationGeometry.BUILDING_ROOF_Y - 1, (lo + hi) / 2, towardDoor,
-				"aurelia_transit_architecture:hanging_digital_clock");
+		final int clock = StationGeometry.BUILDING_ROOF_Y - 1;
+		if (ceilingAbove(door, clock, (lo + hi) / 2) > 0 && put(Role.FIXTURE, door, clock, (lo + hi) / 2, towardDoor, HANGING_CLOCK)) {
+			dropRod(door, clock, (lo + hi) / 2);
+		}
 		return new int[]{from, to};
 	}
 
@@ -1236,16 +1238,17 @@ abstract class PlanFurniture extends PlanRoofs {
 					final int u = back + step * k;
 					if (u < band.uMin() || u > band.uMax() || u + step < band.uMin() || u + step > band.uMax()
 							|| inEdgeZone(band, u) || inEdgeZone(band, u + step) || !inScreenReach(u) || !inScreenReach(u + step)
-							|| taken(u, StationGeometry.WALK_Y, v) || taken(u, StationGeometry.WALK_Y + 1, v)
-							|| taken(u, StationGeometry.WALK_Y + 2, v) || taken(u + step, StationGeometry.WALK_Y + 2, v)) {
+							|| !standing(u, v) || taken(u, StationGeometry.WALK_Y, v) || taken(u, StationGeometry.WALK_Y + 1, v)
+							|| taken(u, StationGeometry.WALK_Y + 2, v) || taken(u, StationGeometry.WALK_Y + 2, v + 1)
+							|| taken(u + step, StationGeometry.WALK_Y + 2, v + 1)) {
 						continue;
 					}
-					// the stand is a pole two high at the foot of the screen, which faces along the platform
-					put(Role.FIXTURE, u, StationGeometry.WALK_Y, v, LocalDir.PLUS_V, LAMP_POLE);
-					put(Role.FIXTURE, u, StationGeometry.WALK_Y + 1, v, LocalDir.PLUS_V, LAMP_POLE);
-					for (final int at : new int[]{u, u + step}) {
-						put(Role.FIXTURE, at, StationGeometry.WALK_Y + 2, v, LocalDir.PLUS_V, PIDS, "offset=" + (at == u ? "left" : "right"));
+					// the stand is a pole as high as the screen, which hangs on an arm round it and faces along the platform
+					for (int y = StationGeometry.WALK_Y; y <= StationGeometry.WALK_Y + 2; y++) {
+						put(Role.FIXTURE, u, y, v, LocalDir.PLUS_V, LAMP_POLE);
 					}
+					put(Role.FIXTURE, u, StationGeometry.WALK_Y + 2, v + 1, LocalDir.PLUS_V, PIDS, centredOn(LocalDir.PLUS_V, step) + ON_ARM);
+					put(Role.FIXTURE, u + step, StationGeometry.WALK_Y + 2, v + 1, LocalDir.PLUS_V, PIDS, centredOn(LocalDir.PLUS_V, step));
 					return true;
 				}
 			}
@@ -1280,7 +1283,8 @@ abstract class PlanFurniture extends PlanRoofs {
 			for (final LocalDir side : new LocalDir[]{LocalDir.PLUS_V, LocalDir.MINUS_V}) {
 				final int v = post.v() + (side == LocalDir.PLUS_V ? 1 : -1);
 				// above the floor the unit needs the post itself at that height to be fixed to
-				final boolean held = y == StationGeometry.WALK_Y || cells.containsKey(new Cell(post.u(), y, post.v()));
+				final PlannedBlock holder = at(post.u(), y, post.v());
+				final boolean held = y == StationGeometry.WALK_Y || holder != null && (holder.role() == Role.COLUMN || holder.blockId().equals(LAMP_POLE));
 				// a wall speaker or help point on a post stands on its bracket arm, back to the post's face
 				final String state = blockId.equals(WALL_SPEAKER) || blockId.equals(HELP_POINT) ? "post=true" : "";
 				// not tucked under the end of a screen hung from the same column (it looked stuck on, 10-20)

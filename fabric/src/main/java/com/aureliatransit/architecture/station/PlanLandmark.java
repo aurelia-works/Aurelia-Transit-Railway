@@ -15,6 +15,7 @@ import com.aureliatransit.architecture.station.Landmark.Skin;
 import com.aureliatransit.architecture.station.Landmark.Tower;
 import com.aureliatransit.architecture.station.Landmark.Volume;
 import com.aureliatransit.architecture.station.Landmark.Window;
+import com.aureliatransit.architecture.station.StationPlanner.Cell;
 
 import java.util.List;
 
@@ -178,7 +179,8 @@ abstract class PlanLandmark extends PlanMedian {
 
 	/** Draws every mass, the ones that cut into walls (clocks, arches, colonnades, gables, towers) before the walls. */
 	void draw(Front f) {
-		final List<Mass> masses = landmark.masses().stream().map(m -> sideLength(f, m)).toList();
+		final List<Mass> sheet = landmark.masses().stream().map(m -> sideLength(f, m)).toList();
+		final List<Mass> masses = sheet.stream().map(m -> grounded(f, m, sheet)).toList();
 		for (final Class<?> kind : List.of(Clock.class, Arch.class, Arcade.class, Ceiling.class, Colonnade.class, Gable.class, Tower.class,
 				Volume.class, Dome.class, Pinnacles.class)) {
 			for (final Mass m : masses) {
@@ -210,40 +212,37 @@ abstract class PlanLandmark extends PlanMedian {
 		}
 	}
 
+	/**
+	 * An attic block that stands on the station's own building, not on another block of the sheet, starts at that building's roof:
+	 * a city building is a storey lower than the grand one the sheet was drawn for, and the attic hung over a gap. One over a
+	 * block of the sheet's own stays where it was drawn: Berlin's office bars bridge over open air on purpose.
+	 */
+	private Mass grounded(Front f, Mass m, List<Mass> sheet) {
+		if (f.head() || !(m instanceof Volume v) || v.bottom() <= roofY() + 1 || sheet.stream().anyMatch(o -> o instanceof Volume under
+				&& under.x0() <= v.x0() && under.x1() >= v.x1() && under.bottom() < v.bottom())) {
+			return m;
+		}
+		return new Volume(v.x0(), v.x1(), v.z0(), v.z1(), v.height(), v.skin(), v.facade(), v.roof(), v.rise(), v.openBack(), v.dormers(),
+				v.openFront(), roofY() + 1);
+	}
+
 	/** A sheet's mass with its {@link Landmark#END}, {@link Landmark#SPAN} and {@link Landmark#BLOCK} positions resolved on this building. */
 	Mass sideLength(Front f, Mass m) {
 		final int right = maxX(f);
 		final int left = minX(f);
 		final int blockRight = f.head() ? right : f.cv() - site.vStart();
 		final int blockLeft = f.head() ? left : f.cv() - site.vEnd();
-		final java.util.function.IntUnaryOperator at = x -> {
-			if (x >= 7_000) {
-				return right + x - Landmark.END;
-			}
-			if (x <= -7_000) {
-				return left + x + Landmark.END;
-			}
-			if (x >= 3_000) {
-				return right + x - Landmark.SPAN;
-			}
-			if (x <= -3_000) {
-				return left + x + Landmark.SPAN;
-			}
-			if (x >= 1_000) {
-				return blockRight + x - Landmark.BLOCK;
-			}
-			if (x <= -1_000) {
-				return blockLeft + x + Landmark.BLOCK;
-			}
-			return x;
-		};
+		final java.util.function.IntUnaryOperator at = x -> Landmark.resolve(x, left, right, blockLeft, blockRight);
 		if (m instanceof Volume v) {
 			return new Volume(at.applyAsInt(v.x0()), at.applyAsInt(v.x1()), v.z0(), v.z1(), v.height(), v.skin(), v.facade(), v.roof(), v.rise(),
 					v.openBack(), v.dormers(), v.openFront(), v.bottom());
 		} else if (m instanceof Tower t) {
-			return new Tower(at.applyAsInt(t.x()), t.z(), t.r(), t.octagonal(), t.y0(), t.height(), t.skin(), t.cap(), t.capHeight(), t.clock());
+			// a side building may be shallower than the sheet's own: a tower or dome is drawn as big as fits it, not left out
+			final int r = f.head() ? t.r() : Math.min(t.r(), zoneDepth(f) / 2);
+			return new Tower(at.applyAsInt(t.x()), f.head() ? t.z() : Math.min(t.z(), zoneDepth(f) - r), r, t.octagonal(), t.y0(), t.height(), t.skin(), t.cap(), t.capHeight(), t.clock());
 		} else if (m instanceof Dome d) {
-			return new Dome(at.applyAsInt(d.x()), d.z(), d.r(), d.y0(), d.drum(), d.skin(), d.onion(), d.lantern());
+			final int r = f.head() ? d.r() : Math.min(d.r(), zoneDepth(f) / 2);
+			return new Dome(at.applyAsInt(d.x()), f.head() ? d.z() : Math.min(d.z(), zoneDepth(f) - r), r, d.y0(), d.drum(), d.skin(), d.onion(), d.lantern());
 		} else if (m instanceof Gable g) {
 			return new Gable(at.applyAsInt(g.x()), g.z(), g.half(), g.y(), g.rise(), g.stepped(), g.skin());
 		} else if (m instanceof Arch a) {
@@ -276,11 +275,11 @@ abstract class PlanLandmark extends PlanMedian {
 		}
 
 		int ox(int s) {
-			return x(s) + (out == Dir.RIGHT ? 1 : out == Dir.LEFT ? -1 : 0);
+			return x(s) + stepX(out);
 		}
 
 		int oz(int s) {
-			return z(s) + (out == Dir.IN ? 1 : out == Dir.OUT ? -1 : 0);
+			return z(s) + stepZ(out);
 		}
 	}
 
@@ -339,12 +338,48 @@ abstract class PlanLandmark extends PlanMedian {
 		return r >= fa.sill() && r < fa.sill() + fa.height();
 	}
 
+	/**
+	 * Whether the window that column {@code i}, row {@code y} belongs to has all its cells left in the wall: one an arch's frame
+	 * runs through is left out, not built as the strip that remains. A curtain wall or ribbon runs up to the frame.
+	 */
+	private static boolean wholeWindow(boolean[][] cut, int i, int y, Facade fa) {
+		if (fa.window() == Window.CURTAIN || fa.window() == Window.RIBBON) {
+			return true;
+		}
+		final int n = cut.length;
+		int from = i;
+		int to = i;
+		while (from > 0 && windowColumn(from - 1, n, fa)) {
+			from--;
+		}
+		while (to < n - 1 && windowColumn(to + 1, n, fa)) {
+			to++;
+		}
+		final int floor = y - Math.floorMod(y - 1, fa.storey());
+		for (int x = from; x <= to; x++) {
+			for (int row = floor + fa.sill(); row < Math.min(floor + fa.sill() + fa.height(), cut[x].length); row++) {
+				if (cut[x][row]) {
+					return false;
+				}
+			}
+		}
+		return true;
+	}
+
 	void wall(Front f, Volume m, Face face, boolean openGround, boolean side) {
 		final Facade fa = m.facade();
 		final Skin s = m.skin();
 		final int n = face.n();
 		if (n <= 0) {
 			return;
+		}
+		// what the arches, gables, towers and doorways took of this wall before it was drawn
+		final boolean[][] cut = new boolean[n][m.height() + 1];
+		for (int i = 0; i < n; i++) {
+			for (int y = 1; y <= m.height(); y++) {
+				final Cell cell = new Cell(f.u(face.x(i), face.z(i)), y + f.base(), f.v(face.x(i), face.z(i)));
+				cut[i][y] = cells.containsKey(cell) || air.contains(cell);
+			}
 		}
 		for (int i = 0; i < n; i++) {
 			final boolean corner = !side && (i == 0 || i == n - 1);
@@ -355,21 +390,29 @@ abstract class PlanLandmark extends PlanMedian {
 			final boolean arcade = side && f.head() && insideHead(f, f.u(face.x(i), face.z(i))) && Math.floorMod(i, ARCADE_BAY) != 0;
 			final int uCell = f.u(face.x(i), face.z(i));
 			final int vCell = f.v(face.x(i), face.z(i));
-			final boolean innerSide = side && !f.head() && vCell > site.vStart() && vCell < site.vEnd();
+			// on a side building a sheet's block may end inside it: there its walls would shut the rooms they cross, so the hall in
+			// the middle stays open to its roof, and a wing's cross wall is an arcade on both floors
+			final boolean inHall = !f.head() && vCell > site.vStart() && vCell < site.vEnd();
+			final boolean inBuilding = inSideBuilding(f, uCell, vCell);
+			final int openTo = inHall && (side || inBuilding) ? roofY() : !side && inBuilding ? StationGeometry.BUILDING_ROOF_Y : 0;
+			final boolean wingArcade = side && inBuilding && (vCell < site.vStart() - 1 || vCell > site.vEnd() + 1)
+					&& Math.floorMod(i, ARCADE_BAY) != 0;
 			// leave the slab row at the footbridge mouth open so PlanBridges lays its deck across the threshold
 			final boolean bridgeMouth = !f.head() && site.bridge() && uCell == site.platformWall(layout)
 					&& Math.abs(vCell - site.bridgeV()) <= bridgeHalf();
 			for (int y = Math.max(1, m.bottom()); y <= m.height(); y++) {
-				if (openGround && y < StationGeometry.UPPER_FLOOR_Y || arcade && arcadeOpening(y) || innerSide && y < roofY()
+				if (openGround && y < StationGeometry.UPPER_FLOOR_Y || arcade && arcadeOpening(y) || y < openTo
+						|| wingArcade && doorwayRow(y)
 						|| bridgeMouth && y == StationGeometry.UPPER_FLOOR_Y) {
 					continue;
 				}
 				final int r = Math.floorMod(y - 1, fa.storey());
 				final boolean slabBand = !f.head() && uCell == site.platformWall(layout) && y == StationGeometry.UPPER_FLOOR_Y;
 				final boolean band = r == 0 && y > 1 || y == m.height() || slabBand;
-				final boolean glass = column && !band && glassAt(fa, y, m.height());
+				final boolean glass = column && !band && glassAt(fa, y, m.height()) && wholeWindow(cut, i, y, fa);
 				String id;
 				String state = "";
+				boolean ornament = false;
 				Dir d = face.out();
 				Role role = Role.WALL;
 				if (corner) {
@@ -396,26 +439,46 @@ abstract class PlanLandmark extends PlanMedian {
 				} else if (y <= fa.baseRows()) {
 					id = s.base();
 				} else if (fa.bandEvery() > 0 && y % fa.bandEvery() == 0 && s.accent() != null) {
-					id = s.accent();
+					// a relief ornament is hung on the wall; anything else is a course of it
+					ornament = s.accent().endsWith("ornament_trim");
+					id = ornament ? s.trim() : s.accent();
 				} else {
 					id = s.wall();
 				}
-				at(f, role, face.x(i), y, face.z(i), d, id, state);
+				final boolean drawn = at(f, role, face.x(i), y, face.z(i), d, id, state);
 				// relief: pilasters stand proud, string courses and the cornice overhang, sills under the windows
 				// ... and none of them low enough to hit a passenger's head beside the wall
-				if (openGround || y <= StationGeometry.HEADROOM) {
+				// ... and none across an arch, a gable or a doorway let into the wall, under the cornice that runs over them all
+				if (openGround || y <= StationGeometry.HEADROOM || !drawn && y < m.height()) {
 					continue;
 				}
-				if (y == m.height() || band && fa.relief()) {
+				if (ornament) {
+					at(f, Role.WALL, face.ox(i), y, face.oz(i), face.out(), s.accent());
+				} else if (y == m.height() || band && fa.relief()) {
 					at(f, Role.WALL, face.ox(i), y, face.oz(i), face.out().opposite(), s.cornice(), TOP);
 				} else if (pilaster && fa.relief()) {
-					at(f, Role.WALL, face.ox(i), y, face.oz(i), face.out(), y <= fa.baseRows() ? s.base() : s.wall());
+					// its foot, over a passenger's head or an arch, is a corbel: a pilaster cut off square looked like a piece left out
+					if (y == Math.max(StationGeometry.HEADROOM + 1, m.bottom()) || cut[i][y - 1]) {
+						at(f, Role.WALL, face.ox(i), y, face.oz(i), face.out().opposite(), s.cornice(), TOP);
+					} else {
+						at(f, Role.WALL, face.ox(i), y, face.oz(i), face.out(), y <= fa.baseRows() ? s.base() : s.wall());
+					}
 				} else if (column && fa.window() != Window.CURTAIN && fa.window() != Window.RIBBON && !band
-						&& Math.floorMod(y - 1, fa.storey()) == fa.sill() - 1 && glassAt(fa, y + 1, m.height())) {
+						&& Math.floorMod(y - 1, fa.storey()) == fa.sill() - 1 && glassAt(fa, y + 1, m.height()) && wholeWindow(cut, i, y + 1, fa)) {
 					at(f, Role.WALL, face.ox(i), y, face.oz(i), face.out().opposite(), s.cornice(), TOP);
 				}
 			}
 		}
+	}
+
+	/** True when a cell lies within the walls of a side building, where a sheet's own walls would cut its rooms apart. */
+	private boolean inSideBuilding(Front f, int u, int v) {
+		return !f.head() && u > streetWall() && u < site.platformWall(layout) && v > buildingFrom() && v < buildingTo();
+	}
+
+	/** The rows a doorway takes on either floor of a side building. */
+	private static boolean doorwayRow(int y) {
+		return arcadeOpening(y) || arcadeOpening(y - StationGeometry.UPPER_FLOOR_Y);
 	}
 
 	/** Cells between the piers of an inner side arcade: a pier every fourth cell. */
@@ -684,6 +747,14 @@ abstract class PlanLandmark extends PlanMedian {
 		return octagonal ? PlanHead.octagon(dx, dz, r) : r >= 0 && Math.max(Math.abs(dx), Math.abs(dz)) <= r;
 	}
 
+	static int stepX(Dir d) {
+		return d == Dir.RIGHT ? 1 : d == Dir.LEFT ? -1 : 0;
+	}
+
+	static int stepZ(Dir d) {
+		return d == Dir.IN ? 1 : d == Dir.OUT ? -1 : 0;
+	}
+
 	static Dir outward(int dx, int dz) {
 		if (Math.abs(dx) >= Math.abs(dz)) {
 			return dx >= 0 ? Dir.RIGHT : Dir.LEFT;
@@ -710,8 +781,10 @@ abstract class PlanLandmark extends PlanMedian {
 				final int z = t.z() + dz;
 				final int vCell = f.v(x, z);
 				final boolean innerHall = !f.head() && z > 0 && vCell > site.vStart() && vCell < site.vEnd();
+				// a tower rising through a wing has a doorway in each side that stands indoors, so its foot is a room
+				final boolean doorway = Math.abs(along) <= 1 && inSideBuilding(f, f.u(x, z), vCell);
 				for (int y = t.y0(); y < top; y++) {
-					if (!shell || innerHall && y < roofY()) {
+					if (!shell || innerHall && y < roofY() || doorway && doorwayRow(y)) {
 						continue;
 					}
 					final int fromTop = top - 1 - y;
@@ -724,15 +797,17 @@ abstract class PlanLandmark extends PlanMedian {
 					final boolean belfry = mid && fromTop >= 0 && fromTop <= 1 && r >= 2 && !t.clock();
 					String id = cornerCell || y == top - 1 || stringCourse || dialRim ? s.trim() : y - t.y0() < 2 ? s.base() : s.wall();
 					Role role = Role.WALL;
-					if (clockCentre) {
-						id = Landmarks.CLOCK_FACE;
-					} else if (dialFace) {
+					if (clockCentre || dialFace) {
 						id = FACE;
 					} else if (slit || belfry) {
 						id = s.glass();
 						role = Role.WINDOW;
 					}
 					at(f, role, x, y, z, out, id);
+					if (clockCentre) {
+						// the dial hangs on the wall, a panel in the cell outside it
+						at(f, Role.WALL, x + stepX(out), y, z + stepZ(out), out, Landmarks.CLOCK_FACE);
+					}
 				}
 				// the cornice round the top of the shaft
 				if (!in && inside(t.octagonal(), dx, dz, r + 1) && (Math.abs(dx) <= r || Math.abs(dz) <= r)) {
@@ -832,6 +907,14 @@ abstract class PlanLandmark extends PlanMedian {
 			}
 			case CUPOLA -> {
 				final int p = Math.max(1, r - 1);
+				// a curb the posts stand on, where the dome below has already closed in to its crown
+				for (int dx = -r; dx <= r; dx++) {
+					for (int dz = -r; dz <= r; dz++) {
+						if (inside(octagonal, dx, dz, r)) {
+							at(f, Role.BUILDING_ROOF, cx + dx, y - 1, cz + dz, Dir.OUT, s.trim());
+						}
+					}
+				}
 				for (int j = 0; j < 3; j++) {
 					for (final int[] c : new int[][]{{-p, -p}, {-p, p}, {p, -p}, {p, p}}) {
 						at(f, Role.WALL, cx + c[0], y + j, cz + c[1], Dir.OUT, s.trim());
@@ -839,7 +922,7 @@ abstract class PlanLandmark extends PlanMedian {
 				}
 				for (int dx = -r; dx <= r; dx++) {
 					for (int dz = -r; dz <= r; dz++) {
-						if (inside(octagonal, dx, dz, r)) {
+						if (inside(octagonal, dx, dz, r) || Math.abs(dx) == p && Math.abs(dz) == p) {
 							at(f, Role.BUILDING_ROOF, cx + dx, y + 3, cz + dz, Dir.OUT, s.trim());
 						}
 					}
@@ -1008,16 +1091,17 @@ abstract class PlanLandmark extends PlanMedian {
 		}
 		final Dir out = faceOut(c.z());
 		if (c.r() == 0) {
-			at(f, Role.WALL, c.x(), c.y(), c.z(), out, c.face());
+			dial(f, c, out);
 			return;
 		}
 		if (c.r() == 1) {
 			for (int dx = -1; dx <= 1; dx++) {
 				for (int dy = -1; dy <= 1; dy++) {
-					final String id = dx == 0 && dy == 0 ? c.face() : Math.abs(dx) + Math.abs(dy) == 2 ? c.rim() : FACE;
+					final String id = Math.abs(dx) + Math.abs(dy) == 2 ? c.rim() : FACE;
 					at(f, Role.WALL, c.x() + dx, c.y() + dy, c.z(), out, id);
 				}
 			}
+			dial(f, c, out);
 			return;
 		}
 		for (int dx = -c.r() - 1; dx <= c.r() + 1; dx++) {
@@ -1048,10 +1132,27 @@ abstract class PlanLandmark extends PlanMedian {
 		}
 	}
 
+	/** A clock's dial panel, hung in the cell outside the wall it tells the time from. */
+	private void dial(Front f, Clock c, Dir out) {
+		at(f, Role.WALL, c.x(), c.y(), c.z(), out, FACE);
+		at(f, Role.WALL, c.x() + stepX(out), c.y(), c.z() + stepZ(out), out, c.face());
+	}
+
 	void pinnacles(Front f, Pinnacles p) {
 		final int x0 = Math.max(p.x0(), minX(f));
 		final int x1 = Math.min(p.x1(), maxX(f));
 		for (int x = x0; x <= x1; x += Math.max(1, p.every())) {
+			// down to the roof it stands on, however far the building under it was lowered or stepped back
+			int foot = p.y();
+			while (foot > 1 && at(f.u(x, p.z()), foot - 1, f.v(x, p.z())) == null) {
+				foot--;
+			}
+			if (foot == 1) {
+				continue;
+			}
+			for (int y = foot; y < p.y(); y++) {
+				at(f, Role.WALL, x, y, p.z(), Dir.OUT, p.shaft());
+			}
 			at(f, Role.WALL, x, p.y(), p.z(), Dir.OUT, p.shaft());
 			at(f, Role.WALL, x, p.y() + 1, p.z(), Dir.OUT, p.shaft());
 			at(f, Role.WALL, x, p.y() + 2, p.z(), Dir.OUT, p.cap());

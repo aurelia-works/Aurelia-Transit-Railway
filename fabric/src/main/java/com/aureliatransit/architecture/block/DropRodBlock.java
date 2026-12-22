@@ -2,6 +2,10 @@ package com.aureliatransit.architecture.block;
 
 import com.aureliatransit.architecture.block.wayfinding.WayfindingSignBlock;
 import com.aureliatransit.architecture.live.PidsBlock;
+import com.aureliatransit.architecture.registry.InteractiveBlocks;
+import com.aureliatransit.architecture.registry.LiveBlocks;
+import com.aureliatransit.architecture.registry.ModBlocks;
+import com.aureliatransit.architecture.registry.StationFittingBlocks;
 import com.aureliatransit.architecture.registry.WayfindingBlocks;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -33,9 +37,12 @@ import static com.aureliatransit.architecture.util.Shapes.box;
  */
 public class DropRodBlock extends Block {
 
-	/** Which of a screen block's two top stubs the rod lands on, in the screen's model: low at x 3-4, high at x 12-13. */
+	/**
+	 * What the rod lands on, in the model of the block below: a screen's two top stubs (low at x 3-4, high at x 12-13), or
+	 * the top of a departure board, which stands at the back of its block.
+	 */
 	public enum Hanger implements StringIdentifiable {
-		NONE, BOTH, LOW, HIGH;
+		NONE, BOTH, LOW, HIGH, BACK;
 
 		@Override
 		public String asString() {
@@ -48,8 +55,26 @@ public class DropRodBlock extends Block {
 		}
 	}
 
+	/**
+	 * How the rod meets the block above: straight; by a yoke joining its hangers to the slim chord of a roof truss; or run on
+	 * up to a sloping canopy, whose underside is part of the way up its block.
+	 */
+	public enum Reach implements StringIdentifiable {
+		NONE, TRUSS, LOWER, UPPER;
+
+		@Override
+		public String asString() {
+			return name().toLowerCase(java.util.Locale.ROOT);
+		}
+
+		static Reach under(BlockState above) {
+			return above.isOf(StationFittingBlocks.ROOF_TRUSS) ? TRUSS : above.isOf(ModBlocks.CANOPY_SLOPE_LOWER) ? LOWER : above.isOf(ModBlocks.CANOPY_SLOPE_UPPER) ? UPPER : NONE;
+		}
+	}
+
 	public static final DirectionProperty FACING = Properties.HORIZONTAL_FACING;
 	public static final EnumProperty<Hanger> HANGER = EnumProperty.of("hanger", Hanger.class);
+	public static final EnumProperty<Reach> REACH = EnumProperty.of("reach", Reach.class);
 
 	private static final VoxelShape ROD = box(7, 0, 7, 9, 16, 9);
 	/** The hangers' outlines by facing and kind, a little wider than the hangers so they are easy to hit. */
@@ -64,6 +89,8 @@ public class DropRodBlock extends Block {
 			shapes.put(Hanger.BOTH, VoxelShapes.union(low, high));
 			shapes.put(Hanger.LOW, low);
 			shapes.put(Hanger.HIGH, high);
+			final Direction back = facing.getOpposite();
+			shapes.put(Hanger.BACK, ROD.offset(back.getOffsetX() / 4.0, 0, back.getOffsetZ() / 4.0));
 			HANGERS.put(facing, shapes);
 		}
 	}
@@ -80,25 +107,30 @@ public class DropRodBlock extends Block {
 
 	public DropRodBlock(Settings settings) {
 		super(settings);
-		setDefaultState(getDefaultState().with(FACING, Direction.NORTH).with(HANGER, Hanger.NONE));
+		setDefaultState(getDefaultState().with(FACING, Direction.NORTH).with(HANGER, Hanger.NONE).with(REACH, Reach.NONE));
 	}
 
 	@Override
 	protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
-		builder.add(FACING, HANGER);
+		builder.add(FACING, HANGER, REACH);
 	}
 
 	@Override
 	public BlockState getPlacementState(ItemPlacementContext ctx) {
 		// faces the player like any fitting; a screen or sign below turns it to its own facing
 		return fromBelow(getDefaultState().with(FACING, ctx.getHorizontalPlayerFacing().getOpposite()),
-				ctx.getWorld().getBlockState(ctx.getBlockPos().down()));
+				ctx.getWorld().getBlockState(ctx.getBlockPos().down()))
+				.with(REACH, Reach.under(ctx.getWorld().getBlockState(ctx.getBlockPos().up())));
 	}
 
 	@Override
 	public BlockState getStateForNeighborUpdate(BlockState state, Direction direction, BlockState neighborState, WorldAccess world,
 			BlockPos pos, BlockPos neighborPos) {
-		return direction == Direction.DOWN ? fromBelow(state, neighborState) : state;
+		return switch (direction) {
+			case DOWN -> fromBelow(state, neighborState);
+			case UP -> state.with(REACH, Reach.under(neighborState));
+			default -> state;
+		};
 	}
 
 	/** Hangers onto a hanging screen's or sign's stubs, or as a rod below has them; a plain rod over anything else. */
@@ -116,9 +148,12 @@ public class DropRodBlock extends Block {
 			final boolean high = !below.get(PidsBlock.LEFT);
 			return state.with(FACING, facing).with(HANGER, Hanger.of(low, high));
 		}
-		// a hanging sign's stubs are where a one-block screen's are
-		if (below.isOf(WayfindingBlocks.HANGING_WAYFINDING_SIGN)) {
+		// a hanging sign's stubs, and a hanging clock's, are where a one-block screen's are
+		if (below.isOf(WayfindingBlocks.HANGING_WAYFINDING_SIGN) || below.isOf(InteractiveBlocks.HANGING_DIGITAL_CLOCK)) {
 			return state.with(FACING, facing).with(HANGER, Hanger.BOTH);
+		}
+		if (below.isOf(LiveBlocks.CONCOURSE_BOARD)) {
+			return state.with(FACING, facing).with(HANGER, Hanger.BACK);
 		}
 		// the line signs drop the stub on a side joined to the next block of the row (x 3-4 on the left, 12-13 on the right)
 		if (below.isOf(WayfindingBlocks.LINE_DIAGRAM) || below.isOf(WayfindingBlocks.NEXT_STATIONS_SIGN) || below.isOf(WayfindingBlocks.NEXT_TRAIN_DISPLAY)) {

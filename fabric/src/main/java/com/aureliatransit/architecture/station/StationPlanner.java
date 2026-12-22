@@ -104,6 +104,8 @@ public final class StationPlanner {
 		planning.lamps();
 		planning.shelters();
 		planning.benchesAndBins();
+		// the building's own corners, before the fit-out: a shop's end wall behind the street front makes no post in its windows
+		planning.cornerPosts();
 		planning.interior();
 		planning.headInterior();
 		planning.platformEquipment();
@@ -123,7 +125,6 @@ public final class StationPlanner {
 		planning.wingRooms();
 		planning.endFences();
 		planning.pitEndFences();
-		planning.cornerPosts();
 		planning.parking();
 		planning.busStation();
 		planning.underground();
@@ -136,6 +137,7 @@ public final class StationPlanner {
 		planning.linesideFence();
 		planning.stairRails();
 		planning.edgeRailings();
+		planning.wallFixings();
 		// the line and network signs: after everything else, so they only take cells the station left free
 		planning.lineDiagrams();
 		planning.networkMap();

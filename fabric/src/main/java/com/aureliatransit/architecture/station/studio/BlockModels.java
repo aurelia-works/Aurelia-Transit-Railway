@@ -213,6 +213,8 @@ public final class BlockModels {
 		final Heading heading = facing == null ? Heading.NORTH : facing;
 		if (blockId.equals(StylePalette.MTR_RAIL_NODE)) {
 			props.put("facing", Boolean.toString(heading.alongX()));
+		} else if (SIX_WAY_FACING.contains(blockId)) {
+			props.put("facing", blockId.equals("minecraft:barrel") ? "north" : "up");
 		} else if (names.contains("facing")) {
 			props.put("facing", (FACING_AWAY.contains(blockId) ? heading.opposite() : heading).name().toLowerCase(java.util.Locale.ROOT));
 		} else if (names.contains("axis")) {
@@ -280,9 +282,10 @@ public final class BlockModels {
 
 	/**
 	 * Defaults the blockstate files never name because they draw nothing: a railing's {@code corner} is {@code none}
-	 * ({@code RailingBlock.Corner.NONE}); guessing its first value would stand a corner post on every railing.
+	 * ({@code RailingBlock.Corner.NONE}), a drop rod's {@code reach} too; guessing the first value would stand a corner post on
+	 * every railing and run every rod through its roof.
 	 */
-	private static final Map<String, String> UNNAMED_DEFAULTS = Map.of("corner", "none");
+	private static final Map<String, String> UNNAMED_DEFAULTS = Map.of("corner", "none", "reach", "none");
 
 	/** The variant agreeing with the most properties: the plan's own count for more than the guessed defaults. */
 	private static Map<String, Object> bestVariant(Map<String, Object> variants, Map<String, String> set, Map<String, String> props) {

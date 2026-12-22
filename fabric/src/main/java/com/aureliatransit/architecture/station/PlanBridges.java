@@ -329,6 +329,7 @@ abstract class PlanBridges extends PlanConcourse {
 			return;
 		}
 		for (int u = best; u < best + bestLength; u++) {
+			solidRoof(u, y, v + (out == LocalDir.MINUS_V ? 1 : -1));
 			putText(Role.FIXTURE, u, y, v, out, PlanFitOut.LETTERING, spec.name());
 		}
 	}

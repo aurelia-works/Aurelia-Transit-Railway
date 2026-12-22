@@ -2011,6 +2011,7 @@ public final class StationDescriptionParser {
 				case "beijing" -> "Beijing";
 				case "kuala lumpur" -> "Kuala Lumpur";
 				case "surbiton" -> "Surbiton";
+				case "teddington" -> "Teddington";
 				case "antwerp", "antwerpen" -> "Antwerpen Centraal";
 				case "zurich" -> "Zurich HB";
 				case "mumbai" -> "Mumbai CSMT";
@@ -2031,8 +2032,10 @@ public final class StationDescriptionParser {
 			}
 			if (looks.isEmpty() && cityStationName == null && lookStationName == null) {
 				// the first city's own station lends a station of the player's own its building's shape (Jah, 11-24: more than four
-				// shapes); London's is St Pancras. Beijing's look is Beijing South's, not the 1959 station's, so it keeps its own
-				lookStationName = word.equals("london") ? "St Pancras" : word.equals("beijing") ? null : cityStation(word);
+				// shapes); London's is St Pancras. Beijing's look is Beijing South's, not the 1959 station's, and
+				// Hamburg's the Hachmannplatz front: "real hamburg" is Hamburg Hbf, which RealStation builds
+				lookStationName = word.equals("london") ? "St Pancras" : word.equals("beijing") ? "Beijing South"
+						: word.equals("hamburg") ? "Hamburg Hachmannplatz" : cityStation(word);
 			}
 			if (looks.isEmpty() && word.equals("amsterdam") && scale == null) {
 				// Amsterdam Centraal's long brick front, with a tower each side of its entrance, is a grand building

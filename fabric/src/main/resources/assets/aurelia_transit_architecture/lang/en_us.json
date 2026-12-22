@@ -361,6 +361,7 @@
   "message.aurelia_transit_architecture.station_letter": "Letter: %s",
   "message.aurelia_transit_architecture.style.cctv_camera.dome": "Dome",
   "message.aurelia_transit_architecture.style.cctv_camera.pendant": "Pendant",
+  "message.aurelia_transit_architecture.style.cctv_camera.post": "Post",
   "message.aurelia_transit_architecture.style.cctv_camera.wall": "Wall",
   "message.aurelia_transit_architecture.style.fare_gate.end": "End cabinet",
   "message.aurelia_transit_architecture.style.fare_gate.gate": "Gate",

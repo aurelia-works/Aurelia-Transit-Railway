@@ -215,7 +215,7 @@ public final class StylePalette {
 		};
 		final StylePalette british = british(spec.building(), tactile, hall, base);
 		final StylePalette palette = new StylePalette(surfaceOverride(spec.surface(), british.surface), british.edge, british.column, british.cap,
-				roofOverride(spec.roofMaterial(), hall, british.roof), british.roofEdge, base.roofLight, base.lamp, british.bench,
+				roofOverride(spec.roofMaterial(), british.roof), british.roofEdge, base.roofLight, base.lamp, british.bench,
 				spec.operator() == Operator.NONE ? base.sign : spec.operator().signId());
 		palette.building = Building.of(spec.building());
 		palette.buildingStyle = spec.building();
@@ -361,11 +361,11 @@ public final class StylePalette {
 		};
 	}
 
-	private static String roofOverride(RoofMaterial material, boolean hall, String styleDefault) {
+	private static String roofOverride(RoofMaterial material, String styleDefault) {
 		return switch (material) {
 			case STYLE_DEFAULT -> styleDefault;
 			case STEEL -> ata("canopy_flat");
-			case GLASS -> ata(hall ? "hamburg_glass_roof" : "canopy_skylight");
+			case GLASS -> ata("canopy_skylight");
 			case TIMBER -> ata("leidsche_rijn_timber_soffit_canopy");
 		};
 	}
@@ -414,15 +414,12 @@ public final class StylePalette {
 	}
 
 	/**
-	 * The frame of a free-standing lift tower: its corner posts, floor band and head. NS towers are glass boxes framed in
-	 * full anthracite steel panels, corners too (a slim post read as a pole standing on nothing: Jah 11-09); elsewhere the
-	 * frame is the building's trim and piers.
+	 * The frame of a free-standing lift tower: its corner posts, floor band and head, in full blocks the glass meets and the
+	 * call buttons are fixed to (a slim post read as a pole standing on nothing: Jah 11-09). NS towers are framed in
+	 * anthracite steel panels, others in the building's trim.
 	 */
-	public String liftFrame(boolean corner) {
-		if (glassLiftHead()) {
-			return ata("steel_panel_dark");
-		}
-		return corner ? building.pier() : building.trim();
+	public String liftFrame() {
+		return glassLiftHead() ? ata("steel_panel_dark") : building.trim();
 	}
 
 	/**

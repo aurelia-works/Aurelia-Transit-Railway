@@ -259,6 +259,83 @@ public final class Landmark {
 		return !standsOnSomething || middle.size() == masses.size() ? null : new Landmark(key, anchor, names, middle, shed, compactOnly);
 	}
 
+	/** An x of the sheet on a building from {@code left} to {@code right}, its central block {@code blockLeft..blockRight}. */
+	static int resolve(int x, int left, int right, int blockLeft, int blockRight) {
+		if (x >= 7_000) {
+			return right + x - END;
+		}
+		if (x <= -7_000) {
+			return left + x + END;
+		}
+		if (x >= 3_000) {
+			return right + x - SPAN;
+		}
+		if (x <= -3_000) {
+			return left + x + SPAN;
+		}
+		if (x >= 1_000) {
+			return blockRight + x - BLOCK;
+		}
+		if (x <= -1_000) {
+			return blockLeft + x + BLOCK;
+		}
+		return x;
+	}
+
+	/**
+	 * True when the sheet stands whole on a building from {@code left} to {@code right}: every piece inside it, no wing squeezed to
+	 * nothing, and the pieces at its ends clear of the ones in its middle. The sheet's own drawing decides, so a front is never
+	 * left off for the building's size class or its number of wing bays.
+	 */
+	boolean fits(int left, int right, int blockLeft, int blockRight) {
+		int middleLeft = 0;
+		int middleRight = 0;
+		int endLeft = left - 1;
+		int endRight = right + 1;
+		for (final Mass m : masses) {
+			final int[] e = extent(m);
+			final int x0 = resolve(e[0], left, right, blockLeft, blockRight);
+			final int x1 = resolve(e[1], left, right, blockLeft, blockRight);
+			if (x0 > x1 || x0 < left || x1 > right) {
+				return false;
+			}
+			if (e[0] >= END / 2) {
+				endRight = Math.min(endRight, x0);
+			} else if (e[1] <= -END / 2) {
+				endLeft = Math.max(endLeft, x1);
+			} else if (!atEnd(m)) {
+				middleLeft = Math.min(middleLeft, x0);
+				middleRight = Math.max(middleRight, x1);
+			}
+		}
+		return endLeft < middleLeft && endRight > middleRight;
+	}
+
+	/** A mass's first and last x on the sheet */
+	private static int[] extent(Mass m) {
+		if (m instanceof Volume v) {
+			return new int[]{v.x0(), v.x1()};
+		} else if (m instanceof Tower t) {
+			return new int[]{t.x() - t.r(), t.x() + t.r()};
+		} else if (m instanceof Dome d) {
+			return new int[]{d.x() - d.r(), d.x() + d.r()};
+		} else if (m instanceof Arch a) {
+			return new int[]{a.x() - a.half(), a.x() + a.half()};
+		} else if (m instanceof Arcade a) {
+			return new int[]{a.x0(), a.x1()};
+		} else if (m instanceof Colonnade c) {
+			return new int[]{c.x0(), c.x1()};
+		} else if (m instanceof Gable g) {
+			return new int[]{g.x() - g.half(), g.x() + g.half()};
+		} else if (m instanceof Clock c) {
+			return new int[]{c.x() - c.r(), c.x() + c.r()};
+		} else if (m instanceof Pinnacles p) {
+			return new int[]{p.x0(), p.x1()};
+		}
+		final Ceiling c = (Ceiling) m;
+		return new int[]{c.x0(), c.x1()};
+	}
+
 	/** True when a mass stands at the building's ends (see {@link #END}) rather than in its middle. */
 	private static boolean atEnd(Mass m) {
 		return m instanceof Volume v && (Math.abs(v.x0()) >= END / 2 || Math.abs(v.x1()) >= END / 2)

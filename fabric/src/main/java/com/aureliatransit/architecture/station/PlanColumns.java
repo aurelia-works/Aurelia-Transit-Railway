@@ -28,9 +28,7 @@ abstract class PlanColumns extends PlanMovingWalks {
 					final int base = spec.roof() == RoofType.HALL ? standsOn(u, v, top) : StationGeometry.WALK_Y - 1;
 					if (base >= StationGeometry.WALK_Y) {
 						// the row crosses a lift shaft or another roof: a pier on that roof carries the frame
-						for (int y = base + 1; y < top; y++) {
-							put(Role.BRIDGE_PIER, u, y, v, LocalDir.PLUS_V, palette.building().pier());
-						}
+						roofPier(u, base, top, v);
 						continue;
 					}
 					if (!band.runs(v)) {
@@ -55,10 +53,14 @@ abstract class PlanColumns extends PlanMovingWalks {
 		trackColumns();
 	}
 
-	/** A short pier on the footbridge roof at u, up to the hall frame. */
-	void bridgePier(int u, int bridgeRoof, int beamY, int vB) {
-		for (int y = bridgeRoof + 1; y < beamY; y++) {
-			put(Role.BRIDGE_PIER, u, y, vB, LocalDir.PLUS_V, palette.building().pier());
+	/**
+	 * A short pier from the roof at {@code roofY} up to the frame at {@code beamY}. It stands on a full block of the building's
+	 * trim let into the roof, whose own plate is only the bottom of its block.
+	 */
+	void roofPier(int u, int roofY, int beamY, int v) {
+		solidRoof(u, roofY, v);
+		for (int y = roofY + 1; y < beamY; y++) {
+			put(Role.BRIDGE_PIER, u, y, v, LocalDir.PLUS_V, palette.building().pier());
 		}
 	}
 

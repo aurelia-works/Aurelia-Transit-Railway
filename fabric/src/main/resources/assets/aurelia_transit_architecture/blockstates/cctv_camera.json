@@ -44,6 +44,21 @@
     "facing=west,kind=dome": {
       "model": "aurelia_transit_architecture:block/cctv_camera_dome",
       "y": 270
+    },
+    "facing=north,kind=post": {
+      "model": "aurelia_transit_architecture:block/cctv_camera_post"
+    },
+    "facing=east,kind=post": {
+      "model": "aurelia_transit_architecture:block/cctv_camera_post",
+      "y": 90
+    },
+    "facing=south,kind=post": {
+      "model": "aurelia_transit_architecture:block/cctv_camera_post",
+      "y": 180
+    },
+    "facing=west,kind=post": {
+      "model": "aurelia_transit_architecture:block/cctv_camera_post",
+      "y": 270
     }
   }
 }
