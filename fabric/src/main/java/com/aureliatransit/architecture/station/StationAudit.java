@@ -1192,7 +1192,8 @@ public final class StationAudit {
 						if (isStep(nu, y, nv) && deepStand(nu, y + 1, nv) && deepOpen(u, y + 2, v)) {
 							enqueue(seen, queue, nu, y + 1, nv);
 						}
-						if (inDeepGrid(nu, y - 1, nv) && isStep(nu, y - 2, nv) && deepStand(nu, y - 1, nv) && deepOpen(nu, y + 1, nv)) {
+						// down onto a lower step, or off the lowest one onto the floor
+						if (inDeepGrid(nu, y - 1, nv) && (isStep(nu, y - 2, nv) || isStep(u, y - 1, v)) && deepStand(nu, y - 1, nv) && deepOpen(nu, y + 1, nv)) {
 							enqueue(seen, queue, nu, y - 1, nv);
 						}
 					}

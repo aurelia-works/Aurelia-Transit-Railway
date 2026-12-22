@@ -217,7 +217,7 @@ final class UndergroundSite extends StationSite {
 		// the way in is as long as the shaft is deep; it lies along the middle of the platforms
 		final int foot = (rise + 3 + 26) / 2 - 8;
 		final int head = foot - rise - 3;
-		final int x0 = Math.min(from - THROAT - 1, head - 32);
+		final int x0 = Math.min(from - THROAT - 1, head - 33);
 		final int x1 = Math.max(to + THROAT + 1, foot + 10) + 1;
 		return new Plan(spec, look, Kind.TUBE, depth, bands, tracks, from, to, -1, c1 + 5 + w, c0, c1, 0, foot, head, new int[]{-1}, x0, x1, -8, c1 + 5 + w + 6);
 	}
@@ -802,7 +802,7 @@ final class UndergroundSite extends StationSite {
 	private void house(RoomModel m) {
 		final int c0 = p.hall0();
 		final int c1 = p.hall1();
-		final int x0 = p.end() - 31;
+		final int x0 = p.end() - 32;
 		final int x1 = x0 + BAYS * BAY + 1;
 		final int z0 = p.z0() + 3;
 		final int z1 = p.z1() - 2;
@@ -815,7 +815,7 @@ final class UndergroundSite extends StationSite {
 	private void doors(RoomModel m) {
 		final int c0 = p.hall0();
 		final int c1 = p.hall1();
-		final int x0 = p.end() - 31;
+		final int x0 = p.end() - 32;
 		final int x1 = x0 + BAYS * BAY + 1;
 		final int z0 = p.z0() + 3;
 		final int z1 = p.z1() - 2;

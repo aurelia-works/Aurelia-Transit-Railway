@@ -2104,7 +2104,7 @@ final class RoomModel {
 			for (int r = 1; r <= rows; r++) {
 				final int x = near + r * (far - near + 1) / (rows + 1);
 				final int top = ceiling(room, along ? x : l, along ? l : x);
-				if (top > 0 && shaftClear(room, along ? x : l, along ? l : x, top)) {
+				if (top > 0 && shaftClear(room, along ? x : l, along ? l : x, top) && (!buried || solidFloor(room, along ? x : l, along ? l : x))) {
 					for (int y = room.floor() + 1; y < top; y++) {
 						solid(along ? x : l, y, along ? l : x, Role.WALL, room.skin().trim(), Side.STREET);
 					}
@@ -2278,6 +2278,11 @@ final class RoomModel {
 		return true;
 	}
 
+	/** Whether a room's floor is whole under a cell: not where stairs or a shaft go through it. */
+	private boolean solidFloor(Room room, int i, int k) {
+		return space(i, room.floor(), k) == SOLID && piece(i, room.floor(), k).role().flatFloor();
+	}
+
 	/** Pilasters at both ends of a beam's line, counted; each only where the wall behind it is whole from floor to ceiling. */
 	private int pilaster(Room room, int l, int near, int far, boolean along, boolean build) {
 		int n = 0;
@@ -2286,7 +2291,7 @@ final class RoomModel {
 			final int k = along ? l : x;
 			final int out = x == near ? -1 : 1;
 			final int top = ceiling(room, i, k);
-			boolean whole = top > 0 && shaftClear(room, i, k, top);
+			boolean whole = top > 0 && shaftClear(room, i, k, top) && (!buried || solidFloor(room, i, k));
 			for (int y = room.floor() + 1; y < top && whole; y++) {
 				whole = space(along ? i + out : i, y, along ? k : k + out) == SOLID;
 			}
@@ -2527,6 +2532,9 @@ final class RoomModel {
 						continue;
 					}
 					if (w == way && n == 1) {
+						if (buried) {
+							kept.set(at(i, room.floor() + 1, k));
+						}
 						continue;
 					}
 					solid(i, room.floor() + 3, k, Role.WALL, room.skin().trim(), front);
@@ -2852,7 +2860,7 @@ final class RoomModel {
 					for (final Side side : Side.values()) {
 						final int ni = i + side.di;
 						final int nk = k + side.dk;
-						if (clear(ni, y, nk) && clear(ni, y - 1, nk) && clear(ni, y - 2, nk) && space(ni, y - 1, nk) != OPEN || drops(ni, y, nk)) {
+						if (clear(ni, y, nk) && clear(ni, y - 1, nk) && clear(ni, y - 2, nk) && space(ni, y - 1, nk) != OPEN || drops(ni, y, nk) && !(buried && y == floor + 1 && earth(ni, floor, nk))) { // the ground lies level with its street
 							rails.add(new int[]{i, y, k});
 							break;
 						}
