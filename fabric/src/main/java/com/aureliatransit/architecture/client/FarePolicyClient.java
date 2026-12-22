@@ -2,7 +2,7 @@ package com.aureliatransit.architecture.client;
 
 import com.aureliatransit.architecture.fare.FarePolicy;
 import com.aureliatransit.architecture.fare.FareSync;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import org.mtr.aurelia.client.ServerLeft;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 
 /** The zone fare the server last said it charges at card readers; OFF until it says, and after leaving. */
@@ -18,7 +18,7 @@ public final class FarePolicyClient {
 			final FarePolicy received = read(buf);
 			client.execute(() -> policy = received);
 		});
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> policy = FarePolicy.OFF));
+		ServerLeft.register(() -> policy = FarePolicy.OFF);
 	}
 
 	public static FarePolicy policy() {

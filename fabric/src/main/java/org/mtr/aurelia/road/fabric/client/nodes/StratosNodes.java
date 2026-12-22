@@ -11,7 +11,6 @@ import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.world.ClientWorld;
@@ -20,6 +19,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.registry.Registries;
 import net.minecraft.entity.Entity;
 import net.minecraft.item.ItemStack;
+import org.mtr.aurelia.client.ServerLeft;
 import org.mtr.aurelia.road.ops.WorldLimits;
 import org.mtr.aurelia.road.proto.EditorClient;
 import org.mtr.aurelia.road.proto.MalformedMessage;
@@ -98,10 +98,10 @@ public final class StratosNodes {
                 restore(roads);
             }
         });
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> {
+        ServerLeft.register(() -> {
             roadsGeneration++;
             AIDS.clear();
-        }));
+        });
         WorldRenderEvents.BEFORE_DEBUG_RENDER.register(NodeOverlay::render);
     }
 

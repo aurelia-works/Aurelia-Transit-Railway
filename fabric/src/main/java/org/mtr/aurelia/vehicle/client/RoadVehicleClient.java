@@ -1,7 +1,6 @@
 package org.mtr.aurelia.vehicle.client;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
@@ -9,6 +8,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.input.Input;
 import net.minecraft.network.PacketByteBuf;
 import org.mtr.aurelia.client.ClientOperators;
+import org.mtr.aurelia.client.ServerLeft;
 import org.mtr.aurelia.vehicle.RoadVehicleEntity;
 import org.mtr.aurelia.vehicle.RoadVehicleSettings;
 import org.mtr.aurelia.vehicle.RoadVehicles;
@@ -30,7 +30,7 @@ public final class RoadVehicleClient {
 			final RoadVehicleSettings read = RoadVehicleSettings.read(buf);
 			client.execute(() -> RoadVehicles.setClientSettings(read));
 		});
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> RoadVehicles.setClientSettings(RoadVehicleSettings.DEFAULT));
+		ServerLeft.register(() -> RoadVehicles.setClientSettings(RoadVehicleSettings.DEFAULT));
 		ClientTickEvents.END_CLIENT_TICK.register(RoadVehicleClient::sendKeys);
 	}
 

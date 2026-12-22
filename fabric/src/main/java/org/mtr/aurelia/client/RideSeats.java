@@ -1,7 +1,6 @@
 package org.mtr.aurelia.client;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.client.MinecraftClient;
@@ -64,7 +63,7 @@ public final class RideSeats {
 	}
 
 	public static void register() {
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+		ServerLeft.register(() -> {
 			OTHERS.clear();
 			SPOTS.clear();
 			heldSeat = SeatClaims.NONE;

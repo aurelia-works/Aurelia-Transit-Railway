@@ -3,6 +3,7 @@ package com.aureliatransit.architecture.client.live;
 import com.aureliatransit.architecture.AureliaTransitArchitecture;
 import com.aureliatransit.architecture.live.AdImages;
 import com.aureliatransit.architecture.live.AdScreenConfig;
+import org.mtr.aurelia.client.ServerLeft;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
@@ -36,7 +37,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 import javax.imageio.ImageIO;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
@@ -103,7 +103,7 @@ public final class AdImageCache {
 			final byte[] bytes = buf.readByteArray(AdImages.DOWNLOAD_CHUNK);
 			receivePart(hash, total, offset, bytes);
 		});
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(AdImageCache::clear));
+		ServerLeft.register(AdImageCache::clear);
 	}
 
 	public static boolean webPictures() {

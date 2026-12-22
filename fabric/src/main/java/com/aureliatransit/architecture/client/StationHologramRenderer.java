@@ -12,7 +12,6 @@ import com.aureliatransit.architecture.station.studio.StudioApi;
 import com.aureliatransit.architecture.station.world.BlockStateResolver;
 import com.mojang.blaze3d.systems.RenderSystem;
 import io.netty.buffer.Unpooled;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
@@ -45,6 +44,7 @@ import net.minecraft.util.math.Vec3i;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
+import org.mtr.aurelia.client.ServerLeft;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -114,7 +114,7 @@ public final class StationHologramRenderer {
 				client.execute(() -> apply(update));
 			}
 		});
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(StationHologramRenderer::clear));
+		ServerLeft.register(StationHologramRenderer::clear);
 		WorldRenderEvents.AFTER_TRANSLUCENT.register(StationHologramRenderer::render);
 	}
 

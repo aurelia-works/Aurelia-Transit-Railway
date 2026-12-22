@@ -3,7 +3,6 @@ package org.mtr.aurelia.client.map;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ServerInfo;
@@ -12,6 +11,7 @@ import net.minecraft.client.util.InputUtil;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.util.WorldSavePath;
 import org.lwjgl.glfw.GLFW;
+import org.mtr.aurelia.client.ServerLeft;
 
 import javax.annotation.Nullable;
 import java.nio.file.Path;
@@ -47,7 +47,7 @@ public final class MapClient {
 		ServerTiles.register();
 		openKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.aurelia.map.open", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_N, "key.categories.mtr"));
 		ClientTickEvents.END_CLIENT_TICK.register(MapClient::tick);
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(MapClient::close));
+		ServerLeft.register(MapClient::close);
 		ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
 			close();
 			// the saver is a daemon thread: without this the last regions seen are lost when the game quits

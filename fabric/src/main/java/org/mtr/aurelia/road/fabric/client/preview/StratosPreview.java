@@ -4,11 +4,11 @@
  */
 package org.mtr.aurelia.road.fabric.client.preview;
 
+import org.mtr.aurelia.client.ServerLeft;
 import org.mtr.aurelia.road.fabric.client.PaintRenderer;
 
 import java.util.List;
 import java.util.Locale;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import org.mtr.aurelia.road.ops.BlockPlan;
 import org.mtr.aurelia.road.preview.Handle;
@@ -59,7 +59,7 @@ public final class StratosPreview {
         WorldRenderEvents.AFTER_TRANSLUCENT.register(RENDERER::renderFaces);
         WorldRenderEvents.BEFORE_DEBUG_RENDER.register(RENDERER::renderOutlines);
         // The buffers belong to the render thread; free them when leaving a world.
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(StratosPreview::clear));
+        ServerLeft.register(StratosPreview::clear);
     }
 
     /** Shows {@code plan} with {@code handles} in place of the current preview; only the sections that changed are rebuilt. */
