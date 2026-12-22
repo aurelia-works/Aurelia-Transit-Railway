@@ -1829,7 +1829,7 @@ final class RoomModel {
 		final int rest = rise > REST ? from + rise / 2 : Integer.MAX_VALUE;
 		keep(i, from, k, up, right, wide, -4, -1);
 		for (int y = from + 1; y <= to; y++) {
-			step(i, y, k, right, wide, from, up, block);
+			step(i, y, k, right, wide, from, to, up, block);
 			i += up.di;
 			k += up.dk;
 			if (y == rest) {
@@ -1889,7 +1889,7 @@ final class RoomModel {
 					solid(ci, q, ck, Role.WALL, CLADDING, w == 0 ? right.opposite() : right);
 				}
 				escalators.add(new int[]{ci, y, ck, from, w == 0 ? -right.di : right.di, w == 0 ? -right.dk : right.dk});
-				open(ci, y + 1, ck, 4);
+				open(ci, y + 1, ck, y == to ? 3 : 4);
 				solid(ci, y, ck, Role.ESCALATOR, StylePalette.MTR_ESCALATOR_STEP, up);
 				final String half = w == 0 ? "left" : "right";
 				pieces[at(ci, y, ck)] = new Piece(Role.ESCALATOR, StylePalette.MTR_ESCALATOR_STEP, up, "side=" + half + ",direction=" + runsUp + ",status=true", "");
@@ -1909,14 +1909,14 @@ final class RoomModel {
 		return "a" + Math.round((a0 + (k - MARGIN) / S) * 10) / 10.0 + " d" + Math.round((d0 + (i - MARGIN) / S) * 10) / 10.0;
 	}
 
-	private void step(int i, int y, int k, Side right, int wide, int from, Side up, String block) {
+	private void step(int i, int y, int k, Side right, int wide, int from, int to, Side up, String block) {
 		for (int w = 0; w < wide; w++) {
 			final int ci = i + right.di * w;
 			final int ck = k + right.dk * w;
 			for (int q = from + 1; q < y; q++) {
 				solid(ci, q, ck, Role.FLOOR, stairFill(block), Side.TRACKS);
 			}
-			open(ci, y + 1, ck, 4);
+			open(ci, y + 1, ck, y == to ? 3 : 4); // a fourth cell to climb into, none at the top
 			solid(ci, y, ck, Role.STAIR, block, up);
 			pieces[at(ci, y, ck)] = new Piece(Role.STAIR, block, up, "", "");
 		}
@@ -1930,9 +1930,6 @@ final class RoomModel {
 		for (int h = 0; h < high; h++) {
 			if (in(i, y + h, k) && space(i, y + h, k) < 0) {
 				final int cell = at(i, y + h, k);
-				if (h >= 3 && pieces[cell] != null && pieces[cell].role() == Role.BUILDING_ROOF) {
-					return; // three cells are enough to walk under; a fourth would be a hole in the roof
-				}
 				if (pieces[cell] != null && pieces[cell].role() == Role.WALL) {
 					if (h < 3) {
 						faults.add("a flight runs into a wall at " + where(i, k) + " y" + (y + h));
