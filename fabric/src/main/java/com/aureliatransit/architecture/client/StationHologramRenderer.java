@@ -3,15 +3,16 @@ package com.aureliatransit.architecture.client;
 import com.aureliatransit.architecture.AureliaTransitArchitecture;
 import com.aureliatransit.architecture.network.ModPackets;
 import com.aureliatransit.architecture.station.Heading;
-import com.aureliatransit.architecture.station.LocalDir;
 import com.aureliatransit.architecture.station.LocalFrame;
+import com.aureliatransit.architecture.station.PlanCodec;
 import com.aureliatransit.architecture.station.PlannedBlock;
-import com.aureliatransit.architecture.station.Role;
 import com.aureliatransit.architecture.station.studio.Connections;
 import com.aureliatransit.architecture.station.studio.StudioApi;
 import com.aureliatransit.architecture.station.world.BlockStateResolver;
 import com.mojang.blaze3d.systems.RenderSystem;
 import io.netty.buffer.Unpooled;
+import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
@@ -70,15 +71,12 @@ import java.util.zip.Inflater;
  */
 public final class StationHologramRenderer {
 
-	private static final int PROTOCOL = 1;
+	private static final int PROTOCOL = 2;
 	private static final int TYPE_CLEAR = 0;
 	private static final int TYPE_PLAN = 1;
 	private static final int MAX_COMPRESSED = 16 << 20;
 	private static final int MAX_RAW = 64 << 20;
-	private static final int MAX_BLOCKS = 400_000;
-	private static final int MAX_PALETTE = 4096;
 	private static final int MAX_ID = 256;
-	private static final int MAX_STATE = 512;
 	private static final int SECTION_SHIFT = 5;
 	private static final double FULL_DISTANCE = 48;
 	private static final double BOX_DISTANCE = 160;
@@ -323,60 +321,20 @@ public final class StationHologramRenderer {
 				return null;
 			}
 			final Heading forward = Heading.values()[forwardIndex];
-			final int paletteSize = buf.readVarInt();
-			if (paletteSize < 0 || paletteSize > MAX_PALETTE) {
-				return null;
-			}
-			final String[] ids = new String[paletteSize];
-			final String[] states = new String[paletteSize];
-			for (int i = 0; i < paletteSize; i++) {
-				ids[i] = buf.readString(MAX_ID);
-				states[i] = buf.readString(MAX_STATE);
-			}
-			final int count = buf.readVarInt();
-			if (count < 0 || count > MAX_BLOCKS) {
-				return null;
-			}
-			final LocalFrame local = new LocalFrame(0, 0, 0, forward);
-			final List<Cell> cells = new ArrayList<>(count);
-			int minY = Integer.MAX_VALUE;
-			int maxY = Integer.MIN_VALUE;
-			for (int i = 0; i < count; i++) {
-				final int palette = buf.readVarInt();
-				if (palette < 0 || palette >= paletteSize) {
-					return null;
-				}
-				final int u = readSigned(buf);
-				final int y = readSigned(buf);
-				final int v = readSigned(buf);
-				final int frontIndex = buf.readVarInt();
-				final int roleIndex = buf.readVarInt();
-				if (frontIndex < 0 || frontIndex >= LocalDir.values().length || roleIndex < 0 || roleIndex >= Role.values().length) {
-					return null;
-				}
-				final boolean replace = buf.readBoolean();
-				final PlannedBlock block = new PlannedBlock(u, y, v, Role.values()[roleIndex], ids[palette],
-						LocalDir.values()[frontIndex], "", states[palette]);
-				// local coordinates, so the join lookup never depends on the world position or overflows its packing
-				cells.add(new Cell(block, local.x(u, v), y, local.z(u, v), replace));
-				minY = Math.min(minY, y);
-				maxY = Math.max(maxY, y);
-			}
-			if (cells.isEmpty()) {
-				minY = 0;
-				maxY = 0;
-			}
-			return new Hologram(dimension, ox, oy, oz, forward, List.copyOf(cells), minY, maxY);
+			final byte[] blocks = buf.readByteArray(MAX_RAW);
+			// read once here, so a broken plan is dropped before anything is drawn of it
+			final int[] heights = {Integer.MAX_VALUE, Integer.MIN_VALUE};
+			PlanCodec.decode(blocks, (block, replace) -> {
+				heights[0] = Math.min(heights[0], block.y());
+				heights[1] = Math.max(heights[1], block.y());
+			});
+			final boolean empty = heights[0] > heights[1];
+			return new Hologram(dimension, ox, oy, oz, forward, blocks, empty ? 0 : heights[0], empty ? 0 : heights[1]);
 		} catch (RuntimeException e) {
 			return null;
 		} finally {
 			buf.release();
 		}
-	}
-
-	private static int readSigned(PacketByteBuf buf) {
-		final int value = buf.readVarInt();
-		return (value >>> 1) ^ -(value & 1);
 	}
 
 	// ---- meshing, on the worker --------------------------------------------------------------------------------------
@@ -385,47 +343,62 @@ public final class StationHologramRenderer {
 		final MinecraftClient client = MinecraftClient.getInstance();
 		// The joins are the same at any origin, so the mesh is built in the plan's own coordinates and moved when drawn.
 		final LocalFrame frame = new LocalFrame(0, 0, 0, plan.forward());
-		final Map<Long, PlannedBlock> at = new HashMap<>();
-		for (final Cell cell : plan.cells()) {
-			at.put(StudioApi.cell(cell.x(), cell.block().y(), cell.z()), cell.block());
-		}
+		final Long2ObjectOpenHashMap<PlannedBlock> at = new Long2ObjectOpenHashMap<>();
+		PlanCodec.decode(plan.blocks(), (block, replace) -> {
+			// local coordinates, so the join lookup never depends on the world position or overflows its packing
+			at.put(StudioApi.cell(frame.x(block.u(), block.v()), block.y(), frame.z(block.u(), block.v())), block);
+		});
 		final Map<String, Optional<Block>> blocks = new HashMap<>();
 		final Connections.FullFace full = (other, heading, side) ->
 				blocks.computeIfAbsent(other.blockId(), BlockStateResolver::block)
 						.map(b -> BlockStateResolver.withState(BlockStateResolver.state(b, heading), other.state())
 								.isSideSolidFullSquare(EmptyBlockView.INSTANCE, BlockPos.ORIGIN, BlockStateResolver.direction(side)))
 						.orElse(false);
-		final List<StateCell> visible = new ArrayList<>();
+		final Map<BlockState, Boolean> fullCube = new HashMap<>();
+		final Long2ObjectOpenHashMap<BlockState> states = new Long2ObjectOpenHashMap<>();
 		int minY = Integer.MAX_VALUE;
-		for (final Cell cell : plan.cells()) {
-			if (layer != HologramSettings.ALL_LAYERS && cell.block().y() != layer) {
+		for (final Long2ObjectMap.Entry<PlannedBlock> entry : at.long2ObjectEntrySet()) {
+			final PlannedBlock block = entry.getValue();
+			if (layer != HologramSettings.ALL_LAYERS && block.y() != layer) {
 				continue;
 			}
-			final Optional<Block> found = blocks.computeIfAbsent(cell.block().blockId(), BlockStateResolver::block);
+			final Optional<Block> found = blocks.computeIfAbsent(block.blockId(), BlockStateResolver::block);
 			if (found.isEmpty()) {
 				continue;
 			}
-			final Heading heading = frame.heading(cell.block().front());
-			final BlockState state = BlockStateResolver.withState(BlockStateResolver.state(found.get(), heading),
-					Connections.state(cell.block(), at, full, frame));
-			visible.add(new StateCell(cell, state));
-			minY = Math.min(minY, cell.block().y());
+			states.put(entry.getLongKey(), BlockStateResolver.withState(BlockStateResolver.state(found.get(), frame.heading(block.front())), Connections.state(block, at, full, frame)));
+			minY = Math.min(minY, block.y());
 		}
-		if (visible.isEmpty()) {
+		if (states.isEmpty()) {
 			return BuiltMesh.EMPTY;
 		}
-		final Map<Long, BlockState> cull = new HashMap<>();
-		final Map<Long, List<StateCell>> groups = new LinkedHashMap<>();
-		for (final StateCell stateCell : visible) {
-			final Cell cell = stateCell.cell();
-			cull.put(StudioApi.cell(cell.x(), cell.block().y(), cell.z()), stateCell.state());
-			groups.computeIfAbsent(sectionKey(cell.x(), cell.z()), key -> new ArrayList<>()).add(stateCell);
-		}
+		final Map<Long, List<Cell>> groups = new LinkedHashMap<>();
+		// in the plan's own order, so see-through blocks lie over each other the same way every time
+		PlanCodec.decode(plan.blocks(), (block, replace) -> {
+			final int x = frame.x(block.u(), block.v());
+			final int z = frame.z(block.u(), block.v());
+			final BlockState state = states.get(StudioApi.cell(x, block.y(), z));
+			if (state == null) {
+				return;
+			}
+			int open = 0;
+			for (final Direction direction : DIRECTIONS) {
+				final BlockState neighbour = states.get(StudioApi.cell(x + direction.getOffsetX(), block.y() + direction.getOffsetY(), z + direction.getOffsetZ()));
+				if (neighbour == null || !fullCube.computeIfAbsent(neighbour, other -> other.isOpaqueFullCube(EmptyBlockView.INSTANCE, BlockPos.ORIGIN))) {
+					open |= 1 << direction.ordinal();
+				}
+			}
+			// a cell shut in on every side is never seen: most of a big station's foundations and walls
+			if (open != 0) {
+				groups.computeIfAbsent(sectionKey(x, z), key -> new ArrayList<>()).add(new Cell(state, x, block.y(), z, open, tint && replace));
+			}
+		});
+		at.clear();
+		states.clear();
 		final List<BuiltSection> built = new ArrayList<>(groups.size());
 		final MatrixStack matrices = new MatrixStack();
 		final Random random = Random.create(42L);
-		final Map<BlockState, Boolean> fullCube = new HashMap<>();
-		for (final Map.Entry<Long, List<StateCell>> entry : groups.entrySet()) {
+		for (final Map.Entry<Long, List<Cell>> entry : groups.entrySet()) {
 			final int sectionLocalX = sectionX(entry.getKey()) << SECTION_SHIFT;
 			final int sectionLocalZ = sectionZ(entry.getKey()) << SECTION_SHIFT;
 			final int minX = plan.ox() + sectionLocalX;
@@ -440,10 +413,9 @@ public final class StationHologramRenderer {
 			int boundMaxX = Integer.MIN_VALUE;
 			int boundMaxY = Integer.MIN_VALUE;
 			int boundMaxZ = Integer.MIN_VALUE;
-			for (final StateCell stateCell : entry.getValue()) {
-				final Cell cell = stateCell.cell();
+			for (final Cell cell : entry.getValue()) {
 				final int localX = cell.x() - sectionLocalX;
-				final int localY = cell.block().y() - minY;
+				final int localY = cell.y() - minY;
 				final int localZ = cell.z() - sectionLocalZ;
 				boundMinX = Math.min(boundMinX, plan.ox() + cell.x());
 				boundMinY = Math.min(boundMinY, plan.oy() + cell.y());
@@ -453,20 +425,16 @@ public final class StationHologramRenderer {
 				boundMaxZ = Math.max(boundMaxZ, plan.oz() + cell.z());
 				matrices.push();
 				matrices.translate(localX, localY, localZ);
-				final BakedModel model = client.getBlockRenderManager().getModel(stateCell.state());
-				final boolean tinted = tint && cell.replace();
+				final BakedModel model = client.getBlockRenderManager().getModel(cell.state());
 				for (final Direction direction : DIRECTIONS) {
-					final BlockState neighbour = cull.get(StudioApi.cell(cell.x() + direction.getOffsetX(), cell.block().y() + direction.getOffsetY(),
-							cell.z() + direction.getOffsetZ()));
-					if (neighbour != null && fullCube.computeIfAbsent(neighbour, state -> state.isOpaqueFullCube(EmptyBlockView.INSTANCE, BlockPos.ORIGIN))) {
-						continue;
+					if ((cell.open() & 1 << direction.ordinal()) != 0) {
+						random.setSeed(42L);
+						quads(fullBuilder, matrices, model.getQuads(cell.state(), direction, random), cell.tinted());
 					}
-					random.setSeed(42L);
-					quads(fullBuilder, matrices, model.getQuads(stateCell.state(), direction, random), tinted);
 				}
 				random.setSeed(42L);
-				quads(fullBuilder, matrices, model.getQuads(stateCell.state(), null, random), tinted);
-				box(boxBuilder, matrices.peek().getPositionMatrix(), tinted, mapColor(stateCell.state()));
+				quads(fullBuilder, matrices, model.getQuads(cell.state(), null, random), cell.tinted());
+				box(boxBuilder, matrices.peek().getPositionMatrix(), cell.tinted(), mapColor(cell.state()), cell.open());
 				matrices.pop();
 			}
 			final BufferBuilder.BuiltBuffer fullBuffer = fullBuilder.isBatchEmpty() ? null : fullBuilder.end();
@@ -502,18 +470,30 @@ public final class StationHologramRenderer {
 		}
 	}
 
-	/** A block-sized box for the far level of detail, in the block's map colour or the red replacement colour. */
-	private static void box(BufferBuilder out, Matrix4f matrix, boolean tinted, int rgb) {
+	/** A block-sized box for the far level of detail, its {@code open} sides only, in the block's map colour or the red replacement colour. */
+	private static void box(BufferBuilder out, Matrix4f matrix, boolean tinted, int rgb, int open) {
 		final float red = tinted ? TINT_R : ((rgb >> 16) & 255) / 255F;
 		final float green = tinted ? TINT_G : ((rgb >> 8) & 255) / 255F;
 		final float blue = tinted ? TINT_B : (rgb & 255) / 255F;
 		final int alpha = (int) (BOX_ALPHA * 255);
-		face(out, matrix, red, green, blue, alpha, 1.0F, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0);
-		face(out, matrix, red, green, blue, alpha, 0.5F, 0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1);
-		face(out, matrix, red, green, blue, alpha, 0.8F, 0, 0, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0);
-		face(out, matrix, red, green, blue, alpha, 0.8F, 0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1);
-		face(out, matrix, red, green, blue, alpha, 0.6F, 0, 0, 0, 0, 0, 1, 0, 1, 1, 0, 1, 0);
-		face(out, matrix, red, green, blue, alpha, 0.6F, 1, 0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1);
+		if ((open & 1 << Direction.UP.ordinal()) != 0) {
+			face(out, matrix, red, green, blue, alpha, 1.0F, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0);
+		}
+		if ((open & 1 << Direction.DOWN.ordinal()) != 0) {
+			face(out, matrix, red, green, blue, alpha, 0.5F, 0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1);
+		}
+		if ((open & 1 << Direction.NORTH.ordinal()) != 0) {
+			face(out, matrix, red, green, blue, alpha, 0.8F, 0, 0, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0);
+		}
+		if ((open & 1 << Direction.SOUTH.ordinal()) != 0) {
+			face(out, matrix, red, green, blue, alpha, 0.8F, 0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1);
+		}
+		if ((open & 1 << Direction.WEST.ordinal()) != 0) {
+			face(out, matrix, red, green, blue, alpha, 0.6F, 0, 0, 0, 0, 0, 1, 0, 1, 1, 0, 1, 0);
+		}
+		if ((open & 1 << Direction.EAST.ordinal()) != 0) {
+			face(out, matrix, red, green, blue, alpha, 0.6F, 1, 0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1);
+		}
 	}
 
 	private static void face(BufferBuilder out, Matrix4f matrix, float red, float green, float blue, int alpha, float shade,
@@ -631,13 +611,11 @@ public final class StationHologramRenderer {
 	private record Update(@Nullable Hologram hologram) {
 	}
 
-	private record Hologram(String dimension, int ox, int oy, int oz, Heading forward, List<Cell> cells, int minY, int maxY) {
+	private record Hologram(String dimension, int ox, int oy, int oz, Heading forward, byte[] blocks, int minY, int maxY) {
 	}
 
-	private record Cell(PlannedBlock block, int x, int y, int z, boolean replace) {
-	}
-
-	private record StateCell(Cell cell, BlockState state) {
+	/** @param open the sides that show, a bit for each {@link Direction} */
+	private record Cell(BlockState state, int x, int y, int z, int open, boolean tinted) {
 	}
 
 	private record BuiltMesh(List<BuiltSection> sections) {
