@@ -153,8 +153,8 @@ final class SiteFrankfurt extends RealSite {
 
 	private static void wing(RoomModel m, int s) {
 		final double in = MID + s * 26.9;
-		m.cut(in, 4, portal(4, 1, 11, Head.ROUND));
-		m.archivolt(in, 4, 10, 2.6, 4.2, 4, 1, TRIM);
+		m.cut(in, 4, portal(4, 1, 8, Head.ROUND));
+		m.archivolt(in, 4, 7, 2.6, 4.2, 2, 1, TRIM);
 		m.cut(in, 4, window(4, UP + 5, 3));
 		m.cut(in, BACK, door(5, 1, 6));
 		for (final double d : new double[]{14, 51}) {

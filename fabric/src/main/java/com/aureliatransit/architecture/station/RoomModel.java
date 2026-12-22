@@ -868,7 +868,41 @@ final class RoomModel {
 		}
 	}
 
-	// Facing: what stands on or in front of a wall
+	// Facing: what stands on or in front of a wall. It is set out on the side last named by {@link #facing}, the street's to begin with
+
+	private Side face = Side.STREET;
+
+	/** The side of the buildings that what follows is put on. */
+	void facing(Side side) {
+		face = side;
+	}
+
+	/** The cell line of the wall being faced, at a point. */
+	private int line(double a, double d) {
+		return face.di != 0 ? i(d) : k(a);
+	}
+
+	/** The cell along the wall being faced, at a point. */
+	private int along(double a, double d) {
+		return face.di != 0 ? k(a) : i(d);
+	}
+
+	private int faceI(int line, int x, int out) {
+		return face.di != 0 ? line + face.di * out : x;
+	}
+
+	private int faceK(int line, int x, int out) {
+		return face.di != 0 ? x : line + face.dk * out;
+	}
+
+	private boolean wall(int line, int x, int y) {
+		return space(faceI(line, x, 0), y, faceK(line, x, 0)) == SOLID;
+	}
+
+	/** One block {@code out} cells proud of the wall being faced, in the open air. */
+	private void face(int line, int x, int out, int y, Role role, String block, String state) {
+		fix(faceI(line, x, out), y, faceK(line, x, out), role, block, face, state);
+	}
 
 	/** A band one block out from an outline, at a height: a cornice of upside-down stairs, or any block. */
 	void cornice(boolean[] outline, int y, String stairs) {
@@ -913,16 +947,18 @@ final class RoomModel {
 		}
 	}
 
-	/** Piers one block proud of a wall that faces the street, one each side of every opening {@link #row} puts between the same points. */
-	void piers(double a0, double a1, double d, double pitch, int opening, int wide, int from, int to, String block, String cap) {
-		final int[] bays = bays(k(a0), k(a1), pitch, opening);
+	/** Piers one block proud of a wall, one each side of every opening {@link #row} or {@link #rowAcross} puts between the same two points. */
+	void piers(double from, double to, double at, double pitch, int opening, int wide, int low, int high, String block, String cap) {
+		final boolean front = face.di != 0;
+		final int[] bays = front ? bays(k(from), k(to), pitch, opening) : bays(i(from), i(to), pitch, opening);
+		final int line = front ? i(at) : k(at);
 		final int step = bays.length > 1 ? bays[1] - bays[0] : (int) Math.round(pitch * S);
 		for (int p = 0; p <= bays.length; p++) {
-			final int k = bays[0] + p * step - (step - opening + wide) / 2;
+			final int x = bays[0] + p * step - (step - opening + wide) / 2;
 			for (int w = 0; w < wide; w++) {
-				for (int y = from; y <= to; y++) {
-					if (space(i(d), y, k + w) == SOLID) {
-						fix(i(d) - 1, y, k + w, Role.WALL, y == to ? cap : block, Side.STREET, "");
+				for (int y = low; y <= high; y++) {
+					if (wall(line, x + w, y)) {
+						face(line, x + w, 1, y, Role.WALL, y == high ? cap : block, "");
 					}
 				}
 			}
@@ -935,21 +971,22 @@ final class RoomModel {
 	}
 
 	/**
-	 * The ring of an arch standing out from a wall that faces the street: between two radii, in cells, about the centre an arch
+	 * The ring of an arch standing out from a wall: between two radii, in cells, about the centre an arch
 	 * {@code high} over its springing at {@code y} is struck from.
 	 */
 	void archivolt(double a, double d, int y, double inner, double outer, int high, int out, String stone) {
-		final int mid = k(a);
+		final int mid = along(a, d);
+		final int line = line(a, d);
 		final double centre = y + high - inner;
 		final int n = (int) Math.ceil(outer);
 		for (int w = -n; w <= n; w++) {
 			for (int h = y; h <= centre + outer; h++) {
 				final double r = Math.hypot(w, h - centre);
-				if (r < inner || r > outer || space(i(d), h, mid + w) != SOLID) {
+				if (r < inner || r > outer || !wall(line, mid + w, h)) {
 					continue;
 				}
 				for (int o = 1; o <= out; o++) {
-					fix(i(d) - o, h, mid + w, Role.WALL, stone, Side.STREET, "");
+					face(line, mid + w, o, h, Role.WALL, stone, "");
 				}
 			}
 		}
@@ -959,20 +996,20 @@ final class RoomModel {
 	void panel(double a, double d, int wide, int from, int to, String stone) {
 		for (int w = 0; w < wide; w++) {
 			for (int y = from; y <= to; y++) {
-				solid(i(d), y, k(a) - wide / 2 + w, Role.WALL, stone, Side.STREET);
+				solid(faceI(line(a, d), along(a, d) - wide / 2 + w, 0), y, faceK(line(a, d), along(a, d) - wide / 2 + w, 0), Role.WALL, stone, face);
 			}
 		}
 	}
 
 	/** A standing figure on a ledge: a robe, shoulders, a head. */
 	void figure(double a, double d, int y, String stone) {
-		final int i = i(d);
-		final int k = k(a);
+		final int line = line(a, d);
+		final int x = along(a, d);
 		for (int h = 0; h < 5; h++) {
-			fix(i, y + h, k, Role.WALL, stone, Side.STREET, "");
-			if (h < 2 || h == 3) {
-				fix(i, y + h, k - 1, Role.WALL, stone, Side.STREET, "");
-				fix(i, y + h, k + 1, Role.WALL, stone, Side.STREET, "");
+			for (int w = -1; w <= 1; w++) {
+				if (w == 0 || h < 2 || h == 3) {
+					face(line, x + w, 0, y + h, Role.WALL, stone, "");
+				}
 			}
 		}
 	}
@@ -1006,32 +1043,32 @@ final class RoomModel {
 		}
 	}
 
-	/** A half-round column of the giant order on a wall that faces the street: base and capital a cell wider than its shaft. */
+	/** A half-round column of the giant order: base and capital a cell wider than its shaft. */
 	void column(double a, double d, int from, int to, int wide, String shaft, String stone) {
-		final int k = k(a) - wide / 2;
-		final int i = i(d);
+		final int x = along(a, d) - wide / 2;
+		final int line = line(a, d);
 		for (int y = from; y <= to; y++) {
 			final boolean ends = y == from || y >= to - 1;
 			for (int w = ends ? -1 : 0; w < (ends ? wide + 1 : wide); w++) {
-				if (space(i, y, k + w) == SOLID) {
-					fix(i - 1, y, k + w, Role.WALL, ends ? stone : shaft, Side.STREET, "");
+				if (wall(line, x + w, y)) {
+					face(line, x + w, 1, y, Role.WALL, ends ? stone : shaft, "");
 				}
 			}
-			if (ends) {
-				for (int w = 0; w < wide; w++) {
-					fix(i - 2, y, k + w, Role.WALL, stone, Side.STREET, "");
-				}
+			for (int w = 0; w < wide && ends; w++) {
+				face(line, x + w, 2, y, Role.WALL, stone, "");
 			}
 		}
 	}
 
-	/** A plain projection from a wall that faces the street, {@code out} blocks proud. */
+	/** A plain projection from a wall, {@code out} blocks proud. */
 	void block(double a, double d, int wide, int from, int to, int out, String stone) {
+		final int x = along(a, d) - wide / 2;
+		final int line = line(a, d);
 		for (int n = 1; n <= out; n++) {
 			for (int w = 0; w < wide; w++) {
 				for (int y = from; y <= to; y++) {
-					if (space(i(d), y, k(a) - wide / 2 + w) == SOLID) {
-						fix(i(d) - n, y, k(a) - wide / 2 + w, Role.WALL, stone, Side.STREET, "");
+					if (wall(line, x + w, y)) {
+						face(line, x + w, n, y, Role.WALL, stone, "");
 					}
 				}
 			}
@@ -1040,11 +1077,13 @@ final class RoomModel {
 
 	/** A raised frame with a low arched head round a group of windows. */
 	void dressings(double a, double d, int half, int from, int to, String stone) {
+		final int x = along(a, d);
+		final int line = line(a, d);
 		for (int w = -half; w <= half; w++) {
 			final int head = to - (w * w) / (half * 2);
 			for (int y = from; y <= head; y++) {
-				if ((Math.abs(w) == half || y >= head - 1 || y == from) && space(i(d), y, k(a) + w) == SOLID) {
-					fix(i(d) - 1, y, k(a) + w, Role.WALL, stone, Side.STREET, "");
+				if ((Math.abs(w) == half || y >= head - 1 || y == from) && wall(line, x + w, y)) {
+					face(line, x + w, 1, y, Role.WALL, stone, "");
 				}
 			}
 		}
@@ -1195,17 +1234,19 @@ final class RoomModel {
 	/** A round dial on a wall that faces the street, in a raised ring of stone, the clock at its middle. */
 	void dial(double a, double d, int y, double r, String ring, String stone, String clock) {
 		final int n = (int) Math.ceil(r);
+		final int line = line(a, d);
+		final int x = along(a, d);
 		for (int w = -n; w <= n; w++) {
 			for (int h = -n; h <= n; h++) {
 				if (w * w + h * h <= r * r + 0.5) {
-					repaint(i(d), y + h, k(a) + w, stone);
+					repaint(faceI(line, x + w, 0), y + h, faceK(line, x + w, 0), stone);
 					if (Math.pow(Math.abs(w) + (Math.abs(w) >= Math.abs(h) ? 1 : 0), 2) + Math.pow(Math.abs(h) + (Math.abs(h) > Math.abs(w) ? 1 : 0), 2) > r * r + 0.5) {
-						fix(i(d) - 1, y + h, k(a) + w, Role.WALL, ring, Side.STREET, "");
+						face(line, x + w, 1, y + h, Role.WALL, ring, "");
 					}
 				}
 			}
 		}
-		fix(i(d) - 1, y, k(a), Role.FIXTURE, clock, Side.STREET, "");
+		face(line, x, 1, y, Role.FIXTURE, clock, "");
 	}
 
 	/** A square pillar from a floor to the ceiling over it, its foot and head in another stone. */
@@ -1248,17 +1289,19 @@ final class RoomModel {
 		}
 	}
 
-	/** A name in letters on a wall that faces the street, centred. */
+	/** A name in letters on a wall, centred, read from in front of it. */
 	void lettering(String text, double a, double d, int y) {
 		final String word = text.toLowerCase(java.util.Locale.ROOT);
-		final int from = k(a) - word.length() / 2;
+		final int line = line(a, d);
+		// a reader looks into the wall, so the words run towards that look's right hand
+		final Side reads = face.opposite().right();
+		final int step = reads.di + reads.dk;
+		final int from = along(a, d) - step * (word.length() / 2);
 		for (int n = 0; n < word.length(); n++) {
 			final char c = word.charAt(n);
-			if (c >= 'a' && c <= 'z' || c >= '0' && c <= '9') {
-				final int i = i(d) - 1;
-				if (space(i + 1, y, from + n) == SOLID) {
-					fix(i, y, from + n, Role.FIXTURE, PlanFitOut.LETTER, Side.STREET, "letter=" + c);
-				}
+			final int x = from + step * n;
+			if ((c >= 'a' && c <= 'z' || c >= '0' && c <= '9') && wall(line, x, y)) {
+				face(line, x, 1, y, Role.FIXTURE, PlanFitOut.LETTER, "letter=" + c);
 			}
 		}
 	}
