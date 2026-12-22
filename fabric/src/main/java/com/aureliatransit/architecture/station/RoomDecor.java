@@ -5,6 +5,7 @@ import com.aureliatransit.architecture.station.RoomModel.Room;
 import com.aureliatransit.architecture.station.RoomModel.Side;
 import com.aureliatransit.architecture.station.RoomModel.Use;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.HashSet;
@@ -136,7 +137,7 @@ final class RoomDecor {
 		}
 	}
 
-	/** A great lamp in a high room: a ring on arms with a light under each end, or a bar of light in a later look; false where it has no room. */
+	/** A great lamp in a high room: four arms with a light under each and one in the middle, or a bar of light in a later look; false where it has no room. */
 	boolean chandelier(int i, int low, int k, String lamp, boolean bar) {
 		for (int di = -2; di <= 2; di++) {
 			for (int dk = -2; dk <= 2; dk++) {
@@ -148,26 +149,18 @@ final class RoomDecor {
 			}
 		}
 		final String slab = finish.beam().endsWith("_planks") ? RoomModel.slabOf(finish.beam()) : "minecraft:polished_blackstone_slab";
-		m.set(i, low + 1, k, Role.FIXTURE, slab, Side.TRACKS, "type=double"); // the rod it hangs on comes down to its top
 		if (bar) {
+			m.set(i, low + 1, k, Role.FIXTURE, "minecraft:chain", Side.TRACKS, "axis=y");
 			for (int dk = -2; dk <= 2; dk++) {
-				if (dk != 0) {
-					m.set(i, low + 1, k + dk, Role.FIXTURE, slab, Side.TRACKS, "type=bottom");
-				}
-				m.set(i, low, k + dk, Role.FIXTURE, "minecraft:end_rod", Side.TRACKS, "facing=down");
+				m.set(i, low, k + dk, Role.FIXTURE, dk == 0 ? slab : "aurelia_transit_architecture:canopy_light", Side.TRACKS, dk == 0 ? "type=double" : ""); // the light is a thin sheet the chain would end over
 			}
 			return true;
 		}
-		for (int di = -2; di <= 2; di++) {
-			for (int dk = -2; dk <= 2; dk++) {
-				final boolean ring = Math.max(Math.abs(di), Math.abs(dk)) == 2 && Math.abs(di) + Math.abs(dk) < 4;
-				if (ring || di == 0 ^ dk == 0) {
-					m.set(i + di, low + 1, k + dk, Role.FIXTURE, slab, Side.TRACKS, "type=bottom");
-				}
-				if (ring && (di == 0 || dk == 0) || di == 0 && dk == 0) {
-					m.set(i + di, low, k + dk, Role.FIXTURE, lamp, Side.TRACKS, "");
-				}
-			}
+		m.set(i, low + 1, k, Role.FIXTURE, slab, Side.TRACKS, "type=double"); // the rod it hangs on comes down to its top
+		m.set(i, low, k, Role.FIXTURE, lamp, Side.TRACKS, "");
+		for (final Side arm : Side.values()) {
+			m.set(i + arm.di, low + 1, k + arm.dk, Role.FIXTURE, slab, Side.TRACKS, "type=bottom");
+			m.set(i + arm.di, low, k + arm.dk, Role.FIXTURE, lamp, Side.TRACKS, "");
 		}
 		return true;
 	}
@@ -240,6 +233,34 @@ final class RoomDecor {
 				continue;
 			}
 			m.set(c[0], top - 1, c[2], Role.WALL, slab, Side.TRACKS, "type=top");
+		}
+	}
+
+	/** A map of the lines on a bare stretch of wall, one or two to a public room. */
+	void notices(Room room, List<int[]> floor) {
+		if (!PUBLIC.contains(room.use()) || room.use() == Use.PASSAGE || room.skin().lining() == null) {
+			return;
+		}
+		final List<int[]> placed = new ArrayList<>();
+		for (final int[] c : floor) {
+			final Side wall = m.wallBehind(c[0], c[1], c[2]);
+			if (wall == null || placed.size() == 2 || m.counterBehind(c, wall) || placed.stream().anyMatch(p -> Math.abs(p[0] - c[0]) + Math.abs(p[2] - c[2]) < 16)) {
+				continue;
+			}
+			final Side on = wall.right();
+			boolean bare = true;
+			for (int w = -3; w <= 3 && bare; w++) {
+				for (int y = c[1]; y <= c[1] + 2 && bare; y++) {
+					final Piece behind = m.piece(c[0] + wall.di + w * on.di, y, c[2] + wall.dk + w * on.dk);
+					bare = behind != null && behind.role() == Role.WALL && m.free(c[0] + w * on.di, y, c[2] + w * on.dk);
+				}
+			}
+			if (bare) {
+				for (int w = -1; w <= 1; w++) {
+					m.set(c[0] + w * on.di, c[1] + 1, c[2] + w * on.dk, Role.FIXTURE, PlanLineSigns.NETWORK_MAP_ID, wall.opposite(), "");
+				}
+				placed.add(c);
+			}
 		}
 	}
 

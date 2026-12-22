@@ -105,7 +105,8 @@ final class StationLook {
 			case ANTWERP, KUALA_LUMPUR -> Crown.DOME;
 			case BANGKOK, BEAUX_ARTS, BERLIN, HONG_KONG -> Crown.BARREL;
 			case TOKYO, MUMBAI -> Crown.CUPOLAS;
-			default -> Crown.PLAIN;
+			// a modern station with an arched shed has a hall to match
+			default -> look.manner == Manner.GLAZED && spec.roof() == RoofType.HALL && spec.shed().arched() ? Crown.BARREL : Crown.PLAIN;
 		};
 		// the later looks leave the shape of the hall open: under one flat roof, under shells, or beside a clock tower
 		final boolean open = look.manner == Manner.GLAZED && crown == Crown.PLAIN && spec.building() != BuildingStyle.BEIJING;
@@ -918,7 +919,7 @@ final class StationLook {
 		final boolean arched = spec.shed().arched();
 		final boolean older = arched && manner != Manner.GLAZED && manner != Manner.MODERNE;
 		// glass from gutter to gutter where the words ask for it, else in bands; the sheds of the older looks are slated and boarded between them
-		final double[] glazed = palette.roofMaterialGlass() || arched && !older ? new double[]{0, .94} : older ? new double[]{0, .3, .44, .6, .72, .84} : new double[]{0, .22, .5, .72};
+		final double[] glazed = palette.roofMaterialGlass() || arched && !older ? new double[]{0, .94} : older ? new double[]{0, .46} : new double[]{0, .22, .5, .72};
 		m.shed(a0, a1, d0, d1, !head, new RoomModel.Vault(feet, spring, rise, .1, glazed, curve), 9, older ? ATA + "steel_panel_dark" : ATA + "metro_steel_cladding",
 				older ? skin.roof() : arched ? "minecraft:light_gray_concrete" : palette.blockId(Role.ROOF), older ? "minecraft:spruce_planks" : null, GLASS, true, true);
 	}
