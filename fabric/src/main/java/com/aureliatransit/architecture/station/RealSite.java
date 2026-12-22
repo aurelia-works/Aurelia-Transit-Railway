@@ -101,6 +101,16 @@ abstract class RealSite {
 		return new TrackLayout(head() ? m.width : m.depth, zone, 0, tracks, bands, 0, head() ? m.i(buffers) : 0);
 	}
 
+	/** Where a passenger comes from the street, in the plan's columns, and a point towards the station: {@code u, floor, v, u, v}. */
+	int[] entrance() {
+		final RoomModel m = new RoomModel(a0, a1, d0, d1, 0, 0);
+		final double[] street = street();
+		final int i = m.i(street[1]);
+		final int k = m.k(street[0]);
+		return head() ? new int[]{m.width - 1 - k, (int) street[2], m.depth - 1 - i, m.width - 1 - k, m.depth - 11 - i}
+				: new int[]{i, (int) street[2], m.width - 1 - k, i + 10, m.width - 1 - k};
+	}
+
 	/** The building stone and platform kit a site shares with the generator's looks. */
 	abstract BuildingStyle look();
 

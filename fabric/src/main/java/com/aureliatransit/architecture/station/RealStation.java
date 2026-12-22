@@ -101,6 +101,11 @@ public enum RealStation {
 		return kind == Kind.TRAIN_SHED;
 	}
 
+	/** Where a measured station is entered from the street, in the plan's columns: {@code u, floor, v}, then a point towards it {@code u, v}. */
+	public int[] entrance() {
+		return RealSite.of(this).entrance();
+	}
+
 	/** True for a real station built whole from its measurements ({@link RealSite}). */
 	public boolean measured() {
 		return kind == Kind.MEASURED;
