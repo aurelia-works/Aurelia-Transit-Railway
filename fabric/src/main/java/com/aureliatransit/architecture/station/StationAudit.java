@@ -1192,13 +1192,15 @@ public final class StationAudit {
 						if (isStep(nu, y, nv) && deepStand(nu, y + 1, nv) && deepOpen(u, y + 2, v)) {
 							enqueue(seen, queue, nu, y + 1, nv);
 						}
-						if (inDeepGrid(nu, y - 1, nv) && isStep(nu, y - 2, nv) && deepStand(nu, y - 1, nv) && deepOpen(nu, y + 1, nv)) {
+						// down onto a lower step, or off the lowest one onto the floor it stands on
+						if (inDeepGrid(nu, y - 1, nv) && (isStep(nu, y - 2, nv) || isStep(u, y - 1, v)) && deepStand(nu, y - 1, nv) && deepOpen(nu, y + 1, nv)) {
 							enqueue(seen, queue, nu, y - 1, nv);
 						}
 					}
 				}
 				final List<int[]> landings = lifts.get(AuditLift.key(u, v, 0));
-				if (landings != null) {
+				// a lift is got into at its own floors, not from another level over or under its landing
+				if (landings != null && landings.stream().anyMatch(l -> l[1] == y)) {
 					for (final int[] other : landings) {
 						if (deepStand(other[0], other[1], other[2])) {
 							enqueue(seen, queue, other[0], other[1], other[2]);
@@ -1479,8 +1481,8 @@ public final class StationAudit {
 				if (floor.role() == Role.FLOOR && layout.tracks().stream().anyMatch(t -> t.level() > StationGeometry.PLATFORM_Y && t.level() == y)) {
 					continue;
 				}
-				// the street over a deep station is the ground: its edges drop nowhere, but for the hole its shaft makes in the hall floor
-				final boolean ground = spec.options().deepStation() && floor.y() == spec.options().streetDepth() - 1;
+				// the street over an underground station is the ground: its edges drop nowhere, but for the hole its shaft makes in the hall floor
+				final boolean ground = (spec.options().deepStation() || spec.options().underground() && StationSite.covers(spec)) && floor.y() == spec.options().streetDepth() - 1;
 				for (final int[] side : SIDES) {
 					final int nu = u + side[0], nv = v + side[1];
 					if (!open(nu, y, nv)) {

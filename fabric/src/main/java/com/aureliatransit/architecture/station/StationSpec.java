@@ -136,6 +136,11 @@ public record StationSpec(int trackCount, PlatformLayout platformLayout, int pla
 		return !platforms.isEmpty();
 	}
 
+	/** This underground station as a box under another station or a terminal, whose hall is its street. */
+	StationSpec under() {
+		return toBuilder().options(options.withType(options.type() == UndergroundType.SHALLOW ? UndergroundType.UNDER_STATION : UndergroundType.UNDER_TERMINAL)).build();
+	}
+
 	/** A cut-and-cover box whose every platform is a bay, so every track ends at buffers in the box: an underground terminus. */
 	public boolean undergroundTerminus() {
 		return options.deepStation() && !options.type().tube() && listed() && platforms.stream().allMatch(PlatformSpec::bay);

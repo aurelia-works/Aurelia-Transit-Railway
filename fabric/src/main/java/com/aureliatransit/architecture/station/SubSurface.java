@@ -50,9 +50,11 @@ public record SubSurface(StationSpec spec, int du, int dy, int dv) {
 		if (!deep.options().subSurface()) {
 			return null;
 		}
-		final String words = "2 track underground station, side platforms, " + PLATFORM_WIDTH + " wide platforms, " + LENGTH + " long, green tiles, tfl signs"
-				+ (deep.stepFree() ? ", step-free" : "");
-		final StationSpec spec = StationDescriptionParser.parse(words).spec().toBuilder().name(deep.name()).build();
+		final StationSpec spec = box(deep);
+		if (StationSite.covers(deep)) {
+			final int[] at = UndergroundSite.of(deep).crossing();
+			return new SubSurface(spec, at[0], deep.options().streetDepth() - DEPTH, at[1]);
+		}
 		final TrackLayout box = StationGeometry.layout(spec);
 		final TrackLayout main = StationGeometry.layout(deep);
 		// the middle stairs (the box's main footbridge) under the escalator shaft's line, so they come up in the middle of the hall
@@ -61,6 +63,13 @@ public record SubSurface(StationSpec spec, int du, int dy, int dv) {
 		// the box's wall nearest the shaft a few rows short of the shaft's head (PlanDeep#shaftTopV)
 		final int dv = -(deep.options().streetDepth() + 3) - SHAFT_GAP - 1;
 		return new SubSurface(spec, du, deep.options().streetDepth() - DEPTH, dv);
+	}
+
+	/** The box station of a deep station's sub-surface level, by itself: its platforms wide enough for flights of their own where the station is one design. */
+	static StationSpec box(StationSpec deep) {
+		final String words = "2 track underground station, side platforms, " + (StationSite.covers(deep) ? 6 : PLATFORM_WIDTH) + " wide platforms, " + LENGTH + " long, green tiles, tfl signs"
+				+ (deep.stepFree() ? ", step-free" : "");
+		return StationDescriptionParser.parse(words).spec().toBuilder().name(deep.name()).build().under();
 	}
 
 	/**
@@ -73,7 +82,7 @@ public record SubSurface(StationSpec spec, int du, int dy, int dv) {
 		final int tracks = host.options().lowerTracks();
 		final String words = tracks + " track underground station, " + (tracks % 2 == 0 ? "island platforms" : "island and side platforms") + ", "
 				+ LOWER_LENGTH + " long" + (host.stepFree() ? ", step-free" : "");
-		final StationSpec spec = StationDescriptionParser.parse(words).spec().toBuilder().name(host.name()).build();
+		final StationSpec spec = StationDescriptionParser.parse(words).spec().toBuilder().name(host.name()).build().under();
 		final TrackLayout box = StationGeometry.layout(spec);
 		final TrackLayout main = StationGeometry.layout(host);
 		final int du = (main.width() - 1) / 2 - (box.vMin() + box.vMax()) / 2;

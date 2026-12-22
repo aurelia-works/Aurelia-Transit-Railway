@@ -65,11 +65,12 @@ abstract class StationSite {
 
 	/** Whether a station is planned as one whole site: a real one from its measurements, any other its design fits. */
 	static boolean covers(StationSpec spec) {
-		return spec.real().measured() || DesignedSite.fits(spec) || ViaductSite.fits(spec);
+		return spec.real().measured() || DesignedSite.fits(spec) || ViaductSite.fits(spec) || UndergroundSite.fits(spec);
 	}
 
 	static StationSite of(StationSpec spec) {
-		return spec.real().measured() ? of(spec.real(), spec.trackCount() / 2, spec.platformLength()) : spec.options().elevated() ? ViaductSite.of(spec) : DesignedSite.of(spec);
+		return spec.real().measured() ? of(spec.real(), spec.trackCount() / 2, spec.platformLength()) : spec.options().underground() ? UndergroundSite.of(spec)
+				: spec.options().elevated() ? ViaductSite.of(spec) : DesignedSite.of(spec);
 	}
 
 	/** A real station; only those that {@link RealStation#resizes} take other islands and platforms ({@code length} in blocks) than their own. */
@@ -129,6 +130,18 @@ abstract class StationSite {
 		final int k = m.k(street[0]);
 		return head() ? new int[]{m.width - 1 - k, (int) street[2], m.depth - 1 - i, m.width - 1 - k, m.depth - 11 - i}
 				: new int[]{i, (int) street[2], m.width - 1 - k, i + 10, m.width - 1 - k};
+	}
+
+	/**
+	 * A railway of its own within the station, planned by the same passes as any other: its layout, how many platforms come before
+	 * its first, and where its frame lies in the plan's: a cell {@code u, y, v} of it moved, or turned a quarter first where it runs {@code across}.
+	 */
+	record Line(TrackLayout layout, int after, boolean across, int du, int dy, int dv) {
+	}
+
+	/** The station's railways where it has several over each other; empty for one, the whole layout. */
+	List<Line> lines() {
+		return List.of();
 	}
 
 	/** The building stone and platform kit a site shares with the generator's looks. */
