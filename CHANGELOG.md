@@ -8,7 +8,15 @@
 - A depot frequency out of range can no longer freeze the server for good, and a world that was saved with one opens again.
 - Route control and depot options can no longer grow until nobody can join the world.
 
+### Added
+- Eleven real stations are built from their measurements at 1.5 blocks to the metre, building and railway both: Woking, Surbiton, Amsterdam Centraal, Milano Centrale, Frankfurt Hbf, Zürich HB, Paris Gare du Nord, Mumbai CSMT, London St Pancras with its 82 m clock tower, Hamburg Hbf and Utrecht Centraal.
+
+### Changed
+- Stations made from a description are laid out from the passenger's way through them: street, hall, gates and platforms are rooms with doors, light and furniture, on the ground, on a viaduct and underground. Stations already built in a world stay as they are; placing a saved description again gives the new building.
+- Platforms under the ground are at least 8 blocks wide; narrower ones are widened, with a warning.
+
 ### Fixed
+- The build preview shows stations of any size: the largest ones used to vanish without a word.
 - Chunk building threads no longer corrupt the station and platform lookup added in 1.2.0, which could crash the game or lose station colours.
 - What the server keeps about a player who leaves is cleared on the server thread, so a disconnect no longer changes it in the middle of a tick.
 
