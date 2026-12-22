@@ -1,13 +1,33 @@
 name: Release
-# Push a tag like v1.0.0 to build the jars (Minecraft 1.20.1 and 1.20.4) and attach them to a draft GitHub Release; publish it by hand.
+# Push a tag like v1.0.0 on a commit of master that has passed the release candidate gate (docs/regression.md) to build the jars (Minecraft 1.20.1 and 1.20.4) and attach them to a draft GitHub Release; publish it by hand.
 # Modrinth and CurseForge pages are filled by hand from docs/release/.
 on:
   push:
     tags: ['v*']
 permissions:
-  contents: write
+  contents: read
 jobs:
+  # Refuses the tag unless its exact commit has a green CI run on master, every job included, and the other gates are recorded
+  # on it. When something was missing, re-run this workflow once it is there.
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+      statuses: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: The gate refuses what it should
+        run: python3 -m unittest discover -s tools/ci
+      - name: This commit passed every release gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/ci/release_gate.py "$(git rev-parse HEAD)"
   release:
+    needs: gate
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
