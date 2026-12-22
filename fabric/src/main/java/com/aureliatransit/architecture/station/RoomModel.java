@@ -929,6 +929,82 @@ final class RoomModel {
 		}
 	}
 
+	/** A half-round column of the giant order on a wall that faces the street: base and capital a cell wider than its shaft. */
+	void column(double a, double d, int from, int to, int wide, String shaft, String stone) {
+		final int k = k(a) - wide / 2;
+		final int i = i(d);
+		for (int y = from; y <= to; y++) {
+			final boolean ends = y == from || y >= to - 1;
+			for (int w = ends ? -1 : 0; w < (ends ? wide + 1 : wide); w++) {
+				if (space(i, y, k + w) == SOLID) {
+					fix(i - 1, y, k + w, Role.WALL, ends ? stone : shaft, Side.STREET, "");
+				}
+			}
+			if (ends) {
+				for (int w = 0; w < wide; w++) {
+					fix(i - 2, y, k + w, Role.WALL, stone, Side.STREET, "");
+				}
+			}
+		}
+	}
+
+	/** A plain projection from a wall that faces the street, {@code out} blocks proud. */
+	void block(double a, double d, int wide, int from, int to, int out, String stone) {
+		for (int n = 1; n <= out; n++) {
+			for (int w = 0; w < wide; w++) {
+				for (int y = from; y <= to; y++) {
+					if (space(i(d), y, k(a) - wide / 2 + w) == SOLID) {
+						fix(i(d) - n, y, k(a) - wide / 2 + w, Role.WALL, stone, Side.STREET, "");
+					}
+				}
+			}
+		}
+	}
+
+	/** A raised frame with a low arched head round a group of windows. */
+	void dressings(double a, double d, int half, int from, int to, String stone) {
+		for (int w = -half; w <= half; w++) {
+			final int head = to - (w * w) / (half * 2);
+			for (int y = from; y <= head; y++) {
+				if ((Math.abs(w) == half || y >= head - 1 || y == from) && space(i(d), y, k(a) + w) == SOLID) {
+					fix(i(d) - 1, y, k(a) + w, Role.WALL, stone, Side.STREET, "");
+				}
+			}
+		}
+	}
+
+	/** A winged horse on a plinth: enough of one to be read from the square. */
+	void horse(double a, double d, int y, String stone) {
+		final int i = i(d);
+		final int k = k(a);
+		for (int di = 0; di < 3; di++) {
+			for (int dk = -1; dk <= 1; dk++) {
+				fix(i + di, y, k + dk, Role.WALL, stone, Side.STREET, "");
+			}
+		}
+		final int[][] body = {{0, 1, 0}, {2, 1, 0}, {0, 2, 0}, {2, 2, 0}, {0, 3, 0}, {1, 3, 0}, {2, 3, 0}, {0, 4, 0}, {-1, 5, 0}, {0, 5, 0}, {1, 4, -1}, {1, 4, 1}, {1, 5, -1}, {1, 5, 1}, {2, 5, -1}, {2, 5, 1}, {2, 6, -1}, {2, 6, 1}};
+		for (final int[] b : body) {
+			fix(i + b[0], y + b[1], k + b[2], Role.WALL, stone, Side.STREET, "");
+		}
+	}
+
+	/** Glass in place of a roof's covering over an area; the frame stays every fourth cell. */
+	void skylight(boolean[] area, int from, String glass) {
+		for (int c = 0; c < area.length; c++) {
+			final int i = c / width;
+			final int k = c % width;
+			if (!area[c] || Math.floorMod(i, 4) == 0 || Math.floorMod(k, 9) == 0) {
+				continue;
+			}
+			for (int y = from; y < y0 + height; y++) {
+				final Piece was = piece(i, y, k);
+				if (was != null && was.role() == Role.BUILDING_ROOF) {
+					pieces[at(i, y, k)] = new Piece(Role.BUILDING_ROOF, glass, Side.TRACKS, "", "");
+				}
+			}
+		}
+	}
+
 	/** Dressed stones up every outer corner of an outline, long and short by turns. */
 	void quoins(boolean[] outline, int from, int to, String block) {
 		for (int i = 1; i < depth - 1; i++) {
@@ -1567,7 +1643,13 @@ final class RoomModel {
 				offset = o;
 			}
 		}
-		final int rows = pillared.contains(room.id()) ? 0 : (far - near) / SPAN;
+		int high = 0;
+		for (final int[] c : floor) {
+			high = Math.max(high, ceiling(room, c[0], c[2]) - room.floor());
+		}
+		// a great hall is spanned clear, by beams as deep as their span asks for
+		final int rows = pillared.contains(room.id()) || high >= 20 ? 0 : (far - near) / SPAN;
+		final int deep = high >= 20 ? 1 + (far - near) / SPAN : 1;
 		for (int l = from + 1 + offset; l < to; l += FRAME) {
 			pilaster(room, l, near, far, along, true);
 			for (int r = 1; r <= rows; r++) {
@@ -1583,8 +1665,8 @@ final class RoomModel {
 				final int i = along ? x : l;
 				final int k = along ? l : x;
 				final int top = ceiling(room, i, k);
-				if (top - room.floor() > 5 && piece(i, top - 1, k) == null) {
-					solid(i, top - 1, k, Role.WALL, room.skin().trim(), Side.TRACKS);
+				for (int y = top - 1; y >= top - deep && top - room.floor() > 5 && piece(i, y, k) == null; y--) {
+					solid(i, y, k, Role.WALL, room.skin().trim(), Side.TRACKS);
 				}
 			}
 		}

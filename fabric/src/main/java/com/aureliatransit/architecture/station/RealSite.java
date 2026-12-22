@@ -62,6 +62,7 @@ abstract class RealSite {
 		return switch (station) {
 			case WOKING -> new SiteWoking();
 			case AMSTERDAM_CENTRAAL -> new SiteAmsterdam();
+			case MILANO_CENTRALE -> new SiteMilan();
 			default -> throw new IllegalArgumentException(station + " has no measured site");
 		};
 	}
