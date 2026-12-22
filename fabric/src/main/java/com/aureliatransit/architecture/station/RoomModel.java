@@ -727,9 +727,15 @@ final class RoomModel {
 		for (int w = 0; w < cut.wide(); w++) {
 			final int rise = rise(cut, w);
 			for (int h = 0; h < cut.high(); h++) {
-				final int ci = across ? i + from + w : wall[0][0];
-				final int ck = across ? wall[0][1] : k + from + w;
+				int ci = across ? i + from + w : wall[0][0];
+				int ck = across ? wall[0][1] : k + from + w;
 				final int y = cut.y() + h;
+				// a curved wall stands further in or out beside the opening's middle
+				for (int n = 1; n <= 8 && space(ci, y, ck) != SOLID; n++) {
+					final int off = (n & 1) == 0 ? -n : n;
+					ci += in.di * off;
+					ck += in.dk * off;
+				}
 				final int[][] cells = space(ci, y, ck) == SOLID ? through(ci, y, ck, in) : null;
 				if (h >= rise) {
 					if (h == rise && cut.wide() >= 3 && cells != null && h > 0) {
@@ -1014,14 +1020,37 @@ final class RoomModel {
 		}
 	}
 
-	/** Atlas under the globe, on a pedestal, on whatever is highest at a point. */
-	void globe(double a, double d, String stone, String bronze) {
-		final int i = i(d);
-		final int k = k(a);
+	private int highest(int i, int k) {
 		int y = y0 + height - 1;
 		while (y > y0 && piece(i, y, k) == null) {
 			y--;
 		}
+		return y;
+	}
+
+	/** A robed figure five metres tall with a torch held up, on a pedestal, on whatever is highest at a point. */
+	void statue(double a, double d, String stone) {
+		final int i = i(d);
+		final int k = k(a);
+		final int y = highest(i, k);
+		for (int h = 0; h <= 9; h++) {
+			for (int di = -1; di <= 1; di++) {
+				for (int dk = -1; dk <= 1; dk++) {
+					final int off = Math.abs(di) + Math.abs(dk);
+					// pedestal, robe, shoulders, head; the torch arm on one side
+					if (off == 0 && h <= 7 || h <= 1 || off == 1 && h <= 4 || di == 0 && dk == 1 && h >= 6 || di == 0 && off == 1 && h == 6) {
+						fix(i + di, y + h, k + dk, Role.WALL, stone, Side.STREET, "");
+					}
+				}
+			}
+		}
+	}
+
+	/** Atlas under the globe, on a pedestal, on whatever is highest at a point. */
+	void globe(double a, double d, String stone, String bronze) {
+		final int i = i(d);
+		final int k = k(a);
+		final int y = highest(i, k);
 		for (int di = -1; di <= 1; di++) {
 			for (int dk = -2; dk <= 2; dk++) {
 				fix(i + di, y, k + dk, Role.WALL, stone, Side.STREET, "");

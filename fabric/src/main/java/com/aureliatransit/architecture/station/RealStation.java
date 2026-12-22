@@ -44,7 +44,9 @@ public enum RealStation {
 	/** Zürich Hauptbahnhof (Wanner, 1871): see {@link SiteZurich}. */
 	ZURICH_HB("zurich hauptbahnhof", Operator.NONE, 0, 0, 0, 0, Kind.MEASURED),
 	/** Paris Gare du Nord (Hittorff, 1864): see {@link SiteParis}. */
-	PARIS_NORD("paris nord", Operator.NONE, 0, 0, 0, 0, Kind.MEASURED);
+	PARIS_NORD("paris nord", Operator.NONE, 0, 0, 0, 0, Kind.MEASURED),
+	/** Mumbai CSMT (Stevens, 1888): see {@link SiteMumbai}. */
+	MUMBAI_CSMT("mumbai csmt", Operator.NONE, 0, 0, 0, 0, Kind.MEASURED);
 
 	/** What kind of real station: which of the planner's rules build it. */
 	public enum Kind {
