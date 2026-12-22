@@ -190,7 +190,7 @@ public final class RouteControlScreen extends Screen {
 	}
 
 	private void updateButtons() {
-		final boolean canEdit = MtrBridge.canEditNetwork();
+		final boolean canEdit = MtrBridge.canEdit();
 		final boolean hasRoute = selectedRoute != null && stopCount() > 0;
 		fallbackButton.active = canEdit && hasRoute;
 		final Integer stop = stopList.selectedValue();
@@ -226,7 +226,7 @@ public final class RouteControlScreen extends Screen {
 	}
 
 	private void toggleFallback() {
-		if (!MtrBridge.canEditNetwork() || selectedRoute == null) {
+		if (!MtrBridge.canEdit() || selectedRoute == null) {
 			return;
 		}
 		save(control.withFallback(!control.fallback()));
@@ -234,7 +234,7 @@ public final class RouteControlScreen extends Screen {
 	}
 
 	private void cyclePlatform() {
-		if (!MtrBridge.canEditNetwork() || selectedRoute == null) {
+		if (!MtrBridge.canEdit() || selectedRoute == null) {
 			return;
 		}
 		final Integer stop = stopList.selectedValue();
@@ -253,7 +253,7 @@ public final class RouteControlScreen extends Screen {
 	}
 
 	private void addWaypoint() {
-		if (!MtrBridge.canEditNetwork() || selectedRoute == null) {
+		if (!MtrBridge.canEdit() || selectedRoute == null) {
 			return;
 		}
 		final String[] parts = waypointField.getText().strip().split("[,;\\s]+");
@@ -275,7 +275,7 @@ public final class RouteControlScreen extends Screen {
 	}
 
 	private void addWaypointAtRail() {
-		if (!MtrBridge.canEditNetwork() || selectedRoute == null || client.player == null) {
+		if (!MtrBridge.canEdit() || selectedRoute == null || client.player == null) {
 			return;
 		}
 		final long[] node = MtrBridge.nearestRailNode(client.player.getX(), client.player.getY(), client.player.getZ(), RAIL_SNAP_DISTANCE);
@@ -289,7 +289,7 @@ public final class RouteControlScreen extends Screen {
 	}
 
 	private void moveWaypoint(int delta) {
-		if (!MtrBridge.canEditNetwork()) {
+		if (!MtrBridge.canEdit()) {
 			return;
 		}
 		final Integer waypoint = waypointList.selectedValue();
@@ -314,7 +314,7 @@ public final class RouteControlScreen extends Screen {
 	}
 
 	private void removeWaypoint() {
-		if (!MtrBridge.canEditNetwork()) {
+		if (!MtrBridge.canEdit()) {
 			return;
 		}
 		final Integer waypoint = waypointList.selectedValue();

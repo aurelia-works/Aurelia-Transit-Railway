@@ -32,6 +32,9 @@ public final class PacketSetRouteIdHasDisabledAnnouncements extends PacketHandle
 
 	@Override
 	public void runServer(MinecraftServer minecraftServer, ServerPlayerEntity serverPlayerEntity) {
+		if (!org.mtr.aurelia.dashboard.DashboardPackets.mayEdit(serverPlayerEntity.data)) {
+			return;
+		}
 		final PersistentStateData persistentStateData = (PersistentStateData) PersistenceStateExtension.register(serverPlayerEntity.getServerWorld(), PersistentStateData::new, Init.MOD_ID);
 		persistentStateData.setRouteIdHasDisabledAnnouncements(routeId, isDisabled);
 	}

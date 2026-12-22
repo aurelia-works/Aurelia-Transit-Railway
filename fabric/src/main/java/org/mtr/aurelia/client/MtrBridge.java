@@ -68,14 +68,9 @@ public final class MtrBridge {
 	private MtrBridge() {
 	}
 
-	/** MTR's own client-side edit gate. ATU never offers an edit MTR's own screens would refuse. */
+	/** The server takes changes to the railway only from players who may use the dashboard, in the game modes MTR edits in. */
 	public static boolean canEdit() {
-		return MinecraftClientData.hasPermission();
-	}
-
-	/** The server takes route control, depot options and weekly timetables only from players who may use the dashboard. */
-	public static boolean canEditNetwork() {
-		return canEdit() && org.mtr.aurelia.dashboard.UnifiedDashboardClient.canOpenDashboard(net.minecraft.client.MinecraftClient.getInstance());
+		return MinecraftClientData.hasPermission() && org.mtr.aurelia.dashboard.UnifiedDashboardClient.canOpenDashboard(net.minecraft.client.MinecraftClient.getInstance());
 	}
 
 	public static MinecraftClientData dashboardData() {
