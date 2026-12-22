@@ -1192,8 +1192,7 @@ public final class StationAudit {
 						if (isStep(nu, y, nv) && deepStand(nu, y + 1, nv) && deepOpen(u, y + 2, v)) {
 							enqueue(seen, queue, nu, y + 1, nv);
 						}
-						// down onto a lower step, or off the lowest one onto the floor
-						if (inDeepGrid(nu, y - 1, nv) && (isStep(nu, y - 2, nv) || isStep(u, y - 1, v)) && deepStand(nu, y - 1, nv) && deepOpen(nu, y + 1, nv)) {
+						if (inDeepGrid(nu, y - 1, nv) && isStep(nu, y - 2, nv) && deepStand(nu, y - 1, nv) && deepOpen(nu, y + 1, nv)) {
 							enqueue(seen, queue, nu, y - 1, nv);
 						}
 					}
@@ -1474,8 +1473,7 @@ public final class StationAudit {
 			for (final PlannedBlock floor : plan.blocks()) {
 				final int u = floor.u(), y = floor.y() + 1, v = floor.v();
 				// paving below platform level is open ground (a forecourt), not a floor of the station
-				// an escalator is stood on at its steps, not on its balustrades
-				if (!STANDING.contains(floor.role()) || floor.blockId().equals(StylePalette.MTR_ESCALATOR_SIDE) || floor.y() < StationGeometry.PLATFORM_Y || !open(u, y, v)) {
+				if (!STANDING.contains(floor.role()) || floor.y() < StationGeometry.PLATFORM_Y || !open(u, y, v)) {
 					continue;
 				}
 				// the lining under a raised track (a stacked station's upper bore) is paving below its rail level, like the one at level 0
@@ -1483,7 +1481,7 @@ public final class StationAudit {
 					continue;
 				}
 				// the street over a deep station is the ground: its edges drop nowhere, but for the hole its shaft makes in the hall floor
-				final boolean ground = (spec.options().deepStation() || spec.options().underground() && StationSite.covers(spec)) && floor.y() == spec.options().streetDepth() - 1;
+				final boolean ground = spec.options().deepStation() && floor.y() == spec.options().streetDepth() - 1;
 				for (final int[] side : SIDES) {
 					final int nu = u + side[0], nv = v + side[1];
 					if (!open(nu, y, nv)) {
