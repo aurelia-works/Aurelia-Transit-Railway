@@ -67,6 +67,7 @@ abstract class RealSite {
 			case ZURICH_HB -> new SiteZurich();
 			case PARIS_NORD -> new SiteParis();
 			case MUMBAI_CSMT -> new SiteMumbai();
+			case ST_PANCRAS -> new SiteStPancras();
 			default -> throw new IllegalArgumentException(station + " has no measured site");
 		};
 	}

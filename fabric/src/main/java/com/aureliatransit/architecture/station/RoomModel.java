@@ -1273,6 +1273,33 @@ final class RoomModel {
 		stack(i, k, y + 5, stone, post, post, "minecraft:lightning_rod");
 	}
 
+	/** A chimney stack through a roof, {@code rise} blocks over the slate it stands in, a stone cap and pots on it. */
+	void chimney(double a, double d, int wide, int rise, String brick, String cap) {
+		final int i = i(d);
+		final int k = k(a);
+		int y = y0 + height - 1;
+		while (y > y0 && piece(i, y, k) == null) {
+			y--;
+		}
+		if (piece(i, y, k) == null || piece(i, y, k).role() != Role.BUILDING_ROOF) {
+			return;
+		}
+		for (int di = 0; di < wide; di++) {
+			for (int dk = 0; dk <= wide; dk++) {
+				int low = y + rise;
+				while (low > y0 && piece(i + di, low - 1, k + dk) == null) {
+					low--;
+				}
+				for (int q = low; q <= y + rise; q++) {
+					fix(i + di, q, k + dk, Role.WALL, q == y + rise ? cap : brick, Side.STREET, "");
+				}
+				if (dk % 2 == 0) {
+					fix(i + di, y + rise + 1, k + dk, Role.WALL, "minecraft:brick_wall", Side.STREET, "");
+				}
+			}
+		}
+	}
+
 	/** Dormers in equal bays on a slope that falls to the street, each with a louvre, at the row {@code d}. */
 	void dormers(double a0, double a1, double d, double pitch, String cheek, String louvre, String stairs, String slab) {
 		for (final int k : bays(k(a0), k(a1), pitch, 1)) {
@@ -1630,7 +1657,8 @@ final class RoomModel {
 					fix(i, low - 1, k, Role.RIB, rib, along ? Side.RIGHT : Side.TRACKS, "");
 				}
 				if (l == from && startScreen || l == to && endScreen) {
-					final int sill = (int) vault.spring() + 1;
+					// over people's heads even where the roof springs from the ground
+					final int sill = Math.max(8, (int) vault.spring()) + 1;
 					for (int y = sill; y < low - 1; y++) {
 						final boolean bar = y == sill || Math.floorMod(x - across0, 5) == 2;
 						fix(i, y, k, bar ? Role.RIB : Role.ROOF_LIGHT, bar ? rib : glass, along ? Side.RIGHT : Side.TRACKS, "");
