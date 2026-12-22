@@ -95,6 +95,10 @@ final class StationText {
 		if (spec.isAirport()) {
 			return airportLine(spec);
 		}
+		if (spec.real().measured()) {
+			return spec.real().label() + " built from its measurements, " + spec.trackCount() + " tracks, " + spec.platformLength() + " long"
+					+ (spec.name().isEmpty() || spec.name().equals(spec.real().label()) ? "" : ", \"" + spec.name() + "\"");
+		}
 		final String roof = deep(spec) != null ? deep(spec) : switch (spec.roof()) {
 			case NONE -> "no roof";
 			case CANOPY -> spec.canopy() == CanopyShape.FLAT ? "canopies" : spec.canopy().label() + " canopies";

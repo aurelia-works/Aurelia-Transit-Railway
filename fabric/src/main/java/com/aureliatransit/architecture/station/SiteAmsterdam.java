@@ -30,10 +30,10 @@ final class SiteAmsterdam extends RealSite {
 	private static final String SLATE_STAIRS = "minecraft:deepslate_tile_stairs";
 	private static final String STEPS = "aurelia_transit_architecture:station_stair";
 	private static final String IRON = "aurelia_transit_architecture:steel_column_square";
-	private static final Skin CUYPERS = new Skin(BRICK, STONE, CUT, "aurelia_transit_architecture:uk_yellow_stock_brick", "aurelia_transit_architecture:metro_terrazzo_floor",
+	private static final Skin CUYPERS = new Skin(BRICK, STONE, CUT, "aurelia_transit_architecture:uk_yellow_stock_brick", "aurelia_transit_architecture:metro_granite_floor",
 			"minecraft:polished_andesite", "minecraft:smooth_sandstone", SLATE, "minecraft:deepslate_tile_stairs", "minecraft:deepslate_tile_slab", "minecraft:glass");
 	private static final Skin TUNNEL = new Skin("aurelia_transit_architecture:metro_pale_concrete", STONE, "aurelia_transit_architecture:metro_pale_concrete", null,
-			"aurelia_transit_architecture:metro_terrazzo_floor", "minecraft:polished_andesite", null, "aurelia_transit_architecture:metro_pale_concrete",
+			"aurelia_transit_architecture:metro_granite_floor", "minecraft:polished_andesite", null, "aurelia_transit_architecture:metro_pale_concrete",
 			"minecraft:smooth_stone_slab", "minecraft:smooth_stone_slab", "minecraft:glass");
 
 	/** The street, the first floor over the platforms, the wings' eaves. */

@@ -37,7 +37,7 @@ final class SiteStPancras extends RealSite {
 	private static final String SLATE_SLAB = "minecraft:deepslate_tile_slab";
 	private static final String IRON = "aurelia_transit_architecture:steel_column_square";
 	private static final String STEPS = "minecraft:smooth_quartz_stairs";
-	private static final Skin GOTHIC = new Skin(BRICK, STONE, PLINTH, "aurelia_transit_architecture:uk_yellow_stock_brick", "aurelia_transit_architecture:metro_terrazzo_floor", PLINTH, STONE,
+	private static final Skin GOTHIC = new Skin(BRICK, STONE, PLINTH, "aurelia_transit_architecture:uk_yellow_stock_brick", "aurelia_transit_architecture:metro_granite_floor", PLINTH, STONE,
 			"minecraft:deepslate_tiles", SLATE_STAIRS, SLATE_SLAB, "minecraft:glass");
 
 	/** The street, the hotel's four floors over the platforms, its eaves. */

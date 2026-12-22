@@ -1805,6 +1805,7 @@ final class RoomModel {
 
 	/** Fits out every room for its use: light, then what stands along the walls, then what stands free, never in a kept cell. */
 	void furnish(Kit kit) {
+		line();
 		for (final Room room : List.copyOf(rooms)) {
 			if (room.id() == 0) {
 				continue;
@@ -1820,7 +1821,7 @@ final class RoomModel {
 				case HALL -> {
 					board(room, floor);
 					along(room, floor, 12, 4, List.of(kit.machine()), 2, "half=lower", "half=upper");
-					hang(room, floor, 9, 2, "aurelia_transit_architecture:ad_screen", 7);
+					hang(room, floor, 9, 2, "aurelia_transit_architecture:information_case", 7);
 					clocks(room, floor, 4);
 					benches(room, floor, kit, 15);
 				}
@@ -1841,8 +1842,38 @@ final class RoomModel {
 				case CAFE -> cafe(room, floor, kit);
 				case OFFICE -> office(room, floor);
 				case TOILETS -> toilets(room, floor);
-				case PASSAGE -> hang(room, floor, 12, 2, "aurelia_transit_architecture:ad_screen", 6);
+				case PASSAGE -> hang(room, floor, 12, 2, "aurelia_transit_architecture:information_case", 6);
 				case PLAIN -> {
+				}
+			}
+		}
+	}
+
+	/** Lines the outside of one part of a building where another part's room now stands against it: its face and its stone courses. */
+	private void line() {
+		for (int y = y0; y < y0 + height; y++) {
+			for (int i = 1; i < depth - 1; i++) {
+				for (int k = 1; k < width - 1; k++) {
+					final Piece was = piece(i, y, k);
+					if (was == null || was.role() != Role.WALL || space(i, y, k) != SOLID) {
+						continue;
+					}
+					Skin skin = null;
+					boolean indoors = true;
+					boolean opening = false;
+					for (int di = -1; di <= 1; di++) {
+						for (int dk = -1; dk <= 1; dk++) {
+							final int beside = space(i + di, y, k + dk);
+							indoors &= beside != OPEN;
+							opening |= beside == DOORWAY || in(i, y - 1, k) && space(i + di, y - 1, k + dk) == DOORWAY;
+							if (beside > 0 && (di == 0 || dk == 0)) {
+								skin = rooms.get(beside).skin();
+							}
+						}
+					}
+					if (indoors && skin != null && skin.lining() != null && (was.block().equals(skin.wall()) || was.block().equals(skin.plinth()) || was.block().equals(skin.trim()) && !opening)) {
+						pieces[at(i, y, k)] = new Piece(Role.WALL, skin.lining(), was.front(), "", "");
+					}
 				}
 			}
 		}
@@ -2330,6 +2361,22 @@ final class RoomModel {
 				}
 			}
 		}
+		brighten(room, lamps);
+	}
+
+	/** Steps from a light within which a floor is bright enough to read a timetable by. */
+	private static final int BRIGHT = 7;
+
+	/** Unseen light between the lamps, wherever they leave a room's floor dim. */
+	private void brighten(Room room, List<int[]> lamps) {
+		for (final int[] c : floorsOf(room)) {
+			final int y = c[1] + 3;
+			if (piece(c[0], y, c[2]) == null && space(c[0], y, c[2]) == room.id()
+					&& lamps.stream().noneMatch(l -> Math.abs(l[0] - c[0]) + Math.abs(l[1] - c[1]) + Math.abs(l[2] - c[2]) <= BRIGHT)) {
+				set(c[0], y, c[2], Role.FIXTURE, PlanRoofs.CANOPY_LIGHT, Side.TRACKS, PlanRoofs.CANOPY_LIGHT_STATE);
+				lamps.add(new int[]{c[0], y, c[2]});
+			}
+		}
 	}
 
 	/** Blocks from floor to ceiling past which a pendant cannot light the floor: the lamps are fewer and grander and the light is set apart. */
@@ -2390,8 +2437,7 @@ final class RoomModel {
 				|| FLAT_ON_WALL.contains(p.block()));
 	}
 
-	private static final java.util.Set<String> FLAT_ON_WALL = java.util.Set.of("aurelia_transit_architecture:ad_screen",
-			"aurelia_transit_architecture:information_case", "aurelia_transit_architecture:station_analog_clock", PlanFitOut.LETTER);
+	private static final java.util.Set<String> FLAT_ON_WALL = java.util.Set.of("aurelia_transit_architecture:information_case", "aurelia_transit_architecture:station_analog_clock", PlanFitOut.LETTER);
 
 	private static boolean bears(Piece p) {
 		return p.role().flatFloor() || p.role() == Role.STAIR || p.role() == Role.WALL || p.role() == Role.BUILDING_ROOF;

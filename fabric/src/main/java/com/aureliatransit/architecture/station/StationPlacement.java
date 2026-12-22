@@ -22,6 +22,11 @@ public final class StationPlacement {
 			final AirportGeometry airport = AirportGeometry.of(spec.airport());
 			return new int[]{-1, depth(spec), (airport.apronV0() + airport.apronV1()) / 2};
 		}
+		if (spec.real().measured()) {
+			// on the ground outside its street, in line with the way in
+			final int[] entrance = spec.real().entrance();
+			return layout.terminus() ? new int[]{entrance[0], depth(spec), layout.vMax() + 1} : new int[]{-1, depth(spec), entrance[2]};
+		}
 		if (layout.terminus()) {
 			return new int[]{(layout.headFrom() + layout.headTo()) / 2, 0, layout.vMax() + 1};
 		}
@@ -50,7 +55,8 @@ public final class StationPlacement {
 			return spec.options().streetDepth();
 		}
 		if (spec.real().measured()) {
-			return -RealSite.of(spec.real()).rise();
+			// its paving takes the place of the ground's top layer, so a passenger walks in from the grass without a step
+			return 1 - RealSite.of(spec.real()).rise();
 		}
 		if (spec.options().elevated()) {
 			return -spec.options().deckRise();
