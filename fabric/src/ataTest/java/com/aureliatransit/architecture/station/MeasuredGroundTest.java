@@ -44,4 +44,13 @@ class MeasuredGroundTest {
 		}).count();
 		assertEquals(0, buried, "track bed cells with turf on them");
 	}
+
+	/** St Pancras' last rail node stood in the middle of each buffer stop, which left the stop in two halves with a gap between. */
+	@Test
+	void bufferStopsReachAcrossTheirTracks() {
+		final TrackLayout layout = StationGeometry.layout(StationDescriptionParser.parse("st pancras international").spec());
+		final StationPlan plan = StationPlanner.plan(StationDescriptionParser.parse("st pancras international").spec());
+		final long stops = plan.blocks().stream().filter(b -> b.role() == Role.BUFFER_STOP && b.y() == StationGeometry.PLATFORM_Y).count();
+		assertEquals(layout.tracks().size() * (2L * StationGeometry.ENVELOPE_HALF_WIDTH + 1), stops, "buffer stop cells across the tracks");
+	}
 }

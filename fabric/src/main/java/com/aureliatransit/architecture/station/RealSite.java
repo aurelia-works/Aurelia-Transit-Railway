@@ -88,7 +88,8 @@ abstract class RealSite {
 			final int uMin = head() ? m.width - m.k(deck.a1()) : m.i(deck.d0());
 			final int uMax = head() ? m.width - 1 - m.k(deck.a0()) : m.i(deck.d1()) - 1;
 			final int vFrom = head() ? m.depth - m.i(deck.d1()) : m.width - m.k(deck.a1());
-			final int vTo = head() ? zone - 1 : m.width - 1 - m.k(deck.a0());
+			// trains stop an overrun short of the buffer stops, as at every other terminus; the floor beside it is carried on
+			final int vTo = head() ? zone - 2 - StationGeometry.overrun(zone) : m.width - 1 - m.k(deck.a0());
 			// a head station is seen from its street, so its left is the plan's high side
 			final boolean lower = head() ? deck.far() : deck.near();
 			final boolean upper = head() ? deck.near() : deck.far();

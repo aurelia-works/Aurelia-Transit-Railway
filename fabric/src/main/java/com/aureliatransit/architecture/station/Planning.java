@@ -1255,6 +1255,7 @@ final class Planning extends PlanLineSigns {
 			overheadLine();
 		}
 		stairRails();
+		overrunFences();
 		edgeRailings();
 		wallFixings();
 		lineDiagrams();
