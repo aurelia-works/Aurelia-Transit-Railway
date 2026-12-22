@@ -79,7 +79,7 @@ public final class StationPresets {
 			new Preset("teddington", BuildingStyle.VICTORIAN,
 					"two track teddington station, side platforms, 6 wide, 200 long, small station building with footbridge, named Teddington"),
 			new Preset("surbiton", BuildingStyle.ART_DECO,
-					"four track surbiton station, two island platforms, 250 long, 12 wide platforms, escalators, city station building with footbridge, named Surbiton"),
+					"surbiton railway station"),
 			new Preset("coventry", BuildingStyle.MODERNIST,
 					"three track coventry station, island and side platforms, 250 long, 12 wide platforms, escalators, city station building with footbridge, named Coventry"),
 			// an underground station (Enviro, 10-20): Berlin's U8 at Rosenthaler Platz, one island in an orange-tiled box with

@@ -48,7 +48,9 @@ public enum RealStation {
 	/** Mumbai CSMT (Stevens, 1888): see {@link SiteMumbai}. */
 	MUMBAI_CSMT("mumbai csmt", Operator.NONE, 0, 0, 0, 0, Kind.MEASURED),
 	/** London St Pancras (Barlow, 1868, and Scott, 1873): see {@link SiteStPancras}. */
-	ST_PANCRAS("pancras international", Operator.NONE, 0, 0, 0, 0, Kind.MEASURED);
+	ST_PANCRAS("pancras international", Operator.NONE, 0, 0, 0, 0, Kind.MEASURED),
+	/** Surbiton (Southern Railway, 1937): see {@link SiteSurbiton}. */
+	SURBITON("surbiton railway", Operator.NONE, 0, 0, 0, 0, Kind.MEASURED);
 
 	/** What kind of real station: which of the planner's rules build it. */
 	public enum Kind {
@@ -130,7 +132,7 @@ public enum RealStation {
 	/** The station's own name, for its name signs: "Utrecht Centraal". */
 	public String label() {
 		final StringBuilder label = new StringBuilder();
-		for (final String word : (this == WOKING ? "woking" : this == ST_PANCRAS ? "st pancras international" : phrase).split(" ")) {
+		for (final String word : (this == WOKING ? "woking" : this == SURBITON ? "surbiton" : this == ST_PANCRAS ? "st pancras international" : phrase).split(" ")) {
 			if (!word.isEmpty()) {
 				label.append(label.isEmpty() ? "" : " ").append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
 			}

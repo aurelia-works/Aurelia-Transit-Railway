@@ -949,8 +949,9 @@ final class RoomModel {
 		fix(faceI(line, x, out), y, faceK(line, x, out), role, block, face, state);
 	}
 
-	/** A band one block out from an outline, at a height: a cornice of upside-down stairs, or any block. */
+	/** A band one block out from an outline, at a height: a cornice of upside-down stairs, or a thin rib of slabs. */
 	void cornice(boolean[] outline, int y, String stairs) {
+		final boolean slab = stairs.endsWith("_slab");
 		for (int i = 1; i < depth - 1; i++) {
 			for (int k = 1; k < width - 1; k++) {
 				if (outline[i * width + k] || space(i, y, k) != OPEN || piece(i, y, k) != null) {
@@ -961,7 +962,7 @@ final class RoomModel {
 						final Side other = side.right();
 						final Side opposite = other.opposite();
 						final String shape = outline[(i + other.di) * width + k + other.dk] ? "inner_right" : outline[(i + opposite.di) * width + k + opposite.dk] ? "inner_left" : "straight";
-						set(i, y, k, Role.WALL, stairs, side, "half=top,shape=" + shape);
+						set(i, y, k, Role.WALL, stairs, side, slab ? "type=top" : "half=top,shape=" + shape);
 						break;
 					}
 				}
@@ -970,7 +971,7 @@ final class RoomModel {
 					for (final Side side : Side.values()) {
 						final Side turn = side.right();
 						if (outline[(i + side.di + turn.di) * width + k + side.dk + turn.dk] && space(i + side.di + turn.di, y, k + side.dk + turn.dk) == SOLID) {
-							set(i, y, k, Role.WALL, stairs, side, "half=top,shape=outer_right");
+							set(i, y, k, Role.WALL, stairs, side, slab ? "type=top" : "half=top,shape=outer_right");
 							break;
 						}
 					}
@@ -1929,8 +1930,9 @@ final class RoomModel {
 			high = Math.max(high, ceiling(room, c[0], c[2]) - room.floor());
 		}
 		// a great hall is spanned clear, by beams as deep as their span asks for
-		final int rows = pillared.contains(room.id()) || high >= 20 ? 0 : (far - near) / SPAN;
-		final int deep = high >= 20 ? 1 + (far - near) / SPAN : 1;
+		final boolean clear = high >= 20 || high >= 14 && room.use() == Use.HALL;
+		final int rows = pillared.contains(room.id()) || clear ? 0 : (far - near) / SPAN;
+		final int deep = clear ? 1 + (far - near) / SPAN : 1;
 		for (int l = from + 1 + offset; l < to; l += FRAME) {
 			pilaster(room, l, near, far, along, true);
 			for (int r = 1; r <= rows; r++) {
@@ -2335,6 +2337,19 @@ final class RoomModel {
 			}
 			final Side front = s.wall().opposite();
 			final Side along = s.wall().right();
+			// the staff's way in, at the end that is not in a corner of the room
+			final int way = free(s.i() - along.di + front.di, room.floor() + 1, s.k() - along.dk + front.dk) ? 0 : wide - 1;
+			if (way > 0 && !free(s.i() + wide * along.di + front.di, room.floor() + 1, s.k() + wide * along.dk + front.dk)) {
+				continue;
+			}
+			for (int n = 1; n < 5; n++) { // nothing is stood in it later
+				final int i = s.i() + (way == 0 ? -1 : wide) * along.di + n * front.di;
+				final int k = s.k() + (way == 0 ? -1 : wide) * along.dk + n * front.dk;
+				if (in(i, room.floor() + 2, k)) {
+					kept[at(i, room.floor() + 1, k)] = true;
+					kept[at(i, room.floor() + 2, k)] = true;
+				}
+			}
 			for (int w = 0; w < wide; w++) {
 				for (int n = 0; n < 3; n++) {
 					final int i = s.i() + w * along.di + n * front.di;
@@ -2344,7 +2359,7 @@ final class RoomModel {
 						kept[at(i, room.floor() + 1, k)] = true;
 						continue;
 					}
-					if (w == 0 && n == 1) {
+					if (w == way && n == 1) {
 						continue;
 					}
 					solid(i, room.floor() + 3, k, Role.WALL, room.skin().trim(), front);
