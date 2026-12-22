@@ -5,8 +5,6 @@ import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.network.PacketByteBuf;
-import net.minecraft.network.packet.s2c.play.CustomPayloadS2CPacket;
-import net.minecraft.util.Identifier;
 import org.junit.jupiter.api.Test;
 import org.mtr.aurelia.route.RouteControl;
 
@@ -15,7 +13,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -25,6 +22,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * About 33 edits made the first larger than Minecraft lets a packet be, so nobody could join that world again.
  */
 class JoinSyncSizeTest {
+
+	/** What Minecraft's custom payload packet accepts at most. A number, because its class moved in 1.20.4 and both builds compile this. */
+	private static final int LARGEST_PAYLOAD = 1048576;
 
 	/** About as many waypoints as fit in one packet from a client. */
 	private static RouteControl largestEdit() {
@@ -38,7 +38,7 @@ class JoinSyncSizeTest {
 	private static void assertPlayersCanJoin(Consumer<PacketByteBuf> sync) {
 		final PacketByteBuf buf = new PacketByteBuf(Unpooled.buffer());
 		sync.accept(buf);
-		assertDoesNotThrow(() -> new CustomPayloadS2CPacket(new Identifier("mtr", "test"), buf), () -> "the join sync is " + buf.readableBytes() + " bytes");
+		assertTrue(buf.readableBytes() <= LARGEST_PAYLOAD, () -> "the join sync is " + buf.readableBytes() + " bytes");
 	}
 
 	@Test
