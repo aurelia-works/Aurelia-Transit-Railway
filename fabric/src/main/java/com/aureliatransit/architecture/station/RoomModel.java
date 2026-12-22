@@ -1046,7 +1046,7 @@ final class RoomModel {
 			for (int h = -n; h <= n; h++) {
 				if (w * w + h * h <= r * r + 0.5) {
 					repaint(i(d), y + h, k(a) + w, stone);
-					if (w * w + h * h > (r - 1) * (r - 1) + 0.5) {
+					if (Math.pow(Math.abs(w) + (Math.abs(w) >= Math.abs(h) ? 1 : 0), 2) + Math.pow(Math.abs(h) + (Math.abs(h) > Math.abs(w) ? 1 : 0), 2) > r * r + 0.5) {
 						fix(i(d) - 1, y + h, k(a) + w, Role.WALL, ring, Side.STREET, "");
 					}
 				}
@@ -1067,6 +1067,7 @@ final class RoomModel {
 			faults.add("no room for a pillar at a" + a + " d" + d + " y" + floor);
 			return;
 		}
+		pillared.add((int) space(i, floor + 1, k));
 		for (int di = 0; di < wide; di++) {
 			for (int dk = 0; dk < wide; dk++) {
 				for (int y = floor + 1; y < top; y++) {
@@ -1353,7 +1354,7 @@ final class RoomModel {
 					fix(i, y, k, clear[x - across0] ? Role.ROOF_LIGHT : Role.ROOF, clear[x - across0] ? glass : sheet, Side.TRACKS, "");
 				}
 				if (onRib) {
-					for (int y = low - 1; y >= Math.min(low, next) - 1; y--) {
+					for (int y = low - 1; y >= Math.min(low, next) - 2; y--) {
 						fix(i, y, k, Role.RIB, rib, along ? Side.TRACKS : Side.RIGHT, "");
 					}
 				} else if (purlin) {
@@ -1498,6 +1499,7 @@ final class RoomModel {
 			if (floor.isEmpty()) {
 				continue;
 			}
+			frame(room, floor);
 			light(room, floor, kit);
 			switch (room.use()) {
 				case HALL -> {
@@ -1525,6 +1527,111 @@ final class RoomModel {
 				}
 			}
 		}
+	}
+
+	/** Cells between two beams of a ceiling, and the widest a beam goes without a pillar under it. */
+	private static final int FRAME = 9;
+	private static final int SPAN = 14;
+
+	/**
+	 * What holds the ceiling up: a beam across the room every six metres, a pilaster under each end where the wall is whole, and
+	 * rows of pillars where the room is wider than a beam can span. The beams are set out where most of them meet whole wall.
+	 */
+	private void frame(Room room, List<int[]> floor) {
+		int i0 = depth, k0 = width, i1 = 0, k1 = 0;
+		for (final int[] c : floor) {
+			i0 = Math.min(i0, c[0]);
+			i1 = Math.max(i1, c[0]);
+			k0 = Math.min(k0, c[2]);
+			k1 = Math.max(k1, c[2]);
+		}
+		final boolean along = k1 - k0 >= i1 - i0; // the beams run from the street towards the tracks
+		final int from = along ? k0 : i0;
+		final int to = along ? k1 : i1;
+		final int near = along ? i0 : k0;
+		final int far = along ? i1 : k1;
+		if (room.use() == Use.PLAIN && far - near < SPAN || to - from < FRAME || far - near < 5) {
+			return;
+		}
+		int best = -1;
+		int offset = 0;
+		final int spare = (to - from) % FRAME;
+		for (int o = 0; o < FRAME; o++) {
+			int whole = 0;
+			for (int l = from + 1 + o; l < to; l += FRAME) {
+				whole += pilaster(room, l, near, far, along, false);
+			}
+			whole = whole * 4 - Math.abs(o + 1 - spare / 2);
+			if (whole > best) {
+				best = whole;
+				offset = o;
+			}
+		}
+		final int rows = pillared.contains(room.id()) ? 0 : (far - near) / SPAN;
+		for (int l = from + 1 + offset; l < to; l += FRAME) {
+			pilaster(room, l, near, far, along, true);
+			for (int r = 1; r <= rows; r++) {
+				final int x = near + r * (far - near + 1) / (rows + 1);
+				final int top = ceiling(room, along ? x : l, along ? l : x);
+				if (top > 0 && shaftClear(room, along ? x : l, along ? l : x, top)) {
+					for (int y = room.floor() + 1; y < top; y++) {
+						solid(along ? x : l, y, along ? l : x, Role.WALL, room.skin().trim(), Side.STREET);
+					}
+				}
+			}
+			for (int x = near; x <= far; x++) {
+				final int i = along ? x : l;
+				final int k = along ? l : x;
+				final int top = ceiling(room, i, k);
+				if (top - room.floor() > 5 && piece(i, top - 1, k) == null) {
+					solid(i, top - 1, k, Role.WALL, room.skin().trim(), Side.TRACKS);
+				}
+			}
+		}
+	}
+
+	/** Rooms whose pillars a site sets out itself. */
+	private final java.util.Set<Integer> pillared = new java.util.HashSet<>();
+
+	/** The height of the flat ceiling over a cell of a room's floor; 0 where there is none. */
+	private int ceiling(Room room, int i, int k) {
+		int y = room.floor() + 1;
+		while (space(i, y, k) == room.id() && piece(i, y, k) == null) {
+			y++;
+		}
+		final Piece over = piece(i, y, k);
+		return y > room.floor() + 1 && over != null && space(i, y, k) == SOLID && (over.role() == Role.BUILDING_ROOF || over.role() == Role.FLOOR) && over.state().isEmpty() ? y : 0;
+	}
+
+	private boolean shaftClear(Room room, int i, int k, int top) {
+		for (int y = room.floor() + 1; y < top; y++) {
+			if (!free(i, y, k)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** Pilasters at both ends of a beam's line, counted; each only where the wall behind it is whole from floor to ceiling. */
+	private int pilaster(Room room, int l, int near, int far, boolean along, boolean build) {
+		int n = 0;
+		for (final int x : new int[]{near, far}) {
+			final int i = along ? x : l;
+			final int k = along ? l : x;
+			final int out = x == near ? -1 : 1;
+			final int top = ceiling(room, i, k);
+			boolean whole = top > 0 && shaftClear(room, i, k, top);
+			for (int y = room.floor() + 1; y < top && whole; y++) {
+				whole = space(along ? i + out : i, y, along ? k : k + out) == SOLID;
+			}
+			if (whole) {
+				n++;
+				for (int y = room.floor() + 1; y < top && build; y++) {
+					solid(i, y, k, Role.WALL, room.skin().trim(), Side.STREET);
+				}
+			}
+		}
+		return n;
 	}
 
 	/** The cells a passenger can stand in, on the room's own floor. */
@@ -1696,8 +1803,13 @@ final class RoomModel {
 		final int nk = Math.max(1, (k1 - k0 + 4) / 7);
 		for (int p = 0; p < ni; p++) {
 			for (int q = 0; q < nk; q++) {
-				final int i = i0 + (2 * p + 1) * (i1 - i0) / (2 * ni);
-				final int k = k0 + (2 * q + 1) * (k1 - k0) / (2 * nk);
+				int i = i0 + (2 * p + 1) * (i1 - i0) / (2 * ni);
+				int k = k0 + (2 * q + 1) * (k1 - k0) / (2 * nk);
+				// beside a beam, not on it
+				for (int n = 0; n < 3 && ceiling(room, i, k) == 0; n++) {
+					i += i < i1 ? 1 : 0;
+					k += k < k1 ? 1 : 0;
+				}
 				int y = room.floor() + 1;
 				if (space(i, y, k) != room.id()) {
 					continue;

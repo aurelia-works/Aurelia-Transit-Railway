@@ -155,9 +155,9 @@ final class SiteAmsterdam extends RealSite {
 
 		// the three sheds of 1889, 1922 and 1996
 		final String rib = "aurelia_transit_architecture:amsterdam_cast_iron_shed_leg";
-		m.shed(-1, 306, .7, 44.8, true, new RoomModel.Vault(new double[]{.7, 44.8}, 9, 18, .16, new double[]{0, .15, .55, .7}, false), 12, IRON, "aurelia_transit_architecture:uk_timber_canopy", "minecraft:glass", true, true);
-		m.shed(-1, 295, 44.8, 63.8, true, new RoomModel.Vault(new double[]{44.8, 63.8}, 9, 9, .2, new double[]{0, .19}, false), 12, IRON, "aurelia_transit_architecture:uk_timber_canopy", "minecraft:glass", true, true);
-		m.shed(-1, 295, 63.8, 101.4, true, new RoomModel.Vault(new double[]{63.8, 101.4}, 9, 15, .16, new double[]{0, .15, .55, .7}, false), 12, IRON, "aurelia_transit_architecture:uk_timber_canopy", "minecraft:glass", true, true);
+		m.shed(-1, 306, .7, 44.8, true, new RoomModel.Vault(new double[]{.7, 44.8}, 9, 18, .16, new double[]{0, .15, .55, .7}, false), 12, IRON, "minecraft:gray_concrete", "minecraft:glass", true, true);
+		m.shed(-1, 295, 44.8, 63.8, true, new RoomModel.Vault(new double[]{44.8, 63.8}, 9, 9, .2, new double[]{0, .19}, false), 12, IRON, "minecraft:gray_concrete", "minecraft:glass", true, true);
+		m.shed(-1, 295, 63.8, 101.4, true, new RoomModel.Vault(new double[]{63.8, 101.4}, 9, 15, .16, new double[]{0, .15, .55, .7}, false), 12, IRON, "minecraft:gray_concrete", "minecraft:glass", true, true);
 	}
 
 	/** The two clock towers, the great hall between them and the galleries behind it. */
@@ -199,7 +199,7 @@ final class SiteAmsterdam extends RealSite {
 			m.cut(a, -30.2, window(3, 2, 5).lights(1));
 			m.cut(a, -30.2, window(3, UP + 2, 6, Head.ROUND).lights(1));
 			m.cut(a, -30.2, window(3, 18, 3, Head.ROUND));
-			m.dial(a, -30.2, 25, 3, STONE, "minecraft:white_concrete", "aurelia_transit_architecture:amsterdam_clock_face_panel");
+			m.dial(a, -30.2, 25, 3.2, STONE, "minecraft:white_concrete", "aurelia_transit_architecture:amsterdam_clock_face_panel");
 			m.cutAcross(t == 0 ? 130.2 : 175.7, -26.4, window(3, 18, 4, Head.ROUND));
 			for (final int y : new int[]{-2, UP, 16, 22, 28}) {
 				m.band(towers[t], y, y, STONE);
