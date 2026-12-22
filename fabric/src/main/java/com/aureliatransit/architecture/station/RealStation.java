@@ -40,7 +40,11 @@ public enum RealStation {
 	/** Milano Centrale (Stacchini, 1931): see {@link SiteMilan}. */
 	MILANO_CENTRALE("milano centrale", Operator.NONE, 0, 0, 0, 0, Kind.MEASURED),
 	/** Frankfurt (Main) Hauptbahnhof (Eggert, 1888): see {@link SiteFrankfurt}. */
-	FRANKFURT_HBF("frankfurt hauptbahnhof", Operator.DB, 0, 0, 0, 0, Kind.MEASURED);
+	FRANKFURT_HBF("frankfurt hauptbahnhof", Operator.DB, 0, 0, 0, 0, Kind.MEASURED),
+	/** Zürich Hauptbahnhof (Wanner, 1871): see {@link SiteZurich}. */
+	ZURICH_HB("zurich hauptbahnhof", Operator.NONE, 0, 0, 0, 0, Kind.MEASURED),
+	/** Paris Gare du Nord (Hittorff, 1864): see {@link SiteParis}. */
+	PARIS_NORD("paris nord", Operator.NONE, 0, 0, 0, 0, Kind.MEASURED);
 
 	/** What kind of real station: which of the planner's rules build it. */
 	public enum Kind {

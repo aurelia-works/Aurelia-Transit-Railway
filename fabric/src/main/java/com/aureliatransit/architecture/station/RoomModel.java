@@ -877,9 +877,9 @@ final class RoomModel {
 		face = side;
 	}
 
-	/** The cell line of the wall being faced, at a point. */
+	/** The cell line of the wall being faced, at a point on the outline: the last cell inside it on the far sides. */
 	private int line(double a, double d) {
-		return face.di != 0 ? i(d) : k(a);
+		return (face.di != 0 ? i(d) : k(a)) - (face == Side.TRACKS || face == Side.RIGHT ? 1 : 0);
 	}
 
 	/** The cell along the wall being faced, at a point. */
@@ -951,7 +951,7 @@ final class RoomModel {
 	void piers(double from, double to, double at, double pitch, int opening, int wide, int low, int high, String block, String cap) {
 		final boolean front = face.di != 0;
 		final int[] bays = front ? bays(k(from), k(to), pitch, opening) : bays(i(from), i(to), pitch, opening);
-		final int line = front ? i(at) : k(at);
+		final int line = line(at, at);
 		final int step = bays.length > 1 ? bays[1] - bays[0] : (int) Math.round(pitch * S);
 		for (int p = 0; p <= bays.length; p++) {
 			final int x = bays[0] + p * step - (step - opening + wide) / 2;
@@ -1497,8 +1497,13 @@ final class RoomModel {
 
 	// Roofs over platforms
 
+	/** A shed roof's line between its feet: arched, pointed, or one straight pitch from the first foot to the last with the others under it. */
+	enum Curve {
+		ROUND, POINTED, STRAIGHT
+	}
+
 	/** A canopy's section: how high its underside is over a point across it, and whether that point is glazed. */
-	record Vault(double[] feet, double spring, double rise, double lantern, double[] glazed, boolean pointed) {
+	record Vault(double[] feet, double spring, double rise, double lantern, double[] glazed, Curve curve) {
 	}
 
 	/**
@@ -1530,8 +1535,8 @@ final class RoomModel {
 			final double q = Math.max(-1, Math.min(1, 2.0 * (x - feet[s]) / (feet[s + 1] - feet[s]) - 1));
 			purlins[x - across0] = Math.min(x - feet[s], feet[s + 1] - x) % 5 == 0;
 			final double wide = (double) (feet[s + 1] - feet[s]) / widest(feet);
-			final double curve = vault.pointed() ? Math.sqrt(Math.max(0, 1 - Math.pow((Math.abs(q) + 0.45) / 1.45, 2))) / Math.sqrt(1 - Math.pow(0.45 / 1.45, 2)) : Math.sqrt(1 - q * q);
-			top[x - across0] = (int) Math.round(vault.spring() + vault.rise() * wide * curve + (Math.abs(q) < vault.lantern() ? 2 : 0));
+			final double curve = vault.curve() == Curve.STRAIGHT ? 1 - Math.abs(2.0 * (x - feet[0]) / (feet[feet.length - 1] - feet[0]) - 1) : vault.curve() == Curve.POINTED ? Math.sqrt(Math.max(0, 1 - Math.pow((Math.abs(q) + 0.45) / 1.45, 2))) / Math.sqrt(1 - Math.pow(0.45 / 1.45, 2)) : Math.sqrt(1 - q * q);
+			top[x - across0] = (int) Math.round(vault.spring() + vault.rise() * (vault.curve() == Curve.STRAIGHT ? 1 : wide) * curve + (Math.abs(q) < vault.lantern() ? 2 : 0));
 			for (int g = 0; g + 1 < vault.glazed().length; g += 2) {
 				clear[x - across0] |= Math.abs(q) >= vault.glazed()[g] && Math.abs(q) <= vault.glazed()[g + 1];
 			}
@@ -1583,6 +1588,10 @@ final class RoomModel {
 	/** A post from the floor under a point up to {@code y}; it stands on a wall when one is under it. */
 	private void post(int i, int k, int y, String block) {
 		int low = y;
+		// under the rib it carries
+		while (low > y0 && piece(i, low - 1, k) != null && piece(i, low - 1, k).role() == Role.RIB) {
+			low--;
+		}
 		while (low > y0 && piece(i, low - 1, k) == null && space(i, low - 1, k) != DOORWAY) {
 			low--;
 		}

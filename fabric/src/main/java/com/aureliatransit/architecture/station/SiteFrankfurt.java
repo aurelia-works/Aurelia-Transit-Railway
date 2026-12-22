@@ -105,7 +105,7 @@ final class SiteFrankfurt extends RealSite {
 		for (final int s : new int[]{-1, 1}) {
 			wing(m, s);
 		}
-		m.shed(HALLS[0], HALLS[5], BACK + .7, END, false, new RoomModel.Vault(HALLS, 8, 34, .1, new double[]{0, .22, .5, .72}, false), 9.3, STEEL, "minecraft:light_gray_concrete", "minecraft:glass", true, true);
+		m.shed(HALLS[0], HALLS[5], BACK + .7, END, false, new RoomModel.Vault(HALLS, 8, 34, .1, new double[]{0, .22, .5, .72}, RoomModel.Curve.ROUND), 9.3, STEEL, "minecraft:light_gray_concrete", "minecraft:glass", true, true);
 	}
 
 	/** A rectangle at the same distance either side of the middle. */

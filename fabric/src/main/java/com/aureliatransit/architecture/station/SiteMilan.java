@@ -104,8 +104,8 @@ final class SiteMilan extends RealSite {
 		m.retain(m.rect(207, 207.7, 77.4, 322), -1, 0, STONE, TRIM);
 		m.paving(m.rect(-3, 210, -25, 0), G, "aurelia_transit_architecture:platform_paving_dark");
 		m.paving(m.rect(0, 207, 78, HEADS), 0, "aurelia_transit_architecture:metro_granite_floor");
-		for (final double a : new double[]{22.2, 184.8}) {
-			// a luggage platform's strip, for the shed's feet
+		for (final double a : new double[]{1.1, 22.2, 184.8, 205.6}) {
+			// a strip of ground for the shed's feet, the luggage platforms' among them
 			m.paving(m.rect(a - .6, a + .8, HEADS, 322), 0, "aurelia_transit_architecture:metro_granite_floor");
 		}
 		platforms(m);
@@ -116,7 +116,7 @@ final class SiteMilan extends RealSite {
 			wing(m, t == 0 ? 0 : MID + 25.8, t == 0 ? MID - 25.8 : 207, t == 0);
 		}
 		gallery(m, head);
-		m.shed(1.1, 205.9, 78.6, 322, false, new RoomModel.Vault(new double[]{1.1, 22.2, 67.1, 139.9, 184.8, 205.9}, 8, 44, .08, new double[]{0, .1, .3, .72}, false), 12, STEEL,
+		m.shed(1.1, 205.9, 78.6, 322, false, new RoomModel.Vault(new double[]{1.1, 22.2, 67.1, 139.9, 184.8, 205.9}, 8, 44, .08, new double[]{0, .1, .3, .72}, RoomModel.Curve.ROUND), 12, STEEL,
 				"minecraft:gray_concrete", "minecraft:glass", true, true);
 	}
 

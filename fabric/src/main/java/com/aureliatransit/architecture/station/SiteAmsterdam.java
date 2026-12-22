@@ -155,9 +155,9 @@ final class SiteAmsterdam extends RealSite {
 
 		// the three sheds of 1889, 1922 and 1996
 		final String rib = "aurelia_transit_architecture:amsterdam_cast_iron_shed_leg";
-		m.shed(-1, 306, .7, 44.8, true, new RoomModel.Vault(new double[]{.7, 44.8}, 9, 18, .16, new double[]{0, .15, .55, .7}, false), 12, IRON, "minecraft:gray_concrete", "minecraft:glass", true, true);
-		m.shed(-1, 295, 44.8, 63.8, true, new RoomModel.Vault(new double[]{44.8, 63.8}, 9, 9, .2, new double[]{0, .19}, false), 12, IRON, "minecraft:gray_concrete", "minecraft:glass", true, true);
-		m.shed(-1, 295, 63.8, 101.4, true, new RoomModel.Vault(new double[]{63.8, 101.4}, 9, 15, .16, new double[]{0, .15, .55, .7}, false), 12, IRON, "minecraft:gray_concrete", "minecraft:glass", true, true);
+		m.shed(-1, 306, .7, 44.8, true, new RoomModel.Vault(new double[]{.7, 44.8}, 9, 18, .16, new double[]{0, .15, .55, .7}, RoomModel.Curve.ROUND), 12, IRON, "minecraft:gray_concrete", "minecraft:glass", true, true);
+		m.shed(-1, 295, 44.8, 63.8, true, new RoomModel.Vault(new double[]{44.8, 63.8}, 9, 9, .2, new double[]{0, .19}, RoomModel.Curve.ROUND), 12, IRON, "minecraft:gray_concrete", "minecraft:glass", true, true);
+		m.shed(-1, 295, 63.8, 101.4, true, new RoomModel.Vault(new double[]{63.8, 101.4}, 9, 15, .16, new double[]{0, .15, .55, .7}, RoomModel.Curve.ROUND), 12, IRON, "minecraft:gray_concrete", "minecraft:glass", true, true);
 	}
 
 	/** The two clock towers, the great hall between them and the galleries behind it. */
