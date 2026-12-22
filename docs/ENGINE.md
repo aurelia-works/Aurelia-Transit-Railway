@@ -42,6 +42,9 @@ The 2026-11-23 jar was built without the website, so the map page came up empty 
 
 ## What the bundled jar holds now (ATR 1.2)
 
+Not every PR below is merged on the fork, and not everything merged there is in the jar: see
+[Where each class came from](#where-each-class-came-from).
+
 The jar is the 2026-12-12 jar (fork PR #8) with only the classes changed by fork PRs #9 to #18 swapped in. The classes
 to swap are the ones whose bytes differ between a clean `atrJar` of `atr` and one of `atr` with the PRs merged, so
 nothing else changes. Classes swapped: `Simulator`, `Rail`, `Client`, `Data`, `SidingPathFinder`, `FileLoader`,
@@ -66,6 +69,26 @@ unchanged.
 
 To rebuild: merge the PRs above on `atr`, run `atrJar` on that and on plain `atr`, then copy the classes that differ
 into the old jar with `backport.py` (kept with the PR's evidence).
+
+### Where each class came from
+
+Worked out on 2026-12-21 by rebuilding the jar (sha256 `bb40a2ff0558688f41620b4bed37cc6c5c99cb88b8e652d8fea65b3a5f454ce1`)
+from the fork and comparing every class. No single commit of the fork produces it.
+
+| Classes | Source | Result |
+|---|---|---|
+| 315 | A full `atrJar` of `89ece6d17` (PR #3, 2026-11-30) | Byte-identical, except `WebserverResources` (the baked-in map website), which was not compared |
+| 17 | `atr` at `af59cd4f3` with #11 (`d7f812457`), #13 (`84831651e`), #16 (`6a9f10bf3`), #17 (`0e0c64f2f`) and #18 (`f0401b57e`) merged on top | Byte-identical |
+
+- In the jar but not merged or reviewed on the fork: #11, #16, #17 and #18 (#13 is tests only).
+- Merged on `atr` but missing from the jar: #4 (depot departures that never end, NaN rail positions), #5 except `FileLoader`,
+  #6 (a path's first speed limit) and #7 (index -1). The classes that differ are `Depot`, `PathData`, `RailMath`, `Siding`,
+  `Vehicle` and `VehicleExtraData` with their inner classes, `DataRequest` and `DataResponse`.
+- ATR covers the harmful half of #4 itself: `DepotFrequencyLimit` keeps a client's depot frequencies in range. A world that
+  already holds a bad frequency still needs #4 in the jar.
+
+A full `atrJar` of `atr` would therefore also bring #4 to #7. #6 changes train speeds in existing worlds, so that rebuild
+needs its own review and in-game check.
 
 ## Rules
 
