@@ -57,6 +57,30 @@ class StationRoomsTest {
 		assertTrue(largestGroup(shut) <= 5, "a room nobody can walk into, " + shut.size() + " shut cells: " + words);
 	}
 
+	/** 12-22: the viaduct's piers stood on the stairs that come up from a second line crossing under it, on Berlin's too. */
+	@ParameterizedTest
+	@ValueSource(strings = {"2 track gothic brick elevated station, island platform, 200 long, lower level of 3 tracks",
+			"4 track modern elevated station, two side platforms and an island, 160 long, lower level of 4 tracks"})
+	void noPierStandsOnTheStairsFromALowerLevel(String words) {
+		final StationSpec spec = StationDescriptionParser.parse(words).spec();
+		final StationPlan plan = StationPlanner.plan(spec);
+		final Map<StationPlanner.Cell, PlannedBlock> cells = new HashMap<>();
+		plan.blocks().forEach(block -> cells.put(new StationPlanner.Cell(block.u(), block.y(), block.v()), block));
+		final Box box = SubSurface.of(spec).footprint();
+		final int street = -spec.options().deckRise() - 1;
+		int steps = 0;
+		for (final PlannedBlock step : plan.blocks()) {
+			if (step.role() == Role.STAIR && step.y() <= street && box.contains(step.u(), step.y(), step.v())) {
+				steps++;
+				for (int y = step.y() + 1; y <= step.y() + 3; y++) {
+					final PlannedBlock over = cells.get(new StationPlanner.Cell(step.u(), y, step.v()));
+					assertTrue(over == null || over.role() != Role.WALL, "a pier on the stairs at " + step + ": " + words);
+				}
+			}
+		}
+		assertTrue(steps > 0, "no stairs from the lower level: " + words);
+	}
+
 	private static int largestGroup(Set<StationPlanner.Cell> from) {
 		final Set<StationPlanner.Cell> left = new HashSet<>(from);
 		int largest = 0;

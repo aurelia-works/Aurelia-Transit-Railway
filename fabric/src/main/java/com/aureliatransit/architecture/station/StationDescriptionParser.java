@@ -1516,7 +1516,7 @@ public final class StationDescriptionParser {
 				case "multilevel":
 					if (!mezzanine) {
 						mezzanine = true;
-						note(i, "a mezzanine: the footbridge widened into an upper concourse over the tracks, with seats and departure screens");
+						note(i, "a mezzanine: the footbridge widened into an upper concourse over the tracks");
 					}
 					use(i, i);
 					return true;
