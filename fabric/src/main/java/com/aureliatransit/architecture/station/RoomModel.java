@@ -2581,14 +2581,35 @@ final class RoomModel {
 			for (int i = box[1]; i <= box[2]; i++) {
 				for (int k = box[3]; k <= box[4]; k++) {
 					final int[] c = {i, y, k};
-					if (space(i, y, k) == room.id() && piece(i, y, k) == null && wallBehind(i, y, k) != null
-							&& lamps.stream().noneMatch(l -> Math.abs(l[0] - c[0]) + Math.abs(l[1] - c[1]) + Math.abs(l[2] - c[2]) <= BRIGHT)) {
+					if (space(i, y, k) == room.id() && piece(i, y, k) == null && washes(room, i, y, k)
+							&& lamps.stream().noneMatch(l -> Math.abs(l[0] - c[0]) + Math.abs(l[1] - c[1]) + Math.abs(l[2] - c[2]) <= WASH)) {
 						set(i, y, k, Role.FIXTURE, PlanRoofs.CANOPY_LIGHT, Side.TRACKS, PlanRoofs.CANOPY_LIGHT_STATE);
 						lamps.add(c);
 					}
 				}
 			}
 		}
+	}
+
+	/** Steps between the lights along a tall wall, and how far they stand off it: any wider or nearer and each shows as a spot. */
+	private static final int WASH = 5;
+	private static final int OFF_WALL = 3;
+
+	private boolean washes(Room room, int i, int y, int k) {
+		if (piece(i, y - 1, k) != null || piece(i, y - 2, k) != null) {
+			// over a stair or a gallery it would stand in the way
+			return false;
+		}
+		for (final Side side : Side.values()) {
+			int n = 1;
+			while (n < OFF_WALL && space(i + side.di * n, y, k + side.dk * n) == room.id()) {
+				n++;
+			}
+			if (n == OFF_WALL && space(i + side.di * n, y, k + side.dk * n) == SOLID && piece(i + side.di * n, y, k + side.dk * n).role() == Role.WALL) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** Blocks from floor to ceiling past which a pendant cannot light the floor: the lamps are fewer and grander and the light is set apart. */
