@@ -418,8 +418,8 @@ final class DesignedSite extends StationSite {
 			if (bays == 0) {
 				continue;
 			}
+			final boolean tower = java.util.Arrays.stream(look.towers(p.scale(), p.hall())).anyMatch(t -> t == s);
 			if (p.grand()) {
-				final boolean tower = java.util.Arrays.stream(look.towers(p.scale(), p.hall())).anyMatch(t -> t == s);
 				// past the foot of a tower, where there is one
 				m.cutAcross(m(s * from), m(tower ? front - 3 : front / 2.0 + .5), arch(tower ? 3 : 4, 1, tower ? 4 : 6, tower ? Head.FLAT : look.head()));
 			}
@@ -430,7 +430,7 @@ final class DesignedSite extends StationSite {
 				final boolean waits = lot.use() == Use.WAITING;
 				if (at == 0) {
 					// tickets are sold before the gates, trains are waited for behind them
-					m.cutAcross(wall, m(waits ? p.deep() - 4 : front + 4), door(3, 1, 3));
+					m.cutAcross(wall, m(waits ? p.deep() - 4 : front + (tower ? 5 : 4)), door(3, 1, 3));
 					if (lot.use() == Use.TICKETS && !p.grand()) {
 						m.ticketWindows(wall, m(p.deep() / 2.0 + 2), 3, 0, s < 0 ? Side.LEFT : Side.RIGHT);
 					}

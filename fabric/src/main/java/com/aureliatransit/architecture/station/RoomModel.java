@@ -2050,7 +2050,13 @@ final class RoomModel {
 			up[x - x0] = shape == CanopyShape.FLAT || x1 - x0 < 6 ? 0 : shape == CanopyShape.GABLE ? Math.min(2, in / 2) : Math.min(2, Math.abs(2 * inner - x0 - x1) / 4);
 		}
 		for (int x = x0; x <= x1; x++) {
-			for (int l = l0; l <= l1; l++) {
+			for (int n = 1; n <= l1 - l0 + 1; n++) {
+				final int l = n > l1 - l0 ? l0 : l0 + n; // the first row last, as each end hangs on the row inside it
+				final int inside = l == l0 ? l0 + 1 : l1 - 1;
+				final Piece next = piece(along ? x : inside, y + up[x - x0], along ? inside : x);
+				if ((l == l0 || l == l1) && l0 < l1 && (next == null || !next.role().roofPart())) {
+					continue; // a building stands there
+				}
 				final boolean rim = x == x0 || x == x1 || l == l0 || l == l1;
 				final Side out = x == x0 ? low : x == x1 ? low.opposite() : l == l0 ? start : start.opposite();
 				fix(along ? x : l, y + up[x - x0], along ? l : x, rim ? Role.ROOF_EDGE : Role.ROOF, rim ? edge : sheet, rim ? out : Side.TRACKS, "");

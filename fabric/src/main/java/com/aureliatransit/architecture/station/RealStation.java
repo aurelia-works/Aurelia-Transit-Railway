@@ -23,7 +23,7 @@ public enum RealStation {
 	 * trains); glass walls hung from it; gate lines across the hall; stairs, escalators and lifts down to 8 island platforms
 	 * (16 tracks); separate canopies on the platforms outside the hall.
 	 */
-	UTRECHT_CENTRAAL("utrecht centraal", Operator.NS, 0, 0, 0, 0, Kind.MEASURED),
+	UTRECHT_CENTRAAL("utrecht centraal", Operator.NS, SiteUtrecht.REAL_ISLANDS, 0, 0, 0, Kind.MEASURED),
 	/**
 	 * Hamburg Hauptbahnhof (Reinhardt and Süßenguth, 1906): a through station in a cutting under a steel and glass train shed
 	 * 150 m long, 114 m wide and up to 37 m high, its middle span 73 m with a lower aisle each side; 5 island platforms (S-Bahn
@@ -32,7 +32,7 @@ public enum RealStation {
 	 * Here {@code hallDepth} is the shed's length along the tracks, {@code hallHeight} its height and {@code waves} the nave and
 	 * its two aisles.
 	 */
-	HAMBURG_HBF("hamburg hauptbahnhof", Operator.DB, 0, 0, 0, 0, Kind.MEASURED),
+	HAMBURG_HBF("hamburg hauptbahnhof", Operator.DB, SiteHamburg.REAL_ISLANDS, 0, 0, 0, Kind.MEASURED),
 	/** Woking (Southern Railway, 1938): see {@link SiteWoking}. */
 	WOKING("woking station", Operator.NONE, 0, 0, 0, 0, Kind.MEASURED),
 	/** Amsterdam Centraal (Cuypers, 1889): see {@link SiteAmsterdam}. */
@@ -244,9 +244,17 @@ public enum RealStation {
 		return islandsOnly(spec.platformLayout(), spec.trackCount(), spec.platforms());
 	}
 
-	/** Shortest platforms that take the real hall at its real depth. */
-	public int fullLength() {
-		return hallDepthBlocks() + 2 * HALL_MARGIN;
+	/** The shortest platforms a real station that {@link #resizes} is built over, in blocks. */
+	static final int SHORTEST = 88;
+
+	/** True for a real station that is also built over other numbers of islands, or shorter platforms, than its own. */
+	public boolean resizes() {
+		return this == UTRECHT_CENTRAAL || this == HAMBURG_HBF;
+	}
+
+	/** Its own platforms' length in blocks, where it {@link #resizes}. */
+	int fullLength() {
+		return (int) (StationGeometry.BLOCKS_PER_METRE * (this == UTRECHT_CENTRAAL ? SiteUtrecht.REAL_LONG : this == HAMBURG_HBF ? SiteHamburg.REAL_LONG : 0));
 	}
 
 	/**

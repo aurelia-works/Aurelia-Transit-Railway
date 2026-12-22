@@ -2321,7 +2321,7 @@ public final class StationDescriptionParser {
 			if (tracks != null && (tracks < 2 || tracks % 2 != 0) || listed.values().stream().anyMatch(p -> p.kind() != PlatformSpec.Kind.ISLAND)) {
 				return false;
 			}
-			return length == null || looseReal.trainShed() || looseReal.hallDepth(StationGeometry.builtLength(length)) > 0;
+			return length == null || length >= RealStation.SHORTEST;
 		}
 
 		private void applyReal() {
@@ -2805,13 +2805,27 @@ public final class StationDescriptionParser {
 
 		/** A real station built from its measurements: the words choose its name, facing, gates and block swaps, nothing it is measured by. */
 		private StationSpec measured() {
-			if (tracks != null || length != null || width != null || !listed.isEmpty() || !looks.isEmpty() || roof != null || shed != null || terminus || hub || scale != null) {
-				warn(real.label() + " is built at its real size and shape; the words for tracks, platforms, building and roof are left out");
+			final Integer count = real.resizes() ? tracks != null ? tracks : islandPlatforms != null ? (Integer) (2 * islandPlatforms) : listed.isEmpty() ? null : (Integer) (2 * listed.size()) : null;
+			final Integer along = real.resizes() ? length : null;
+			if (!looks.isEmpty() || width != null || roof != null || shed != null || terminus || hub || scale != null
+					|| !real.resizes() && (tracks != null || length != null || !listed.isEmpty())) {
+				warn(real.label() + " is built at its real size and shape; the words for " + (real.resizes() ? "" : "tracks, ") + "platforms, building and roof are left out");
 			}
-			return StationSite.spec(real).name(name.isEmpty() ? real.label() : name).options(options).facing(facing).seed(seed).build();
+			if (along != null && along < RealStation.SHORTEST) {
+				warn(real.label() + "'s hall needs platforms " + RealStation.SHORTEST + " long; built that long");
+			}
+			return StationSite.spec(real, count, along).name(name.isEmpty() ? real.label() : name).options(options).facing(facing).seed(seed).build();
 		}
 
 		private StationSpec resolve(boolean blank) {
+			if (real == null && looseReal != null && looseFits()) {
+				real = looseReal;
+				// the city word's look and building were the station itself; they go without a warning
+				buildingStyle = null;
+				looks.clear();
+				lookOnlyWord = null;
+				note(looseAt, "the real " + real.label() + " (say \"" + real.phrase().split(" ")[0] + " style\" for its look on a station of your own)");
+			}
 			if (real != null && real.measured()) {
 				return measured();
 			}

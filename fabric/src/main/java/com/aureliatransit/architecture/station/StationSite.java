@@ -69,13 +69,14 @@ abstract class StationSite {
 	}
 
 	static StationSite of(StationSpec spec) {
-		return spec.real().measured() ? of(spec.real()) : spec.options().elevated() ? ViaductSite.of(spec) : DesignedSite.of(spec);
+		return spec.real().measured() ? of(spec.real(), spec.trackCount() / 2, spec.platformLength()) : spec.options().elevated() ? ViaductSite.of(spec) : DesignedSite.of(spec);
 	}
 
-	private static StationSite of(RealStation station) {
+	/** A real station; only those that {@link RealStation#resizes} take other islands and platforms ({@code length} in blocks) than their own. */
+	private static StationSite of(RealStation station, int islands, int length) {
 		return switch (station) {
-			case UTRECHT_CENTRAAL -> new SiteUtrecht();
-			case HAMBURG_HBF -> new SiteHamburg();
+			case UTRECHT_CENTRAAL -> new SiteUtrecht(islands, length / StationGeometry.BLOCKS_PER_METRE);
+			case HAMBURG_HBF -> new SiteHamburg(islands, length / StationGeometry.BLOCKS_PER_METRE);
 			case WOKING -> new SiteWoking();
 			case AMSTERDAM_CENTRAAL -> new SiteAmsterdam();
 			case MILANO_CENTRALE -> new SiteMilan();
@@ -135,9 +136,19 @@ abstract class StationSite {
 
 	abstract StationStyle style();
 
+	/** Islands a real station is built over at most, where it {@link RealStation#resizes}. */
+	private static final int MAX_ISLANDS = 10;
+
 	/** The spec a real station is planned from: what the words may still choose is its name, facing, gates and block swaps. */
 	static StationSpec.Builder spec(RealStation station) {
-		final StationSite site = of(station);
+		return spec(station, null, null);
+	}
+
+	/** The same with the tracks and the length asked for ({@code null} for its own), where the station {@link RealStation#resizes}. */
+	static StationSpec.Builder spec(RealStation station, Integer tracks, Integer length) {
+		final int islands = tracks == null ? station.islands() : Math.max(1, Math.min(MAX_ISLANDS, (tracks + 1) / 2));
+		final int blocks = length == null ? station.fullLength() : Math.max(RealStation.SHORTEST, Math.min(station.fullLength(), length));
+		final StationSite site = of(station, islands, blocks);
 		final TrackLayout layout = site.layout();
 		final List<PlatformSpec> platforms = new ArrayList<>();
 		int longest = StationSpec.MIN_LENGTH;
@@ -147,7 +158,7 @@ abstract class StationSite {
 			longest = Math.max(longest, band.length());
 		}
 		return StationSpec.builder().real(station).platforms(platforms).trackCount(StationSpec.listedTracks(platforms)).platformWidth(StationSpec.DEFAULT_SIDE_WIDTH)
-				.platformLength(Math.min(StationSpec.MAX_LENGTH, longest - 1)).terminus(site.head()).building(site.look()).style(site.style()).roof(RoofType.CANOPY).trackBed(TrackBed.GRAVEL)
+				.platformLength(station.resizes() ? blocks : Math.min(StationSpec.MAX_LENGTH, longest - 1)).terminus(site.head()).building(site.look()).style(site.style()).roof(RoofType.CANOPY).trackBed(TrackBed.GRAVEL)
 				.operator(station.operator()).stepFree(true);
 	}
 
