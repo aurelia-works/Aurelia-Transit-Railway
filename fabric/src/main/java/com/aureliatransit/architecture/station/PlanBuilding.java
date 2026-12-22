@@ -105,6 +105,19 @@ abstract class PlanBuilding extends PlanPlatforms {
 					keepClear(u, y, vE);
 					keepClear(u, y, vS + 1);
 					keepClear(u, y, vE - 1);
+					// a sheet's wing is a volume of its own, with its own end wall against the block's: both open here, or the
+					// room behind it has no way in from the hall
+					keepClear(u, y, vS - 1);
+					keepClear(u, y, vE + 1);
+				}
+			}
+			// upstairs too, by the street wall, clear of the stair: the wings' upper floors are rooms of the upper concourse
+			for (int u = uS + 2; u <= uS + 4; u++) {
+				for (int y = StationGeometry.UPPER_WALK_Y; y < StationGeometry.UPPER_WALK_Y + 3; y++) {
+					for (int v = -1; v <= 1; v++) {
+						keepClear(u, y, vS + v);
+						keepClear(u, y, vE + v);
+					}
 				}
 			}
 		}
@@ -156,6 +169,7 @@ abstract class PlanBuilding extends PlanPlatforms {
 		// perimeter walls, ground storey y=1..4
 		for (int v = vS; v <= vE; v++) {
 			final boolean pilaster = (v - vS) % StationGeometry.BAY == 0;
+			final boolean windowBay = windowBay(v - vS);
 			for (int y = 1; y < StationGeometry.UPPER_FLOOR_Y; y++) {
 				if (y == 1) {
 					put(Role.WALL, uS, y, v, LocalDir.MINUS_U, pilaster ? b.trim() : b.plinth());
@@ -163,7 +177,7 @@ abstract class PlanBuilding extends PlanPlatforms {
 				} else if (!windowRow(y)) {
 					put(Role.WALL, uS, y, v, LocalDir.MINUS_U, pilaster ? b.trim() : b.wall());
 					put(Role.WALL, uP, y, v, LocalDir.PLUS_U, pilaster ? b.trim() : b.wall());
-				} else if (isBayCentre(v)) {
+				} else if (windowBay) {
 					put(Role.WINDOW, uS, y, v, LocalDir.MINUS_U, b.window());
 					put(Role.WINDOW, uP, y, v, LocalDir.PLUS_U, b.window());
 				} else {
@@ -178,7 +192,7 @@ abstract class PlanBuilding extends PlanPlatforms {
 			}
 			// the upper storey, windows in its middle rows
 			for (int y = StationGeometry.UPPER_WALK_Y; y <= StationGeometry.BUILDING_ROOF_Y - 1; y++) {
-				if (windowRow(y) && isBayCentre(v)) {
+				if (windowRow(y) && windowBay) {
 					put(Role.WINDOW, uS, y, v, LocalDir.MINUS_U, b.window());
 					put(Role.WINDOW, uP, y, v, LocalDir.PLUS_U, b.window());
 				} else {
@@ -297,15 +311,21 @@ abstract class PlanBuilding extends PlanPlatforms {
 		}
 	}
 
+	/** The three window columns in the middle of a facade bay, {@code along} cells from a bay line: the same on every storey. */
+	static boolean windowBay(int along) {
+		return Math.abs(Math.floorMod(along, StationGeometry.BAY) - StationGeometry.BAY / 2) <= 1;
+	}
+
 	/** y of the building block's roof: above its two storeys and any storeys a city or grand station adds. */
 	int roofY() {
 		return StationGeometry.BUILDING_ROOF_Y + StationGeometry.STOREY * scale.extraStoreys();
 	}
 
 	/**
-	 * One more storey on a building box from {@code floorY}: the slab (a trim band round the edge, the floor with light
-	 * panels inside, which light the storey below too) and three wall rows with a window row in the middle, pilasters
-	 * every bay along the long walls. {@code endWindows} puts windows in the end walls too (a wing's end walls are shared).
+	 * One more storey on a building box from {@code floorY}: a trim band round the edge and three wall rows with a window row
+	 * in the middle, pilasters every bay along the long walls. No stair climbs past the footbridge's floor, so there is no
+	 * slab: the storey makes the hall below it taller, lit by its windows. {@code endWindows} puts windows in the end walls
+	 * too (a wing's end walls are shared).
 	 */
 	void storey(int floorY, int uS, int uP, int vS, int vE, boolean endWindows) {
 		storey(floorY, uS, uP, vS, vE, endWindows, false);
@@ -313,7 +333,9 @@ abstract class PlanBuilding extends PlanPlatforms {
 
 	/**
 	 * {@link #storey(int, int, int, int, int, boolean)}; with {@code allRound} the side walls take the end walls' rhythm (a
-	 * window every other cell, trim every third), so a head building's street front carries on round its corners.
+	 * window every other cell, trim every third), so a head building's street front carries on round its corners, and the
+	 * storey has its slab (the floor with light panels, which light the storey below too): the first one is the ceiling of the
+	 * concourse.
 	 */
 	void storey(int floorY, int uS, int uP, int vS, int vE, boolean endWindows, boolean allRound) {
 		final StylePalette.Building b = palette.building();
@@ -322,7 +344,7 @@ abstract class PlanBuilding extends PlanPlatforms {
 				final boolean edge = u == uS || u == uP || v == vS || v == vE;
 				if (edge) {
 					put(Role.WALL, u, floorY, v, outward(u, v, uS, uP, vS, vE), b.trim());
-				} else {
+				} else if (allRound) {
 					slabCell(u, floorY, v);
 				}
 			}
@@ -332,7 +354,7 @@ abstract class PlanBuilding extends PlanPlatforms {
 			for (int v = vS; v <= vE; v++) {
 				final boolean pilaster = allRound ? (v - vS) % 3 == 0 : Math.floorMod(v - vS, StationGeometry.BAY) == 0;
 				final boolean window = allRound ? windowRow && v >= vS + 2 && v <= vE - 2 && (v - vS) % 2 == 0
-						: windowRow && !pilaster && Math.abs(Math.floorMod(v - vS, StationGeometry.BAY) - 3) <= 1;
+						: windowRow && windowBay(v - vS);
 				for (final int u : new int[]{uS, uP}) {
 					final LocalDir front = u == uS ? LocalDir.MINUS_U : LocalDir.PLUS_U;
 					if (window) {
@@ -654,7 +676,7 @@ abstract class PlanBuilding extends PlanPlatforms {
 	 * The wings of a city or grand station: lower blocks along the platform on both sides of the building block, whole bays
 	 * long, two storeys with the same cornice height as a compact building. Their ground floors are waiting rooms on the
 	 * paid side, opening onto platform 1 through a doorway in every bay, with benches along the street wall; the upper
-	 * storeys are closed. A grand station's wings end in pavilions a storey higher. The block's own end walls separate them.
+	 * floors open off the upper concourse. A grand station's wings end in pavilions a storey higher. The block's own end walls separate them.
 	 */
 	void wings() {
 		if (wingBays == 0) {
@@ -700,7 +722,7 @@ abstract class PlanBuilding extends PlanPlatforms {
 				final boolean pilaster = along % StationGeometry.BAY == 0;
 				final boolean inPavilion = pavilions && along >= Math.abs(pavilionFrom - inner);
 				final int roofAt = inPavilion ? pavilionRoof : StationGeometry.BUILDING_ROOF_Y;
-				final boolean windowBay = !pilaster && Math.abs(along % StationGeometry.BAY - 3) <= 1;
+				final boolean windowBay = windowBay(along);
 				for (int u = uS; u <= uP; u++) {
 					final boolean edge = u == uS || u == uP || v == end;
 					put(Role.FLOOR, u, StationGeometry.PLATFORM_Y, v, LocalDir.PLUS_V, edge ? b.plinth() : b.floor());
@@ -718,9 +740,6 @@ abstract class PlanBuilding extends PlanPlatforms {
 				}
 				for (int u = uS + 1; u <= uP - 1; u++) {
 					slabCell(u, StationGeometry.UPPER_FLOOR_Y, v);
-					if (inPavilion) {
-						slabCell(u, StationGeometry.BUILDING_ROOF_Y, v);
-					}
 				}
 				if (!inPavilion && tiles == null && !sheet) {
 					for (int u = uS; u <= uP; u++) {

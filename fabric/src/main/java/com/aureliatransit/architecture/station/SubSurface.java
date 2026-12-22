@@ -50,9 +50,11 @@ public record SubSurface(StationSpec spec, int du, int dy, int dv) {
 		if (!deep.options().subSurface()) {
 			return null;
 		}
-		final String words = "2 track underground station, side platforms, " + PLATFORM_WIDTH + " wide platforms, " + LENGTH + " long, green tiles, tfl signs"
-				+ (deep.stepFree() ? ", step-free" : "");
-		final StationSpec spec = StationDescriptionParser.parse(words).spec().toBuilder().name(deep.name()).build();
+		final StationSpec spec = box(deep);
+		if (StationSite.covers(deep)) {
+			final int[] at = UndergroundSite.of(deep).crossing();
+			return new SubSurface(spec, at[0], deep.options().streetDepth() - DEPTH, at[1]);
+		}
 		final TrackLayout box = StationGeometry.layout(spec);
 		final TrackLayout main = StationGeometry.layout(deep);
 		// the middle stairs (the box's main footbridge) under the escalator shaft's line, so they come up in the middle of the hall
@@ -61,6 +63,13 @@ public record SubSurface(StationSpec spec, int du, int dy, int dv) {
 		// the box's wall nearest the shaft a few rows short of the shaft's head (PlanDeep#shaftTopV)
 		final int dv = -(deep.options().streetDepth() + 3) - SHAFT_GAP - 1;
 		return new SubSurface(spec, du, deep.options().streetDepth() - DEPTH, dv);
+	}
+
+	/** The box station of a deep station's sub-surface level, by itself: its platforms wide enough for flights of their own where the station is one design. */
+	static StationSpec box(StationSpec deep) {
+		final String words = "2 track underground station, side platforms, " + LENGTH + " long, green tiles, tfl signs" + (deep.stepFree() ? ", step-free" : "");
+		// narrower than a station of its own: its stairs come up between its platforms and the hall
+		return StationDescriptionParser.parse(words).spec().toBuilder().name(deep.name()).platformWidth(StationSite.covers(deep) ? 6 : PLATFORM_WIDTH).build().under();
 	}
 
 	/**
@@ -73,18 +82,18 @@ public record SubSurface(StationSpec spec, int du, int dy, int dv) {
 		final int tracks = host.options().lowerTracks();
 		final String words = tracks + " track underground station, " + (tracks % 2 == 0 ? "island platforms" : "island and side platforms") + ", "
 				+ LOWER_LENGTH + " long" + (host.stepFree() ? ", step-free" : "");
-		final StationSpec spec = StationDescriptionParser.parse(words).spec().toBuilder().name(host.name()).build();
+		final StationSpec spec = StationDescriptionParser.parse(words).spec().toBuilder().name(host.name()).build().under();
 		final TrackLayout box = StationGeometry.layout(spec);
 		final TrackLayout main = StationGeometry.layout(host);
 		final int du = (main.width() - 1) / 2 - (box.vMin() + box.vMax()) / 2;
-		// under a deck it crosses the middle; beside a station at ground level the middle is the street entrance and footbridge, so
+		// under a viaduct it crosses beside the booking hall; under any other deck it crosses the middle; beside a station at ground level the middle is the street entrance and footbridge, so
 		// it crosses a quarter of the way along, where its stairs come up on open ground past the platforms' sides
-		final int across = host.options().raised() ? (main.vMin() + main.vMax()) / 2
+		final int across = ViaductSite.fits(host) ? ViaductSite.of(host).crossing(box) : host.options().raised() ? (main.vMin() + main.vMax()) / 2
 				: Math.max(main.vMin() + box.width() / 2, Math.min(main.vMin() + (main.vMax() - main.vMin()) / 4,
 						StationLayout.of(host, main).bridgeV() - box.width() / 2 - BRIDGE_CLEAR));
 		final int dv = across + (box.width() - 1) / 2;
 		// the box's street floor on the ground's top: under a deck the street the hall stands on, else the row under the rails
-		final int ground = host.options().raised() ? -host.options().deckRise() : -1;
+		final int ground = ViaductSite.fits(host) ? -ViaductSite.of(host).rise() : host.options().raised() ? -host.options().deckRise() : -1;
 		return new SubSurface(spec, du, ground - StationGeometry.UPPER_FLOOR_Y, dv);
 	}
 

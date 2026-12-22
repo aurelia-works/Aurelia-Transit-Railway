@@ -302,6 +302,14 @@ public final class StationGeometry {
 			final AirportGeometry airport = AirportGeometry.of(spec.airport());
 			return new TrackLayout(airport.width(), airport.length(), 0, List.of(), List.of());
 		}
+		if (StationSite.covers(spec)) {
+			return StationSite.of(spec).layout();
+		}
+		return railway(spec);
+	}
+
+	/** The tracks and platforms the spec asks for side by side, with room for the planner's own building and none for a {@link StationSite}'s. */
+	static TrackLayout railway(StationSpec spec) {
 		final String bands = bandPattern(spec);
 		// room for a ballast shoulder and a cess path beside an outer track whose side is open (no street, building or box); a
 		// median station's tracks keep the same room to the highway's barriers, so it lines up with the road's median; an
@@ -469,7 +477,7 @@ public final class StationGeometry {
 	 * escalator bank and the platform bank), a bored tube's few rows of bore running on.
 	 */
 	public static int deepEndRows(StationSpec spec) {
-		return spec.options().type() == UndergroundType.CUT_AND_COVER ? PlanDeep.boxEndRows(spec.options().streetDepth()) : RAMP_LENGTH;
+		return spec.options().type() == UndergroundType.CUT_AND_COVER || spec.options().type() == UndergroundType.UNDER_TERMINAL ? PlanDeep.boxEndRows(spec.options().streetDepth()) : RAMP_LENGTH;
 	}
 
 	/** Rows before a deep tube station's platforms taken by its escalator shaft and ticket hall; 0 for a box. */

@@ -166,7 +166,15 @@ abstract class PlanRoofs extends PlanColumns {
 		final String girder = palette.blockId(Role.BEAM);
 		final String kind = "kind=" + palette.girderKind();
 		for (final PlannedBlock pier : List.copyOf(cells.values())) {
-			if (pier.role() != Role.BRIDGE_PIER || pier.y() != y || !pier.blockId().contains("steel_column")) {
+			if (pier.role() != Role.BRIDGE_PIER || pier.y() != y || !pier.blockId().contains("column")) {
+				continue;
+			}
+			// a post beside a stair's foot where the canopy is narrower than the platform carries nothing: left out
+			if (at(pier.u(), y + 1, pier.v()) == null && java.util.Arrays.stream(LocalDir.values())
+					.noneMatch(side -> framed(at(pier.u() + ConcourseFit.du(side), y, pier.v() + ConcourseFit.dv(side))))) {
+				for (int foot = y; at(pier.u(), foot, pier.v()) != null && at(pier.u(), foot, pier.v()).role() == Role.BRIDGE_PIER; foot--) {
+					cells.remove(new Cell(pier.u(), foot, pier.v()));
+				}
 				continue;
 			}
 			for (final LocalDir side : new LocalDir[]{LocalDir.PLUS_U, LocalDir.PLUS_V}) {
@@ -179,6 +187,10 @@ abstract class PlanRoofs extends PlanColumns {
 				}
 			}
 		}
+	}
+
+	private static boolean framed(PlannedBlock block) {
+		return block != null && (block.role() == Role.BEAM || block.role() == Role.RIB);
 	}
 
 	/** The lamp offset of a row with no lamp. */
@@ -545,7 +557,7 @@ abstract class PlanRoofs extends PlanColumns {
 			for (int u = u0; u <= u1; u++) {
 				final PlannedBlock below = cells.get(new Cell(u, bridgeRoof, vB));
 				if (below != null && below.role() == Role.BUILDING_ROOF && (along.contains(u - u0) || lit[u])) {
-					bridgePier(u, bridgeRoof, beamY, vB);
+					roofPier(u, bridgeRoof, beamY, vB);
 				}
 			}
 			// where the cross girder would still span more than a girder may (a vault's tie over several tracks), more piers
@@ -571,7 +583,7 @@ abstract class PlanRoofs extends PlanColumns {
 					if (pick < 0) {
 						break;
 					}
-					bridgePier(pick, bridgeRoof, beamY, vB);
+					roofPier(pick, bridgeRoof, beamY, vB);
 					from = pick;
 				}
 				previous = u;
@@ -991,8 +1003,9 @@ abstract class PlanRoofs extends PlanColumns {
 	}
 
 	/**
-	 * The visible batten: a thin white plate hung just under the canopy frame, one line per platform half. The later
-	 * dressing (screens, speakers, cameras) wins any cell it needs, so a batten stops for information and monitoring.
+	 * The visible batten: a slim pale deck fixed up against the canopy's girders, one line per platform half, wherever a run
+	 * of it meets a girder to hang from. The later dressing (screens, speakers, cameras) wins any cell it needs, so a batten
+	 * stops for information and monitoring.
 	 */
 	void batten(int uMin, int uMax, int from, int to, TrackLayout.PlatformBand band) {
 		final int width = uMax - uMin + 1;
@@ -1003,11 +1016,18 @@ abstract class PlanRoofs extends PlanColumns {
 			}
 		}
 		for (final int u : lines) {
-			for (int v = from; v <= to; v++) {
-				if (!coveredAbove(u, v)) {
+			int start = from;
+			boolean held = false;
+			for (int v = from; v <= to + 1; v++) {
+				if (v <= to && coveredAbove(u, v) && !taken(u, LAMP_HEAD_Y + 1, v)) {
+					held |= girder(u, LAMP_HEAD_Y + 2, v);
 					continue;
 				}
-				put(Role.FIXTURE, u, LAMP_HEAD_Y + 1, v, LocalDir.PLUS_V, ata("uk_concrete_canopy"));
+				for (int run = start; held && run < v; run++) {
+					put(Role.FIXTURE, u, LAMP_HEAD_Y + 1, run, LocalDir.PLUS_V, BATTEN);
+				}
+				start = v + 1;
+				held = false;
 			}
 		}
 	}
@@ -1029,7 +1049,7 @@ abstract class PlanRoofs extends PlanColumns {
 		final List<Cell> pendants = new ArrayList<>();
 		for (final int u : lines) {
 			for (int v = from; v <= to; v += 8) {
-				if (isStrip(u, y, v) && at(u, y + 1, v) == null && dropChain(u, y, v)) {
+				if (isStrip(u, y, v) && at(u, y + 1, v) == null && dropRod(u, y, v)) {
 					pendants.add(new Cell(u, y, v));
 				}
 			}
@@ -1043,7 +1063,7 @@ abstract class PlanRoofs extends PlanColumns {
 					}
 					joined |= at(u, y + 1, v) != null || at(u, y - 1, v) != null || at(u - 1, y, v) != null || at(u + 1, y, v) != null;
 				} else if (start >= 0) {
-					if (!joined && (v > to || at(u, y, v) == null) && dropChain(u, y, start)) {
+					if (!joined && (v > to || at(u, y, v) == null) && dropRod(u, y, start)) {
 						pendants.add(new Cell(u, y, start));
 					}
 					start = -1;
@@ -1063,23 +1083,8 @@ abstract class PlanRoofs extends PlanColumns {
 	 */
 	static final String PENDANT = ata("hall_pendant_lamp");
 
-	/** True when (u, y, v) holds a canopy strip light. */
-	boolean isStrip(int u, int y, int v) {
-		final PlannedBlock strip = at(u, y, v);
-		return strip != null && strip.role().equals(Role.FIXTURE) && strip.blockId().equals(CANOPY_LIGHT);
-	}
-
-	/** A thin steel rod from the light at (u, y, v) up to the frame above it; false when there is no frame to hang from. */
-	boolean dropChain(int u, int y, int v) {
-		final int top = ceilingAbove(u, y, v);
-		if (top < 0) {
-			return false;
-		}
-		for (int h = y + 1; h < top; h++) {
-			put(Role.FIXTURE, u, h, v, LocalDir.PLUS_V, DROP_ROD, "hanger=none");
-		}
-		return true;
-	}
+	/** A deck whose ribs reach the top of its block, so it sits up against the girder over it. */
+	static final String BATTEN = ata("munich_ribbed_roof_deck");
 
 	/** True when a roof, deck or slab stands over (u, v) high enough to hang a strip from. */
 	boolean coveredAbove(int u, int v) {

@@ -52,7 +52,7 @@ public record AirportStation(StationSpec spec, int du, int dy, int dv) {
 		final AirportGeometry air = AirportGeometry.of(airport);
 		final int length = length(air);
 		final String words = "2 track cut and cover box station, island platform, " + DEPTH + " blocks deep, " + length + " long";
-		final StationSpec spec = StationDescriptionParser.parse(words).spec().toBuilder().name(airportSpec.name()).build();
+		final StationSpec spec = StationDescriptionParser.parse(words).spec().toBuilder().name(airportSpec.name()).build().under();
 		final int du = air.terminalU0() + (air.dims().terminalDepth() - WIDTH) / 2;
 		final int dv = (air.terminalV0() + air.terminalV1()) / 2 - length / 2;
 		return new AirportStation(spec, du, 1 - DEPTH, dv);

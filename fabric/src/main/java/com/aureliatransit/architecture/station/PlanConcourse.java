@@ -127,7 +127,8 @@ abstract class PlanConcourse extends PlanHead {
 		kiosk(u1 - clearOfGallery, 1, gateV - 2, LocalDir.MINUS_U);
 		if (door + half + 2 < u1) {
 			put(Role.WALL, door + half + 2, StationGeometry.WALK_Y, gateV - 1, LocalDir.MINUS_V, b.trim());
-			put(Role.FIXTURE, door + half + 2, StationGeometry.WALK_Y + 1, gateV - 1, LocalDir.MINUS_V, HELP_POINT);
+			put(Role.WALL, door + half + 2, StationGeometry.WALK_Y + 1, gateV - 1, LocalDir.MINUS_V, b.trim());
+			put(Role.FIXTURE, door + half + 2, StationGeometry.WALK_Y + 1, gateV - 2, LocalDir.MINUS_V, HELP_POINT);
 		}
 		// seating islands facing the board, either side of the walk from the gates to the platforms
 		if (spec.furniture()) {

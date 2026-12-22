@@ -196,10 +196,10 @@ abstract class PlanDeep extends PlanUnderground {
 			// the lift beside the shaft's foot, up to a pavilion on the surface over the platforms' low end
 			if (stacked) {
 				// at the platforms' low end between the track bore and the shaft, a stop on each platform, over each other
-				deepLift(carve, a.uMin() + 1, -1, -1, new int[]{StationGeometry.WALK_Y, rise2 + StationGeometry.WALK_Y, d}, building.pier());
+				deepLift(carve, a.uMin() + 1, -1, -1, new int[]{StationGeometry.WALK_Y, rise2 + StationGeometry.WALK_Y, d}, building.wall());
 				streetLiftGates(a.uMin() + 1, d, -1, -1);
 			} else {
-				deepLift(carve, uc + 4, -1, -1, new int[]{StationGeometry.WALK_Y, d}, building.pier());
+				deepLift(carve, uc + 4, -1, -1, new int[]{StationGeometry.WALK_Y, d}, building.wall());
 				streetLiftGates(uc + 4, d, -1, -1);
 			}
 		}
@@ -582,7 +582,7 @@ abstract class PlanDeep extends PlanUnderground {
 		// a lift up each platform's middle, from its floor through the open box and the roof to a pavilion on the street
 		for (final TrackLayout.PlatformBand band : layout.platforms()) {
 			final int c0 = band.uMin() + (band.width() - 2) / 2;
-			deepLift(carve, c0, (band.vFrom() + band.vTo()) / 2, 1, new int[]{StationGeometry.WALK_Y, d}, building.pier());
+			deepLift(carve, c0, (band.vFrom() + band.vTo()) / 2, 1, new int[]{StationGeometry.WALK_Y, d}, building.wall());
 			streetLiftGates(c0, d, (band.vFrom() + band.vTo()) / 2, 1);
 		}
 		final String floor = palette.blockId(Role.PLATFORM_SURFACE);
@@ -633,7 +633,7 @@ abstract class PlanDeep extends PlanUnderground {
 	/**
 	 * A bank of {@code width / 2} escalators climbing from {@code base} by {@code rise}, the lowest step at {@code vFirst} and
 	 * each next one a row on in {@code dv}: the void over it ({@link #STEP_CLEAR} over every step), the escalators (the last one
-	 * runs down when there are three) and a wedge of piers under the steps, from {@code base} up, that holds them.
+	 * runs down when there are three) and a wedge of walling under the steps, from {@code base} up, that holds them.
 	 */
 	void bank(Carve carve, int a, int vFirst, int dv, int base, int rise, LocalDir up, boolean replace, int width) {
 		for (int i = 0; i <= rise + 2; i++) {
@@ -651,7 +651,7 @@ abstract class PlanDeep extends PlanUnderground {
 			}
 			for (int u = a; u < a + width; u++) {
 				for (int under = base + 1; under < y; under++) {
-					put(Role.BRIDGE_PIER, u, under, v, up, palette.building().pier());
+					put(Role.BRIDGE_PIER, u, under, v, up, palette.building().wall());
 				}
 			}
 			// a glass balustrade down each side, so nobody steps off a bank into the open box

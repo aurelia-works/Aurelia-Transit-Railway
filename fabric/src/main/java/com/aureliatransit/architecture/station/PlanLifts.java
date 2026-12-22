@@ -100,15 +100,9 @@ abstract class PlanLifts extends PlanBuilding {
 		}
 	}
 
-	String blockId(int u, int y, int v) {
-		final PlannedBlock block = cells.get(new Cell(u, y, v));
-		return block == null ? null : block.blockId();
-	}
-
 	void liftButtons() {
-		final String post = palette.building().pier();
-		// an NS tower's corner is already its dark frame panel; a building's pier is clad in its plinth
-		final String towerPost = palette.liftFrame(true);
+		final String post = palette.building().trim();
+		final String towerPost = palette.liftFrame();
 		for (final LiftButton button : buttons) {
 			final int landing = button.v() - button.o();
 			Integer at = null;
@@ -121,19 +115,6 @@ abstract class PlanLifts extends PlanBuilding {
 				}
 			}
 			if (at != null) {
-				// MTR's button plate is a full block wide and the post only half, so the plate would hang in the air beside
-				// it: the post is clad full width from foot to head where the button is fixed
-				for (final int step : new int[]{-1, 1}) {
-					for (int y = step < 0 ? button.y() : button.y() + 1; ; y += step) {
-						final PlannedBlock holder = cells.get(new Cell(at, y, button.v()));
-						if (holder == null || !holder.blockId().equals(post) && !holder.blockId().equals(towerPost)) {
-							break;
-						}
-						final String clad = holder.blockId().equals(post) ? palette.building().plinth() : palette.liftFrame(false);
-						cells.put(new Cell(at, y, button.v()), new PlannedBlock(at, y, button.v(), holder.role(), clad,
-								holder.front(), holder.text(), holder.state()));
-					}
-				}
 				put(Role.LIFT, at, button.y(), landing, button.in(), StylePalette.MTR_LIFT_BUTTONS, "unlocked=true");
 			} else {
 				final Cell wall = new Cell(button.u(), button.y(), button.v());
@@ -227,13 +208,13 @@ abstract class PlanLifts extends PlanBuilding {
 		final boolean tower = farWall && roofId != null;
 		// an NS tower's glass reads as framed panes from outside (Utrecht Leidsche Rijn), not as a dark hole onto the shaft
 		final String glass = tower && palette.glassLiftHead() ? LIFT_CURTAIN : wallId;
-		final String clad = tower ? palette.liftFrame(false) : palette.building().trim();
+		final String clad = tower ? palette.liftFrame() : palette.building().trim();
 		for (int y = low; y < roof; y++) {
 			final boolean band = tower && (y == StationGeometry.UPPER_FLOOR_Y || y == roof - 1 && !palette.glassLiftHead());
 			for (int c = c0 - 1; c <= cMax; c++) {
 				// a glass shaft stands on solid corner posts: the panes end on them and the call buttons are fixed to them
 				final boolean corner = farWall && (c == c0 - 1 || c == cMax);
-				final String id = corner ? (tower ? palette.liftFrame(true) : palette.building().pier()) : band ? clad : glass;
+				final String id = corner || band ? clad : glass;
 				// the door row's floor at the upper level is the deck or the slab
 				if (y != StationGeometry.UPPER_FLOOR_Y) {
 					put(Role.WALL, c, y, vD, in.opposite(), id);
@@ -244,9 +225,11 @@ abstract class PlanLifts extends PlanBuilding {
 				}
 			}
 			for (int v = vD + o; v != vBack; v += o) {
-				put(Role.WALL, c0 - 1, y, v, LocalDir.MINUS_U, band ? clad : glass);
+				// the track runs up a solid spine: glass is in the middle of its block, and a track beside it hung off nothing
+				final boolean spine = v == vD + 2 * o && (glass.contains("glass") || glass.equals(LIFT_CURTAIN));
+				put(Role.WALL, c0 - 1, y, v, LocalDir.MINUS_U, band || spine && left ? clad : glass);
 				if (farWall) {
-					put(Role.WALL, c1 + 1, y, v, LocalDir.PLUS_U, band ? clad : glass);
+					put(Role.WALL, c1 + 1, y, v, LocalDir.PLUS_U, band || spine && !left ? clad : glass);
 				}
 			}
 		}

@@ -818,7 +818,7 @@ public final class StudioApi {
 				.append(",\"scale\":").append(Json.quote(spec.hasBuilding() ? spec.buildingScale().label() : "-"))
 				.append(",\"roof\":").append(Json.quote(roof(spec))).append(",\"footbridge\":").append(StationLayout.of(spec, layout).bridge())
 				.append(",\"airport\":").append(airportJson(spec)).append(",\"underground\":").append(spec.options().underground()).append(",\"streetY\":")
-				.append(spec.options().deepStation() ? spec.options().streetDepth() - 1 : StationGeometry.UPPER_FLOOR_Y)
+				.append(spec.options().underground() ? spec.options().streetDepth() - 1 : StationGeometry.UPPER_FLOOR_Y)
 				.append(",\"undergroundType\":").append(Json.quote(spec.options().underground() ? spec.options().type().label() : ""))
 				.append(",\"name\":").append(Json.quote(spec.name())).append('}');
 		out.append(",\"size\":{\"width\":").append(audit.width()).append(",\"length\":").append(audit.length()).append(",\"height\":")
@@ -1003,6 +1003,11 @@ public final class StudioApi {
 	 * the side building's entrance), on the first spot with three clear blocks, looking at the door; null without a building.
 	 */
 	private static String street(LocalFrame frame, StationSpec spec, TrackLayout layout, Map<Long, String> idAt) {
+		final int[] from = StationPlacement.entrance(spec);
+		if (from != null) {
+			return "{\"x\":" + frame.x(from[0], from[2]) + ",\"y\":" + (from[1] + 1) + ",\"z\":" + frame.z(from[0], from[2]) + ",\"tx\":" + frame.x(from[3], from[4]) + ",\"tz\":"
+					+ frame.z(from[3], from[4]) + "}";
+		}
 		final int u;
 		final int du;
 		final int v;

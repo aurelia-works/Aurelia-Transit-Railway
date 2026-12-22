@@ -43,7 +43,8 @@ public final class StationPad {
 	private StationPad(StationPlan plan, LocalFrame frame) {
 		this.plan = plan;
 		this.frame = frame;
-		if (StationPlacement.depth(plan.spec()) != 0 || plan.spec().isAirport()) {
+		final int depth = StationPlacement.depth(plan.spec());
+		if (depth != 0 && StationPlacement.entrance(plan.spec()) == null || plan.spec().isAirport()) {
 			return;
 		}
 		int uMin = Integer.MAX_VALUE;
@@ -73,7 +74,8 @@ public final class StationPad {
 		final int x1 = Math.max(frame.x(uMin, vMin), frame.x(uMax, vMax));
 		final int z0 = Math.min(frame.z(uMin, vMin), frame.z(uMax, vMax));
 		final int z1 = Math.max(frame.z(uMin, vMin), frame.z(uMax, vMax));
-		final int target = frame.y(-1);
+		// a measured station's street may lie over or under its rails
+		final int target = frame.y(depth - 1);
 		final int side = EarthJob.MAX_AREA_SIDE;
 		for (int x = x0; x <= x1; x += side) {
 			for (int z = z0; z <= z1; z += side) {

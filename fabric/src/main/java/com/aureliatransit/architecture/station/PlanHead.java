@@ -558,7 +558,9 @@ abstract class PlanHead extends PlanLifts {
 					put(Role.WALL, cu + du, y, cv + dv, LocalDir.PLUS_V, "minecraft:quartz_pillar", "axis=y");
 					put(Role.WALL, cu + du, y + 1, cv + dv, LocalDir.PLUS_V, "minecraft:quartz_pillar", "axis=y");
 				}
-				put(Role.BUILDING_ROOF, cu + du, y + 2, cv + dv, LocalDir.PLUS_V, "minecraft:smooth_quartz_slab", "type=bottom");
+				if (du != 0 || dv != 0) {
+					put(Role.BUILDING_ROOF, cu + du, y + 2, cv + dv, LocalDir.PLUS_V, "minecraft:smooth_quartz_slab", "type=bottom");
+				}
 			}
 		}
 		put(Role.BUILDING_ROOF, cu, y + 2, cv, LocalDir.PLUS_V, "minecraft:smooth_quartz");
@@ -677,7 +679,7 @@ abstract class PlanHead extends PlanLifts {
 						keepClear(cu + du, y + k, cv + dv);
 					}
 				}
-				put(Role.BUILDING_ROOF, cu + du, y + 4, cv + dv, LocalDir.PLUS_V, "minecraft:smooth_quartz_slab", "type=top");
+				put(Role.BUILDING_ROOF, cu + du, y + 4, cv + dv, LocalDir.PLUS_V, "minecraft:smooth_quartz");
 			}
 		}
 		onionDome(cu, cv, Math.max(1, r - 1), y + 4);

@@ -23,7 +23,7 @@ public enum RealStation {
 	 * trains); glass walls hung from it; gate lines across the hall; stairs, escalators and lifts down to 8 island platforms
 	 * (16 tracks); separate canopies on the platforms outside the hall.
 	 */
-	UTRECHT_CENTRAAL("utrecht centraal", Operator.NS, 8, 85, 18, 3, Kind.HALL_OVER_TRACKS),
+	UTRECHT_CENTRAAL("utrecht centraal", Operator.NS, SiteUtrecht.REAL_ISLANDS, 0, 0, 0, Kind.MEASURED),
 	/**
 	 * Hamburg Hauptbahnhof (Reinhardt and Süßenguth, 1906): a through station in a cutting under a steel and glass train shed
 	 * 150 m long, 114 m wide and up to 37 m high, its middle span 73 m with a lower aisle each side; 5 island platforms (S-Bahn
@@ -32,7 +32,25 @@ public enum RealStation {
 	 * Here {@code hallDepth} is the shed's length along the tracks, {@code hallHeight} its height and {@code waves} the nave and
 	 * its two aisles.
 	 */
-	HAMBURG_HBF("hamburg hauptbahnhof", Operator.DB, 5, 150, 37, 3, Kind.TRAIN_SHED);
+	HAMBURG_HBF("hamburg hauptbahnhof", Operator.DB, SiteHamburg.REAL_ISLANDS, 0, 0, 0, Kind.MEASURED),
+	/** Woking (Southern Railway, 1938): see {@link SiteWoking}. */
+	WOKING("woking station", Operator.NONE, 0, 0, 0, 0, Kind.MEASURED),
+	/** Amsterdam Centraal (Cuypers, 1889): see {@link SiteAmsterdam}. */
+	AMSTERDAM_CENTRAAL("amsterdam centraal", Operator.NS, 0, 0, 0, 0, Kind.MEASURED),
+	/** Milano Centrale (Stacchini, 1931): see {@link SiteMilan}. */
+	MILANO_CENTRALE("milano centrale", Operator.NONE, 0, 0, 0, 0, Kind.MEASURED),
+	/** Frankfurt (Main) Hauptbahnhof (Eggert, 1888): see {@link SiteFrankfurt}. */
+	FRANKFURT_HBF("frankfurt hauptbahnhof", Operator.DB, 0, 0, 0, 0, Kind.MEASURED),
+	/** Zürich Hauptbahnhof (Wanner, 1871): see {@link SiteZurich}. */
+	ZURICH_HB("zurich hauptbahnhof", Operator.NONE, 0, 0, 0, 0, Kind.MEASURED),
+	/** Paris Gare du Nord (Hittorff, 1864): see {@link SiteParis}. */
+	PARIS_NORD("paris nord", Operator.NONE, 0, 0, 0, 0, Kind.MEASURED),
+	/** Mumbai CSMT (Stevens, 1888): see {@link SiteMumbai}. */
+	MUMBAI_CSMT("mumbai csmt", Operator.NONE, 0, 0, 0, 0, Kind.MEASURED),
+	/** London St Pancras (Barlow, 1868, and Scott, 1873): see {@link SiteStPancras}. */
+	ST_PANCRAS("pancras international", Operator.NONE, 0, 0, 0, 0, Kind.MEASURED),
+	/** Surbiton (Southern Railway, 1937): see {@link SiteSurbiton}. */
+	SURBITON("surbiton railway", Operator.NONE, 0, 0, 0, 0, Kind.MEASURED);
 
 	/** What kind of real station: which of the planner's rules build it. */
 	public enum Kind {
@@ -40,7 +58,9 @@ public enum RealStation {
 		/** One closed hall over all the tracks, its floor the concourse, streets at both sides (Utrecht Centraal). */
 		HALL_OVER_TRACKS,
 		/** A great train shed over the platforms, a station building beside them and footbridges across (Hamburg Hbf). */
-		TRAIN_SHED
+		TRAIN_SHED,
+		/** Built whole from its measurements, building and railway both ({@link StationSite}). */
+		MEASURED
 	}
 
 	/** Hamburg's shed: the middle span's share of the whole width (73 of 114 m). */
@@ -85,6 +105,11 @@ public enum RealStation {
 		return kind == Kind.TRAIN_SHED;
 	}
 
+	/** True for a real station built whole from its measurements ({@link StationSite}). */
+	public boolean measured() {
+		return kind == Kind.MEASURED;
+	}
+
 	/** The share of a train shed's width under its middle span; 1 when it has one span. */
 	public double naveShare() {
 		return this == HAMBURG_HBF ? HAMBURG_NAVE : 1;
@@ -102,7 +127,7 @@ public enum RealStation {
 	/** The station's own name, for its name signs: "Utrecht Centraal". */
 	public String label() {
 		final StringBuilder label = new StringBuilder();
-		for (final String word : phrase.split(" ")) {
+		for (final String word : (this == WOKING ? "woking" : this == SURBITON ? "surbiton" : this == ST_PANCRAS ? "st pancras international" : phrase).split(" ")) {
 			if (!word.isEmpty()) {
 				label.append(label.isEmpty() ? "" : " ").append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
 			}
@@ -219,9 +244,17 @@ public enum RealStation {
 		return islandsOnly(spec.platformLayout(), spec.trackCount(), spec.platforms());
 	}
 
-	/** Shortest platforms that take the real hall at its real depth. */
-	public int fullLength() {
-		return hallDepthBlocks() + 2 * HALL_MARGIN;
+	/** The shortest platforms a real station that {@link #resizes} is built over, in blocks. */
+	static final int SHORTEST = 88;
+
+	/** True for a real station that is also built over other numbers of islands, or shorter platforms, than its own. */
+	public boolean resizes() {
+		return this == UTRECHT_CENTRAAL || this == HAMBURG_HBF;
+	}
+
+	/** Its own platforms' length in blocks, where it {@link #resizes}. */
+	int fullLength() {
+		return (int) (StationGeometry.BLOCKS_PER_METRE * (this == UTRECHT_CENTRAAL ? SiteUtrecht.REAL_LONG : this == HAMBURG_HBF ? SiteHamburg.REAL_LONG : 0));
 	}
 
 	/**

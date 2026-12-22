@@ -114,7 +114,7 @@ public record StationSpec(int trackCount, PlatformLayout platformLayout, int pla
 		if (real.hallOverTracks() && (terminus || building != BuildingStyle.NONE || !footbridge)) {
 			throw new IllegalArgumentException("a real station's hall stands over through tracks, reached from the street at both sides");
 		}
-		if (real != RealStation.NONE && !RealStation.islandsOnly(platformLayout, trackCount, platforms)) {
+		if (real != RealStation.NONE && !real.measured() && !RealStation.islandsOnly(platformLayout, trackCount, platforms)) {
 			throw new IllegalArgumentException("a real station's hall stands over island platforms only, two tracks each");
 		}
 		if (name.length() > MAX_NAME) {
@@ -134,6 +134,11 @@ public record StationSpec(int trackCount, PlatformLayout platformLayout, int pla
 	/** The platforms are listed one by one (Station Studio's advanced platform list). */
 	public boolean listed() {
 		return !platforms.isEmpty();
+	}
+
+	/** This underground station as a box under another station or a terminal, whose hall is its street. */
+	StationSpec under() {
+		return toBuilder().options(options.withType(options.type() == UndergroundType.SHALLOW ? UndergroundType.UNDER_STATION : UndergroundType.UNDER_TERMINAL)).build();
 	}
 
 	/** A cut-and-cover box whose every platform is a bay, so every track ends at buffers in the box: an underground terminus. */
@@ -180,7 +185,7 @@ public record StationSpec(int trackCount, PlatformLayout platformLayout, int pla
 
 	/** A station building beside the tracks (a through station's); a terminus has its head building across the track ends. */
 	public boolean sideBuilding() {
-		return hasBuilding() && !terminus;
+		return hasBuilding() && !terminus && !StationSite.covers(this);
 	}
 
 	/** The scale the station building (a side building or a terminus's head building) is built at; compact without one. */

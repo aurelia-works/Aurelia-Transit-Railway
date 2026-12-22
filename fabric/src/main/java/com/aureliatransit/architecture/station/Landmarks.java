@@ -387,6 +387,42 @@ public final class Landmarks {
 			.hall(-END, END, 13, 60, 12)
 			.build();
 
+	/** Hamburg Hbf's brown clinker and grey Elbe sandstone under dark roofs. */
+	static final Skin HAMBURG_CLINKER = new Skin("aurelia_transit_architecture:hamburg_clinker_brick", "aurelia_transit_architecture:hamburg_stone_trim",
+			"aurelia_transit_architecture:frankfurt_sandstone_rusticated", "aurelia_transit_architecture:clear_float_glass_pane", "minecraft:deepslate_tiles",
+			"minecraft:deepslate_tile_stairs", "minecraft:stone_brick_stairs", null);
+	/** The sandstone of its towers and the entrance hall's front. */
+	static final Skin HAMBURG_SANDSTONE = new Skin("aurelia_transit_architecture:hamburg_stone_trim", "minecraft:stone_bricks",
+			"aurelia_transit_architecture:frankfurt_sandstone_rusticated", "aurelia_transit_architecture:clear_float_glass_pane", "minecraft:deepslate_tiles",
+			"minecraft:deepslate_tile_stairs", "minecraft:stone_brick_stairs", null);
+
+	/**
+	 * Hamburg Hauptbahnhof from Hachmannplatz (Heinrich Reinhardt and Georg Sussenguth, 1906): the entrance hall's broad curved
+	 * gable round one great segmental window, a slim stair turret on its left, and on its right the clock tower stepping in to a
+	 * stone lantern and spire; a low two-storey range runs from it to the second tower. The towers are 45 m (de.wikipedia), here
+	 * 68 blocks; the other sizes are read off photos (Commons, "Hauptbahnhof Hamburg - panoramio", 2022-09-20 forecourt canopy), not
+	 * measured. The station of that name is built by {@link RealStation}, so this sheet does not answer to it.
+	 */
+	static final Landmark HAMBURG = Landmark.side("hamburg", "Hamburg Hachmannplatz")
+			.skin(HAMBURG_SANDSTONE)
+			.facade(new Facade(Window.ROUND, 4, 1, 9, 4, 4, 2, 0, true))
+			.octTower(BLOCK - 1, 4, 2, 51, 7, Cap.SPIRE, 10, false)
+			.octTower(BLOCK - 1, 4, 3, 43, 8, Cap.FLAT, 0, false)
+			.tower(BLOCK - 1, 4, 4, 1, 42, Cap.FLAT, 0, true)
+			.octTower(END - 4, 4, 2, 51, 7, Cap.SPIRE, 10, false)
+			.octTower(END - 4, 4, 3, 43, 8, Cap.FLAT, 0, false)
+			.tower(END - 4, 4, 4, 1, 42, Cap.FLAT, 0, true)
+			.octTower(-BLOCK, 2, 2, 1, 27, Cap.DOME, 0, false)
+			.skin(glazing(HAMBURG_SANDSTONE))
+			.arch(0, 0, 11, 8, 9, false)
+			.skin(HAMBURG_SANDSTONE)
+			.volume(-BLOCK, BLOCK, 0, 40, 21, Roof.SWEEP, 8)
+			.skin(HAMBURG_CLINKER)
+			.facade(new Facade(Window.ROUND, 4, 2, 6, 2, 3, 2, 0, true))
+			.volume(BLOCK + 1, END, 0, 40, 13, Roof.GABLE_X, 1)
+			.volume(-END, -BLOCK - 1, 0, 40, 13, Roof.GABLE_X, 1)
+			.build();
+
 	/** West Kowloon's white steel and glass: fritted roof glazing between white ribs, planted slopes, clear curtain glass. */
 	static final Skin WEST_KOWLOON = new Skin("minecraft:white_concrete", "minecraft:smooth_quartz", "minecraft:polished_andesite",
 			"aurelia_transit_architecture:clear_float_glass_pane", "aurelia_transit_architecture:fritted_glass", "minecraft:smooth_quartz_stairs",
@@ -408,9 +444,6 @@ public final class Landmarks {
 			// the roof: from the eaves at both ends of the building up to the middle
 			.volume(-SPAN, SPAN, 0, 40, StationGeometry.BUILDING_ROOF_Y, Roof.SWEEP, 16)
 			.build();
-
-	/** The shortest wings (in bays) a side sheet needs: its end pavilions stand where the wings end. */
-	static final int MIN_SIDE_WINGS = 5;
 
 	/**
 	 * Tokyo Station, Marunouchi side (Tatsuno Kingo, 1914, restored 2012): a Queen Anne red brick building 335 m long, three storeys
@@ -762,7 +795,7 @@ public final class Landmarks {
 			.build();
 
 	static final List<Landmark> ALL = List.of(ST_PANCRAS, ANTWERP, GRAND_CENTRAL, FRANKFURT, ZURICH, PARIS, MILAN, MUMBAI, BANGKOK, MUNICH, BERLIN,
-			COVENTRY, TOKYO, AMSTERDAM, BEIJING, KUALA_LUMPUR, SURBITON, HONG_KONG, TEDDINGTON,
+			COVENTRY, TOKYO, AMSTERDAM, HAMBURG, BEIJING, KUALA_LUMPUR, SURBITON, HONG_KONG, TEDDINGTON,
 			MUNCHEN_OST, BEIJING_SOUTH, KL_SENTRAL, SIXTY_NINTH_STREET, FRANKFORD);
 
 	/**
@@ -797,10 +830,10 @@ public final class Landmarks {
 				return landmark;
 			}
 		}
-		// a station without a name of its own that a city word names ("frankfurt terminus") is that city's station
+		// a station the words call a real city's ("real frankfurt terminus") is that city's station, whatever the player names it
 		// a head sheet only on a plain main-station terminus, a side sheet on a through station with its building: the sheets are as
 		// wide as the real buildings and are checked at preset size
-		if (name.isEmpty() && !spec.options().lookSheet() && !spec.options().sheet().isEmpty() && (spec.buildingScale() != StationScale.COMPACT || spec.undergroundTerminus())) {
+		if (!spec.options().lookSheet() && !spec.options().sheet().isEmpty() && (spec.buildingScale() != StationScale.COMPACT || spec.undergroundTerminus())) {
 			for (final Landmark landmark : ALL) {
 				if (landmark.named(spec.options().sheet()) && carries(landmark, spec)) {
 					return landmark;
@@ -821,12 +854,16 @@ public final class Landmarks {
 		final Landmark real = of(spec);
 		// a city card names its real station ("real paris"); on a through station a terminus front can't be that station, so the
 		// card borrows its front the way "paris style" does, at the real station's size (Jah 11-27: not a recolour of one building)
-		final boolean borrowed = spec.options().lookSheet() || spec.name().isEmpty() && !spec.options().sheet().isEmpty();
-		if (real != null || !borrowed || spec.terminus() || spec.buildingScale() == StationScale.COMPACT) {
+		final boolean borrowed = !spec.options().sheet().isEmpty();
+		if (real != null || !borrowed || spec.terminus()) {
 			return real;
 		}
 		for (final Landmark landmark : ALL) {
 			if (landmark.named(spec.options().sheet())) {
+				// a small house's sheet is for a small building and a main station's for the larger ones
+				if (landmark.compactOnly() != (spec.buildingScale() == StationScale.COMPACT)) {
+					return null;
+				}
 				return carries(landmark, spec) ? landmark : carries(landmark.twin(), spec) ? landmark.twin() : null;
 			}
 		}
@@ -836,10 +873,7 @@ public final class Landmarks {
 	/** True when the station can take the landmark's sheet by a city word. */
 	private static boolean carries(Landmark landmark, StationSpec spec) {
 		if (landmark.anchor() != Landmark.Anchor.HEAD) {
-			// Amsterdam Centraal's long wings leave dark interior cells on a side-platform building (its own platform layout is
-			// islands), so a side-platform station keeps the city's look instead of the sheet
-			final boolean amsterdamFits = landmark != AMSTERDAM || spec.platformLayout() == PlatformLayout.ISLAND;
-			return !spec.terminus() && spec.sideBuilding() && spec.trackCount() >= 2 && amsterdamFits;
+			return !spec.terminus() && spec.sideBuilding() && spec.trackCount() >= 2;
 		}
 		if ((!spec.terminus() && !spec.undergroundTerminus()) || spec.hub() || spec.trackCount() < 6 || (spec.trackCount() % 2 != 0 && landmark != ST_PANCRAS) || spec.platformLength() < 96) {
 			return false;

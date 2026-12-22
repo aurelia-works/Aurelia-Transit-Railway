@@ -110,7 +110,8 @@ public record StationLayout(boolean building, int bays, int vStart, int vEnd, in
 		// a big hub's outer islands have through tracks on both sides, so a footbridge links them to the bay platforms;
 		// underground, even a lone island's stairs come up to the street through the bridge's deck
 		final boolean street = StationGeometry.streetEntrance(spec);
-		boolean bridge = (spec.footbridge() || building || outerIslands(layout)) && !served.isEmpty()
+		// a station with a site of its own brings its own ways over and under the tracks
+		boolean bridge = !StationSite.covers(spec) && (spec.footbridge() || building || outerIslands(layout)) && !served.isEmpty()
 				&& (building || street || layout.platforms().size() >= 2 || spec.options().underground());
 		final int bridgeV = entranceV;
 		final int bridgeWidth = StationGeometry.bridgeWidth(spec, layout);

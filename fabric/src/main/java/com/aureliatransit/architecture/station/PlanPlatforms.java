@@ -59,11 +59,40 @@ abstract class PlanPlatforms extends PlanState {
 			if (u < lo || u > hi || isEdge(band, u)) {
 				continue;
 			}
-			final int y = underside(u, v) - 1;
-			if (y >= StationGeometry.WALK_Y + 2 && numberSign(u, y, v, LocalDir.PLUS_V, Integer.toString(number))) {
+			// under a slope, a cell of rod between the two: the slope rises away from a plate set straight under it
+			final int under = underside(u, v);
+			final int y = under - (under >= 0 && blockId(u, under, v).contains("canopy_slope") ? 2 : 1);
+			// clear of a pendant lamp, whose foot is no fixing
+			if (y >= StationGeometry.WALK_Y + 2 && !PlanRoofs.PENDANT.equals(blockId(u, y + 1, v)) && numberSign(u, y, v, LocalDir.PLUS_V, Integer.toString(number))) {
+				// hung on a rod through the canopy's strip of light and its batten
+				for (int h = y + 1; isStrip(u, h, v) || PlanRoofs.BATTEN.equals(blockId(u, h, v)); h++) {
+					cutBatten(u, h, v);
+				}
+				dropRod(u, y, v);
 				return;
 			}
 		}
+	}
+
+	/** Takes the strip or batten out of (u, y, v), and with it any length of batten that leaves without a girder to hang from. */
+	void cutBatten(int u, int y, int v) {
+		cells.remove(new Cell(u, y, v));
+		for (final int step : new int[]{-1, 1}) {
+			int end = v + step;
+			boolean held = false;
+			for (; PlanRoofs.BATTEN.equals(blockId(u, y, end)); end += step) {
+				held |= girder(u, y + 1, end);
+			}
+			for (int run = v + step; !held && run != end; run += step) {
+				cells.remove(new Cell(u, y, run));
+			}
+		}
+	}
+
+	/** Whether a girder or rib stands in (u, y, v) to hang a batten from. */
+	boolean girder(int u, int y, int v) {
+		final PlannedBlock over = at(u, y, v);
+		return over != null && (over.role() == Role.BEAM || over.role() == Role.RIB);
 	}
 
 	/**
@@ -438,6 +467,10 @@ abstract class PlanPlatforms extends PlanState {
 			bufferStop(track, StationGeometry.PLATFORM_Y, buffer);
 			// the fence across the end, behind the buffer, when the station goes on past it
 			for (int u = track.u() - StationGeometry.ENVELOPE_HALF_WIDTH; buffer < layout.vMax() && u <= track.u() + StationGeometry.ENVELOPE_HALF_WIDTH; u++) {
+				if (spec.options().underground()) {
+					// in a box the ground does not go on past the buffers
+					put(Role.PLATFORM_SURFACE, u, StationGeometry.PLATFORM_Y, buffer + 1, LocalDir.PLUS_V);
+				}
 				put(Role.RAILING, u, StationGeometry.WALK_Y, buffer + 1, LocalDir.PLUS_V, OVERRUN_FENCE);
 			}
 		}
@@ -530,19 +563,6 @@ abstract class PlanPlatforms extends PlanState {
 		}
 		final int k = Math.floorMod(y - StationGeometry.BUILDING_ROOF_Y, StationGeometry.STOREY);
 		return k == 2 || k == 3;
-	}
-
-	/** True when v is the centre of a facade bay. */
-	boolean isBayCentre(int v) {
-		if (!site.building()) {
-			return false;
-		}
-		for (int bay = 0; bay < site.bays(); bay++) {
-			if (site.bayCentre(bay) == v) {
-				return true;
-			}
-		}
-		return false;
 	}
 
 	/** True when a platform runs along the building's platform wall, so a doorway in it leads onto that platform. */
