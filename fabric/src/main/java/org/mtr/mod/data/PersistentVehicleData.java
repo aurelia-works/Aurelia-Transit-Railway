@@ -111,14 +111,10 @@ public final class PersistentVehicleData {
 		return getElement(oscillations, carNumber, () -> new Oscillation(transportMode));
 	}
 
-	public void tick(double railProgress, long millisElapsed, VehicleExtraData vehicleExtraData) {
-		tick(railProgress, millisElapsed, vehicleExtraData, false);
-	}
-
 	/**
-	 * @param reversed whether the train runs with its last car leading, so the car at the head of the path is the last car
+	 * Moves the doors itself, as in MTR 4.0.5: MTR France Addon replaces the {@code clamp} call in this method.
 	 */
-	public void tick(double railProgress, long millisElapsed, VehicleExtraData vehicleExtraData, boolean reversed) {
+	public void tick(double railProgress, long millisElapsed, VehicleExtraData vehicleExtraData) {
 		oldDoorValue = doorValue;
 		doorValue = Utilities.clamp(doorValue + (double) (millisElapsed * getAdjustedDoorMultiplier(vehicleExtraData)) / Vehicle.DOOR_MOVE_TIME, 0, 1);
 		if (checkCanOpenDoors()) {
@@ -136,8 +132,16 @@ public final class PersistentVehicleData {
 		// that are out of earshot or have no sound cost nothing here
 		runSoundRailProgress = railProgress;
 		runSoundVehicleExtraData = vehicleExtraData;
-		runSoundReversed = reversed;
+		runSoundReversed = false;
 		runSoundStatesStale = true;
+	}
+
+	/**
+	 * @param reversed whether the train runs with its last car leading, so the car at the head of the path is the last car
+	 */
+	public void tick(double railProgress, long millisElapsed, VehicleExtraData vehicleExtraData, boolean reversed) {
+		tick(railProgress, millisElapsed, vehicleExtraData);
+		runSoundReversed = reversed;
 	}
 
 	/** Which rail each car is on, so its run sound can change with the rail under it. */
