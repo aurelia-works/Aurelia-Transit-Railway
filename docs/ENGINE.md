@@ -84,8 +84,9 @@ from the fork and comparing every class. No single commit of the fork produces i
 - Merged on `atr` but missing from the jar: #4 (depot departures that never end, NaN rail positions), #5 except `FileLoader`,
   #6 (a path's first speed limit) and #7 (index -1). The classes that differ are `Depot`, `PathData`, `RailMath`, `Siding`,
   `Vehicle` and `VehicleExtraData` with their inner classes, `DataRequest` and `DataResponse`.
-- ATR covers the harmful half of #4 itself: `DepotFrequencyLimit` keeps a client's depot frequencies in range. A world that
-  already holds a bad frequency still needs #4 in the jar.
+- ATR covers the endless departures of #4 itself, with the same range of 0 to 240: `DepotFrequencyLimit` for what clients send,
+  and `ClockFaceTimetableMixin` on `Depot.getFrequency`, the only place the engine reads a frequency, for worlds already saved
+  with a bad one. The NaN rail positions of #4 are not covered. Both can go once the jar holds #4.
 
 A full `atrJar` of `atr` would therefore also bring #4 to #7. #6 changes train speeds in existing worlds, so that rebuild
 needs its own review and in-game check.

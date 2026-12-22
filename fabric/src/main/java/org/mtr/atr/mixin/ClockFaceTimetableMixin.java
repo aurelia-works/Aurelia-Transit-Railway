@@ -1,5 +1,6 @@
 package org.mtr.atr.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import org.mtr.core.data.Data;
@@ -9,6 +10,7 @@ import org.mtr.libraries.it.unimi.dsi.fastutil.longs.LongArrayList;
 import org.mtr.mod.engine.ClockFace;
 import org.mtr.mod.engine.EngineFeature;
 import org.mtr.mod.engine.EngineSettings;
+import org.mtr.mod.packet.DepotFrequencyLimit;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
@@ -21,6 +23,15 @@ import java.util.List;
  */
 @Mixin(value = Depot.class, remap = false)
 public abstract class ClockFaceTimetableMixin {
+
+	/**
+	 * Every reader of a frequency goes through this getter, the engine's departure loop included. A world saved with a value
+	 * that loop can't handle would otherwise run out of memory while it loads. The saved value itself is left alone.
+	 */
+	@ModifyReturnValue(method = "getFrequency", at = @At("RETURN"))
+	private long atr$frequencyInRange(long frequency) {
+		return DepotFrequencyLimit.clamp(frequency);
+	}
 
 	/**
 	 * The second {@code Collections.sort} in the method sorts the departures (the first sorts the sidings).
