@@ -1,10 +1,12 @@
 package org.mtr.mod.data;
 
+import io.netty.buffer.Unpooled;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.network.PacketByteBuf;
 import org.mtr.aurelia.route.RouteControl;
+import org.mtr.mod.Init;
 
 import java.util.Collections;
 import java.util.HashMap;
@@ -16,6 +18,9 @@ import java.util.Map;
  * never see it: a route with no entry loads as {@link RouteControl#EMPTY}.
  */
 public final class RouteControlOptions {
+
+	/** Everyone who joins gets every route in one packet, and Minecraft refuses to send more than 1048576 bytes. */
+	private static final int MAX_SYNC_BYTES = 1_000_000;
 
 	private final Map<Long, RouteControl> controls = new HashMap<>();
 	private boolean fallbackMaster = true;
@@ -47,7 +52,7 @@ public final class RouteControlOptions {
 		return true;
 	}
 
-	/** @return whether anything changed */
+	/** @return whether anything changed; nothing does when the edit would make the join packet too large to send */
 	public boolean set(long routeId, RouteControl control) {
 		if (control == null || control.isEmpty()) {
 			return controls.remove(routeId) != null;
@@ -55,8 +60,24 @@ public final class RouteControlOptions {
 		if (control.equals(controls.get(routeId))) {
 			return false;
 		}
-		controls.put(routeId, control);
+		final RouteControl old = controls.put(routeId, control);
+		// An edit that shrinks its route is always taken, so a world that is already over the limit can be tidied up
+		if (entryBytes(control) > (old == null ? 0 : entryBytes(old)) && controls.values().stream().mapToLong(RouteControlOptions::entryBytes).sum() > MAX_SYNC_BYTES) {
+			if (old == null) {
+				controls.remove(routeId);
+			} else {
+				controls.put(routeId, old);
+			}
+			return false;
+		}
 		return true;
+	}
+
+	/** What one route takes up in {@link #write}. */
+	private static int entryBytes(RouteControl control) {
+		final PacketByteBuf buf = new PacketByteBuf(Unpooled.buffer());
+		writeControl(buf, control);
+		return Long.BYTES + buf.readableBytes();
 	}
 
 	public Map<Long, RouteControl> all() {
@@ -126,13 +147,26 @@ public final class RouteControlOptions {
 		return options;
 	}
 
+	/** Routes that don't fit are left out (only a world saved before {@link #set} had a limit has any), so players can still join. */
 	public void write(PacketByteBuf buf) {
+		final PacketByteBuf entries = new PacketByteBuf(Unpooled.buffer());
+		int count = 0;
+		for (final Map.Entry<Long, RouteControl> entry : controls.entrySet()) {
+			final int end = entries.writerIndex();
+			entries.writeLong(entry.getKey());
+			writeControl(entries, entry.getValue());
+			if (entries.writerIndex() > MAX_SYNC_BYTES) {
+				entries.writerIndex(end);
+			} else {
+				count++;
+			}
+		}
+		if (count < controls.size()) {
+			Init.LOGGER.warn("[ATR] atr_route_control.dat holds more route control than players can be sent; {} of {} routes left out", controls.size() - count, controls.size());
+		}
 		buf.writeBoolean(fallbackMaster);
-		buf.writeVarInt(controls.size());
-		controls.forEach((routeId, control) -> {
-			buf.writeLong(routeId);
-			writeControl(buf, control);
-		});
+		buf.writeVarInt(count);
+		buf.writeBytes(entries);
 	}
 
 	public static Snapshot read(PacketByteBuf buf) {
