@@ -84,8 +84,8 @@ final class SiteMilan extends RealSite {
 		final boolean[] head = m.rect(0, 207, 52, 78);
 		// the carriage gallery runs through the front; the ticket hall behind it is open to the attic, whose windows light it
 		m.mass(front, MARBLE, ATTIC, new RoomModel.Roof(0, java.util.List.of(SiteMilan::attic), false),
-				storey(G, room("carriage gallery", Use.PASSAGE, m.rect(0, 207, -5, 23.4)), room("ticket hall", Use.HALL, null)),
-				storey(21, room("ticket hall", Use.HALL, null)));
+				storey(G, room("carriage gallery", Use.PASSAGE, m.rect(0, 207, -5, 23.4)), room("ticket hall", Use.TICKETS, null)),
+				storey(21, room("ticket hall", Use.PLAIN, null)));
 		m.gallery(m.rect(MID - 25, MID + 25, 46, 52), 0, MARBLE.floor());
 		m.mass(head, MARBLE, WING, pitched(false, (a, d, edge) -> 12 * Math.sqrt(Math.max(0, 1 - Math.pow((d - 65) / 13, 2)))),
 				storey(G, room("lower hall", Use.HALL, null)), storey(0, room("head gallery", Use.HALL, null)));

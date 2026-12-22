@@ -26,30 +26,25 @@ public final class StationPresets {
 			// the real stations: their halls, platforms and operators (see RealStation), not looks after them
 			new Preset("utrecht", BuildingStyle.NONE, "utrecht centraal"),
 			new Preset("hamburg_hbf", BuildingStyle.CLINKER, "hamburg hauptbahnhof"),
-			// platformed tracks on one surface level (see docs/STATION_PRESETS.md): Amsterdam's 11 platformed of 15, St Pancras's 13
-			// terminus + 2 Thameslink, Antwerp's 6+4+4 stacked levels on one level, Frankfurt's Gleis 1-24 (1a omitted), Grand Central's
-			// 30 upper-level tracks (of 44), Zurich's 16 Gleishalle faces and Beijing South's 24 faces paired into islands, Paris Nord's
-			// 32 surface hall tracks, Hua Lamphong's 14-track arched terminus (BuildingStyle.BANGKOK), and CSMT's 18 platforms (11+7)
-			new Preset("amsterdam", BuildingStyle.AMSTERDAM,
-					"eleven track amsterdam station, island and side platforms, 240 long, 20 wide platforms, escalators, train shed, grand station building with footbridge, 9 wide entrance, named Amsterdam Centraal"),
+			// a preset that only names its station (Amsterdam, Frankfurt, Zurich, Paris, Milan, Mumbai) is built from measurements: see
+			// RealSite. The others are platformed tracks on one surface level (see docs/STATION_PRESETS.md): St Pancras's 13 terminus +
+			// 2 Thameslink, Antwerp's 6+4+4 stacked levels on one level, Grand Central's 30 upper-level tracks (of 44), Beijing South's
+			// 24 faces paired into islands, and Hua Lamphong's 14-track arched terminus (BuildingStyle.BANGKOK)
+			new Preset("amsterdam", BuildingStyle.AMSTERDAM, "amsterdam centraal"),
 			new Preset("st_pancras", BuildingStyle.GOTHIC_BRICK,
 					"fifteen track st pancras terminus, island and side platforms, 200 long, 15 wide platforms, train shed, named St Pancras"),
 			new Preset("antwerp", BuildingStyle.ANTWERP,
 					"fourteen track antwerp terminus, seven island platforms, 180 long, 14 wide platforms, train shed, named Antwerpen Centraal"),
-			new Preset("frankfurt", BuildingStyle.SANDSTONE,
-					"twenty-four track frankfurt terminus, twelve island platforms, 240 long, 15 wide platforms, train shed, named Frankfurt Hbf"),
+			new Preset("frankfurt", BuildingStyle.SANDSTONE, "frankfurt hauptbahnhof"),
 			new Preset("munich", BuildingStyle.CONCRETE,
 					"twelve track munich station, six island platforms, 210 long, 15 wide platforms, escalators, station building with footbridge, named Munchen Ost"),
 			new Preset("grand_central", BuildingStyle.BEAUX_ARTS,
 					"thirty track cut and cover box terminus, fifteen island platforms, 200 long, 12 wide platforms, named Grand Central"),
 			new Preset("tokyo", BuildingStyle.TOKYO,
 					"twenty track tokyo station, ten island platforms, 300 long, 15 wide platforms, escalators, station building with footbridge, named Tokyo"),
-			new Preset("zurich", BuildingStyle.ZURICH,
-					"sixteen track zurich terminus, eight island platforms, 200 long, 20 wide platforms, train shed, named Zurich HB"),
-			new Preset("paris", BuildingStyle.PARIS,
-					"thirty-two track paris terminus, sixteen island platforms, 200 long, 15 wide platforms, train shed, named Paris Nord"),
-			new Preset("milan", BuildingStyle.MILAN,
-					"twenty-four track milan terminus, twelve island platforms, 240 long, 15 wide platforms, train shed, named Milano Centrale"),
+			new Preset("zurich", BuildingStyle.ZURICH, "zurich hauptbahnhof"),
+			new Preset("paris", BuildingStyle.PARIS, "paris nord"),
+			new Preset("milan", BuildingStyle.MILAN, "milano centrale"),
 			// Berlin Hbf's upper (Stadtbahn) level: six tracks and three islands on a viaduct about 10 m over the street under the
 			// glass barrel vault, 321 m long (the most the generator builds is 300 m); under it the north-south line's eight tracks and
 			// four islands cross in a box, shallower here than the real 15 m
@@ -80,8 +75,7 @@ public final class StationPresets {
 			// street, its fare hall under the deck and stairs and a lift up through the island; as long as the highway's stop
 			new Preset("spring_garden", BuildingStyle.NONE,
 					"two track station, highway median, 130 long, steel canopy, no catenary, named Spring Garden"),
-			new Preset("mumbai", BuildingStyle.MUMBAI,
-					"eighteen track mumbai terminus, nine island platforms, 280 long, 15 wide platforms, train shed, named Mumbai CSMT"),
+			new Preset("mumbai", BuildingStyle.MUMBAI, "mumbai csmt"),
 			// British suburban stations (Enviro, 10-20), laid out as the real ones: Teddington's two side platforms and
 			// footbridge, Surbiton's two islands, Coventry's island and side platform under a covered overbridge
 			new Preset("teddington", BuildingStyle.VICTORIAN,

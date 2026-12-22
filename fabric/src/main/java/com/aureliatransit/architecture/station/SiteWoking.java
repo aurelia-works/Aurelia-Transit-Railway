@@ -74,6 +74,7 @@ final class SiteWoking extends RealSite {
 				storey(0, room("food hall", Use.CAFE, null)));
 		m.paving(m.rect(-30, 52, -21, 7.8), 0, "aurelia_transit_architecture:platform_paving_dark");
 		platforms(m);
+		m.fence(-30, 142, 7.8, 0, "aurelia_transit_architecture:station_fence", "aurelia_transit_architecture:platform_paving_dark");
 
 		// the footbridge over all the platforms, a stair tower and a lift at each
 		m.mass(m.rect(-5.3, -1.3, 8.6, 42.8), CONCRETE, 12, flat(0), storey(7, room("footbridge", Use.PASSAGE, null)));
@@ -109,10 +110,11 @@ final class SiteWoking extends RealSite {
 		}
 		m.cut(4.6, -2.8, window(2, 2, 2));
 		m.cut(23.2, -2.8, door(2, 1, 3));
-		for (final double a : new double[]{7.3, 20.5, 26.3}) {
+		m.cutAcross(7.3, 6, door(2, 1, 3)); // the waiting room is past the gates
+		for (final double a : new double[]{20.5, 26.3}) {
 			m.cutAcross(a, 2, door(3, 1, 3));
 		}
-		m.cutAcross(1.5, 3, door(3, 1, 3));
+		m.ticketWindows(20.5, -.4, 3, 0, Side.RIGHT);
 		m.cutAcross(33.5, 5.4, door(2, 1, 3));
 		m.cut(4.4, 7.9, door(2, 1, 3));
 		m.cut(24, 7.9, window(2, 2, 2));

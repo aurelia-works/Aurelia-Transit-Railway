@@ -1,5 +1,7 @@
 package com.aureliatransit.architecture.station;
 
+import org.mtr.libraries.it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
@@ -151,7 +153,7 @@ public final class SiteSurvey {
 		private final LocalFrame frame;
 		private final SiteProbe probe;
 		private final boolean replaceTerrain;
-		private final Set<Long> visited = new HashSet<>();
+		private final LongOpenHashSet visited = new LongOpenHashSet();
 		private final List<SiteIssue> issues = new ArrayList<>();
 		private final Map<SiteIssue.Kind, Integer> counts = new EnumMap<>(SiteIssue.Kind.class);
 		private final List<WorldOp> clears = new ArrayList<>();

@@ -139,13 +139,20 @@ abstract class RealSite {
 		final double[] street = street();
 		m.guard(street[0], street[1], (int) street[2], "aurelia_transit_architecture:handrail");
 		m.prove(street[0], street[1], (int) street[2]);
+		for (final Deck deck : decks) {
+			m.proveReached((deck.a0() + deck.a1()) / 2, head() ? buffers + 3 : (deck.d0() + deck.d1()) / 2, "platform at a" + deck.a0() + " d" + deck.d0());
+		}
 		return m;
 	}
 
 	/** Marks the platforms' floors; a site calls it once its buildings stand, before it cuts doors and stairs through them. */
 	void platforms(RoomModel m) {
 		for (final Deck deck : decks) {
-			m.platform(m.i(deck.d0()), m.i(deck.d1()) - 1, m.k(deck.a0()), m.k(deck.a1()) - 1);
+			if (head()) {
+				// the plan lays a platform from its buffers on; between the concourse and there it is the concourse's floor
+				m.paving(m.rect(deck.a0(), deck.a1(), deck.d0(), buffers), 0, "aurelia_transit_architecture:metro_granite_floor");
+			}
+			m.platform(m.i(head() ? buffers : deck.d0()), m.i(deck.d1()) - 1, m.k(deck.a0()), m.k(deck.a1()) - 1);
 		}
 	}
 }

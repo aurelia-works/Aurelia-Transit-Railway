@@ -96,7 +96,7 @@ final class SiteAmsterdam extends RealSite {
 		}
 		// the middle of the front stands under its own steep roof, the bays beside the towers under a low one
 		m.mass(front, CUYPERS, 23, pitched(true, hip(1, 4), (a, d, edge) -> Math.min(14, 2.2 * StationGeometry.BLOCKS_PER_METRE * Math.min(Math.min(a - 143.4, 162.6 - a), Math.min(d + 29.6, -14 - d)))), storey(G, room("central hall", Use.HALL, null)), storey(UP, room("royal salon", Use.WAITING, null)));
-		m.mass(back, CUYPERS, 21, pitched(true, hip(1, 8)), storey(G, room("ticket hall", Use.HALL, null)), storey(UP, room("long gallery", Use.OFFICE, null)));
+		m.mass(back, CUYPERS, 21, pitched(true, hip(1, 8)), storey(G, room("ticket hall", Use.TICKETS, null)), storey(UP, room("long gallery", Use.OFFICE, null)));
 		m.gallery(m.rect(130.8, 143.4, -15, 1), 0, CUYPERS.floor());
 		m.gallery(m.rect(163, 175.1, -15, 1), 0, CUYPERS.floor());
 		final double[] gablesWest = {m.bay(61.5, 130.2, BAY, 3, 65), m.bay(61.5, 130.2, BAY, 3, 96.7), m.bay(61.5, 130.2, BAY, 3, 116)};
@@ -126,7 +126,7 @@ final class SiteAmsterdam extends RealSite {
 		// three tunnels under the tracks, with a stair up to every platform from each side of each
 		final double[][] tunnels = {{80.7, 93.4}, {144, 162}, {200, 212.7}};
 		final String[] names = {"west tunnel", "middle tunnel", "east tunnel"};
-		final double[][] decks = {{21, 28.8}, {40.2, 49.9}, {61.2, 69.2}, {80.4, 88.4}};
+		final double[][] decks = {{21, 28.8}, {40.2, 49.9}, {61.2, 69.2}, {80.4, 88.4}, {98, 101.7}};
 		for (int t = 0; t < 3; t++) {
 			m.mass(m.rect(tunnels[t][0], tunnels[t][1], .1, 103.4), TUNNEL, -2, RoomModel.flat(0), storey(G, room(names[t], Use.PASSAGE, null)));
 		}
@@ -139,11 +139,13 @@ final class SiteAmsterdam extends RealSite {
 		for (int t = 0; t < 3; t++) {
 			for (int p = 0; p < decks.length; p++) {
 				final double c = (decks[p][0] + decks[p][1]) / 2;
-				m.shaft(names[t] + " stair " + p, tunnels[t][0], c, Side.LEFT, G, 0, 5, TUNNEL, STEPS);
-				m.shaft(names[t] + " steps " + p, tunnels[t][1] - .6, c, Side.RIGHT, G, 0, 5, TUNNEL, STEPS);
+				final int wide = decks[p][1] - decks[p][0] < 5 ? 3 : 5;
+				m.shaft(names[t] + " stair " + p, tunnels[t][0], c, Side.LEFT, G, 0, wide, TUNNEL, STEPS);
+				m.shaft(names[t] + " steps " + p, tunnels[t][1] - .6, c, Side.RIGHT, G, 0, wide, TUNNEL, STEPS);
 			}
 			m.cut((tunnels[t][0] + tunnels[t][1]) / 2, 103.4, door(9, G + 1, 4));
 		}
+		m.lift(151.6, 6.6, Side.LEFT, "aurelia_transit_architecture:clear_float_glass", IRON, IRON, G, 0);
 		for (final double[] deck : decks) {
 			m.lift(151.6, (deck[0] + deck[1]) / 2 + .7, Side.LEFT, "aurelia_transit_architecture:clear_float_glass", IRON, IRON, G, 0);
 		}
