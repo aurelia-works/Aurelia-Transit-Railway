@@ -99,9 +99,18 @@ final class StationLook {
 		return new StationLook(look.manner, crown, look.skin, look.cornice, look.bench, look.seed);
 	}
 
+	/** The look of a station that says nothing of a building, from its style and its platforms' roofs. */
+	private static BuildingStyle building(StationSpec spec) {
+		return spec.building() != BuildingStyle.NONE ? spec.building() : switch (spec.style()) {
+			case GERMAN_SBAHN -> BuildingStyle.CONCRETE;
+			case METRO -> BuildingStyle.MODERNIST;
+			case MODERN, DUTCH -> BuildingStyle.MODERN;
+		};
+	}
+
 	private static StationLook plain(StationSpec spec) {
 		final long seed = spec.seed();
-		return switch (spec.building()) {
+		return switch (building(spec)) {
 			case NONE, MODERN -> look(Manner.GLAZED, RENDER, QUARTZ, GRANITE, RENDER, ATA + "utrecht_light_grey_floor_tile", null, LEAD, ATA + "curtain_wall_glass", 1, seed);
 			case CONCRETE -> look(Manner.GLAZED, ATA + "munich_exposed_concrete", ATA + "munich_board_formed_concrete", ATA + "munich_board_formed_concrete", RENDER, GRANITE, null, LEAD, ATA + "curtain_wall_glass", 1, seed);
 			case MODERNIST -> look(Manner.GLAZED, ATA + "uk_blue_engineering_brick", QUARTZ, ATA + "uk_blue_engineering_brick", ATA + "metro_pale_concrete", TERRAZZO, QUARRY, LEAD, ATA + "curtain_wall_glass", 1, seed);
@@ -166,6 +175,11 @@ final class StationLook {
 	/** Whether this look crosses its tracks by a bridge when the words leave it open; the older ones tunnel. */
 	boolean overTracks() {
 		return manner == Manner.GLAZED || manner == Manner.MODERNE || manner == Manner.GABLED;
+	}
+
+	/** Whether its viaducts are brick or stone arches; the later looks stand on concrete frames. */
+	boolean arched() {
+		return manner == Manner.GABLED || manner == Manner.CLASSICAL || manner == Manner.TOWERED;
 	}
 
 	/** The head of this look's arches and doorways. */
@@ -253,6 +267,26 @@ final class StationLook {
 			case TOWERED -> pitched(true, hip(1, scale == StationScale.GRAND ? 5 : 7));
 			case MODERNE, GLAZED -> flat(1);
 		};
+	}
+
+	/** The roof of an elevated station's entrance, which stands in front of its viaduct. */
+	Roof entranceRoof(double half, double front, double back) {
+		return switch (manner) {
+			case GABLED -> pitched(true, gable(0, half, front, back, .7));
+			case CLASSICAL, TOWERED -> pitched(true, hip(1, 4));
+			case MODERNE, GLAZED -> flat(1);
+		};
+	}
+
+	/** Its front: doors under one tall window each, the name over them. */
+	void entrance(RoomModel m, String name, double half, double front, int street) {
+		final int high = 3 - street;
+		m.row(-half + m(2), half - m(2), front, m(7), arched() ? portal(5, street + 1, high, head()).lights(2) : new Cut(6, street + 1, high, 3, Head.FLAT, false, 0));
+		if (arched()) {
+			m.piers(-half + m(2), half - m(2), front, m(7), 5, 1, street + 1, 3, skin.wall(), skin.trim());
+		}
+		m.porch(-half - m(1), half + m(1), front - m(4), front, street + 5, ATA + "uk_concrete_canopy", skin.trim());
+		m.lettering(name, 0, front - m(4), street + 5);
 	}
 
 	/** The low roof of the rooms behind a great station's gallery. */

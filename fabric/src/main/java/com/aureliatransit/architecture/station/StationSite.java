@@ -60,15 +60,17 @@ abstract class StationSite {
 
 	/** Whether a station is planned as one whole site: a real one from its measurements, any other its design fits. */
 	static boolean covers(StationSpec spec) {
-		return spec.real().measured() || DesignedSite.fits(spec);
+		return spec.real().measured() || DesignedSite.fits(spec) || ViaductSite.fits(spec);
 	}
 
 	static StationSite of(StationSpec spec) {
-		return spec.real().measured() ? of(spec.real()) : DesignedSite.of(spec);
+		return spec.real().measured() ? of(spec.real()) : spec.options().elevated() ? ViaductSite.of(spec) : DesignedSite.of(spec);
 	}
 
 	private static StationSite of(RealStation station) {
 		return switch (station) {
+			case UTRECHT_CENTRAAL -> new SiteUtrecht();
+			case HAMBURG_HBF -> new SiteHamburg();
 			case WOKING -> new SiteWoking();
 			case AMSTERDAM_CENTRAAL -> new SiteAmsterdam();
 			case MILANO_CENTRALE -> new SiteMilan();

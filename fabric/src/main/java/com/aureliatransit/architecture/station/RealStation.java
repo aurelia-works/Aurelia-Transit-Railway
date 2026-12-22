@@ -23,7 +23,7 @@ public enum RealStation {
 	 * trains); glass walls hung from it; gate lines across the hall; stairs, escalators and lifts down to 8 island platforms
 	 * (16 tracks); separate canopies on the platforms outside the hall.
 	 */
-	UTRECHT_CENTRAAL("utrecht centraal", Operator.NS, 8, 85, 18, 3, Kind.HALL_OVER_TRACKS),
+	UTRECHT_CENTRAAL("utrecht centraal", Operator.NS, 0, 0, 0, 0, Kind.MEASURED),
 	/**
 	 * Hamburg Hauptbahnhof (Reinhardt and Süßenguth, 1906): a through station in a cutting under a steel and glass train shed
 	 * 150 m long, 114 m wide and up to 37 m high, its middle span 73 m with a lower aisle each side; 5 island platforms (S-Bahn
@@ -32,7 +32,7 @@ public enum RealStation {
 	 * Here {@code hallDepth} is the shed's length along the tracks, {@code hallHeight} its height and {@code waves} the nave and
 	 * its two aisles.
 	 */
-	HAMBURG_HBF("hamburg hauptbahnhof", Operator.DB, 5, 150, 37, 3, Kind.TRAIN_SHED),
+	HAMBURG_HBF("hamburg hauptbahnhof", Operator.DB, 0, 0, 0, 0, Kind.MEASURED),
 	/** Woking (Southern Railway, 1938): see {@link SiteWoking}. */
 	WOKING("woking station", Operator.NONE, 0, 0, 0, 0, Kind.MEASURED),
 	/** Amsterdam Centraal (Cuypers, 1889): see {@link SiteAmsterdam}. */

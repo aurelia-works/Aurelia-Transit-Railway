@@ -77,9 +77,9 @@ public record SubSurface(StationSpec spec, int du, int dy, int dv) {
 		final TrackLayout box = StationGeometry.layout(spec);
 		final TrackLayout main = StationGeometry.layout(host);
 		final int du = (main.width() - 1) / 2 - (box.vMin() + box.vMax()) / 2;
-		// under a deck it crosses the middle; beside a station at ground level the middle is the street entrance and footbridge, so
+		// under a viaduct it crosses beside the booking hall; under any other deck it crosses the middle; beside a station at ground level the middle is the street entrance and footbridge, so
 		// it crosses a quarter of the way along, where its stairs come up on open ground past the platforms' sides
-		final int across = host.options().raised() ? (main.vMin() + main.vMax()) / 2
+		final int across = ViaductSite.fits(host) ? ViaductSite.of(host).crossing(box) : host.options().raised() ? (main.vMin() + main.vMax()) / 2
 				: Math.max(main.vMin() + box.width() / 2, Math.min(main.vMin() + (main.vMax() - main.vMin()) / 4,
 						StationLayout.of(host, main).bridgeV() - box.width() / 2 - BRIDGE_CLEAR));
 		final int dv = across + (box.width() - 1) / 2;

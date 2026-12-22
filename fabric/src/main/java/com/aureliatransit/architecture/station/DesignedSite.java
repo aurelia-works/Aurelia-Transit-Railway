@@ -273,6 +273,7 @@ final class DesignedSite extends StationSite {
 		}
 		final int edge = p.hall() + Math.max(p.left(), p.right() + stairHall) + p.end();
 		m.paving(box(m, -edge - 3, edge + 3, 1 - FORECOURT, p.deep()), 0, look.paving());
+		m.square(m(-edge - 3), m(edge + 3), m(1 - FORECOURT), 0, 0, 0);
 		if (p.head()) {
 			concourse(m);
 		} else if (p.crossing() == Crossing.SUBWAY) {
@@ -545,7 +546,7 @@ final class DesignedSite extends StationSite {
 	}
 
 	/** Where a flight stands on a platform, from the street wall: its near and far side, its middle, how many cells wide it is. */
-	private double[] slot(TrackLayout.PlatformBand band, int shift) {
+	static double[] slot(TrackLayout.PlatformBand band, int shift) {
 		final int wide = band.width();
 		final int low = band.uMin() + shift;
 		if (band.island()) {

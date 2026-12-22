@@ -1242,7 +1242,7 @@ final class Planning extends PlanLineSigns {
 		floors();
 		railNodes();
 		trackBed();
-		if (site.head()) {
+		if (layout.terminus()) {
 			bayEnds();
 		}
 		platformEquipment();
@@ -1260,6 +1260,7 @@ final class Planning extends PlanLineSigns {
 		wallFixings();
 		lineDiagrams();
 		openTrackBed();
+		lowerLevel();
 	}
 
 	/**

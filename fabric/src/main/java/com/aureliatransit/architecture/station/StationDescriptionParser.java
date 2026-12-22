@@ -2579,12 +2579,11 @@ public final class StationDescriptionParser {
 			}
 			terminus = false;
 			hub = false;
-			// a terminus asks for a head building by default; an elevated terminus's is its hall under the deck, so only a building
-			// the description named is worth a warning
-			if (Boolean.TRUE.equals(building) && !bayTerminus || Boolean.TRUE.equals(footbridge) || underpass || tram || mezzanine) {
-				warn("an elevated station is reached from its fare hall under the deck: no station building, footbridge, underpass, tram stop or mezzanine");
+			// its building is the hall under the deck and the entrance before it, in the look and size the words give
+			if (Boolean.TRUE.equals(footbridge) || underpass || tram || mezzanine) {
+				warn("an elevated station is reached from its fare hall under the deck: no footbridge, underpass, tram stop or mezzanine");
 			}
-			building = false;
+			building = !Boolean.FALSE.equals(building) && !looks.isEmpty();
 			footbridge = false;
 			underpass = false;
 			tram = false;
