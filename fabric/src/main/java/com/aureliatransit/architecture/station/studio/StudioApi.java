@@ -199,11 +199,6 @@ public final class StudioApi {
 		return match;
 	}
 
-	/** True when {@code words} is a preset's description (with or without {@code named ...} or extra comma-separated clauses). */
-	static boolean isPresetWords(String words) {
-		return presetBase(words) != null;
-	}
-
 	/** Drops a picked preset's own track, platform, length or mode words when the player adjusted that control by hand. */
 	private static String presetAdjusted(Map<String, String> q, String text) {
 		final String base = presetBase(text);
@@ -1020,12 +1015,6 @@ public final class StudioApi {
 		} else if (spec.hasBuilding() && layout.buildingWidth() > 0) {
 			u = StationLayout.streetWall() - 1;
 			v = StationLayout.of(spec, layout).entranceV();
-			du = -1;
-			dv = 0;
-		} else if (spec.real().hallOverTracks()) {
-			// Utrecht Centraal: the broad stairs up from the square to its hall, at the street end of the hall's walk
-			u = 0;
-			v = StationLayout.of(spec, layout).bridgeV();
 			du = -1;
 			dv = 0;
 		} else {

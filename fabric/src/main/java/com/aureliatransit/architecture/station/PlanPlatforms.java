@@ -128,10 +128,7 @@ abstract class PlanPlatforms extends PlanState {
 				for (int u = street.uMin(); u <= street.uMax(); u++) {
 					put(Role.PLATFORM_SURFACE, u, StationGeometry.PLATFORM_Y, v, LocalDir.PLUS_V);
 				}
-				// a real station's square is walled off from the track under its hall instead (see PlanBridges.plateaus)
-				if (!site.plateau(street)) {
-					put(Role.RAILING, trackSide, StationGeometry.WALK_Y, v, street.trackRight() ? LocalDir.PLUS_U : LocalDir.MINUS_U);
-				}
+				put(Role.RAILING, trackSide, StationGeometry.WALK_Y, v, street.trackRight() ? LocalDir.PLUS_U : LocalDir.MINUS_U);
 			}
 		}
 		for (final TrackLayout.PlatformBand band : layout.platforms()) {
@@ -195,7 +192,7 @@ abstract class PlanPlatforms extends PlanState {
 				for (final int u : new int[]{band.uMin(), band.uMax()}) {
 					final LocalDir outward = u == band.uMin() ? LocalDir.MINUS_U : LocalDir.PLUS_U;
 					for (final int v : rows) {
-						put(Role.WALL, u, StationGeometry.PLATFORM_Y, v, outward, PlanBridges.PLATEAU_WALL);
+						put(Role.WALL, u, StationGeometry.PLATFORM_Y, v, outward, PlanBridges.CHEEK_WALL);
 						put(Role.RAILING, u, StationGeometry.WALK_Y, v, outward);
 					}
 				}
@@ -914,9 +911,6 @@ abstract class PlanPlatforms extends PlanState {
 	 */
 	void streetEntranceFittings() {
 		for (final TrackLayout.PlatformBand street : site.streets()) {
-			if (site.plateau(street)) {
-				continue;
-			}
 			final int outer = street.trackRight() ? street.uMin() : street.uMax();
 			boolean checkIn = false;
 			// sealed only where the steps end on the station's own landing (a cess): with no bed the ground at their foot is the

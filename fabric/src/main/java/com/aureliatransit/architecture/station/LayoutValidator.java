@@ -799,12 +799,6 @@ public final class LayoutValidator {
 			final List<Violation> found = new ArrayList<>();
 			for (final Map.Entry<Long, TreeMap<Integer, PlannedBlock>> entry : lines.entrySet()) {
 				final TreeMap<Integer, PlannedBlock> line = entry.getValue();
-				// a real station's hall floor is one slab over the whole site: an opening in it (a flight, a lift) is framed by
-				// the rows either side, so each row is carried from wall to wall
-				if (plan.spec().real().hallOverTracks()) {
-					checkDeckRun(found, line.firstEntry().getValue(), line.firstKey(), line.lastKey());
-					continue;
-				}
 				int runStart = Integer.MIN_VALUE;
 				int previous = Integer.MIN_VALUE;
 				for (final int u : line.keySet()) {

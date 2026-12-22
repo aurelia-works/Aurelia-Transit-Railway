@@ -105,7 +105,7 @@ final class DesignedSite extends StationSite {
 	static boolean fits(StationSpec spec) {
 		final StationOptions o = spec.options();
 		if (spec.isAirport() || spec.real() != RealStation.NONE || !spec.hasBuilding() || spec.hub() || spec.tram() || spec.parking() || o.raised() || o.elevated() || o.underground()
-				|| !spec.terminus() && (spec.travelators() || spec.mezzanine() || spec.footbridge() && spec.underpass()) // the ways only the older planner has
+				|| !spec.terminus() && (spec.travelators() || spec.mezzanine() && spec.buildingScale() == StationScale.COMPACT || spec.footbridge() && spec.underpass()) // the ways only the older planner has
 				|| o.deepStation() || o.lowerTracks() > 0 || o.busStation() || !o.drawn().isEmpty() || !o.shapes().isEmpty()) {
 			return false;
 		}
@@ -150,7 +150,8 @@ final class DesignedSite extends StationSite {
 		final Crossing crossing = rail.platforms().size() == 1 && beside ? Crossing.NONE : !grand && !city ? beside ? Crossing.BESIDE : Crossing.STAIR_HALL
 				: over ? Crossing.GALLERY : Crossing.SUBWAY;
 		final int room = rail.platformLength() - 4;
-		final int bridge = grand ? 6 : city ? 5 : 3;
+		// a mezzanine is a footbridge as wide as a concourse
+		final int bridge = spec.mezzanine() ? grand ? 8 : 6 : grand ? 6 : city ? 5 : 3;
 		final boolean inHall = crossing == Crossing.GALLERY || crossing == Crossing.SUBWAY;
 		final int hall = grand ? inHall ? 21 : 18 : city ? inHall ? 17 : 12 : 8;
 		int end = grand && room >= 2 * hall + 10 * BAY ? 2 * BAY + 2 : 0;

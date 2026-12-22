@@ -530,10 +530,6 @@ abstract class PlanColumns extends PlanMovingWalks {
 			for (int k = 1; k < real.spans(); k++) {
 				valleys.add(u0 + k * (n - 1) / real.spans());
 			}
-		} else if (real == null && spec.real().trainShed() && spec.real().naveShare() < 1) {
-			final int aisle = (int) Math.round(n * (1 - spec.real().naveShare()) / 2);
-			valleys.add(u0 + aisle);
-			valleys.add(u0 + n - 1 - aisle);
 		}
 		final java.util.TreeSet<Integer> all = new java.util.TreeSet<>();
 		for (final TrackLayout.PlatformBand band : layout.platforms()) {

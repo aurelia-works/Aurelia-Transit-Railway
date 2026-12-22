@@ -111,12 +111,6 @@ public record StationSpec(int trackCount, PlatformLayout platformLayout, int pla
 		if (hub && (!terminus || platformLayout != PlatformLayout.ISLAND || trackCount < 4 || trackCount % 2 != 0)) {
 			throw new IllegalArgumentException("a hub is a terminus on island platforms with an even number of tracks, at least four");
 		}
-		if (real.hallOverTracks() && (terminus || building != BuildingStyle.NONE || !footbridge)) {
-			throw new IllegalArgumentException("a real station's hall stands over through tracks, reached from the street at both sides");
-		}
-		if (real != RealStation.NONE && !real.measured() && !RealStation.islandsOnly(platformLayout, trackCount, platforms)) {
-			throw new IllegalArgumentException("a real station's hall stands over island platforms only, two tracks each");
-		}
 		if (name.length() > MAX_NAME) {
 			throw new IllegalArgumentException("name longer than " + MAX_NAME + " characters");
 		}

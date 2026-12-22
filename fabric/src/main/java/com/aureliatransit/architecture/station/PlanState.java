@@ -126,9 +126,7 @@ abstract class PlanState {
 		this.site = StationLayout.of(spec, layout);
 		this.far = site.farBridge(spec, layout);
 		this.scale = spec.buildingScale();
-		// a real train shed is the station's whole mass, entered at its ends (Hamburg's Wandelhalle and bridges): beside it the
-		// building is the entrance block under its tower, not a wing along the full shed (10-24)
-		this.wingBays = site.building() && !spec.real().trainShed() ? wingBays(scale.wingSpan(length, named != null), length, site.vStart(), site.vEnd()) : 0;
+		this.wingBays = site.building() ? wingBays(scale.wingSpan(length, named != null), length, site.vStart(), site.vEnd()) : 0;
 		// a side sheet with wings of its own stands whole on any building with wings that its pieces fit; a front too long for them
 		// keeps its middle, so the city still shows; else, and where the player asked for a small building, the generic one stays
 		final Landmark fitted = named == null || named.anchor() != Landmark.Anchor.SIDE ? named
@@ -675,11 +673,6 @@ abstract class PlanState {
 	/** Row offset from the corridor's centre line to its long wall. */
 	int bridgeWall() {
 		return StationGeometry.bridgeWallOffset(site.bridgeWidth());
-	}
-
-	/** True on a row under a real station's hall, between its long walls: its floor covers the platforms there. */
-	boolean underHall(int v) {
-		return spec.real().hallOverTracks() && site.bridge() && Math.abs(v - site.bridgeV()) <= bridgeWall();
 	}
 
 	/** A platform's colour at the gate line. */
