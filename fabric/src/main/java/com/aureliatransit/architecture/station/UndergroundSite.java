@@ -455,6 +455,18 @@ final class UndergroundSite extends StationSite {
 		final int top = kind == Kind.VESTIBULES ? 6 : kind == Kind.NAVE ? ground - 1 : p.level();
 		final Skin skin = kind == Kind.VESTIBULES ? look.hall.ceiling(null) : look.hall;
 		m.mass(box(m, p.from() - 1, p.to() + 2, p.rail0() - 1, p.rail1() + 2), skin, top, flat(0), storey(0, room("platforms", Use.PLAIN, null)));
+		if (kind == Kind.NAVE) {
+			// ribs up the tall walls, tied at the height of the ticket halls
+			for (final int z : new int[]{p.rail0() - 1, p.rail1() + 1}) {
+				for (int x = p.from(); x <= p.to(); x++) {
+					for (int y = 5; y < top; y++) {
+						if (Math.floorMod(x, 8) == 0 || y == p.level()) {
+							m.reface(i(z), y, k(x), look.ring);
+						}
+					}
+				}
+			}
+		}
 		throats(m);
 		platformsAt(m);
 		for (final int s : p.ends()) {

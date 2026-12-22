@@ -17,6 +17,7 @@ import com.aureliatransit.architecture.station.RoomModel.Storey;
 import com.aureliatransit.architecture.station.RoomModel.Use;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -418,6 +419,16 @@ final class UndergroundHead {
 			final int x = back + 1 + (gates - back - 1 - n * step) / 2 + r * step + step / 2;
 			for (final int z : new int[]{z0 - 1, z1 + 1}) {
 				m.cut(UndergroundSite.m(x), UndergroundSite.m(z), look.glazed ? window(6, ground + 2, spring - ground - 3).plain() : window(9, ground + 4, spring - ground - 2, Head.ROUND).lights(2));
+			}
+		}
+		// under the street the side walls carry on the ribs and the lines of the floors
+		for (final int z : new int[]{z0 - 1, z1 + 1}) {
+			for (int x = back + 1; x < gates; x++) {
+				for (int y = 1; y <= ground; y++) {
+					if (Math.floorMod(x - back, look.glazed ? 7 : step) == 0 || y == ground || Arrays.binarySearch(levels, y) > 0) {
+						m.reface(site.i(z), y, site.k(x), look.head.trim());
+					}
+				}
 			}
 		}
 		final boolean[] outline = site.box(m, face, back + 1, z0 - 1, z1 + 2);

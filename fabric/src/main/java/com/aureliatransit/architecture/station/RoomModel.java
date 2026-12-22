@@ -3182,15 +3182,19 @@ final class RoomModel {
 		return in(i, y, k) && space(i, y, k) == OPEN && piece(i, y, k) == null;
 	}
 
-	/** A slab under every trench a track runs in: wherever the space at rail level has no floor. */
+	/** A slab under every trench a track runs in, wherever the space at rail level has no floor, and in under the platforms' lips beside it. */
 	void invert(String block) {
-		for (int i = 0; i < depth; i++) {
+		for (int i = 1; i < depth - 1; i++) {
 			for (int k = 0; k < width; k++) {
-				if (space(i, 0, k) > 0 && piece(i, 0, k) == null && earth(i, -1, k)) {
+				if (earth(i, -1, k) && (trench(i, k) || space(i, 0, k) == SOLID && (trench(i - 1, k) || trench(i + 1, k)))) {
 					solid(i, -1, k, Role.TRACK_BED, block, Side.TRACKS);
 				}
 			}
 		}
+	}
+
+	private boolean trench(int i, int k) {
+		return space(i, 0, k) > 0 && piece(i, 0, k) == null;
 	}
 
 	/** Takes the floor and the end walls out of a track's way through a room, and gives the way to the room. */
