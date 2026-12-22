@@ -20,7 +20,7 @@ import java.util.List;
 /**
  * Some add-ons read a method's local variables with {@code LocalCapture} mixins. Mixin hands the handler the first locals in
  * scope at the hook, in slot order, and the game crashes at launch when their types no longer match.
- * New locals in these methods go after the captured ones.
+ * New locals in these methods go after the captured ones. Others replace a call, which must stay in the method they name.
  */
 public final class AddonLocalCaptureTest {
 
@@ -33,12 +33,35 @@ public final class AddonLocalCaptureTest {
 		Assertions.assertEquals(List.of("I", "I", "I", "Z", "J", "J"), localsAt("org/mtr/mod/data/TicketSystem", "onExit", "incrementPlayerScore", 6));
 	}
 
-	private static List<String> localsAt(String className, String methodName, String invokedName, int count) throws IOException {
+	/**
+	 * MTR France Addon 2.1.0 ({@code Mi09DoorSoundMixin}) replaces the door movement in {@code PersistentVehicleData.tick}: the
+	 * {@code clamp} call must be in MTR's own {@code tick}, not in an overload that it calls. Without it the class fails to load
+	 * and no train is shown.
+	 */
+	@Test
+	public void franceAddonDoorMovement() throws IOException {
+		final MethodNode tick = read("org/mtr/mod/data/PersistentVehicleData").methods.stream().filter(m -> m.name.equals("tick")).findFirst().orElseThrow();
+		Assertions.assertEquals("(DJLorg/mtr/core/data/VehicleExtraData;)V", tick.desc, "MTR's tick comes first");
+		int clamps = 0;
+		for (final AbstractInsnNode insn : tick.instructions) {
+			if (insn instanceof MethodInsnNode && ((MethodInsnNode) insn).owner.equals("org/mtr/core/tool/Utilities") && ((MethodInsnNode) insn).name.equals("clamp")) {
+				clamps++;
+			}
+		}
+		Assertions.assertEquals(1, clamps, "MTR's tick moves the doors itself");
+	}
+
+	private static ClassNode read(String className) throws IOException {
 		final ClassNode classNode = new ClassNode();
 		try (final InputStream inputStream = AddonLocalCaptureTest.class.getClassLoader().getResourceAsStream(className + ".class")) {
 			Assertions.assertNotNull(inputStream, className);
 			new ClassReader(inputStream).accept(classNode, 0);
 		}
+		return classNode;
+	}
+
+	private static List<String> localsAt(String className, String methodName, String invokedName, int count) throws IOException {
+		final ClassNode classNode = read(className);
 		final MethodNode method = classNode.methods.stream().filter(m -> m.name.equals(methodName)).findFirst().orElseThrow();
 		Assertions.assertNotNull(method.localVariables, className + " is compiled without local variable names");
 		AbstractInsnNode hook = null;
