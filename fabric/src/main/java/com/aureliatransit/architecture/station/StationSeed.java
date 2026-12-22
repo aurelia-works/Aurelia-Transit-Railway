@@ -87,7 +87,7 @@ public final class StationSeed {
 		final boolean glazedShed = hall && spec.shed().arched();
 		return spec.toBuilder().seed(0).surface(SurfaceMaterial.STYLE_DEFAULT).roofMaterial(RoofMaterial.STYLE_DEFAULT).build()
 				+ " floor=" + palette.blockId(Role.PLATFORM_SURFACE)
-				+ " roof=" + (roofBlock ? palette.blockId(Role.ROOF) : "-") + " glass=" + (glazedShed ? Boolean.toString(palette.roofMaterialGlass()) : "-")
+				+ " roof=" + (!roofBlock ? "-" : !hall && (DesignedSite.fits(spec) || ViaductSite.fits(spec)) ? StationLook.of(spec).canopySheet(spec) : palette.blockId(Role.ROOF)) + " glass=" + (glazedShed ? Boolean.toString(palette.roofMaterialGlass()) : "-")
 				+ " colour=" + (spec.terminus() && !site ? Integer.toString(colourOffset(spec.seed(), colours)) : "-")
 				+ " bench=" + (spec.furniture() ? Integer.toString(benchStart(spec.seed(), colours)) : "-")
 				+ " shape=" + (site ? StationSite.of(spec).choice() : "-");

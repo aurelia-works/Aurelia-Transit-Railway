@@ -73,6 +73,20 @@ abstract class StationSite {
 		return buffers > 0;
 	}
 
+	/** Whether its tracks end at buffers on the left of its building, as seen from its street, and lead away along its front: then every platform's {@code a1} is its end at the buffers. */
+	boolean flank() {
+		return false;
+	}
+
+	private RoomModel.Way way() {
+		return head() ? RoomModel.Way.HEAD : flank() ? RoomModel.Way.TURNED : RoomModel.Way.THROUGH;
+	}
+
+	/** Puts its buildings into a plan. */
+	void build(PlanState plan) {
+		model(plan.spec).build(plan, way());
+	}
+
 	/** Whether a station is planned as one whole site: a real one from its measurements, any other its design fits. */
 	static boolean covers(StationSpec spec) {
 		return spec.real().measured() || DesignedSite.fits(spec) || ViaductSite.fits(spec) || UndergroundSite.fits(spec);
@@ -110,21 +124,26 @@ abstract class StationSite {
 		final List<TrackLayout.PlatformBand> bands = new ArrayList<>();
 		final List<TrackLayout.Track> tracks = new ArrayList<>();
 		final List<Deck> order = new ArrayList<>(decks);
-		order.sort(head() ? Comparator.comparingDouble(Deck::a0).reversed() : Comparator.comparingDouble(Deck::d0));
+		order.sort(head() ? Comparator.comparingDouble(Deck::a0).reversed() : flank() ? Comparator.comparingDouble(Deck::d0).reversed() : Comparator.comparingDouble(Deck::d0));
 		final int zone = head() ? m.depth - m.i(buffers) : m.width;
 		for (final Deck deck : order) {
-			final int uMin = head() ? m.width - m.k(deck.a1()) : m.i(deck.d0());
-			final int uMax = head() ? m.width - 1 - m.k(deck.a0()) : m.i(deck.d1()) - 1;
-			final int vFrom = head() ? m.depth - m.i(deck.d1()) : m.width - m.k(deck.a1());
+			final Box box = way().box(m.i(deck.d0()), m.i(deck.d1()) - 1, m.k(deck.a0()), m.k(deck.a1()) - 1, 0, 0, m);
+			final int uMin = box.uMin();
+			final int uMax = box.uMax();
+			final int vFrom = box.vMin();
 			// trains stop an overrun short of the buffer stops, as at every other terminus; the floor beside it is carried on
-			final int vTo = head() ? zone - 2 - StationGeometry.overrun(zone) : m.width - 1 - m.k(deck.a0());
-			// a head station is seen from its street, so its left is the plan's high side
-			final boolean lower = head() ? deck.far() : deck.near();
-			final boolean upper = head() ? deck.near() : deck.far();
-			if (lower) {
+			final int vTo = head() ? zone - 2 - StationGeometry.overrun(zone) : flank() ? box.vMax() - 1 - StationGeometry.overrun(zone) : box.vMax();
+			// a head station is seen from its street, so its left is the plan's high side, as a turned one's far side is its low one
+			final boolean lower = head() || flank() ? deck.far() : deck.near();
+			final boolean upper = head() || flank() ? deck.near() : deck.far();
+			final TrackLayout.Track last = tracks.isEmpty() ? null : tracks.get(tracks.size() - 1);
+			if (lower && last != null && last.u() == uMin - StationGeometry.EDGE_OFFSET) {
+				// one track with a platform on both sides
+				tracks.set(tracks.size() - 1, new TrackLayout.Track(last.number(), last.u(), true, true));
+			} else if (lower) {
 				tracks.add(new TrackLayout.Track(tracks.size() + 1, uMin - StationGeometry.EDGE_OFFSET, false, true));
 			}
-			bands.add(new TrackLayout.PlatformBand(bands.size() + 1, uMin, uMax, lower, upper, vFrom, vTo));
+			bands.add(new TrackLayout.PlatformBand(bands.size() + 1, uMin, uMax, lower, upper, vFrom, vTo, flank()));
 			if (upper) {
 				tracks.add(new TrackLayout.Track(tracks.size() + 1, uMax + StationGeometry.EDGE_OFFSET, true, false));
 			}
@@ -138,8 +157,7 @@ abstract class StationSite {
 		final double[] street = street();
 		final int i = m.i(street[1]);
 		final int k = m.k(street[0]);
-		return head() ? new int[]{m.width - 1 - k, (int) street[2], m.depth - 1 - i, m.width - 1 - k, m.depth - 11 - i}
-				: new int[]{i, (int) street[2], m.width - 1 - k, i + 10, m.width - 1 - k};
+		return new int[]{way().u(i, k, m), (int) street[2], way().v(i, k, m), way().u(i + 10, k, m), way().v(i + 10, k, m)};
 	}
 
 	/**
@@ -180,7 +198,7 @@ abstract class StationSite {
 					Math.max(StationSpec.MIN_WIDTH, Math.min(StationSpec.MAX_WIDTH, band.width())), 0, PlatformSpec.Roof.STATION));
 			longest = Math.max(longest, band.length());
 		}
-		return StationSpec.builder().real(station).platforms(platforms).trackCount(StationSpec.listedTracks(platforms)).platformWidth(StationSpec.DEFAULT_SIDE_WIDTH)
+		return StationSpec.builder().real(station).platforms(platforms).trackCount(layout.tracks().size()).platformWidth(StationSpec.DEFAULT_SIDE_WIDTH)
 				.platformLength(station.resizes() ? blocks : Math.min(StationSpec.MAX_LENGTH, longest - 1)).terminus(site.head()).building(site.look()).style(site.style()).roof(RoofType.CANOPY).trackBed(TrackBed.GRAVEL)
 				.operator(station.operator()).stepFree(true);
 	}
@@ -189,16 +207,19 @@ abstract class StationSite {
 	RoomModel model(StationSpec spec) {
 		final RoomModel m = empty();
 		m.features(spec.features());
+		m.openFares(spec.options().openFareLine());
 		build(m, spec.name());
 		final TrackLayout layout = layout();
 		for (final TrackLayout.Track track : layout.tracks()) {
-			final int u = head() ? m.width - 1 - track.u() : track.u();
 			if (head()) {
-				m.clearance(m.i(buffers), m.depth - 1, u - 1, u + 1, 0, StationGeometry.ENVELOPE_HEIGHT - 1);
+				final int k = m.width - 1 - track.u();
+				m.clearance(layout.bay(track) ? m.i(buffers) : 0, m.depth - 1, k - 1, k + 1, 0, StationGeometry.ENVELOPE_HEIGHT - 1);
 			} else {
-				m.clearance(u - 1, u + 1, 0, m.width - 1, 0, StationGeometry.ENVELOPE_HEIGHT - 1);
+				final int i = flank() ? m.depth - 1 - track.u() : track.u();
+				m.clearance(i - 1, i + 1, 0, flank() ? layout.trackEnd(track) + 1 : m.width - 1, 0, StationGeometry.ENVELOPE_HEIGHT - 1);
 			}
 		}
+		middles(m, spec);
 		m.furnish(kit());
 		final double[] street = street();
 		m.guard(street[0], street[1], (int) street[2], "aurelia_transit_architecture:handrail");
@@ -207,6 +228,46 @@ abstract class StationSite {
 			m.proveReached((deck.a0() + deck.a1()) / 2, head() ? buffers + 3 : (deck.d0() + deck.d1()) / 2, "platform at a" + deck.a0() + " d" + deck.d0());
 		}
 		return m;
+	}
+
+	/** The narrowest platform with seats along its middle, in cells, how far those stay from its ends, and from one set to the next. */
+	private static final int SEATED = 9;
+	private static final int ENDS = 12;
+	private static final int BETWEEN = 24;
+	/** How long a moving walkway is, in cells; a short platform has one down to half of it. */
+	private static final int WALKWAY = 16;
+	/** The narrowest platform with a moving walkway along each side of its middle. */
+	private static final int SIDES = 11;
+
+	/** Seats back to back along the middle of every platform wide enough to walk past them, clear of whatever stands on it; moving walkways first where they are asked for. */
+	private void middles(RoomModel m, StationSpec spec) {
+		final int start = StationSeed.benchStart(spec.seed(), StationPlanner.PLATFORM_COLOURS.size());
+		final RoomModel.Kit kit = kit();
+		final double cell = 1 / StationGeometry.BLOCKS_PER_METRE;
+		for (final Deck deck : decks) {
+			final double across = head() ? deck.a1() - deck.a0() : deck.d1() - deck.d0();
+			if (Math.round(across / cell) < SEATED) {
+				continue;
+			}
+			final double from = head() ? Math.max(deck.d0(), buffers) : deck.a0();
+			final double to = head() ? deck.d1() : deck.a1();
+			int n = 0;
+			for (int length = WALKWAY; spec.travelators() && n == 0 && length >= WALKWAY / 2; length -= WALKWAY / 4) {
+				for (double l = from + ENDS / 2 * cell; l <= to - (ENDS / 2 + length) * cell; l += cell) {
+					final double a = head() ? (deck.a0() + deck.a1()) / 2 : l;
+					final double d = head() ? l : (deck.d0() + deck.d1()) / 2;
+					if (m.walkway(head() ? a - cell : a, head() ? d : d - cell, !head(), length) || Math.round(across / cell) >= SIDES && m.walkways(a, d, !head(), length)) {
+						l += (length + (++n % 2 == 0 ? BETWEEN / 2 : 3)) * cell; // seats after every second
+					}
+				}
+			}
+			// in steps as long as the choice of a start, so another start is another row of seats
+			for (double l = from + (ENDS + start - 4) * cell; l <= to - ENDS * cell; l += StationSeed.BENCH_SPREAD * cell) {
+				if (m.screen(head() ? (deck.a0() + deck.a1()) / 2 : l, head() ? l : (deck.d0() + deck.d1()) / 2, !head(), kit.counter(), kit.bench())) {
+					l += 2 * StationSeed.BENCH_SPREAD * cell;
+				}
+			}
+		}
 	}
 
 	/** Marks the platforms' floors; a site calls it once its buildings stand, before it cuts doors and stairs through them. */

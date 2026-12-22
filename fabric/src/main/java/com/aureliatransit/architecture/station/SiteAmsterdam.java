@@ -29,7 +29,7 @@ final class SiteAmsterdam extends StationSite {
 	private static final String SLATE = "minecraft:deepslate_tiles";
 	private static final String SLATE_STAIRS = "minecraft:deepslate_tile_stairs";
 	private static final String STEPS = "aurelia_transit_architecture:station_stair";
-	private static final String IRON = "aurelia_transit_architecture:steel_column_square";
+	private static final String IRON = "aurelia_transit_architecture:steel_panel";
 	private static final Skin CUYPERS = new Skin(BRICK, STONE, CUT, "aurelia_transit_architecture:uk_yellow_stock_brick", "aurelia_transit_architecture:metro_granite_floor",
 			"minecraft:polished_andesite", "minecraft:smooth_sandstone", SLATE, "minecraft:deepslate_tile_stairs", "minecraft:deepslate_tile_slab", "minecraft:glass");
 	private static final Skin TUNNEL = new Skin("aurelia_transit_architecture:metro_pale_concrete", STONE, "aurelia_transit_architecture:metro_pale_concrete", null,

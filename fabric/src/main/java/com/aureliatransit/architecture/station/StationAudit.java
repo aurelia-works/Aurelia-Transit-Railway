@@ -223,6 +223,7 @@ public final class StationAudit {
 			railNodes();
 			roof();
 			headroom();
+			flights();
 			access();
 			fareLine();
 			nameSigns();
@@ -503,6 +504,35 @@ public final class StationAudit {
 				pass(Topic.HEADROOM, "Open sky over every walkable platform cell");
 			} else {
 				pass(Topic.HEADROOM, "At least " + lowest + " blocks of headroom over every walkable platform cell");
+			}
+		}
+
+		/** Nothing of the building stands on a step, or so low over it that a passenger cannot pass. */
+		private void flights() {
+			int blocked = 0;
+			PlannedBlock example = null;
+			for (final PlannedBlock step : plan.blocks()) {
+				if (step.role() != Role.STAIR && !(step.role() == Role.ESCALATOR && step.blockId().equals(StylePalette.MTR_ESCALATOR_STEP))) {
+					continue;
+				}
+				for (int y = step.y() + 1; y <= step.y() + 2; y++) {
+					final PlannedBlock above = at(step.u(), y, step.v());
+					if (above == null || above.role() == Role.ESCALATOR) {
+						continue;
+					}
+					if (above.role() == Role.STAIR && y == step.y() + 1) {
+						break; // the flight's own underside
+					}
+					if (above.role().overhead() || above.role() == Role.COLUMN || above.role() == Role.WINDOW || above.role() == Role.BRIDGE_PIER) {
+						blocked++;
+						example = example == null ? above : example;
+						break;
+					}
+				}
+			}
+			if (blocked > 0) {
+				fail(Topic.HEADROOM, blocked + (blocked == 1 ? " step of a stair or an escalator is" : " steps of stairs or escalators are") + " blocked, e.g. by " + example.role() + " at u=" + example.u()
+						+ " y=" + example.y() + " v=" + example.v(), "Move the stair or what stands on it; if nothing was moved by hand, report the description.");
 			}
 		}
 
@@ -1162,10 +1192,11 @@ public final class StationAudit {
 			final boolean[] seen = new boolean[layout.width() * (dyMax - dyMin + 1) * (dvMax - dvMin + 1)];
 			final ArrayDeque<int[]> queue = new ArrayDeque<>();
 			final int street = streetY;
+			final int front = StationSite.covers(spec) && StationSite.of(spec).flank() ? layout.width() - 1 : 0;
 			for (int u = 0; u < layout.width(); u++) {
 				for (int v = dvMin; v <= dvMax; v++) {
 					// a measured station is entered from its street front: past its other sides the ground is the railway's
-					final boolean edge = StationSite.covers(spec) ? layout.terminus() ? v == dvMax : u == 0
+					final boolean edge = StationSite.covers(spec) ? layout.terminus() ? v == dvMax : u == front
 							: u == 0 || u == layout.width() - 1 || v == dvMin || v == dvMax;
 					if (edge && deepStand(u, street, v) && !seen[deepIndex(u, street, v)]) {
 						seen[deepIndex(u, street, v)] = true;

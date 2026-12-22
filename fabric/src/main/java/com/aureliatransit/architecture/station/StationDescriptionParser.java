@@ -38,6 +38,7 @@ public final class StationDescriptionParser {
 	 * the entrance and its lift on the other.
 	 */
 	static final int BUILDING_LIFT_LENGTH = 24;
+	static final int HUB_PAIR_WIDTH = 13;
 	/** Shortest platforms of a hub: its footbridge's stairs and lifts down to the outer islands need this much room. */
 	static final int HUB_LENGTH = 20;
 	static final int LARGE_TERMINUS_LENGTH = 200;
@@ -2091,7 +2092,9 @@ public final class StationDescriptionParser {
 					shedLook = look;
 				}
 			}
-			if (shedLook != null && !roofNone && (roof == null && !weakRoof || roof == RoofType.HALL)) {
+			// nor does a small station of any look: a shed is a great station's, or asked for
+			final boolean modest = small || scale == StationScale.COMPACT || !terminus && !hub && tracks != null && tracks <= 2;
+			if (shedLook != null && !roofNone && (roof == null && !weakRoof && !modest || roof == RoofType.HALL)) {
 				if (roof == null) {
 					roof = RoofType.HALL;
 				}
@@ -2672,7 +2675,9 @@ public final class StationDescriptionParser {
 			if (along != null && along < RealStation.SHORTEST) {
 				warn(real.label() + "'s hall needs platforms " + RealStation.SHORTEST + " long; built that long");
 			}
-			return StationSite.spec(real, count, along).name(name.isEmpty() ? real.label() : name).options(options).facing(facing).seed(seed).build();
+			final StationSpec built = StationSite.spec(real, count, along).name(name.isEmpty() ? real.label() : name).options(options).facing(facing).seed(seed).build();
+			leftOut(built);
+			return built;
 		}
 
 		private StationSpec resolve(boolean blank) {
@@ -2879,7 +2884,9 @@ public final class StationDescriptionParser {
 			final boolean stairGroup = (bothWays || escalators) && Boolean.TRUE.equals(footbridge);
 			final int groupWidth = layout == PlatformLayout.ISLAND ? StationLayout.MIN_ESCALATOR_ISLAND : StationLayout.MIN_ESCALATOR_SIDE;
 			final boolean autoWidth = width == null && !narrow && !wide && !small;
-			final int defaultWidth = stairGroup ? groupWidth : layout == PlatformLayout.ISLAND ? StationSpec.DEFAULT_ISLAND_WIDTH
+			// the building of a hub of four tracks stands between the outer two, so its platforms give it the room
+			final boolean hubPair = terminus && hub && trackCount == 4 && buildingComing;
+			final int defaultWidth = hubPair ? HUB_PAIR_WIDTH : stairGroup ? groupWidth : layout == PlatformLayout.ISLAND ? StationSpec.DEFAULT_ISLAND_WIDTH
 					: bridgeSide ? StationSpec.DEFAULT_FOOTBRIDGE_SIDE_WIDTH : StationSpec.DEFAULT_SIDE_WIDTH;
 			if (width != null) {
 				builder.platformWidth(clamp(width, StationSpec.MIN_WIDTH, StationSpec.MAX_WIDTH, "width"));
@@ -2892,14 +2899,14 @@ public final class StationDescriptionParser {
 			} else if (wide) {
 				builder.platformWidth(layout == PlatformLayout.ISLAND ? 14 : 12);
 			} else if (small) {
-				builder.platformWidth(buildingComing ? BUILDING_NARROW_WIDTH : StationSpec.MIN_WIDTH);
+				builder.platformWidth(hubPair ? HUB_PAIR_WIDTH : buildingComing ? BUILDING_NARROW_WIDTH : StationSpec.MIN_WIDTH);
 			} else if (impliedHalt(buildingComing, builder.build().trackCount(), stairGroup)) {
 				// no class named, but the station amounts to a halt: it gets a halt's platforms, as "halt class" would give it
 				builder.platformWidth(HALT_WIDTH);
 				defaulted.add("width " + HALT_WIDTH + " (a halt's: no building, " + builder.build().trackCount() + (builder.build().trackCount() == 1 ? " track)" : " tracks)"));
 			} else {
 				builder.platformWidth(defaultWidth);
-				defaulted.add("width " + defaultWidth + (stairGroup ? " (so the " + (bothWays ? "second stair" : "escalator") + " fits beside the lift)"
+				defaulted.add("width " + defaultWidth + (hubPair ? " (so the building fits between the tracks that run past it)" : stairGroup ? " (so the " + (bothWays ? "second stair" : "escalator") + " fits beside the lift)"
 						: bridgeSide ? " (default with a footbridge, so the lifts fit)" : " (default)"));
 			}
 
@@ -3108,9 +3115,9 @@ public final class StationDescriptionParser {
 				builder.parking(false);
 			} else if (parking && terminus) {
 				note(-1, "parking: a forecourt past the head building with a drop-off lay-by, cycle stands and trees");
-			} else if (parking && !builder.build().sideBuilding()) {
+			} else if (parking && !builder.build().sideBuilding() && !DesignedSite.fits(builder.build()) && !ViaductSite.fits(builder.build())) {
 				// a buildingless station has no street wall to park in front of
-				warn("a car park is only built in front of a station building beside the platforms or past a terminus; it is left out here");
+				warn("a car park is only built in front of a station building; it is left out here");
 				builder.parking(false);
 			}
 			if (tram && terminus && !hub) {
@@ -3180,7 +3187,52 @@ public final class StationDescriptionParser {
 				understood.add(new Note(Integer.MAX_VALUE, "seed " + seedText + (seeded.isEmpty() ? ": benches and platform colours"
 						: ": " + String.join(", ", seeded) + ", benches and platform colours")));
 			}
-			return builder.build();
+			StationSpec built = builder.build();
+			final int shortest = DesignedSite.shortest(built);
+			if (built.platformLength() < shortest && DesignedSite.fits(built.toBuilder().platformLength(shortest).build())) {
+				warn("this station's stairs need platforms " + shortest + " long; making them " + shortest + " long");
+				built = built.toBuilder().platformLength(shortest).build();
+			}
+			leftOut(built);
+			return built;
+		}
+
+		/** Says which of the things asked for a station of this kind has no place for, so that none is dropped without a word. */
+		private void leftOut(StationSpec spec) {
+			if (!StationSite.covers(spec)) {
+				return;
+			}
+			final StationOptions o = spec.options();
+			final boolean level = spec.terminus() && !o.elevated() && !o.underground();
+			if (spec.footbridge() && spec.underpass() && !(DesignedSite.fits(spec) && DesignedSite.crossesTwice(spec))) {
+				warn("there is room for one way across the tracks, the footbridge; the underpass is left out");
+			}
+			if (enclosedStairs) {
+				warn("this station's stairs stand in halls and wells of their own; \"enclosed stairs\" changes nothing");
+			}
+			if (level && (escalators || bothWays)) {
+				warn("a terminus is all on one level, so it has no stairs or escalators");
+			} else if (bothWays && !spec.real().measured() && (o.elevated() || o.underground() || spec.buildingScale() == StationScale.COMPACT && !spec.mezzanine())) {
+				warn("a second stair to each platform needs a city or grand station building with a footbridge; each platform gets one");
+			}
+			if (o.entranceWidth() > 0) {
+				warn("this station's doors are as wide as its front asks for; the entrance width is left out");
+			}
+			if (o.underground() && travelators) {
+				warn("an underground station's platforms have no room for travelators; they are left out");
+			}
+			if (o.underground() && o.busStation()) {
+				warn("a bus station needs the ground before a station building; an underground station has only its entrances there, so it is left out");
+			}
+			if (spec.real().measured() && (o.busStation() || parking || o.lowerTracks() > 0)) {
+				warn(spec.real().label() + " is built as it was measured; a bus station, a car park or a lower level is left out");
+			}
+			if (spec.hub() && scale != null && DesignedSite.fits(spec) && DesignedSite.hubScale(spec) != scale) {
+				note(-1, "a " + DesignedSite.hubScale(spec).label() + " building: it stands between the two tracks that run past it (wider platforms or more tracks make more room)");
+			}
+			if (mezzanine && spec.buildingScale() == StationScale.COMPACT && spec.mezzanine()) {
+				warn("a mezzanine needs a hall of two storeys, so the station building is a city one");
+			}
 		}
 	}
 }

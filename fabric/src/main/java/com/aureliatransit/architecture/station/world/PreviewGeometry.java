@@ -51,8 +51,6 @@ final class PreviewGeometry {
 	record Point(double x, double y, double z) {
 	}
 
-	/** Particles per refresh at most: the layer budgets add up to this. */
-	static final int MAX_PER_REFRESH = 960;
 	/** Spacing of track and edge markers along the track. */
 	private static final int STEP = 2;
 

@@ -34,7 +34,7 @@ final class SiteStPancras extends StationSite {
 	private static final String CORNICE = "minecraft:smooth_sandstone_stairs";
 	private static final String SLATE_STAIRS = "minecraft:deepslate_tile_stairs";
 	private static final String SLATE_SLAB = "minecraft:deepslate_tile_slab";
-	private static final String IRON = "aurelia_transit_architecture:steel_column_square";
+	private static final String IRON = "aurelia_transit_architecture:steel_panel_dark";
 	private static final String STEPS = "minecraft:smooth_quartz_stairs";
 	private static final Skin GOTHIC = new Skin(BRICK, STONE, PLINTH, "aurelia_transit_architecture:uk_yellow_stock_brick", "aurelia_transit_architecture:metro_granite_floor", PLINTH, STONE,
 			"minecraft:deepslate_tiles", SLATE_STAIRS, SLATE_SLAB, "minecraft:glass");

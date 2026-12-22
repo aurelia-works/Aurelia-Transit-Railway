@@ -17,7 +17,6 @@ public final class StylePalette {
 	public static final String MTR_LIFT_FLOOR = "mtr:lift_track_floor_1";
 	public static final String MTR_LIFT_DOOR = "mtr:lift_door_1";
 	public static final String MTR_LIFT_BUTTONS = "mtr:lift_buttons_1";
-	public static final String MTR_ROUTE_SIGN = "mtr:route_sign_wall_light";
 	/** MTR's escalator: a step, with its handrail block in the cell above. */
 	public static final String MTR_ESCALATOR_STEP = "mtr:escalator_step";
 	public static final String MTR_ESCALATOR_SIDE = "mtr:escalator_side";

@@ -1,0 +1,272 @@
+package com.aureliatransit.architecture.station;
+
+import com.aureliatransit.architecture.station.RoomModel.Piece;
+import com.aureliatransit.architecture.station.RoomModel.Room;
+import com.aureliatransit.architecture.station.RoomModel.Side;
+import com.aureliatransit.architecture.station.RoomModel.Use;
+
+import java.util.Arrays;
+import java.util.EnumSet;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * What makes a finished interior of a plastered box: a dado of tile, stone or timber on a dark skirting, a floor laid to its
+ * room's shape, a ceiling set out in panels, greenery by the seats. It works on any room the {@link RoomModel} has built, from
+ * the {@link Finish} of the station's look, and only repaints or stands in free air, so it closes no way.
+ */
+final class RoomDecor {
+
+	/**
+	 * The second materials of a look: the dado and how high it goes, the skirting under it, the panels in the wall over it (null for
+	 * a plain wall), the beams, the floor's border and figures, whether its ceilings are coffered, and the
+	 * wood of the trees that grow where it stands.
+	 */
+	record Finish(String dado, int high, String skirting, String field, String beam, String border, boolean coffers, String tree) {
+	}
+
+	private static final Set<Use> PUBLIC = EnumSet.of(Use.HALL, Use.TICKETS, Use.WAITING, Use.LOUNGE, Use.SHOP, Use.CAFE, Use.PASSAGE);
+	/** Cells between two coffers' ribs. */
+	private static final int COFFER = 3;
+	/** The widest circle laid in a floor, in cells from its middle. */
+	private static final int MEDALLION = 7;
+
+	private final RoomModel m;
+	private final Finish finish;
+
+	RoomDecor(RoomModel m, Finish finish) {
+		this.m = m;
+		this.finish = finish;
+	}
+
+	/** Walls, floor and ceiling of one room, before its lamps and furniture. */
+	void surfaces(Room room, List<int[]> floor) {
+		if (!PUBLIC.contains(room.use()) || room.skin().lining() == null) {
+			return;
+		}
+		dado(room, floor);
+		if (finish.field() != null) {
+			for (final Side side : Side.values()) {
+				fields(room, floor, side);
+			}
+		}
+		floor(room, floor);
+		if (finish.coffers() && (room.use() == Use.HALL || room.use() == Use.PASSAGE)) {
+			coffers(room, floor);
+		}
+	}
+
+	/** Skirting, dado and the course over it on every plastered wall and pier, lower in a low room. */
+	private void dado(Room room, List<int[]> floor) {
+		for (final int[] c : floor) {
+			for (final Side side : Side.values()) {
+				final int i = c[0] + side.di;
+				final int k = c[2] + side.dk;
+				final Piece foot = m.piece(i, c[1], k);
+				if (foot == null || foot.role() != Role.WALL) {
+					continue;
+				}
+				final int ceiling = m.ceilingOver(c[0], c[1], c[2]) - c[1];
+				// panelling with nothing in the wall over it goes higher in a high hall
+				final int high = Math.min(finish.high() + (finish.field() == null && ceiling >= 13 ? 3 : 0), Math.max(2, ceiling - 3));
+				for (int h = 0; h <= high; h++) {
+					final Piece wall = m.piece(i, c[1] + h, k);
+					if (wall == null || wall.role() != Role.WALL || !wall.state().isEmpty()) {
+						continue;
+					}
+					final boolean stone = wall.block().equals(room.skin().trim());
+					if (h == 0 && (stone || wall.block().equals(room.skin().lining()))) {
+						m.repaint(i, c[1], k, finish.skirting());
+					} else if (h > 0 && wall.block().equals(room.skin().lining())) {
+						m.repaint(i, c[1] + h, k, h == high ? room.skin().trim() : finish.dado());
+					}
+				}
+			}
+		}
+	}
+
+	/** Panels in the walls of a room that face one way: whatever plain plaster is left a cell inside every opening, pilaster and course. */
+	private void fields(Room room, List<int[]> floor, Side side) {
+		final Side on = side.right();
+		final Set<Integer> marks = new HashSet<>();
+		for (final int[] c : floor) {
+			final int top = m.ceilingOver(c[0], c[1], c[2]);
+			for (int y = c[1] + 1; y < Math.max(top, c[1] + 2) || m.space(c[0], y, c[2]) == room.id() && y < c[1] + 40; y++) {
+				boolean whole = true;
+				for (int h = -1; h <= 1 && whole; h++) {
+					for (int w = -1; w <= 1 && whole; w++) {
+						final Piece wall = m.piece(c[0] + side.di + w * on.di, y + h, c[2] + side.dk + w * on.dk);
+						whole = wall != null && wall.role() == Role.WALL && wall.state().isEmpty() && wall.block().equals(room.skin().lining()) && m.piece(c[0] + w * on.di, y + h, c[2] + w * on.dk) == null;
+					}
+				}
+				if (whole) {
+					marks.add(cell(c[0] + side.di, y, c[2] + side.dk));
+				}
+			}
+		}
+		for (final int mark : marks) {
+			final int k = mark % m.width;
+			final int i = mark / m.width % m.depth;
+			final int y = mark / m.width / m.depth;
+			boolean wide = false;
+			for (int n = 0; n < 4; n++) { // no lone strips
+				final int w = n % 2 * 2 - 1;
+				final int h = n / 2 * 2 - 1;
+				wide |= marks.contains(cell(i + w * on.di, y, k + w * on.dk)) && marks.contains(cell(i, y + h, k)) && marks.contains(cell(i + w * on.di, y + h, k + w * on.dk));
+			}
+			if (wide) {
+				m.repaint(i, y, k, finish.field());
+			}
+		}
+	}
+
+	private int cell(int i, int y, int k) {
+		return (y * m.depth + i) * m.width + k;
+	}
+
+	/** Greenery in a stone box with seats round all four sides of it. */
+	void seats(int[] c, Room room, String bench) {
+		m.planter(c[0], c[1], c[2], room.skin().trim(), false);
+		for (final Side side : Side.values()) {
+			final Side on = side.right();
+			for (int w = -1; w <= 1; w++) {
+				m.set(c[0] + 2 * side.di + w * on.di, c[1], c[2] + 2 * side.dk + w * on.dk, Role.BENCH, bench, side, "");
+			}
+		}
+	}
+
+	/** A great lamp in a high room: a ring on arms with a light under each end, or a bar of light in a later look; false where it has no room. */
+	boolean chandelier(int i, int low, int k, String lamp, boolean bar) {
+		for (int di = -2; di <= 2; di++) {
+			for (int dk = -2; dk <= 2; dk++) {
+				for (int y = low; y <= low + 1; y++) {
+					if (!m.free(i + di, y, k + dk)) {
+						return false;
+					}
+				}
+			}
+		}
+		final String slab = finish.beam().endsWith("_planks") ? RoomModel.slabOf(finish.beam()) : "minecraft:polished_blackstone_slab";
+		m.set(i, low + 1, k, Role.FIXTURE, slab, Side.TRACKS, "type=double"); // the rod it hangs on comes down to its top
+		if (bar) {
+			for (int dk = -2; dk <= 2; dk++) {
+				if (dk != 0) {
+					m.set(i, low + 1, k + dk, Role.FIXTURE, slab, Side.TRACKS, "type=bottom");
+				}
+				m.set(i, low, k + dk, Role.FIXTURE, "minecraft:end_rod", Side.TRACKS, "facing=down");
+			}
+			return true;
+		}
+		for (int di = -2; di <= 2; di++) {
+			for (int dk = -2; dk <= 2; dk++) {
+				final boolean ring = Math.max(Math.abs(di), Math.abs(dk)) == 2 && Math.abs(di) + Math.abs(dk) < 4;
+				if (ring || di == 0 ^ dk == 0) {
+					m.set(i + di, low + 1, k + dk, Role.FIXTURE, slab, Side.TRACKS, "type=bottom");
+				}
+				if (ring && (di == 0 || dk == 0) || di == 0 && dk == 0) {
+					m.set(i + di, low, k + dk, Role.FIXTURE, lamp, Side.TRACKS, "");
+				}
+			}
+		}
+		return true;
+	}
+
+	/** A border along the walls, a figure where the paths of a plain floor cross, and a great circle in the middle of a hall. */
+	private void floor(Room room, List<int[]> floor) {
+		final Set<Integer> cells = new HashSet<>();
+		int i0 = Integer.MAX_VALUE, k0 = Integer.MAX_VALUE, i1 = 0, k1 = 0;
+		for (final int[] c : floor) {
+			cells.add(c[0] * m.width + c[2]);
+			i0 = Math.min(i0, c[0]);
+			i1 = Math.max(i1, c[0]);
+			k0 = Math.min(k0, c[2]);
+			k1 = Math.max(k1, c[2]);
+		}
+		if (Math.min(i1 - i0, k1 - k0) < 5) {
+			return;
+		}
+		final int r = room.use() == Use.HALL ? Math.min(MEDALLION, Math.min(i1 - i0, k1 - k0) / 2 - 3) : 0;
+		final double mi = (i0 + i1) / 2.0;
+		final double mk = (k0 + k1) / 2.0;
+		for (final int[] c : floor) {
+			final Piece laid = m.piece(c[0], room.floor(), c[2]);
+			if (laid == null || laid.role() != Role.FLOOR || !laid.block().equals(room.skin().floor()) && !laid.block().equals(room.skin().inlay())) {
+				continue;
+			}
+			final boolean rim = near(cells, c[0], c[2], 1);
+			final double away = Math.hypot(c[0] - mi, c[2] - mk);
+			final String tile;
+			if (!rim && near(cells, c[0], c[2], 2)) {
+				tile = finish.border();
+			} else if (r >= 3 && away <= r + .5) {
+				// thin spokes read as scattered tiles from eye height, so the figure is a ring round a solid star
+				final double di = Math.abs(c[0] - mi);
+				final double dk = Math.abs(c[2] - mk);
+				tile = away > r - 1 || away >= 1.3 && (di + dk <= r - 3 || Math.max(di, dk) <= (r - 3) * .7) ? finish.border() : room.skin().floor();
+			} else if (!rim && room.skin().inlay() == null && finish.coffers() && (Math.floorMod(c[0] - (int) mi, 8) == 4 || Math.floorMod(c[2] - (int) mk, 8) == 4)) {
+				tile = finish.border();
+			} else {
+				continue;
+			}
+			m.lay(c[0], room.floor(), c[2], tile);
+		}
+	}
+
+	/** Whether a cell is within {@code n} of the edge of a floor. */
+	private boolean near(Set<Integer> cells, int i, int k, int n) {
+		for (int di = -n; di <= n; di += n) {
+			for (int dk = -n; dk <= n; dk += n) {
+				if (!cells.contains((i + di) * m.width + k + dk)) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/** Thin ribs both ways under a flat ceiling high enough to stand under. */
+	private void coffers(Room room, List<int[]> floor) {
+		final String slab = RoomModel.slabOf(room.skin().trim());
+		if (slab == null) {
+			return;
+		}
+		final int mi = (int) floor.stream().mapToInt(c -> c[0]).average().orElse(0);
+		final int mk = (int) floor.stream().mapToInt(c -> c[2]).average().orElse(0);
+		for (final int[] c : floor) {
+			final int top = m.ceiling(room, c[0], c[2]);
+			if (top - room.floor() < 8 || Math.floorMod(c[0] - mi, COFFER) != 0 && Math.floorMod(c[2] - mk, COFFER) != 0 || !m.free(c[0], top - 1, c[2])
+					|| Arrays.stream(Side.values()).anyMatch(side -> m.beside(c[0], top - 1, c[2], side))) {
+				continue;
+			}
+			m.set(c[0], top - 1, c[2], Role.WALL, slab, Side.TRACKS, "type=top");
+		}
+	}
+
+	/** Shrubs in stone tubs against the walls of a big public room, where a cell on both sides is free. */
+	void greenery(Room room, List<int[]> floor) {
+		int placed = 0;
+		int last = Integer.MIN_VALUE;
+		for (final int[] c : floor) {
+			final Side wall = m.wallBehind(c[0], c[1], c[2]);
+			if (wall == null || placed >= floor.size() / 120 || m.counterBehind(c, wall)) {
+				continue;
+			}
+			final int run = wall.di != 0 ? c[2] : c[0];
+			final Side on = wall.right();
+			if (Math.floorMod(run, 6) != 2 || Math.abs(run - last) < 3 && placed > 0 && wall.di == 0) {
+				continue;
+			}
+			boolean clear = m.free(c[0], c[1], c[2]) && m.free(c[0], c[1] + 1, c[2]) && m.piece(c[0], c[1] + 2, c[2]) == null;
+			for (final int s : new int[]{-1, 1}) {
+				clear &= m.free(c[0] + s * on.di, c[1], c[2] + s * on.dk);
+			}
+			if (clear) {
+				m.set(c[0], c[1], c[2], Role.FIXTURE, room.skin().trim(), Side.STREET, "");
+				m.set(c[0], c[1] + 1, c[2], Role.FIXTURE, placed % 2 == 0 ? "minecraft:azalea_leaves" : "minecraft:flowering_azalea_leaves", Side.STREET, "persistent=true");
+				placed++;
+				last = run;
+			}
+		}
+	}
+}

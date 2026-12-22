@@ -28,7 +28,7 @@ final class SiteParis extends StationSite {
 	private static final String TRIM = "minecraft:smooth_quartz";
 	private static final String PLINTH = "minecraft:smooth_sandstone";
 	private static final String CORNICE = "minecraft:smooth_quartz_stairs";
-	private static final String IRON = "aurelia_transit_architecture:steel_column_square";
+	private static final String IRON = "aurelia_transit_architecture:steel_panel";
 	private static final Skin LIMESTONE = new Skin("minecraft:cut_sandstone", TRIM, PLINTH, TRIM, "aurelia_transit_architecture:metro_granite_floor", "minecraft:polished_andesite", TRIM,
 			"minecraft:light_gray_concrete", "minecraft:andesite_stairs", "minecraft:andesite_slab", "minecraft:glass");
 

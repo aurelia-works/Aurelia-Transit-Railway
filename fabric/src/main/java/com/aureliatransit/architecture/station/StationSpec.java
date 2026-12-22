@@ -94,7 +94,8 @@ public record StationSpec(int trackCount, PlatformLayout platformLayout, int pla
 		if (platforms.size() > PlatformSpec.MAX_PLATFORMS) {
 			throw new IllegalArgumentException("more than " + PlatformSpec.MAX_PLATFORMS + " platforms listed");
 		}
-		if (!platforms.isEmpty() && trackCount != listedTracks(platforms)) {
+		// at a real station two platforms may share the track between them
+		if (!platforms.isEmpty() && trackCount != listedTracks(platforms) && !(real.measured() && trackCount < listedTracks(platforms))) {
 			throw new IllegalArgumentException("trackCount " + trackCount + " but the listed platforms bring " + listedTracks(platforms));
 		}
 		check(platformLength, MIN_LENGTH, MAX_LENGTH, "platformLength");
