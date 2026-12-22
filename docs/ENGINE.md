@@ -70,8 +70,9 @@ No class, method or field of the old jar is missing, apart from two lambdas (`Da
 ATR keeps its own limit of 0 to 240 for depot frequencies (`DepotFrequencyLimit`, `ClockFaceTimetableMixin`). The engine now also
 stops at 240 departures an hour, so whether ATR still needs its own can be looked at in a later release.
 
-Merge the fork's branch into `atr` as it is, without squashing, and the same tree gives the same jar again: `atrJar` sets fixed
-times and a fixed order in the file. Checked by building it in two folders with different line endings.
+Built twice from that commit, in two folders with different line endings, 358 of the 359 entries are byte-identical, all of the
+engine's code included. The other one is `WebserverResources`, the baked-in map website: it has the same size, but its embedded
+web font styles differ. So compare a rebuilt jar entry by entry, not by its hash.
 
 ## Rules
 
