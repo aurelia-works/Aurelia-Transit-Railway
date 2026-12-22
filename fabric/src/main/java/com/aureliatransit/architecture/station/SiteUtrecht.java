@@ -127,9 +127,11 @@ final class SiteUtrecht extends StationSite {
 		m.cutAcross(-19, middle, door(5, 1, 5));
 		m.cutAcross(19, middle, new Cut(11, 1, 6, 5, Head.FLAT, false, 0));
 		final double front = d0 == 0 ? d0 : d1;
-		m.row(-17, 17, front, 6, new Cut(7, 1, UP - 3, 3, Head.FLAT, false, 0));
-		m.row(-HALF + 1, -20, front, 7, new Cut(6, 2, 4, 0, Head.FLAT, false, 0));
-		m.row(21, HALF - 1, front, 7, new Cut(8, 1, 6, 3, Head.FLAT, false, 0));
+		m.row(-18, 18, front, 5.4, new Cut(7, 1, UP - 3, 3, Head.FLAT, false, 0));
+		m.row(-HALF + 1, -20, front, 5.4, new Cut(7, 1, UP - 3, 0, Head.FLAT, false, 0));
+		m.row(20, HALF - 1, front, 5.4, new Cut(7, 1, UP - 3, 3, Head.FLAT, false, 0));
+		m.rowAcross(-HALF, d0 + 1, d1 - 1, 5.4, new Cut(7, 1, UP - 3, 0, Head.FLAT, false, 0));
+		m.rowAcross(HALF, d0 + 1, d1 - 1, 5.4, new Cut(7, 1, UP - 3, 0, Head.FLAT, false, 0));
 	}
 
 	/** Bicycles in rows, and the stairs, escalators and lift from the street up through the hall's floor. */
@@ -158,6 +160,11 @@ final class SiteUtrecht extends StationSite {
 		m.row(-HALF + 1, HALF - 1, DEEP, 5.4, pane);
 		m.rowAcross(-HALF, 1, DEEP - 1, 5.4, pane);
 		m.rowAcross(HALF, 1, DEEP - 1, 5.4, pane);
+		// rooflights along the crest of each wave
+		for (int n = 0; n < 3; n++) {
+			final double crest = (n + .5) * DEEP / 3;
+			m.skylight(m.rect(-HALF + 6, HALF - 6, crest - 9, crest + 9), 28, "minecraft:glass");
+		}
 		m.band(hall, UP, UP, QUARTZ);
 		m.band(hall, 27, 27, QUARTZ);
 		m.porch(-22, 22, -5, 0, UP - 1, WHITE, QUARTZ);
@@ -180,6 +187,7 @@ final class SiteUtrecht extends StationSite {
 				m.pillar(a, c - .7, 2, 0, TREE, QUARTZ);
 				m.pillar(a, c - .7, 2, UP, TREE, QUARTZ);
 			}
+			m.pillar(2, c - .7, 2, UP, TREE, QUARTZ);
 		}
 	}
 }

@@ -471,7 +471,7 @@ final class RoomModel {
 						if (roof.loft()) {
 							space[cell] = LOFT;
 						} else {
-							inside(label[c], i, top + y, k);
+							inside(besides(label, c), i, top + y, k);
 						}
 						pieces[cell] = null;
 						continue;
@@ -491,6 +491,16 @@ final class RoomModel {
 				}
 			}
 		}
+	}
+
+	/** The room of a cell, or of the one next to a cell of a wall's lining, which ends under an open roof. */
+	private int besides(int[] label, int c) {
+		for (final int n : new int[]{c, c - 1, c + 1, c - width, c + width, c - width - 1, c - width + 1, c + width - 1, c + width + 1}) {
+			if (label[n] != 0) {
+				return label[n];
+			}
+		}
+		return 0;
 	}
 
 	/** Steps from each cell of an outline to its edge (0 on the wall line). */
@@ -677,6 +687,23 @@ final class RoomModel {
 					if (solid) {
 						final boolean ring = arched && face && t >= pier && y == soffit;
 						solid(i, y, k, Role.WALL, y == 1 || ring || y == -2 && face ? skin.trim() : y <= street + 2 ? skin.plinth() : skin.wall(), i == i1 ? Side.TRACKS : Side.STREET);
+					}
+				}
+			}
+		}
+	}
+
+	/** Pilasters on both faces of a viaduct at each pier, up to its parapet, and a course under that. */
+	void buttresses(double d1, int street, int bay, String block, String trim) {
+		for (int k = 0; k < width; k++) {
+			final int t = Math.floorMod(k - k(0) + 1, bay);
+			for (final int i : new int[]{i(0) - 1, i(d1)}) {
+				for (int y = street + 1; y <= -1; y++) {
+					final boolean course = y == -1;
+					if (t < 3 && y < -1 || course) {
+						if (piece(i(0), y, k) != null && (course || piece(i, y - 1, k) != null)) {
+							fix(i, y, k, Role.WALL, course ? trim : block, i < i(0) ? Side.STREET : Side.TRACKS, "");
+						}
 					}
 				}
 			}
@@ -1823,6 +1850,18 @@ final class RoomModel {
 	 * Ribs every {@code bay} metres stand on posts at each foot; the sheet between them is glazed in the given share of each span.
 	 */
 	void shed(double a0, double a1, double d0, double d1, boolean along, Vault vault, double bay, String rib, String sheet, String glass, boolean startScreen, boolean endScreen) {
+		final int from = along ? k(a0) : i(d0);
+		final int to = (along ? k(a1) : i(d1)) - 1;
+		final int bays = Math.max(1, (int) Math.round((to - from) / (bay * S)));
+		final int[] ribs = new int[bays + 1];
+		for (int b = 0; b <= bays; b++) {
+			ribs[b] = from + (int) Math.round((double) b * (to - from) / bays);
+		}
+		shed(a0, a1, d0, d1, along, vault, ribs, rib, sheet, glass, startScreen, endScreen);
+	}
+
+	/** The same with its ribs, and the posts under them, in given rows or columns. */
+	private void shed(double a0, double a1, double d0, double d1, boolean along, Vault vault, int[] ribs, String rib, String sheet, String glass, boolean startScreen, boolean endScreen) {
 		final int i0 = i(d0);
 		final int i1 = i(d1) - 1;
 		final int k0 = k(a0);
@@ -1831,7 +1870,6 @@ final class RoomModel {
 		feet[feet.length - 1]--;
 		final int from = along ? k0 : i0;
 		final int to = along ? k1 : i1;
-		final int bays = Math.max(1, (int) Math.round((to - from) / (bay * S)));
 		final int across0 = along ? i0 : k0;
 		final int across1 = along ? i1 : k1;
 		final int[] top = new int[across1 - across0 + 1];
@@ -1853,8 +1891,8 @@ final class RoomModel {
 			}
 		}
 		for (int l = from; l <= to; l++) {
-			final int b = (int) Math.round((double) (l - from) * bays / (to - from));
-			final boolean onRib = l == from + (int) Math.round((double) b * (to - from) / bays);
+			final int row = l;
+			final boolean onRib = Arrays.stream(ribs).anyMatch(r -> r == row);
 			for (int x = across0; x <= across1; x++) {
 				final int t = top[x - across0];
 				final int next = Math.min(x > across0 ? top[x - across0 - 1] : t, x < across1 ? top[x - across0 + 1] : t);
@@ -1887,6 +1925,40 @@ final class RoomModel {
 					post(along ? foot : l, along ? l : foot, top[foot - across0] - 1, rib);
 				}
 			}
+		}
+	}
+
+	/** A hall of glass across the tracks: one vault away from the street, on posts that stand on the platforms, in the rows given. */
+	void crossHall(double half, double d0, double d1, double[] rows, double spring, double rise, String rib, String sheet, String glass) {
+		shed(-half, half, d0, d1, false, new Vault(new double[]{-half, half}, spring, rise, 0, new double[]{0, .85}, Curve.ROUND), Arrays.stream(rows).mapToInt(this::i).toArray(), rib, sheet, glass, false, false);
+		for (final double a : new double[]{-half, half}) {
+			for (int i = i(d0); i < i(d1); i++) {
+				curtain(i, a < 0 ? k(a) : k(a) - 1, (int) spring, Math.floorMod(i - i(d0), 5) == 0, rib, glass, Side.RIGHT);
+			}
+		}
+		for (final double d : new double[]{d0, d1}) {
+			for (int k = k(-half); k < k(half); k++) {
+				final double q = (k + .5 - (k(-half) + k(half)) / 2.0) / ((k(half) - k(-half)) / 2.0);
+				curtain(d == d0 ? i(d) : i(d) - 1, k, (int) Math.round(spring + rise * Math.sqrt(Math.max(0, 1 - q * q))), Math.floorMod(k - k(0), 5) == 0, rib, glass, Side.TRACKS);
+			}
+		}
+	}
+
+	/** Glass from the top of the roof or the wall that stands in a column up to a height, or a bar of its frame; none over open track or a platform. */
+	private void curtain(int i, int k, int top, boolean bar, String rib, String glass, Side front) {
+		int low = top;
+		while (low > y0 && piece(i, low, k) != null) {
+			low--;
+		}
+		while (low > y0 && piece(i, low, k) == null) {
+			low--;
+		}
+		if (piece(i, low, k) == null || low < 1) {
+			return;
+		}
+		for (int y = low + 1; y < top; y++) {
+			final boolean rail = Math.floorMod(y - top, 6) == 0;
+			fix(i, y, k, bar || rail ? Role.RIB : Role.ROOF_LIGHT, bar || rail ? rib : glass, front, "");
 		}
 	}
 

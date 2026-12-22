@@ -26,6 +26,8 @@ final class ViaductSite extends StationSite {
 	private static final int FORECOURT = 15;
 	/** Blocks from one pier to the next. */
 	private static final int BAY = 12;
+	/** Half of a great station's hall across the tracks. */
+	private static final int CROSS = 30;
 	/** Room behind the viaduct for a footway. */
 	private static final int BEHIND = 6;
 	/** Blocks of counter in the ticket office. */
@@ -198,6 +200,9 @@ final class ViaductSite extends StationSite {
 		platforms(m);
 		ways(m);
 		m.viaduct(m(wide), street, BAY, look.arched(), look.skin());
+		if (look.arched()) {
+			m.buttresses(m(wide), street, BAY, look.skin().wall(), look.stone());
+		}
 		fronts(m, name, out, shops);
 		roofs(m);
 	}
@@ -271,7 +276,22 @@ final class ViaductSite extends StationSite {
 
 	private void roofs(RoomModel m) {
 		if (spec.roof() == RoofType.HALL) {
-			look.shed(m, spec, false, new double[]{m(0), m(wide)}, m(-half(rail) + 2), m(half(rail) - 2), m(0), m(wide), 7);
+			final double[] feet = {m(0), m(wide)};
+			final double end = m(half(rail) - 2);
+			if (scale != StationScale.GRAND || !look.crossed() || half(rail) < 3 * CROSS) {
+				look.shed(m, spec, false, feet, -end, end, m(0), m(wide), 7);
+				return;
+			}
+			// two sheds against the hall across them, whose posts stand near the platforms' edges
+			look.shed(m, spec, false, feet, -end, m(-CROSS), m(0), m(wide), 7);
+			look.shed(m, spec, false, feet, m(CROSS), end, m(0), m(wide), 7);
+			final List<Double> rows = new ArrayList<>(List.of(m(0)));
+			for (final TrackLayout.PlatformBand band : rail.platforms()) {
+				rows.add(m(1 + band.uMin() + 3));
+				rows.add(m(1 + band.uMax() - 3));
+			}
+			rows.add(m(wide - 1));
+			look.crossHall(m, m(CROSS), m(0), m(wide), rows.stream().mapToDouble(Double::doubleValue).toArray());
 			return;
 		}
 		for (final TrackLayout.PlatformBand band : rail.platforms()) {

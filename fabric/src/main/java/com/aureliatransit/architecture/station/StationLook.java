@@ -278,6 +278,16 @@ final class StationLook {
 		};
 	}
 
+	/** Whether a great station of this look has a hall of glass across its tracks. */
+	boolean crossed() {
+		return manner == Manner.GLAZED;
+	}
+
+	/** The glass hall across a viaduct's tracks, its posts in the given rows. */
+	void crossHall(RoomModel m, double half, double d0, double d1, double[] rows) {
+		m.crossHall(half, d0, d1, rows, 32, 16, ATA + "steel_column_square", "minecraft:light_gray_concrete", GLASS);
+	}
+
 	/** Its front: doors under one tall window each, the name over them. */
 	void entrance(RoomModel m, String name, double half, double front, int street) {
 		final int high = 3 - street;
@@ -287,6 +297,9 @@ final class StationLook {
 		}
 		m.porch(-half - m(1), half + m(1), front - m(4), front, street + 5, ATA + "uk_concrete_canopy", skin.trim());
 		m.lettering(name, 0, front - m(4), street + 5);
+		for (final int s : new int[]{-1, 1}) {
+			m.cutAcross(s * half, front / 2, arched() ? window(3, street + 3, high - 3, head()).lights(1) : window(4, street + 3, high - 2).plain());
+		}
 	}
 
 	/** The low roof of the rooms behind a great station's gallery. */
