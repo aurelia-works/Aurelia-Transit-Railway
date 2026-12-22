@@ -185,7 +185,7 @@ final class SiteAmsterdam extends RealSite {
 		m.stairs(134.6, -3, Side.STREET, 0, UP, 3, STEPS);
 		m.stairs(173.2, -3, Side.STREET, 0, UP, 3, STEPS);
 		for (final double a : new double[]{139.4, 166.6}) {
-			m.cut(a, .1, door(3, 1, 4));
+			m.gatedDoor(a, .1, 0);
 		}
 		m.row(144, 162, .1, 4, window(3, 1, 5));
 		m.row(133, 173, .1, 4, window(2, UP + 2, 5));
@@ -259,9 +259,9 @@ final class SiteAmsterdam extends RealSite {
 					m.cutAcross(a, -3.4, door(3, y, 4));
 				}
 			}
-			for (double a = f[0] + 6; a < f[1] - 4; a += 9) {
+			for (double a = f[0] + 6; a < f[1] - 4; a += 13.5) {
 				if (Math.abs(a - left) > 2.4 && Math.abs(a - right) > 2.4) {
-					m.cut(a, .1, door(3, 1, 4));
+					m.gatedDoor(a, .1, 0);
 				}
 			}
 			m.row(f[0], f[1], .1, BAY, window(3, UP + 2, 5).lights(1));
@@ -274,7 +274,9 @@ final class SiteAmsterdam extends RealSite {
 		m.row(240, 305, -15, BAY, portal(3, G + 1, 5, Head.SEGMENT));
 		m.row(240, 305, -15, BAY, window(3, 3, 6).lights(1));
 		m.piers(240, 305, -15, BAY, 3, 1, G + 1, EAVES - 5, BRICK, STONE);
-		m.row(240, 305, .1, BAY * 4, door(3, 1, 4));
+		for (final double a : new double[]{248, 266, 296}) {
+			m.gatedDoor(a, .1, 0);
+		}
 		m.cutAcross(239.2, -3.4, door(3, 1, 4));
 		m.cutAcross(239.2, -3.4, door(3, G + 1, 4));
 		m.cutAcross(far, -5, door(3, 1, 4));
@@ -301,7 +303,7 @@ final class SiteAmsterdam extends RealSite {
 		m.cutAcross(229.7, -3.4, door(3, 1, 4));
 		m.cutAcross(229.7, -3.4, door(3, G + 1, 4));
 		m.cutAcross(229.7, -3.4, door(3, UP + 1, 4));
-		m.cut(234.4, .1, door(3, 1, 4));
+		m.gatedDoor(234.4, .1, 0);
 		for (final int y : new int[]{0, UP - 1, EAVES}) {
 			m.band(royal, y, y, STONE);
 		}
@@ -319,7 +321,7 @@ final class SiteAmsterdam extends RealSite {
 		m.cutAcross(61.2, -6, door(3, 1, 4));
 		m.cutAcross(61.2, -6, door(3, G + 1, 4));
 		for (final double a : new double[]{12, 24, 36, 48}) {
-			m.cut(a, .1, door(3, 1, 4));
+			m.gatedDoor(a, .1, 0);
 		}
 	}
 }

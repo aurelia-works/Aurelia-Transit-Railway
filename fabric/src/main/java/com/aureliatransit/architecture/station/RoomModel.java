@@ -1756,6 +1756,19 @@ final class RoomModel {
 		}
 	}
 
+	/** A door from a room to a platform with a fare gate in each of its three lanes: in, out, in. */
+	void gatedDoor(double a, double d, int floor) {
+		cut(a, d, door(3, floor + 1, 4));
+		for (int w = -1; w <= 1; w++) {
+			for (int n = -3; n <= 3; n++) {
+				if (space(i(d) + n, floor + 1, k(a) + w) == DOORWAY && piece(i(d) + n, floor + 1, k(a) + w) == null) {
+					set(i(d) + n, floor + 1, k(a) + w, Role.GATE, w == 0 ? StylePalette.MTR_BARRIER_EXIT : StylePalette.MTR_BARRIER_ENTRANCE, Side.TRACKS, "");
+					break;
+				}
+			}
+		}
+	}
+
 	// Fittings
 
 	/** What a room's fittings are made of. */
@@ -1773,6 +1786,7 @@ final class RoomModel {
 				continue;
 			}
 			frame(room, floor);
+			panel(room, floor);
 			light(room, floor, kit);
 			switch (room.use()) {
 				case HALL -> {
@@ -1868,6 +1882,25 @@ final class RoomModel {
 				final int top = ceiling(room, i, k);
 				for (int y = top - 1; y >= top - deep && top - room.floor() > 5 && piece(i, y, k) == null; y--) {
 					solid(i, y, k, Role.WALL, room.skin().trim(), Side.TRACKS);
+				}
+			}
+		}
+	}
+
+	/** A dado round the public rooms' plastered walls and a moulding under their ceilings, in the building's stone. */
+	private void panel(Room room, List<int[]> floor) {
+		final String plaster = room.skin().lining();
+		if (plaster == null || room.use() != Use.HALL && room.use() != Use.WAITING && room.use() != Use.TICKETS && room.use() != Use.CAFE) {
+			return;
+		}
+		for (final int[] c : floor) {
+			final int top = ceilingOver(c[0], c[1], c[2]) - 1;
+			for (final Side side : Side.values()) {
+				for (final int y : new int[]{c[1], top}) {
+					final Piece wall = piece(c[0] + side.di, y, c[2] + side.dk);
+					if (wall != null && wall.role() == Role.WALL && wall.block().equals(plaster) && top - c[1] >= 3) {
+						repaint(c[0] + side.di, y, c[2] + side.dk, room.skin().trim());
+					}
 				}
 			}
 		}
