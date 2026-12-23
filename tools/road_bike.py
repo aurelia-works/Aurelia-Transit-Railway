@@ -24,12 +24,12 @@ import os
 
 from PIL import Image, ImageDraw
 
-import road_car as rc
+import road_model
 
 MODEL_PATH = "fabric/src/main/resources/assets/mtr/models/road_vehicle/bicycle.bbmodel"
 TEXTURE_PATH = "fabric/src/main/resources/assets/mtr/textures/entity/road_vehicle/bicycle.png"
 
-PX = rc.PX
+PX = road_model.PX
 TEX = 64
 
 REGIONS = {
@@ -67,7 +67,7 @@ def m(v):
 
 def tube(model, group, name, p0, p1, material, x0=-TUBE / 2, x1=TUBE / 2, thick=TUBE):
 	"""A straight tube in the side plane from p0 to p1, each (y, z) in pixels, spanning x0..x1."""
-	rc.slope_x(model, group, name, p0[0], p0[1], p1[0], p1[1], x0, x1, material, thick=thick)
+	road_model.slope_x(model, group, name, p0[0], p0[1], p1[0], p1[1], x0, x1, material, thick=thick)
 
 
 def bend(model, group, name, points, material, **kw):
@@ -80,10 +80,10 @@ def wheel(model, suffix, cz):
 	group = "wheel_" + suffix
 	model.group(group, (0, AXLE_Y, cz))
 	half = TYRE_W / 2
-	rc.ring(model, group, "tyre", 0, AXLE_Y, cz, WHEEL_R, RIM_R + 0.05, -half, half, 32, "rubber", 0, 360)
-	rc.ring(model, group, "rim", 0, AXLE_Y, cz, RIM_R + 0.06, RIM_R - 0.45, -half * 0.8, half * 0.8, 28, "alloy", 0, 360)
+	road_model.ring(model, group, "tyre", 0, AXLE_Y, cz, WHEEL_R, RIM_R + 0.05, -half, half, 32, "rubber", 0, 360)
+	road_model.ring(model, group, "rim", 0, AXLE_Y, cz, RIM_R + 0.06, RIM_R - 0.45, -half * 0.8, half * 0.8, 28, "alloy", 0, 360)
 	# The rim's inner lip, lighter, so the rim reads as a channel and not a flat band.
-	rc.ring(model, group, "rim_lip", 0, AXLE_Y, cz, RIM_R - 0.45, RIM_R - 0.6, -half * 0.55, half * 0.55, 28, "chrome", 0, 360)
+	road_model.ring(model, group, "rim_lip", 0, AXLE_Y, cz, RIM_R - 0.45, RIM_R - 0.6, -half * 0.55, half * 0.55, 28, "chrome", 0, 360)
 	# Spokes: thin bars from the hub to the rim, laced alternately left and right of the hub flanges.
 	for i in range(24):
 		side = 1 if i % 2 == 0 else -1
@@ -91,15 +91,15 @@ def wheel(model, suffix, cz):
 		model.add(group, "spoke_%d" % i, (x - 0.08, AXLE_Y + 0.6, cz - 0.08), (x + 0.08, AXLE_Y + RIM_R - 0.4, cz + 0.08), "spoke",
 				rotation=(i * 15.0, 0, 0), origin=(0, AXLE_Y, cz))
 	# Hub: a dynamo or gear hub is fat on a city bike, with the axle nuts outside the dropouts.
-	rc.ring(model, group, "hub", 0, AXLE_Y, cz, 1.0, 0.0, -0.6, 0.6, 10, "paint_dark", 0, 360)
-	rc.box(model, group, "axle", -1.3, AXLE_Y - 0.25, cz - 0.25, 1.3, AXLE_Y + 0.25, cz + 0.25, "chrome")
+	road_model.ring(model, group, "hub", 0, AXLE_Y, cz, 1.0, 0.0, -0.6, 0.6, 10, "paint_dark", 0, 360)
+	road_model.box(model, group, "axle", -1.3, AXLE_Y - 0.25, cz - 0.25, 1.3, AXLE_Y + 0.25, cz + 0.25, "chrome")
 
 
 def mudguard(model, cz, ang0, ang1):
 	# The inner face in the darker paint, so it does not glow from below.
-	rc.ring(model, "body", "guard", 0, AXLE_Y, cz, WHEEL_R + 0.32, WHEEL_R + 0.22, -0.35, 0.35, 16, "paint", ang0, ang1,
+	road_model.ring(model, "body", "guard", 0, AXLE_Y, cz, WHEEL_R + 0.32, WHEEL_R + 0.22, -0.35, 0.35, 16, "paint", ang0, ang1,
 		face_material={"up": "paint_dark"})
-	rc.ring(model, "body", "guard", 0, AXLE_Y, cz, WHEEL_R + 0.22, WHEEL_R + 0.12, -0.35, 0.35, 16, "paint", ang0 + 4, ang1 - 4,
+	road_model.ring(model, "body", "guard", 0, AXLE_Y, cz, WHEEL_R + 0.22, WHEEL_R + 0.12, -0.35, 0.35, 16, "paint", ang0 + 4, ang1 - 4,
 		face_material={"down": "paint_dark"})
 	# A thin stay from each end of the guard back to the axle, either side of the tyre.
 	for side in (-1, 1):
@@ -138,26 +138,26 @@ def frame(model):
 		tube(model, "body", "chain_stay", pt(BB), (AXLE_Y, AXLE_R), "paint", x0=x0, x1=x1, thick=STAY)
 		tube(model, "body", "seat_stay", pt((SEAT_TOP[0] - 0.040, SEAT_TOP[1] + 0.010)), (AXLE_Y, AXLE_R), "paint", x0=x0, x1=x1, thick=STAY)
 		# Rear dropout plate.
-		rc.box(model, "trim", "dropout", x0 - 0.05, AXLE_Y - 0.5, AXLE_R - 0.6, x1 + 0.05, AXLE_Y + 0.5, AXLE_R + 0.6, "paint_dark")
+		road_model.box(model, "trim", "dropout", x0 - 0.05, AXLE_Y - 0.5, AXLE_R - 0.6, x1 + 0.05, AXLE_Y + 0.5, AXLE_R + 0.6, "paint_dark")
 	# Bottom bracket shell.
-	rc.box(model, "body", "bb", -0.95, m(BB[0]) - 0.45, m(BB[1]) - 0.45, 0.95, m(BB[0]) + 0.45, m(BB[1]) + 0.45, "paint_dark")
+	road_model.box(model, "body", "bb", -0.95, m(BB[0]) - 0.45, m(BB[1]) - 0.45, 0.95, m(BB[0]) + 0.45, m(BB[1]) + 0.45, "paint_dark")
 	# Full chain case: the city-bike tell. Painted, outboard of the right chain stay (-x is the rider's right), round the chainring.
 	cx = -(HALF_STAYS + 0.55)
-	rc.ring(model, "body", "case_ring", cx, m(BB[0]), m(BB[1]), 2.1, 0.0, cx - 0.3, cx + 0.3, 14, "paint", 0, 360)
-	rc.slope_x(model, "body", "case_top", m(BB[0]) + 1.95, m(BB[1]), AXLE_Y + 1.4, AXLE_R, cx - 0.3, cx + 0.3, "paint", thick=0.3)
-	rc.slope_x(model, "body", "case_edge", m(BB[0]) + 1.95, m(BB[1]), AXLE_Y + 1.4, AXLE_R, cx - 0.4, cx - 0.3, "paint_dark", thick=0.12)
-	rc.slope_x(model, "body", "case_low", m(BB[0]) - 1.6, m(BB[1]) - 0.8, AXLE_Y - 1.1, AXLE_R, cx - 0.3, cx + 0.3, "paint", thick=0.3)
+	road_model.ring(model, "body", "case_ring", cx, m(BB[0]), m(BB[1]), 2.1, 0.0, cx - 0.3, cx + 0.3, 14, "paint", 0, 360)
+	road_model.slope_x(model, "body", "case_top", m(BB[0]) + 1.95, m(BB[1]), AXLE_Y + 1.4, AXLE_R, cx - 0.3, cx + 0.3, "paint", thick=0.3)
+	road_model.slope_x(model, "body", "case_edge", m(BB[0]) + 1.95, m(BB[1]), AXLE_Y + 1.4, AXLE_R, cx - 0.4, cx - 0.3, "paint_dark", thick=0.12)
+	road_model.slope_x(model, "body", "case_low", m(BB[0]) - 1.6, m(BB[1]) - 0.8, AXLE_Y - 1.1, AXLE_R, cx - 0.3, cx + 0.3, "paint", thick=0.3)
 	# The cover between them, following the chain line, and a darker inspection flap on it.
-	rc.slope_x(model, "body", "case_side", m(BB[0]), m(BB[1]) - 1.0, AXLE_Y, AXLE_R, cx - 0.05, cx + 0.2, "paint", thick=2.4,
+	road_model.slope_x(model, "body", "case_side", m(BB[0]), m(BB[1]) - 1.0, AXLE_Y, AXLE_R, cx - 0.05, cx + 0.2, "paint", thick=2.4,
 		skip=("east",))
 	flap_y = (m(BB[0]) + AXLE_Y) / 2
 	flap_z = (m(BB[1]) + AXLE_R) / 2
-	rc.box(model, "body", "case_flap", cx - 0.2, flap_y - 0.5, flap_z - 1.0, cx - 0.05, flap_y + 0.5, flap_z + 1.0, "paint_dark")
+	road_model.box(model, "body", "case_flap", cx - 0.2, flap_y - 0.5, flap_z - 1.0, cx - 0.05, flap_y + 0.5, flap_z + 1.0, "paint_dark")
 	for dz in (-0.75, 0.75):
-		rc.box(model, "trim", "case_screw", cx - 0.26, flap_y - 0.1, flap_z + dz - 0.1, cx - 0.2, flap_y + 0.1, flap_z + dz + 0.1, "chrome")
-	rc.ring(model, "body", "case_end", cx, AXLE_Y, AXLE_R, 1.2, 0.0, cx - 0.3, cx + 0.3, 10, "paint", 0, 360)
+		road_model.box(model, "trim", "case_screw", cx - 0.26, flap_y - 0.1, flap_z + dz - 0.1, cx - 0.2, flap_y + 0.1, flap_z + dz + 0.1, "chrome")
+	road_model.ring(model, "body", "case_end", cx, AXLE_Y, AXLE_R, 1.2, 0.0, cx - 0.3, cx + 0.3, 10, "paint", 0, 360)
 	# A darker rim round the chainring end, so the case reads as a cover and not a shadow.
-	rc.ring(model, "body", "case_rim", cx, m(BB[0]), m(BB[1]), 2.2, 1.85, cx - 0.4, cx - 0.25, 14, "paint_dark", 0, 360)
+	road_model.ring(model, "body", "case_rim", cx, m(BB[0]), m(BB[1]), 2.2, 1.85, cx - 0.4, cx - 0.25, 14, "paint_dark", 0, 360)
 	mudguard(model, AXLE_R, -85, 115)
 	mudguard(model, AXLE_F, -55, 115)
 
@@ -165,17 +165,17 @@ def frame(model):
 def seat(model):
 	# Seat post, a quick release, and a sprung saddle.
 	tube(model, "trim", "post", pt(SEAT_TOP), pt((1.030, -0.339)), "chrome", x0=-0.24, x1=0.24, thick=0.45)
-	rc.box(model, "body", "collar", -0.4, m(SEAT_TOP[0]) - 0.2, m(SEAT_TOP[1]) - 0.4, 0.4, m(SEAT_TOP[0]) + 0.45, m(SEAT_TOP[1]) + 0.4, "paint_dark")
+	road_model.box(model, "body", "collar", -0.4, m(SEAT_TOP[0]) - 0.2, m(SEAT_TOP[1]) - 0.4, 0.4, m(SEAT_TOP[0]) + 0.45, m(SEAT_TOP[1]) + 0.4, "paint_dark")
 	y0 = m(1.035)
 	z_nose, z_back = m(-0.190), m(-0.450)
-	rc.box(model, "trim", "rails", -0.55, y0 - 0.2, z_back + 0.1, 0.55, y0, z_nose, "chrome")
+	road_model.box(model, "trim", "rails", -0.55, y0 - 0.2, z_back + 0.1, 0.55, y0, z_nose, "chrome")
 	for side in (-1, 1):
-		rc.box(model, "trim", "spring", side * 0.45 - 0.18, y0 - 1.0, z_back + 0.6, side * 0.45 + 0.18, y0, z_back + 1.0, "chrome")
+		road_model.box(model, "trim", "spring", side * 0.45 - 0.18, y0 - 1.0, z_back + 0.6, side * 0.45 + 0.18, y0, z_back + 1.0, "chrome")
 	# Wide and tall at the back, dipping to a narrow, lower nose.
-	rc.box(model, "trim", "saddle_tail", -1.75, y0, z_back, 1.75, y0 + 1.0, z_back + 0.6, "saddle")
-	rc.box(model, "trim", "saddle_back", -1.75, y0, z_back + 0.6, 1.75, y0 + 1.3, z_back + 1.9, "saddle")
-	rc.box(model, "trim", "saddle_mid", -1.15, y0 + 0.1, z_back + 1.9, 1.15, y0 + 0.9, z_back + 3.0, "saddle", face_material={"up": "saddle_top"})
-	rc.box(model, "trim", "saddle_nose", -0.35, y0 + 0.15, z_back + 3.0, 0.35, y0 + 0.95, z_nose, "saddle", face_material={"up": "saddle_top"})
+	road_model.box(model, "trim", "saddle_tail", -1.75, y0, z_back, 1.75, y0 + 1.0, z_back + 0.6, "saddle")
+	road_model.box(model, "trim", "saddle_back", -1.75, y0, z_back + 0.6, 1.75, y0 + 1.3, z_back + 1.9, "saddle")
+	road_model.box(model, "trim", "saddle_mid", -1.15, y0 + 0.1, z_back + 1.9, 1.15, y0 + 0.9, z_back + 3.0, "saddle", face_material={"up": "saddle_top"})
+	road_model.box(model, "trim", "saddle_nose", -0.35, y0 + 0.15, z_back + 3.0, 0.35, y0 + 0.95, z_nose, "saddle", face_material={"up": "saddle_top"})
 
 
 def drivetrain(model):
@@ -187,11 +187,11 @@ def drivetrain(model):
 		tip = (m(BB[0]) + length * math.cos(rad), m(BB[1]) + length * math.sin(rad))
 		tube(model, "trim", "crank", (m(BB[0]), m(BB[1])), tip, "chrome", x0=x0 - 0.2, x1=x0 + 0.2, thick=0.6)
 		bx = x0 + side * 0.2
-		rc.ring(model, "trim", "crank_bolt", bx, m(BB[0]), m(BB[1]), 0.4, 0.0, min(bx, bx + side * 0.12), max(bx, bx + side * 0.12), 8, "chrome", 0, 360)
+		road_model.ring(model, "trim", "crank_bolt", bx, m(BB[0]), m(BB[1]), 0.4, 0.0, min(bx, bx + side * 0.12), max(bx, bx + side * 0.12), 8, "chrome", 0, 360)
 		px0 = x0 + side * 0.2
 		px1 = x0 + side * 1.2
-		rc.box(model, "trim", "pedal", min(px0, px1), tip[0] - 0.22, tip[1] - 0.75, max(px0, px1), tip[0] + 0.22, tip[1] + 0.75, "black")
-		rc.box(model, "trim", "reflector", min(px0, px1) + 0.25, tip[0] - 0.1, tip[1] - 0.78, max(px0, px1) - 0.25, tip[0] + 0.1, tip[1] - 0.74,
+		road_model.box(model, "trim", "pedal", min(px0, px1), tip[0] - 0.22, tip[1] - 0.75, max(px0, px1), tip[0] + 0.22, tip[1] + 0.75, "black")
+		road_model.box(model, "trim", "reflector", min(px0, px1) + 0.25, tip[0] - 0.1, tip[1] - 0.78, max(px0, px1) - 0.25, tip[0] + 0.1, tip[1] - 0.74,
 			"lamp_tail")
 
 
@@ -204,13 +204,13 @@ def steering(model):
 		x = side * 0.78
 		tube(model, "body_steer", "blade", pt(CROWN), (AXLE_Y, AXLE_F), "paint", x0=x - 0.2, x1=x + 0.2, thick=0.5)
 	# The crown's top face meets the head tube's bottom, so head, crown and blades read as one fork.
-	rc.box(model, "body_steer", "crown", -0.9, m(CROWN[0]) - 0.3, m(CROWN[1]) - 0.3, 0.9, m(0.760), m(CROWN[1]) + 0.3, "paint")
+	road_model.box(model, "body_steer", "crown", -0.9, m(CROWN[0]) - 0.3, m(CROWN[1]) - 0.3, 0.9, m(0.760), m(CROWN[1]) + 0.3, "paint")
 	# Steerer and an upright city stem, then swept-back bars.
 	tube(model, "steer", "stem", pt(HEAD_TOP), pt(STEER_TOP), "chrome", x0=-0.35, x1=0.35, thick=0.7)
 	bar_y = m(STEER_TOP[0]) + 0.1
 	bar_z = m(STEER_TOP[1])
-	rc.box(model, "steer", "bar_mid", -1.8, bar_y - 0.22, bar_z - 0.22, 1.8, bar_y + 0.22, bar_z + 0.22, "chrome")
-	rc.box(model, "steer", "bar_clamp", -0.3, bar_y - 0.2, bar_z - 0.3, 0.3, bar_y + 0.2, bar_z + 0.3, "chrome")
+	road_model.box(model, "steer", "bar_mid", -1.8, bar_y - 0.22, bar_z - 0.22, 1.8, bar_y + 0.22, bar_z + 0.22, "chrome")
+	road_model.box(model, "steer", "bar_clamp", -0.3, bar_y - 0.2, bar_z - 0.3, 0.3, bar_y + 0.2, bar_z + 0.3, "chrome")
 	sweep = 45.0
 	for side in (-1, 1):
 		# Each half sweeps back toward the rider: a bar along x turned about the end of the middle piece, then the grip on it.
@@ -219,7 +219,7 @@ def steering(model):
 
 		def along(name, a, b, material, half):
 			x0, x1 = (x_in + a, x_in + b) if side > 0 else (x_in - b, x_in - a)
-			rc.box(model, "steer", name, x0, bar_y - half, bar_z - half, x1, bar_y + half, bar_z + half, material, rotation=turn, origin=(x_in, bar_y, bar_z))
+			road_model.box(model, "steer", name, x0, bar_y - half, bar_z - half, x1, bar_y + half, bar_z + half, material, rotation=turn, origin=(x_in, bar_y, bar_z))
 
 		along("bar_sweep", 0, 2.3, "chrome", 0.22)
 		along("grip", 2.3, 3.6, "grip", 0.2)
@@ -227,45 +227,45 @@ def steering(model):
 		reach = 2.6
 		lx = x_in + side * reach * math.cos(math.radians(sweep))
 		lz = bar_z - reach * math.sin(math.radians(sweep)) + 0.45
-		rc.box(model, "steer", "lever", lx - 0.3, bar_y - 0.45, lz - 0.1, lx + 0.3, bar_y - 0.15, lz + 0.1, "black", rotation=turn, origin=(lx, bar_y, lz))
+		road_model.box(model, "steer", "lever", lx - 0.3, bar_y - 0.45, lz - 0.1, lx + 0.3, bar_y - 0.15, lz + 0.1, "black", rotation=turn, origin=(lx, bar_y, lz))
 	# Front carrier on the head tube, a wire basket on it, the scheme's number board on the front.
 	deck_y = m(0.860)
 	z0, z1 = m(0.370), m(0.650)
 	half = 2.0
-	rc.box(model, "steer", "deck", -half, deck_y - 0.2, z0, half, deck_y, z1, "black")
+	road_model.box(model, "steer", "deck", -half, deck_y - 0.2, z0, half, deck_y, z1, "black")
 	# Two stays from the deck's front corners down to the fork ends, splayed into an A seen from the front.
 	for side in (-1, 1):
 		tube(model, "steer", "carrier_stay", (deck_y - 0.2, z1 - 0.1), (AXLE_Y + 0.3, AXLE_F + 0.1), "black",
 			x0=side * (half - 0.1) - 0.12, x1=side * (half - 0.1) + 0.12, thick=0.25)
 	# Bolted to the head tube under the deck's back edge.
-	rc.box(model, "steer", "carrier_head", -0.4, deck_y - 1.2, z0 - 0.12, 0.4, deck_y - 0.2, z0 + 0.13, "black")
+	road_model.box(model, "steer", "carrier_head", -0.4, deck_y - 1.2, z0 - 0.12, 0.4, deck_y - 0.2, z0 + 0.13, "black")
 	wall = 0.12
 	top = deck_y + m(0.130)
-	rc.box(model, "steer", "basket_l", -half, deck_y, z0, -half + wall, top, z1, "basket")
-	rc.box(model, "steer", "basket_r", half - wall, deck_y, z0, half, top, z1, "basket")
-	rc.box(model, "steer", "basket_b", -half + wall, deck_y, z0, half - wall, top, z0 + wall, "basket")
-	rc.box(model, "steer", "basket_f", -half + wall, deck_y, z1 - wall, half - wall, top, z1, "basket")
-	rc.box(model, "steer", "basket_rim", -half - 0.05, top - 0.15, z0 - 0.05, half + 0.05, top + 0.05, z1 + 0.05, "wire", skip=("up", "down"))
-	rc.box(model, "steer", "board", -1.3, deck_y + 0.2, z1, 1.3, deck_y + 0.2 + 0.6 * (top - deck_y), z1 + 0.12, "plate", skip=("north",), flip_u=True)
+	road_model.box(model, "steer", "basket_l", -half, deck_y, z0, -half + wall, top, z1, "basket")
+	road_model.box(model, "steer", "basket_r", half - wall, deck_y, z0, half, top, z1, "basket")
+	road_model.box(model, "steer", "basket_b", -half + wall, deck_y, z0, half - wall, top, z0 + wall, "basket")
+	road_model.box(model, "steer", "basket_f", -half + wall, deck_y, z1 - wall, half - wall, top, z1, "basket")
+	road_model.box(model, "steer", "basket_rim", -half - 0.05, top - 0.15, z0 - 0.05, half + 0.05, top + 0.05, z1 + 0.05, "wire", skip=("up", "down"))
+	road_model.box(model, "steer", "board", -1.3, deck_y + 0.2, z1, 1.3, deck_y + 0.2 + 0.6 * (top - deck_y), z1 + 0.12, "plate", skip=("north",), flip_u=True)
 	# Hub-dynamo lamp under the front of the carrier, as hire bikes carry it.
-	rc.box(model, "steer", "lamp", -0.45, deck_y - 0.8, z1 - 0.5, 0.45, deck_y - 0.2, z1, "black", face_material={"south": "lamp_front"})
+	road_model.box(model, "steer", "lamp", -0.45, deck_y - 0.8, z1 - 0.5, 0.45, deck_y - 0.2, z1, "black", face_material={"south": "lamp_front"})
 
 
 def rear(model):
 	# Rear carrier over the mudguard, the rear lamp on its tail.
 	deck_y = m(0.715)
 	z0, z1 = m(-0.760), m(-0.300)
-	rc.box(model, "trim", "rack_deck", -2.0, deck_y - 0.35, z0, 2.0, deck_y, z1, "black")
-	rc.box(model, "trim", "rack_lip", -2.0, deck_y, z0, 2.0, deck_y + 0.3, z0 + 0.2, "black")
+	road_model.box(model, "trim", "rack_deck", -2.0, deck_y - 0.35, z0, 2.0, deck_y, z1, "black")
+	road_model.box(model, "trim", "rack_lip", -2.0, deck_y, z0, 2.0, deck_y + 0.3, z0 + 0.2, "black")
 	for side in (-1, 1):
 		x = side * 1.9
 		tube(model, "trim", "rack_stay", (deck_y - 0.18, z0 + 0.4), (AXLE_Y, AXLE_R), "black", x0=x - 0.12, x1=x + 0.12, thick=0.24)
 	tube(model, "trim", "rack_bridge", (deck_y - 0.18, z1), pt((SEAT_TOP[0] - 0.080, SEAT_TOP[1] + 0.022)), "black", x0=-0.2, x1=0.2, thick=0.35)
-	rc.box(model, "trim", "tail_lamp", -0.3, deck_y - 0.75, z0, 0.3, deck_y - 0.35, z0 + 0.4, "black", face_material={"north": "lamp_tail"})
+	road_model.box(model, "trim", "tail_lamp", -0.3, deck_y - 0.75, z0, 0.3, deck_y - 0.35, z0 + 0.4, "black", face_material={"north": "lamp_tail"})
 
 
 def build():
-	model = rc.Model(REGIONS, space="road_bike")
+	model = road_model.Model(REGIONS, space="road_bike")
 	frame(model)
 	seat(model)
 	drivetrain(model)
@@ -334,12 +334,12 @@ def main():
 	buf = io.BytesIO()
 	image.save(buf, "png")
 	raw = buf.getvalue()
-	tex_path = os.path.join(rc.ROOT, TEXTURE_PATH)
+	tex_path = os.path.join(road_model.ROOT, TEXTURE_PATH)
 	os.makedirs(os.path.dirname(tex_path), exist_ok=True)
 	with open(tex_path, "wb") as handle:
 		handle.write(raw)
-	model_path = rc.write_bbmodel(model, raw, MODEL_PATH, "bicycle", TEX)
-	mins, maxs = rc.baked_bounds(model)
+	model_path = road_model.write_bbmodel(model, raw, MODEL_PATH, "bicycle", TEX)
+	mins, maxs = road_model.baked_bounds(model)
 	size = [(maxs[i] - mins[i]) / PX for i in range(3)]
 	print("cubes", len(model.elements))
 	print("groups", ", ".join("%s:%d" % (name, len(group["children"])) for name, group in model.groups.items()))
