@@ -10,7 +10,8 @@ import org.mtr.core.data.Position;
  * two more seconds): with one request out at a time, the data has to last until the answer is back.</li>
  * <li>Speed is smoothed over the last requests, so one jittery gap does not double the radius.</li>
  * <li>A jump faster than any train is a teleport, a respawn or a portal: it adds nothing, so a {@code /tp} does not ask the
- * server for everything within 512 blocks.</li>
+ * server for everything within 512 blocks. It is looked for every tick ({@link #onMove}): averaged over the time between two
+ * requests, a short {@code /tp} looks like a fast train.</li>
  * <li>Only one request is out at a time, so a busy server is asked as often as it can answer; a lost answer is given up on after
  * {@link #ANSWER_TIMEOUT_MILLIS}.</li>
  * </ul>
@@ -30,9 +31,16 @@ public final class DataRequestRadius {
 	static final long MAX_SPEED_GAP_MILLIS = 5000;
 	/** An answer that has not come back after this long is treated as lost, and the next request may go. */
 	static final long ANSWER_TIMEOUT_MILLIS = 3000;
+	/** Ticks can come close together when the game catches up, so a step is measured over at least this long. */
+	private static final long MIN_STEP_MILLIS = 50;
+	/** A step this long (a world still loading, a hang) says nothing about speed. */
+	private static final long MAX_STEP_MILLIS = 1000;
 	/** Weight of the newest speed sample. */
 	private static final double SMOOTHING = 0.5;
 
+	private Position lastStepPosition;
+	private long lastStepMillis;
+	private boolean jumped;
 	private Position lastPosition;
 	private long lastRequestMillis;
 	private double blocksPerSecond;
@@ -46,6 +54,17 @@ public final class DataRequestRadius {
 		return requestSentMillis < 0 || nowMillis - requestSentMillis > ANSWER_TIMEOUT_MILLIS;
 	}
 
+	/** Call every client tick with the camera's position, so a teleport or a portal between two requests is seen as one. */
+	public synchronized void onMove(Position cameraPosition, long gameMillis) {
+		if (lastStepPosition != null) {
+			final long elapsedMillis = gameMillis - lastStepMillis;
+			jumped |= elapsedMillis < 0 || elapsedMillis > MAX_STEP_MILLIS
+					|| distance(lastStepPosition, cameraPosition) * 1000 / Math.max(elapsedMillis, MIN_STEP_MILLIS) > TELEPORT_BLOCKS_PER_SECOND;
+		}
+		lastStepPosition = cameraPosition;
+		lastStepMillis = gameMillis;
+	}
+
 	/**
 	 * Call when a request is sent. {@code gameMillis} measures speed (it stops while the game is paused); {@code nowMillis}
 	 * is wall-clock time, for the server's answer time. Returns the radius to ask for.
@@ -56,12 +75,13 @@ public final class DataRequestRadius {
 		lastPosition = cameraPosition;
 		lastRequestMillis = gameMillis;
 		requestSentMillis = nowMillis;
+		final boolean jumpedSinceLast = jumped;
+		jumped = false;
 
-		if (previousPosition == null || elapsedMillis <= 0 || elapsedMillis > MAX_SPEED_GAP_MILLIS) {
+		if (jumpedSinceLast || previousPosition == null || elapsedMillis <= 0 || elapsedMillis > MAX_SPEED_GAP_MILLIS) {
 			blocksPerSecond = 0;
 		} else {
-			final double distance = Math.sqrt(Math.pow(cameraPosition.getX() - previousPosition.getX(), 2) + Math.pow(cameraPosition.getY() - previousPosition.getY(), 2) + Math.pow(cameraPosition.getZ() - previousPosition.getZ(), 2));
-			final double sample = distance * 1000 / elapsedMillis;
+			final double sample = distance(previousPosition, cameraPosition) * 1000 / elapsedMillis;
 			blocksPerSecond = sample > TELEPORT_BLOCKS_PER_SECOND ? 0 : blocksPerSecond == 0 ? sample : blocksPerSecond + (sample - blocksPerSecond) * SMOOTHING;
 		}
 
@@ -75,5 +95,9 @@ public final class DataRequestRadius {
 			answerMillis = Math.max(0, nowMillis - requestSentMillis);
 			requestSentMillis = -1;
 		}
+	}
+
+	private static double distance(Position position1, Position position2) {
+		return Math.sqrt(Math.pow(position2.getX() - position1.getX(), 2) + Math.pow(position2.getY() - position1.getY(), 2) + Math.pow(position2.getZ() - position1.getZ(), 2));
 	}
 }

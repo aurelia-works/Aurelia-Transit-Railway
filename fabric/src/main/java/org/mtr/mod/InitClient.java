@@ -441,6 +441,9 @@ public final class InitClient {
 			// On a fast train new chunks load all the time, so ask 0.25 s after a chunk load instead of 0.5 s to keep the data ahead
 			// of the train (set here, not in the chunk load handler, so MTR's handler stays as add-ons expect)
 			final long requestDelayCut = VehicleRidingMovement.isRidingAnyVehicle() ? 250 : 0;
+			if (clientPlayerEntity != null) {
+				DataRequestRadius.INSTANCE.onMove(Init.blockPosToPosition(MinecraftClient.getInstance().getGameRendererMapped().getCamera().getBlockPos()), getGameMillis());
+			}
 			// One request at a time: while the server is still answering the last one, wait for it instead of piling more on
 			if (clientPlayerEntity != null && lastUpdatePacketMillis > 0 && getGameMillis() > lastUpdatePacketMillis - requestDelayCut && DataRequestRadius.INSTANCE.canSend(System.currentTimeMillis())) {
 				// The far view settings need data past Minecraft's render distance too. The server uses this radius for
