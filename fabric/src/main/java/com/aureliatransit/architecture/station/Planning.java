@@ -1231,11 +1231,6 @@ final class Planning extends PlanLineSigns {
 		return side == LocalDir.PLUS_V ? 1 : side == LocalDir.MINUS_V ? -1 : 0;
 	}
 
-	boolean wallAt(int u, int y, int v) {
-		final PlannedBlock block = cells.get(new Cell(u, y, v));
-		return block != null && (block.role() == Role.WALL || block.role() == Role.WINDOW);
-	}
-
 	/** A real station from its measurements: its rooms first, then the railway's own passes round them. */
 	void site() {
 		final StationSite site = StationSite.of(spec);

@@ -31,17 +31,26 @@ class HubPlaytestFixesTest {
 	void narrowIslandLiftKeepsBothBoardingLanesClearAtTheBridge() {
 		final StationPlan plan = StationPlanner.plan(StationDescriptionParser.parse(
 				"four track modern station, two island platforms, 96 long, 6 wide platforms, glass canopy, station building with footbridge, lifts").spec());
-		final StationLayout site = StationLayout.of(plan.spec(), plan.layout());
 		assertEquals(2, plan.layout().platforms().size());
+		final java.util.Map<StationPlanner.Cell, PlannedBlock> cells = new java.util.HashMap<>();
+		plan.blocks().forEach(b -> cells.put(new StationPlanner.Cell(b.u(), b.y(), b.v()), b));
 		for (final TrackLayout.PlatformBand band : plan.layout().platforms()) {
 			assertEquals(6, band.width());
-			final StationLayout.Lift lift = site.platformLift(band, plan.layout());
-			assertTrue(lift != null);
-			for (final int u : new int[]{lift.c0() - 1, lift.c0() + 2}) {
-				assertFalse(plan.blocks().stream().anyMatch(b -> b.u() == u && Math.abs(b.v() - site.bridgeV()) <= 2 && b.role() == Role.BRIDGE_PIER
-						&& b.y() < StationGeometry.WALK_Y + StationGeometry.HEADROOM), "pier beside lift at " + u);
-				assertTrue(plan.blocks().stream().anyMatch(b -> b.u() == u && b.v() == site.bridgeV() && b.role() == Role.BRIDGE_PIER
-						&& b.y() == StationGeometry.UPPER_FLOOR_Y - 1), "missing bracket at " + u);
+			final int[] lift = plan.blocks().stream().filter(b -> b.role() == Role.LIFT && b.y() == StationGeometry.WALK_Y && b.u() >= band.uMin() && b.u() <= band.uMax()).mapToInt(PlannedBlock::v).toArray();
+			assertTrue(lift.length > 0, "a lift down to platform " + band.number());
+			final int from = java.util.Arrays.stream(lift).min().orElseThrow() - 4;
+			final int to = java.util.Arrays.stream(lift).max().orElseThrow() + 4;
+			for (final int u : new int[]{band.uMin(), band.uMax()}) {
+				boolean bridged = false;
+				for (int v = from; v <= to; v++) {
+					assertTrue(cells.containsKey(new StationPlanner.Cell(u, StationGeometry.PLATFORM_Y, v)), "no platform beside the lift at " + u + ", " + v);
+					for (int y = StationGeometry.WALK_Y; y < StationGeometry.WALK_Y + StationGeometry.HEADROOM; y++) {
+						final PlannedBlock block = cells.get(new StationPlanner.Cell(u, y, v));
+						assertTrue(block == null, "in the boarding lane beside the lift: " + block);
+					}
+					bridged |= cells.containsKey(new StationPlanner.Cell(u, StationGeometry.UPPER_FLOOR_Y, v));
+				}
+				assertTrue(bridged, "the bridge the lift goes up to does not reach over the lane at " + u);
 			}
 		}
 		assertTrue(LayoutValidator.validate(plan).isEmpty());

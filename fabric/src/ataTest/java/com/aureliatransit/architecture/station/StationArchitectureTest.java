@@ -38,7 +38,9 @@ class StationArchitectureTest {
 			"two track teddington terminus, 24 long, small station building, named Lynford",
 			"1 track real paris station, 32 long, gable canopies, named Alpha Centraal", // doors past the platform's end were a way round the gates
 			"two track japanese station, 35 long, station building, named Kawai",
-			"three track concrete station, 32 long, 10 wide platforms, city station building with footbridge, stairs both ways, seed w27");
+			"three track concrete station, 32 long, 10 wide platforms, city station building with footbridge, stairs both ways, seed w27",
+			"nine track victorian terminus, island platforms, 157 long, 10 wide platforms, no roof, small station building, seed s228", // a small house at the end of a wide railway: its tracks ran past it
+			"seven track swiss station, side platforms, 167 long, 9 wide platforms, grand station building, seed s582"); // boards of a train shed over the hall's doors, held by nothing
 	private static final int BY_CHANCE = 8;
 	/** Blocks of two halves that do not stand without each other. */
 	private static final Set<String> TWO_HIGH = Set.of("aurelia_transit_architecture:entrance_pylon", "aurelia_transit_architecture:passenger_info_kiosk", "aurelia_transit_architecture:ticket_vending_machine");
@@ -122,6 +124,15 @@ class StationArchitectureTest {
 		assertEquals(RoofType.CANOPY, StationDescriptionParser.parse("two track brick station, small station building").spec().roof());
 		assertEquals(RoofType.HALL, StationDescriptionParser.parse("two track brick station, small station building, train shed").spec().roof());
 		assertEquals(RoofType.HALL, StationDescriptionParser.parse("six track hamburg station").spec().roof());
+	}
+
+	/** Seats round the lift of a hall, and door markers before the way out of another, left a platform with stairs only. */
+	@ParameterizedTest
+	@ValueSource(strings = {"6 track modern station, island and side platforms, 155 long, 14 wide platforms, train shed, city station building, with underpass, open fare line, seed s51",
+			"3 track berlin station, island platforms, 96 long, 8 wide platforms, butterfly canopies, city station building, step-free, seed s455"})
+	void nothingStandsInTheWayToALift(String words) {
+		final StationAudit.Result audit = StationAudit.audit(StationPlanner.plan(StationDescriptionParser.parse(words).spec()));
+		assertEquals(List.of(), audit.checks().stream().filter(c -> c.topic() == StationAudit.Topic.ACCESS && c.status() != StationAudit.Status.PASS).toList(), words);
 	}
 
 	/** Bus stations, car parks and travelators were understood, planned as nothing and never mentioned. */

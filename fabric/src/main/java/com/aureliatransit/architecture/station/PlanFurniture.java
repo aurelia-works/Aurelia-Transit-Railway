@@ -221,6 +221,8 @@ abstract class PlanFurniture extends PlanRoofs {
 		if (!spec.furniture() || !spec.features().doorMarkers()) {
 			return;
 		}
+		// nor before it, where two flights leave no other way out; a measured station keeps the markers it was built with
+		final boolean designed = StationSite.covers(spec) && StationSite.of(spec) instanceof DesignedSite;
 		for (final TrackLayout.Track track : layout.tracks()) {
 			final TrackLayout.PlatformBand band = layout.platformOf(track);
 			if (band == null) {
@@ -249,12 +251,18 @@ abstract class PlanFurniture extends PlanRoofs {
 				final String state = "marker=" + (v == accessible ? "accessible" : "door");
 				for (int w = v - DOOR_MARKER_WIDTH / 2; w < v - DOOR_MARKER_WIDTH / 2 + DOOR_MARKER_WIDTH; w++) {
 					final PlannedBlock floor = at(u, StationGeometry.PLATFORM_Y, w);
-					if (band.runs(w) && floor != null && floor.role().platformFloor() && !taken(u, StationGeometry.WALK_Y, w)) {
+					if (band.runs(w) && floor != null && floor.role().platformFloor() && !taken(u, StationGeometry.WALK_Y, w) && !inDoorway(u, w) && !(designed && (inDoorway(u - 1, w) || inDoorway(u + 1, w)))) {
 						put(Role.FIXTURE, u, StationGeometry.WALK_Y, w, toTrack, BOARDING_MARKER, state);
 					}
 				}
 			}
 		}
+	}
+
+	/** Whether a cell lies in a way two or three cells wide through a wall along the platform, as from a lift between its screens; no marker lies in it. */
+	private boolean inDoorway(int u, int v) {
+		final int walk = StationGeometry.WALK_Y;
+		return (wallAt(u, walk, v - 1) || wallAt(u, walk, v - 2)) && (wallAt(u, walk, v + 1) || wallAt(u, walk, v + 2));
 	}
 
 	/** The rows of the door middles of a train as long as whole cars allow, counted from the end it stops at. */
@@ -1248,7 +1256,7 @@ abstract class PlanFurniture extends PlanRoofs {
 					final int u = back + step * k;
 					if (u < band.uMin() || u > band.uMax() || u + step < band.uMin() || u + step > band.uMax()
 							|| inEdgeZone(band, u) || inEdgeZone(band, u + step) || !inScreenReach(u) || !inScreenReach(u + step)
-							|| !standing(u, v) || taken(u, StationGeometry.WALK_Y, v) || taken(u, StationGeometry.WALK_Y + 1, v)
+							|| !standing(u, v) || beforeSteps(u, v) || beforeSteps(u + step, v) || taken(u, StationGeometry.WALK_Y, v) || taken(u, StationGeometry.WALK_Y + 1, v)
 							|| taken(u, StationGeometry.WALK_Y + 2, v) || taken(u, StationGeometry.WALK_Y + 2, v + 1)
 							|| taken(u + step, StationGeometry.WALK_Y + 2, v + 1)) {
 						continue;
@@ -1261,6 +1269,17 @@ abstract class PlanFurniture extends PlanRoofs {
 					put(Role.FIXTURE, u + step, StationGeometry.WALK_Y + 2, v + 1, LocalDir.PLUS_V, PIDS, centredOn(LocalDir.PLUS_V, step));
 					return true;
 				}
+			}
+		}
+		return false;
+	}
+
+	/** Whether a stand at (u, v), or the screen on it, would be over a stair or right before it: a site's own stairs are blocks by now, and no flights of the layout. */
+	private boolean beforeSteps(int u, int v) {
+		for (int row = v - 1; row <= v + 2; row++) {
+			final PlannedBlock block = at(u, StationGeometry.WALK_Y, row);
+			if (block != null && (block.role() == Role.STAIR || block.role() == Role.ESCALATOR)) {
+				return true;
 			}
 		}
 		return false;

@@ -589,6 +589,11 @@ abstract class PlanState {
 		return at(u, StationGeometry.PLATFORM_Y, v) != null;
 	}
 
+	boolean wallAt(int u, int y, int v) {
+		final PlannedBlock block = cells.get(new Cell(u, y, v));
+		return block != null && (block.role() == Role.WALL || block.role() == Role.WINDOW);
+	}
+
 	/** The block planned at a cell, or null. */
 	PlannedBlock at(int u, int y, int v) {
 		return cells.get(new Cell(u, y, v));

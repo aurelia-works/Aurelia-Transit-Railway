@@ -29,32 +29,30 @@ class StationRoomsTest {
 		plan.blocks().forEach(block -> cells.put(new StationPlanner.Cell(block.u(), block.y(), block.v()), block));
 		final int street = plan.blocks().stream().filter(b -> b.role() == Role.WALL && b.y() == 2).mapToInt(PlannedBlock::u).min().orElseThrow();
 		final int back = plan.layout().buildingWidth() - 1;
-		// walk in from the street, a step up or down at a time
-		final Set<StationPlanner.Cell> reached = new HashSet<>();
-		final Deque<StationPlanner.Cell> queue = new ArrayDeque<>();
-		final Box foot = plan.footprint();
-		for (int v = foot.vMin() - 1; v <= foot.vMax() + 1; v++) {
-			queue.add(new StationPlanner.Cell(foot.uMin() - 1, 0, v));
-		}
-		reached.addAll(queue);
-		while (!queue.isEmpty()) {
-			final StationPlanner.Cell at = queue.poll();
-			for (final LocalDir dir : LocalDir.values()) {
-				for (int step = 1; step >= -1; step--) {
-					final StationPlanner.Cell next = new StationPlanner.Cell(at.u() + ConcourseFit.du(dir), at.y() + step, at.v() + ConcourseFit.dv(dir));
-					if (next.u() >= foot.uMin() - 1 && next.u() <= foot.uMax() + 1 && next.v() >= foot.vMin() - 1 && next.v() <= foot.vMax() + 1
-							&& stands(cells, next) && reached.add(next)) {
-						queue.add(next);
-					}
-				}
-			}
-		}
+		final Set<StationPlanner.Cell> reached = walk(plan, cells, plan.footprint().uMax() + 1);
 		assertTrue(reached.stream().anyMatch(c -> c.y() == StationGeometry.UPPER_WALK_Y), "the walk never got upstairs: " + words);
 		final Set<StationPlanner.Cell> shut = new HashSet<>();
 		plan.blocks().stream().filter(b -> b.role().flatFloor() && b.u() > street && b.u() < back)
 				.map(b -> new StationPlanner.Cell(b.u(), b.y() + 1, b.v())).filter(c -> stands(cells, c) && !reached.contains(c)).forEach(shut::add);
 		// a cell or two behind a lift or a counter is no room
 		assertTrue(largestGroup(shut) <= 5, "a room nobody can walk into, " + shut.size() + " shut cells: " + words);
+	}
+
+	/** The ticket office of a small station lay past its stairs, so one had to be through the gates to buy a ticket. */
+	@ParameterizedTest
+	@ValueSource(strings = {"two track kuala lumpur station, island platform, 120 long, small station building", "two track swiss station, island platform, 160 long, small station building",
+			"four track tokyo station, two island platforms, 200 long, 12 wide platforms, city station building"})
+	void ticketsAreSoldBeforeTheGates(String words) {
+		final StationPlan plan = StationPlanner.plan(StationDescriptionParser.parse(words).spec());
+		final Map<StationPlanner.Cell, PlannedBlock> cells = new HashMap<>();
+		plan.blocks().forEach(block -> cells.put(new StationPlanner.Cell(block.u(), block.y(), block.v()), block));
+		// with the gates shut, and no way round over the tracks
+		plan.blocks().stream().filter(b -> b.role() == Role.GATE).forEach(b -> cells.put(new StationPlanner.Cell(b.u(), b.y(), b.v()),
+				new PlannedBlock(b.u(), b.y(), b.v(), Role.BARRIER, b.blockId(), b.front(), b.text(), b.state())));
+		final Set<StationPlanner.Cell> reached = walk(plan, cells, plan.blocks().stream().filter(b -> b.role() == Role.RAIL_NODE).mapToInt(PlannedBlock::u).min().orElseThrow() - 1);
+		// some offices have a window behind the gates too, for who still has to pay
+		assertTrue(plan.blocks().stream().filter(b -> b.blockId().equals("aurelia_transit_architecture:booth_window")).anyMatch(b -> java.util.Arrays.stream(LocalDir.values())
+				.anyMatch(dir -> reached.contains(new StationPlanner.Cell(b.u() + ConcourseFit.du(dir), b.y() - 1, b.v() + ConcourseFit.dv(dir))))), "no ticket window before the gates: " + words);
 	}
 
 	/** 12-22: the viaduct's piers stood on the stairs that come up from a second line crossing under it, on Berlin's too. */
@@ -79,6 +77,30 @@ class StationRoomsTest {
 			}
 		}
 		assertTrue(steps > 0, "no stairs from the lower level: " + words);
+	}
+
+	/** Every cell a passenger comes to from the street, a step up or down at a time and no further than {@code last}. */
+	private static Set<StationPlanner.Cell> walk(StationPlan plan, Map<StationPlanner.Cell, PlannedBlock> cells, int last) {
+		final Set<StationPlanner.Cell> reached = new HashSet<>();
+		final Deque<StationPlanner.Cell> queue = new ArrayDeque<>();
+		final Box foot = plan.footprint();
+		for (int v = foot.vMin() - 1; v <= foot.vMax() + 1; v++) {
+			queue.add(new StationPlanner.Cell(foot.uMin() - 1, 0, v));
+		}
+		reached.addAll(queue);
+		while (!queue.isEmpty()) {
+			final StationPlanner.Cell at = queue.poll();
+			for (final LocalDir dir : LocalDir.values()) {
+				for (int step = 1; step >= -1; step--) {
+					final StationPlanner.Cell next = new StationPlanner.Cell(at.u() + ConcourseFit.du(dir), at.y() + step, at.v() + ConcourseFit.dv(dir));
+					if (next.u() >= foot.uMin() - 1 && next.u() <= last && next.v() >= foot.vMin() - 1 && next.v() <= foot.vMax() + 1
+							&& stands(cells, next) && reached.add(next)) {
+						queue.add(next);
+					}
+				}
+			}
+		}
+		return reached;
 	}
 
 	private static int largestGroup(Set<StationPlanner.Cell> from) {
