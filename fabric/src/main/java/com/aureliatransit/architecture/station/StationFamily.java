@@ -146,7 +146,7 @@ abstract class StationFamily {
 
 		@Override
 		Roof spire(double half) {
-			return pitched(true, (a, d, edge) -> edge * (2.5 + edge * .9)); // steeper as it goes up
+			return pitched(true, (a, d, edge) -> edge * (2.4 + edge * 1.9 / half)); // steeper as it goes up
 		}
 
 		@Override
@@ -192,9 +192,9 @@ abstract class StationFamily {
 			m.buttress(m(clear[0] - (compact ? 2 : 1)), d, 2, top + 1, skin.wall(), skin.trim(), !compact);
 			m.buttress(m(clear[1] + (compact ? 0 : -1)), d, 2, top + 1, skin.wall(), skin.trim(), !compact);
 			if (!compact) {
-				m.gableWindow(middle, d, high + 4, Math.min(grand ? 13 : 9, wide - 8), grand ? 3 : 2, Head.POINTED);
+				m.gableWindow(middle, d, top + 5, Math.min(grand ? 13 : 9, wide - 8), grand ? 3 : 2, Head.POINTED);
 			}
-			look.named(m, name, middle, d, compact ? top : high + 2);
+			look.named(m, name, middle, d, compact ? top : top + 2);
 			m.coping(middle, d, m(wide / 2.0 + 1), top, skin.trim());
 			if (!f.gallery() && !compact) {
 				m.rowWhereWhole(m(clear[0]), m(clear[1]), m(f.deep()), odd(clear[0], clear[1], 5, 2), window(2, 4, top - 6, Head.POINTED));
@@ -207,16 +207,15 @@ abstract class StationFamily {
 				final double a = look.middle(f, s);
 				final double face = m(-f.stand() - 2);
 				look.opened(m, f, s, w, Math.min(7, top - 2));
-				m.cut(a, face, window(2, 3, 6, Head.POINTED));
-				m.cut(a, face, window(2, top - 1, 5, Head.POINTED));
+				m.cut(a, face, window(2, 3, 6, Head.POINTED).plain());
+				m.cut(a, face, window(2, top - 1, 5, Head.POINTED).plain());
 				for (final int y : new int[]{top + 6, crown - 9}) {
 					m.band(tower, y, y, skin.trim());
 				}
 				dial(m, a, face, crown - 12, 2.2);
 				for (final Side side : Side.values()) {
-					m.bays(tower, side, crown - 8, window(2, crown - 8, 6, Head.POINTED), m(w), null, null);
+					m.bays(tower, side, crown - 8, window(2, crown - 8, 6, Head.POINTED).plain(), m(w), null, null);
 				}
-				m.quoins(tower, 2, crown - 1, skin.trim());
 				m.cornice(tower, crown, cornice);
 				m.pinnacles(tower, crown + 1, skin.wall(), skin.trim());
 			}
@@ -225,7 +224,7 @@ abstract class StationFamily {
 		@Override
 		void range(RoomModel m, Front f, double a0, double a1, double d, boolean street) {
 			// two lights under one head in every bay, a buttress between two bays
-			m.rowWhereWhole(a0, a1, d, m(BAY), window(3, 2, f.scale() == StationScale.COMPACT ? 3 : 4, Head.POINTED).lights(1));
+			m.rowWhereWhole(a0, a1, d, m(BAY), window(3, 2, f.scale() == StationScale.COMPACT ? 3 : 4, Head.POINTED).lights(1).plain());
 			if (f.scale() == StationScale.GRAND) {
 				m.rowWhereWhole(a0, a1, d, m(BAY), window(2, 8, 3, Head.POINTED));
 			}
@@ -248,13 +247,15 @@ abstract class StationFamily {
 		void accent(RoomModel m, Front f, double a, boolean main) {
 			if (main) {
 				m.gablet(a, m(3), 0, f.wingTop(), 1, 6, 2, skin.wall(), skin.trim(), null, true);
-				m.cut(a, 0, window(1, f.wingTop() + 2, 3));
+				if (f.scale() != StationScale.GRAND) {
+					m.cut(a, 0, window(1, f.wingTop() + 2, 3)); // the attic behind a grand range starts higher
+				}
 			}
 		}
 
 		@Override
 		void pavilion(RoomModel m, Front f, double a, double d, int wide) {
-			m.cut(a, d, new Cut(5, 1, f.scale() == StationScale.GRAND ? 9 : 6, 0, Head.POINTED, true, 2));
+			m.cut(a, d, new Cut(5, 1, f.scale() == StationScale.GRAND ? 9 : 6, 4, Head.POINTED, true, 1));
 		}
 
 		@Override
@@ -359,15 +360,14 @@ abstract class StationFamily {
 				final double a = look.middle(f, s);
 				final double face = m(-f.stand() - 2);
 				look.opened(m, f, s, w, Math.min(7, top - 2));
-				m.cut(a, face, window(3, 2, 4).lights(1));
+				m.cut(a, face, window(3, 2, 4).lights(1).plain());
 				for (int y = 8; y + 4 < crown - 8; y += 6) {
-					m.cut(a, face, window(3, y, 4).lights(1));
+					m.cut(a, face, window(3, y, 4).lights(1).plain());
 				}
 				for (int y = 6; y < crown - 1; y += 3) {
 					m.band(tower, y, y, skin.trim());
 				}
 				dial(m, a, face, crown - 4, w >= 9 ? 3.2 : 2.2);
-				m.quoins(tower, 2, crown - 1, skin.trim());
 				m.band(tower, crown - 1, crown, skin.trim());
 				m.cornice(tower, crown - 1, cornice);
 			}
@@ -404,7 +404,7 @@ abstract class StationFamily {
 
 		@Override
 		void pavilion(RoomModel m, Front f, double a, double d, int wide) {
-			m.cut(a, d, new Cut(5, 1, 6, 0, Head.ROUND, true, 2));
+			m.cut(a, d, new Cut(5, 1, 6, 4, Head.ROUND, true, 1));
 			m.cut(a, d, window(5, 8, f.scale() == StationScale.GRAND ? 5 : 3).lights(1));
 			m.gablet(a, m(4), d, f.wingTop() + 3, 2, 6, 2, skin.wall(), skin.trim(), null, true);
 		}
@@ -530,7 +530,7 @@ abstract class StationFamily {
 
 		@Override
 		void pavilion(RoomModel m, Front f, double a, double d, int wide) {
-			m.cut(a, d, new Cut(7, 1, Math.min(10, f.wingTop() - 1), 0, Head.ROUND, false, 3));
+			m.cut(a, d, new Cut(5, 1, Math.min(10, f.wingTop() - 1), 4, Head.ROUND, false, 1));
 		}
 
 		@Override

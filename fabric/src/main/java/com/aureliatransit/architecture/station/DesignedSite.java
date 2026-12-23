@@ -196,7 +196,7 @@ final class DesignedSite extends StationSite {
 			if (kind == StationScheme.Kind.SCREEN) {
 				return screen(spec, look, rail, scale);
 			}
-			int hall = grand ? Math.min(24, half / 2) : city ? 13 : spec.hub() ? 8 : 9;
+			int hall = grand ? Math.min(24, half / 2) : spec.hub() ? Math.min(13, half - BAY) : city ? 13 : 9;
 			final StationScheme scheme = switch (kind) {
 				case END -> {
 					// the hall in the corner, the range before the other tracks; what is no whole bay goes to the hall
@@ -352,8 +352,10 @@ final class DesignedSite extends StationSite {
 	/** The size of a hub's building: what the words ask for, or the greatest that has room between its through tracks. */
 	static StationScale hubScale(StationSpec spec) {
 		final int half = between(StationGeometry.railway(spec));
-		final StationScale most = half >= 40 ? StationScale.GRAND : half >= 13 + 2 * BAY ? StationScale.CITY : StationScale.COMPACT;
-		return spec.buildingScale().compareTo(most) > 0 ? most : spec.buildingScale();
+		final StationScale most = half >= 40 ? StationScale.GRAND : StationScale.CITY;
+		// lines meet here, so it is never the size of a village's; what it lacks across it has in height
+		final StationScale least = spec.buildingScale() == StationScale.COMPACT ? StationScale.CITY : spec.buildingScale();
+		return least.compareTo(most) > 0 ? most : least;
 	}
 
 	/** How far the ground before the building goes on a side, from the middle. */
@@ -471,7 +473,7 @@ final class DesignedSite extends StationSite {
 		m.mass(hall, look.skin(), p.hallTop(), low ? look.longRoof(p.scheme().kind(), m(p.deep())) : screen ? look.vaults(shedFeet(), p.hallTop()) : look.hallRoof(p.scale(), m(p.hall()), m(-p.stand()), m(p.deep()), towers),
 				storey(0, parts.toArray(RoomModel.Part[]::new)));
 		if (!low && !screen) {
-			m.nave("booking hall", 0, m(-p.hall()), m(p.hall()), look.head());
+			m.nave("booking hall", 0, m(-p.hall()), m(p.hall()), look.head(), look.shaft());
 		}
 		final int stairHall = p.crossing() == Crossing.STAIR_HALL ? STAIR_ROOM : 0;
 		final boolean[] stairs = stairHall > 0 ? box(m, p.hall() - 1, p.hall() + stairHall, 0, p.deep()) : null;
@@ -487,7 +489,7 @@ final class DesignedSite extends StationSite {
 		m.paving(box(m, left, right, 1 - p.square() - Forecourt.depth(p.spec()), p.spec().hub() ? 1 : p.deep()), 0, look.paving());
 		Forecourt.build(m, p.spec(), m.i(m(-p.square())), Math.max(0, m.k(m(left))), Math.min(m.width, m.k(m(right))) - 1, m.k(0), 0);
 		if (p.spec().features().square()) {
-			m.square(m(left), m(right), m(1 - p.square()), 0, 0, 0, p.hall() + stairHall + 3);
+			m.square(m(left), m(right), m(1 - p.square()), 0, 0, 0, p.spec().hub() ? right + 1 : p.hall() + stairHall + 3); // nothing hides the front between two tracks
 		}
 		if (screen) {
 			final double[] feet = shedFeet();
@@ -708,7 +710,7 @@ final class DesignedSite extends StationSite {
 					m.cutAcross(wall, row, door(3, 1, 3));
 					m.over(wall, row, 0, here, 3, sign(lot));
 					if (lot.use() == Use.TICKETS && (!p.grand() || street || lot.bays() < 3)) {
-						m.ticketWindows(wall, m(windows(front, street ? middle : p.deep())), 3, 0, s < 0 ? Side.LEFT : Side.RIGHT);
+						m.ticketWindows(wall, m(windows(front, street ? middle + (tower ? 1 : 0) : p.deep())), street && tower ? 2 : 3, 0, s < 0 ? Side.LEFT : Side.RIGHT);
 					}
 				} else if (lot.use() == Use.TOILETS && next && before.use() == Use.WAITING || lot.use() == Use.OFFICE) {
 					final double row = m(lot.use() == Use.OFFICE && !next ? middle - 4 : p.deep() - 4);

@@ -153,9 +153,20 @@ final class RoomTrades {
 					continue; // the way behind it
 				}
 				m.set(i + 2 * out.di, y, k + 2 * out.dk, Role.FIXTURE, w % 3 == 1 ? ATA + "shop_shelf_bakery" : kit.counter(), out, "");
-				if (m.free(i + 2 * out.di, y + 3, k + 2 * out.dk) && m.free(i + 2 * out.di, y + 4, k + 2 * out.dk)) {
-					m.set(i + 2 * out.di, y + 3, k + 2 * out.dk, Role.FIXTURE, ATA + "shop_fascia_" + colour, out, "");
+			}
+			boolean high = true;
+			for (int w = 0; w < wide - 1 && high; w++) {
+				for (int up = 1; up <= 4 && high; up++) {
+					high = m.free(s[0] + w * on.di + 2 * out.di, y + up, s[1] + w * on.dk + 2 * out.dk) || up == 1 && m.piece(s[0] + w * on.di + 2 * out.di, y + 1, s[1] + w * on.dk + 2 * out.dk) == null;
 				}
+			}
+			for (int w = 0; w < wide - 1 && high; w++) {
+				final int i = s[0] + w * on.di + 2 * out.di;
+				final int k = s[1] + w * on.dk + 2 * out.dk;
+				for (int up = 1; up <= 2 && (w == 0 || w == wide - 2); up++) {
+					m.set(i, y + up, k, Role.FIXTURE, "minecraft:dark_oak_fence", out, "");
+				}
+				m.set(i, y + 3, k, Role.FIXTURE, ATA + "shop_fascia_" + colour, out, "");
 			}
 			return;
 		}
