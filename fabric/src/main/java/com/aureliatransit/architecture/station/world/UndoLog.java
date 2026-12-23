@@ -6,7 +6,6 @@ import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
-import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
@@ -72,19 +71,34 @@ public final class UndoLog {
 	private boolean airportsTaken;
 
 	private final UUID build;
-	private final long created;
+	private long created;
 	@Nullable
 	private UUID owner;
-	/** The world this log's build ran in, for its file path and a late save from an MTR callback; null for a log read back. */
+	/** Rebuild only: the build whose cells this log took over, and whether its journal holds all of them yet. */
 	@Nullable
-	private ServerWorld world;
+	private UUID replaces;
+	private boolean tookOver;
+	/**
+	 * Rebuild only: cells of the replaced build this one means to write again and has not reached. They are in the journal from
+	 * the start, so a rebuild that ends early still undoes them ({@link #settle}).
+	 */
+	private final Map<BlockPos, Entry> unreached = new LinkedHashMap<>();
+	private final Map<BlockPos, String> unreachedKeys = new HashMap<>();
+	/** Rebuild only: how many taken-over cells the new plan left out, now back as they were, and where they stood in the entries. */
+	private int dropped;
+	private int droppedAt;
+	private boolean settled;
 	/** This build's file once it has been written; null until then (or when the server's save path is not writable). */
 	@Nullable
 	private File file;
 	/** Records added since the last append; a batch's cells go to disk together, not one syscall each. */
 	private final List<NbtCompound> pending = new ArrayList<>();
-	private boolean savedOnce;
+	/** Whether the journal's header is on disk. */
+	private boolean started;
+	private boolean trimmed;
 	private boolean saveFailed;
+	/** Entries undo has taken since the journal was last written. */
+	private boolean undone;
 	private long lastSave;
 
 	public UndoLog(RegistryKey<World> dimension) {
@@ -117,19 +131,57 @@ public final class UndoLog {
 		return owner;
 	}
 
-	@Nullable
-	ServerWorld world() {
-		return world;
+	/** Moves the start time after every earlier build's; only before the journal is named. */
+	void notBefore(long earliest) {
+		created = Math.max(created, earliest);
 	}
 
-	/** Remembers whose build this is and where, opens its journal and writes the header; a no-op once attached. */
-	void attach(ServerWorld world, UUID owner) {
+	/** Marks this as the log of a rebuild that takes over {@code last}'s cells. */
+	void replace(UndoLog last) {
+		replaces = last.build;
+	}
+
+	@Nullable
+	UUID replaces() {
+		return replaces;
+	}
+
+	/** True once the journal holds everything taken over from the replaced build, so that one's file may go. */
+	boolean tookOver() {
+		return tookOver;
+	}
+
+	/** Remembers a cell of the replaced build that this one is going to write again. */
+	void expect(Entry entry, String key) {
+		unreached.put(entry.pos(), entry);
+		unreachedKeys.put(entry.pos(), key);
+	}
+
+	/** The build ended: cells it gave back leave the journal too, and cells of the replaced build it did not reach join the log. */
+	void settle() {
+		if (settled) {
+			return;
+		}
+		settled = true;
+		if (dropped > 0) {
+			final NbtCompound record = marker("dropped");
+			record.putInt("at", droppedAt);
+			record.putInt("count", dropped);
+			record(record);
+		}
+		for (final Entry entry : List.copyOf(unreached.values())) {
+			add(entry, unreachedKeys.get(entry.pos()));
+		}
+		flushNow();
+	}
+
+	/** Remembers whose build this is and names its journal under {@code root}; a no-op once attached. */
+	void attach(File root, UUID owner) {
 		if (this.owner != null) {
 			return;
 		}
-		this.world = world;
 		this.owner = owner;
-		saveFailed = !UndoStore.begin(this);
+		saveFailed = !UndoStore.begin(root, this);
 		journalHeld();
 	}
 
@@ -139,6 +191,9 @@ public final class UndoLog {
 	 * server out of memory (884,240 cells, AirportMtrRebuildGameTests).
 	 */
 	private void journalHeld() {
+		for (final Entry entry : unreached.values()) {
+			batched(expected(cell(entry, unreachedKeys.get(entry.pos()))));
+		}
 		for (final Entry entry : entries) {
 			batched(cell(entry, keys.get(entry.pos())));
 		}
@@ -156,6 +211,10 @@ public final class UndoLog {
 		}
 		for (final AirportMtr.Ids ids : airports) {
 			batched(airport(ids));
+		}
+		if (replaces != null) {
+			tookOver = true;
+			record(marker("took_over"));
 		}
 		flushNow();
 	}
@@ -181,12 +240,17 @@ public final class UndoLog {
 		this.file = file;
 	}
 
-	boolean savedOnce() {
-		return savedOnce;
+	boolean started() {
+		return started;
 	}
 
-	void savedOnce(boolean saved) {
-		savedOnce = saved;
+	void started(boolean started) {
+		this.started = started;
+	}
+
+	/** True when a restart would bring this log back as it is, so it need not stay in memory. */
+	boolean onDisk() {
+		return started && !saveFailed && !undone && pending.isEmpty() && file != null && file.exists();
 	}
 
 	public int size() {
@@ -197,11 +261,19 @@ public final class UndoLog {
 		return entries.isEmpty();
 	}
 
+	/** Every cell in the log, as {@link BlockPos#asLong}. */
+	void positions(java.util.function.LongConsumer cell) {
+		for (final Entry entry : entries) {
+			cell.accept(entry.pos().asLong());
+		}
+	}
+
 	void add(Entry entry) {
 		add(entry, null);
 	}
 
 	void add(Entry entry, @Nullable String key) {
+		unreached.remove(entry.pos());
 		entries.add(entry);
 		if (key != null) {
 			keys.remove(entry.pos());
@@ -353,6 +425,12 @@ public final class UndoLog {
 
 	void removeLast() {
 		entries.remove(entries.size() - 1);
+		if (replaces != null && !settled) {
+			dropped++;
+			droppedAt = entries.size();
+		} else {
+			undone = true;
+		}
 	}
 
 	// ---- the journal ------------------------------------------------------------------------------------------------
@@ -373,9 +451,9 @@ public final class UndoLog {
 	/**
 	 * Writes the records added since the last append when {@code force} is set, a second has passed or
 	 * {@link #SAVE_RECORDS} arrived; the build calls it between batches, so a stopped server loses at most the last second of
-	 * its undo. The first successful append with cells in it retires the player's older build file.
+	 * its undo. The first successful append with cells in it trims the player's history.
 	 */
-	void flush(ServerWorld world, boolean force) {
+	void flush(boolean force) {
 		final long now = System.currentTimeMillis();
 		if (force || now - lastSave >= SAVE_INTERVAL_MS || pending.size() >= SAVE_RECORDS) {
 			flushNow();
@@ -385,6 +463,21 @@ public final class UndoLog {
 	/** Writes now for a late MTR answer (a station or airport id) that arrives after the build's last batch. */
 	void persist() {
 		flushNow();
+	}
+
+	/**
+	 * Writes how far an undo got, when it is put aside for a newer build or the server stops with the world saved, so it goes on
+	 * from there and leaves alone what a player put in the cells already taken back. Not written while the undo runs: after a
+	 * crash the world may be older than the journal, and then the whole undo is repeated, which changes nothing twice.
+	 */
+	void saveUndone() {
+		if (undone) {
+			final NbtCompound record = marker("undone");
+			record.putInt("left", entries.size());
+			record(record);
+			flushNow();
+			undone = saveFailed;
+		}
 	}
 
 	private void flushNow() {
@@ -397,9 +490,9 @@ public final class UndoLog {
 		if (UndoStore.append(this)) {
 			pending.clear();
 			lastSave = System.currentTimeMillis();
-			if (!savedOnce && !entries.isEmpty()) {
-				UndoStore.retireOlder(this);
-				savedOnce = true;
+			if (!trimmed && !entries.isEmpty() && (replaces == null || tookOver)) {
+				UndoStore.trim(this);
+				trimmed = true;
 			}
 		} else {
 			// a read-only or missing save folder: keep the undo in memory, do not retry every batch
@@ -448,6 +541,20 @@ public final class UndoLog {
 		return soil;
 	}
 
+	private static NbtCompound marker(String type) {
+		final NbtCompound record = new NbtCompound();
+		record.putString("type", type);
+		return record;
+	}
+
+	@Nullable
+	private static NbtCompound expected(@Nullable NbtCompound cell) {
+		if (cell != null) {
+			cell.putString("type", "expected");
+		}
+		return cell;
+	}
+
 	private static NbtCompound position(String type, BlockPos pos) {
 		final NbtCompound record = new NbtCompound();
 		record.putString("type", type);
@@ -483,6 +590,9 @@ public final class UndoLog {
 		if (owner != null) {
 			header.putUuid("owner", owner);
 		}
+		if (replaces != null) {
+			header.putUuid("replaces", replaces);
+		}
 		return header;
 	}
 
@@ -499,14 +609,45 @@ public final class UndoLog {
 		}
 		final UndoLog log = new UndoLog(RegistryKey.of(RegistryKeys.WORLD, dimensionId), header.getUuid("build"), header.getLong("created"));
 		log.owner = header.getUuid("owner");
-		log.savedOnce = true;
+		log.replaces = header.containsUuid("replaces") ? header.getUuid("replaces") : null;
+		log.started = true;
+		log.trimmed = true;
 		return log;
 	}
 
 	/** Adds one journal record to this log; unknown record types are ignored, so a newer file still partly reads. */
 	void apply(NbtCompound record) {
 		switch (record.getString("type")) {
-			case "cell" -> applyCell(record);
+			case "cell" -> {
+				final Entry entry = entry(record);
+				if (entry != null) {
+					unreached.remove(entry.pos());
+					entries.add(entry);
+					if (record.contains("key")) {
+						keys.remove(entry.pos());
+						keys.put(entry.pos(), record.getString("key"));
+					}
+				}
+			}
+			case "expected" -> {
+				final Entry entry = entry(record);
+				if (entry != null) {
+					expect(entry, record.getString("key"));
+				}
+			}
+			case "took_over" -> tookOver = true;
+			case "dropped" -> {
+				final int at = Math.min(entries.size(), Math.max(0, record.getInt("at")));
+				entries.subList(at, Math.min(entries.size(), at + Math.max(0, record.getInt("count")))).clear();
+			}
+			case "undone" -> {
+				// undo takes the MTR parts first, all at once
+				entries.subList(Math.min(entries.size(), Math.max(0, record.getInt("left"))), entries.size()).clear();
+				lifts.clear();
+				railNodes.clear();
+				stations.clear();
+				airports.clear();
+			}
 			case "soil" -> {
 				final BlockState state = state(record.get("state"));
 				if (state != null) {
@@ -523,19 +664,13 @@ public final class UndoLog {
 		}
 	}
 
-	private void applyCell(NbtCompound record) {
+	/** A cell record's entry, or null when it names a block that no longer exists. */
+	@Nullable
+	private static Entry entry(NbtCompound record) {
 		final BlockState previous = state(record.get("previous"));
 		final BlockState placed = state(record.get("placed"));
-		if (previous == null || placed == null) {
-			return;
-		}
-		final BlockPos pos = BlockPos.fromLong(record.getLong("pos"));
-		final NbtCompound entity = record.contains("previous_entity") ? record.getCompound("previous_entity") : null;
-		entries.add(new Entry(pos, previous, placed, entity));
-		if (record.contains("key")) {
-			keys.remove(pos);
-			keys.put(pos, record.getString("key"));
-		}
+		return previous == null || placed == null ? null : new Entry(BlockPos.fromLong(record.getLong("pos")), previous, placed,
+				record.contains("previous_entity") ? record.getCompound("previous_entity") : null);
 	}
 
 	private static List<Long> longs(long[] values) {

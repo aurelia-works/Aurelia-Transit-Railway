@@ -389,11 +389,7 @@ public final class StationActions {
 
 	public static boolean undo(ServerPlayerEntity player) {
 		final UUID id = player.getUuid();
-		final UndoLog log = StationSessions.undoLog(player.getServer(), id);
-		if (log == null || log.isEmpty()) {
-			error(player, "Nothing to undo.");
-			return false;
-		}
+		final MinecraftServer server = player.getServer();
 		if (StationSessions.job(id) != null) {
 			error(player, "A build of yours is still running; cancel it first.");
 			return false;
@@ -401,14 +397,30 @@ public final class StationActions {
 		if (stillPlanning(player)) {
 			return false;
 		}
-		final ServerWorld world = player.getServer().getWorld(log.dimension());
-		if (world == null) {
-			error(player, "The build's dimension is not loaded.");
+		if (StationSessions.undoable(server, id) == 0) {
+			error(player, "Nothing to undo.");
 			return false;
 		}
-		StationSessions.start(StationBuildJob.undo(world, id, log, message(player)));
-		player.sendMessage(Text.literal("Undoing " + log.size() + " changes.").formatted(Formatting.YELLOW), false);
-		return true;
+		final Consumer<Text> out = message(player);
+		final boolean[] failed = {false};
+		StationSessions.startUndo(server, id, (log, covered) -> {
+			final ServerWorld world = server.getWorld(log.dimension());
+			if (world == null) {
+				failed[0] = true;
+				out.accept(Text.literal("The build's dimension is not loaded.").formatted(Formatting.RED));
+				return;
+			}
+			final int size = log.size();
+			if (StationSessions.start(StationBuildJob.undo(world, id, log, covered, out))) {
+				final int earlier = StationSessions.undoable(server, id) - 1;
+				out.accept(Text.literal("Undoing your last build: " + size + " changes."
+						+ (earlier > 0 ? " Undo again after it for the build before (" + earlier + " more)." : "")).formatted(Formatting.YELLOW));
+			}
+		}, () -> {
+			failed[0] = true;
+			out.accept(Text.literal("Nothing to undo.").formatted(Formatting.RED));
+		});
+		return !failed[0];
 	}
 
 	/**
@@ -477,7 +489,9 @@ public final class StationActions {
 				+ (StationSessions.task(id) != null ? " (surveying a site)" : "")), false);
 		player.sendMessage(Text.literal("Job: " + (job == null ? "none"
 				: job.mode().name().toLowerCase(Locale.ROOT) + " " + job.done() + "/" + job.total() + (job.paused() ? " (waiting for an unloaded chunk)" : ""))), false);
-		player.sendMessage(Text.literal("Undo: " + (log == null || log.isEmpty() ? "nothing" : log.size() + " changes")), false);
+		final int builds = StationSessions.undoable(player.getServer(), id);
+		player.sendMessage(Text.literal("Undo: " + (log == null || log.isEmpty() ? "nothing" : "last build " + log.size() + " changes"
+				+ (builds > 1 ? ", then " + (builds - 1) + " earlier" : ""))), false);
 		return true;
 	}
 

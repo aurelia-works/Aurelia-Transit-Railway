@@ -20,7 +20,7 @@ Words and Studio controls become a `StationSpec`, the planner turns it into a `S
 - Ticket hall, waiting, retail, staff and sanitary rooms in the order a passenger uses them, furnished for that use. No oversized empty rooms and no decoration without a purpose.
 
 ## Worlds and edits
-- A placed station is never re-planned by an update. Only an explicit rebuild changes it, and undo restores what was there, also after a restart.
+- A placed station is never re-planned by an update. Only an explicit rebuild changes it, and undo restores what was there, build by build, also after a restart. What someone else changed or built there since stays.
 - Blocks a player changed survive a rebuild at the same place in the station, or the player is told which could not.
 - Recipes and saved plans from earlier versions still load.
 

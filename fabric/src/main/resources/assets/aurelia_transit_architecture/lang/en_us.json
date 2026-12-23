@@ -639,7 +639,7 @@
   "screen.aurelia_transit_architecture.station_wrench.earthworks.build": "Build",
   "screen.aurelia_transit_architecture.station_wrench.earthworks.build.tip": "Surveys the ground, then builds from the bottom up over time. Undo puts the ground back, even after a restart.",
   "screen.aurelia_transit_architecture.station_wrench.earthworks.undo": "Undo",
-  "screen.aurelia_transit_architecture.station_wrench.earthworks.undo.tip": "Puts back what your last build changed (earthworks or station).",
+  "screen.aurelia_transit_architecture.station_wrench.earthworks.undo.tip": "Puts back what your last build changed (earthworks or station). Press it again for the build before that.",
   "screen.aurelia_transit_architecture.station_wrench.earthworks.clear": "Clear points",
   "screen.aurelia_transit_architecture.station_wrench.earthworks.clear.tip": "Forgets A and B, so the next click sets A again.",
   "screen.aurelia_transit_architecture.station_wrench.advanced": "More…",
