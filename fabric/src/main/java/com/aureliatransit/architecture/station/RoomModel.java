@@ -2369,6 +2369,7 @@ final class RoomModel {
 				int sill = low;
 				final boolean boarded = lining != null && !clear[x - across0];
 				final String bar = boarded ? lining : rib;
+				final boolean plate = !rested; // the first place past a wall, whose boards rest on it as others do on a purlin
 				if (!onRib && (purlin || !rested)) {
 					// on a building's cornice as a wall plate at the foot of the sheet, or further on where neither fits
 					rested = fix(i, low - 1, k, Role.RIB, bar, along ? Side.RIGHT : Side.TRACKS, "")
@@ -2388,7 +2389,7 @@ final class RoomModel {
 					}
 				}
 				if (boarded && !onRib) {
-					if (purlin) {
+					if (purlin || plate && rested) {
 						fix(i, low - 2, k, Role.RIB, lining, along ? Side.RIGHT : Side.TRACKS, "");
 					}
 					// down to the boards of the lower column beside it, so no step shows the back of the slates
@@ -3020,7 +3021,7 @@ final class RoomModel {
 		final java.util.Set<Integer> cells = new java.util.HashSet<>();
 		final int y0 = room.floor() + 1 + tier;
 		// not over a gallery, whose people stand where the course would run
-		final List<int[]> floor = all.stream().filter(c -> ceilingOver(c[0], room.floor() + 1, c[2]) > y0).toList();
+		final List<int[]> floor = all.stream().filter(c -> decor == null || java.util.stream.IntStream.rangeClosed(room.floor() + 1, y0).noneMatch(y -> space(c[0], y, c[2]) == SOLID)).toList();
 		for (final int[] c : floor) {
 			cells.add(c[0] * width + c[2]);
 		}

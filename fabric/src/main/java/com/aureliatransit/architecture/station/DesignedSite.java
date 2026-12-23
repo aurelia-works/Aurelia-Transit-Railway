@@ -216,7 +216,8 @@ final class DesignedSite extends StationSite {
 				}
 				case HOUSE -> {
 					final int bays = (2 * half - 2 * hall - 11) / BAY;
-					yield StationScheme.house(StationScheme.side(spec), bays, 2 * half - 2 * hall - bays * BAY, 4, 0);
+					final int house = 2 * half - 2 * hall - bays * BAY;
+					yield StationScheme.house(StationScheme.side(spec), bays, house, 4, StationScheme.side(spec) * (house - bays * BAY) / 2);
 				}
 				case LONG -> {
 					final int bays = (2 * half - 2 * hall) / BAY;

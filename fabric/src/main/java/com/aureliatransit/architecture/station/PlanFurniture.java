@@ -249,12 +249,18 @@ abstract class PlanFurniture extends PlanRoofs {
 				final String state = "marker=" + (v == accessible ? "accessible" : "door");
 				for (int w = v - DOOR_MARKER_WIDTH / 2; w < v - DOOR_MARKER_WIDTH / 2 + DOOR_MARKER_WIDTH; w++) {
 					final PlannedBlock floor = at(u, StationGeometry.PLATFORM_Y, w);
-					if (band.runs(w) && floor != null && floor.role().platformFloor() && !taken(u, StationGeometry.WALK_Y, w)) {
+					if (band.runs(w) && floor != null && floor.role().platformFloor() && !taken(u, StationGeometry.WALK_Y, w) && !inDoorway(u, w)) {
 						put(Role.FIXTURE, u, StationGeometry.WALK_Y, w, toTrack, BOARDING_MARKER, state);
 					}
 				}
 			}
 		}
+	}
+
+	/** Whether a cell lies in a way two or three cells wide through a wall along the platform, as from a lift between its screens. */
+	private boolean inDoorway(int u, int v) {
+		final int walk = StationGeometry.WALK_Y;
+		return (wallAt(u, walk, v - 1) || wallAt(u, walk, v - 2)) && (wallAt(u, walk, v + 1) || wallAt(u, walk, v + 2));
 	}
 
 	/** The rows of the door middles of a train as long as whole cars allow, counted from the end it stops at. */
@@ -1266,9 +1272,9 @@ abstract class PlanFurniture extends PlanRoofs {
 		return false;
 	}
 
-	/** Whether a stair starts within three rows of (u, v): a site's own stairs are blocks by now, and no flights of the layout. */
+	/** Whether a stand at (u, v), or the screen on it, would be over a stair or right before it: a site's own stairs are blocks by now, and no flights of the layout. */
 	private boolean beforeSteps(int u, int v) {
-		for (int row = v - 3; row <= v + 3; row++) {
+		for (int row = v - 1; row <= v + 2; row++) {
 			final PlannedBlock block = at(u, StationGeometry.WALK_Y, row);
 			if (block != null && (block.role() == Role.STAIR || block.role() == Role.ESCALATOR)) {
 				return true;
