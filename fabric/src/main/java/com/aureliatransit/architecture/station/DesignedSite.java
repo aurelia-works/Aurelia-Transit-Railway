@@ -473,7 +473,7 @@ final class DesignedSite extends StationSite {
 		m.mass(hall, look.skin(), p.hallTop(), low ? look.longRoof(p.scheme().kind(), m(p.deep())) : screen ? look.vaults(shedFeet(), p.hallTop()) : look.hallRoof(p.scale(), m(p.hall()), m(-p.stand()), m(p.deep()), towers),
 				storey(0, parts.toArray(RoomModel.Part[]::new)));
 		if (!low && !screen) {
-			m.nave("booking hall", 0, m(-p.hall()), m(p.hall()), look.head(), look.shaft());
+			m.nave("booking hall", 0);
 		}
 		final int stairHall = p.crossing() == Crossing.STAIR_HALL ? STAIR_ROOM : 0;
 		final boolean[] stairs = stairHall > 0 ? box(m, p.hall() - 1, p.hall() + stairHall, 0, p.deep()) : null;

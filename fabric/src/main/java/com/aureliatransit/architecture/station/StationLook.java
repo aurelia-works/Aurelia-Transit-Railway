@@ -832,11 +832,6 @@ final class StationLook {
 		named(m, name, 0, m(-5), 7);
 	}
 
-	/** What the columns between a hall's aisles are of. */
-	String shaft() {
-		return manner == Manner.GLAZED || manner == Manner.MODERNE ? ATA + "steel_column_square" : manner == Manner.CLASSICAL ? finish == null ? skin.trim() : finish.dado().endsWith("planks") ? skin.trim() : finish.dado() : manner == Manner.GABLED || family != null && head() == Head.POINTED ? finish.beam() : skin.wall();
-	}
-
 	/** What a verandah stands on. */
 	private String post() {
 		return switch (manner) {
@@ -1016,11 +1011,18 @@ final class StationLook {
 
 	private void moderne(RoomModel m, String name, Front f) {
 		final double d = m(-f.stand());
-		final int half = f.hall();
 		final int top = f.hallTop();
 		final int[] clear = clear(f);
 		final double middle = m((clear[0] + clear[1]) / 2.0);
 		final boolean compact = f.scale() == StationScale.COMPACT;
+		if (f.scale() == StationScale.GRAND) {
+			// doors along the whole foot of a great hall, and a fin between every two bays
+			m.row(m(clear[0]), m(clear[1]), d, m(6), door(3, 1, 3));
+			m.rowWhereWhole(m(clear[0]), m(clear[1]), d, m(6), window(4, 6, top - 8).lights(1));
+			m.piers(m(clear[0]), m(clear[1]), d, m(6), 4, 1, 6, top - 1, skin.trim(), skin.trim());
+			canopied(m, name, f, middle, d);
+			return;
+		}
 		// the way in under one tall sheet of glass between two fins, windows to both sides of it
 		final int bay = compact ? 5 : 11;
 		final double pitch = m(6);
@@ -1037,8 +1039,14 @@ final class StationLook {
 		for (final int s : new int[]{-1, 1}) {
 			m.block(middle + m(s * (bay / 2 + 1.5)), d, 2, 1, top + 1, 2, skin.trim());
 		}
+		canopied(m, name, f, middle, d);
+	}
+
+	/** What both fronts have: windows over the tracks, the canopy with the name on it, and the tower. */
+	private void canopied(RoomModel m, String name, Front f, double middle, double d) {
+		final int half = f.hall();
 		if (!f.gallery()) {
-			m.rowWhereWhole(m(-half + 2), m(half - 2), m(f.deep()), pitch, window(4, 7, top - 9).lights(1));
+			m.rowWhereWhole(m(-half + 2), m(half - 2), m(f.deep()), m(6), window(4, 7, f.hallTop() - 9).lights(1));
 		}
 		m.porch(m(-half - 3), m(half + 3), d - m(4), d, 5, ATA + "uk_concrete_canopy", skin.trim());
 		named(m, name, middle, d - m(4), 5);

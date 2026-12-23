@@ -915,6 +915,10 @@ final class RoomModel {
 					whole = space(i, y, first + w) == SOLID && through(i, y, first + w, Side.TRACKS) != null;
 				}
 			}
+			// and wall to both sides: glass cut out of a pier between two arches would hang in the air
+			for (int y = cut.y(); y < cut.y() + cut.high() && whole; y++) {
+				whole = space(i, y, first - 1) == SOLID && space(i, y, first + cut.wide()) == SOLID;
+			}
 		}
 		return whole;
 	}
@@ -3052,15 +3056,12 @@ final class RoomModel {
 		}
 	}
 
-	/** The axis of a hall set out as a nave, in cells, and the head of the arches between its columns; by the hall's name. */
-	private record Nave(int axis, int from, int to, Head head, String shaft) {
-	}
+	/** The axis of each hall that is set out from the street towards the tracks, in cells, by the hall's name. */
+	private final Map<String, Integer> naves = new HashMap<>();
 
-	private final Map<String, Nave> naves = new HashMap<>();
-
-	/** Sets a hall out from the street towards the tracks: a clear way down its middle from the doors at {@code a}, an aisle on both sides behind a row of columns. */
-	void nave(String room, double a, double from, double to, Head head, String shaft) {
-		naves.put(room, new Nave(k(a), k(from), k(to), head, shaft));
+	/** Sets a hall out about the clear way from its doors at {@code a} to the gates. */
+	void nave(String room, double a) {
+		naves.put(room, k(a));
 	}
 
 	boolean isNave(Room room) {
@@ -3073,73 +3074,24 @@ final class RoomModel {
 	private static final double TOWER_DIAL = 2;
 	private static final double GREAT_DIAL = 3.5;
 
-	/** Bays of a nave along its length, and how wide it is between its columns at least and at most. */
+	/** Cells from truss to truss of a nave, and from its axis to the line that edges the way down it. */
 	private static final int NAVE_BAY = 6;
-	private static final int NARROW = 6;
-	private static final int BROAD = 15;
-	/** How wide the aisle behind a row of columns is: they stand by the wall and leave the hall whole. */
-	private static final int AISLE = 5;
+	private static final int NAVE_EDGE = 4;
 
-	/** Whether a column of a nave can stand at a cell, with room to walk round it. */
-	private boolean footing(Room room, int i, int k) {
-		final int top = ceiling(room, i, k);
-		boolean clear = top - room.floor() > 6 && shaftClear(room, i, k, top) && solidFloor(room, i, k);
-		for (int di = -1; di <= 1 && clear; di++) {
-			for (int dk = -1; dk <= 1 && clear; dk++) {
-				clear = free(i + di, room.floor() + 1, k + dk) && space(i + di, room.floor(), k + dk) == SOLID;
-			}
-		}
-		return clear;
-	}
-
-	private boolean nave(Room room, List<int[]> floor, Nave nave) {
-		int i0 = depth, i1 = 0, k0 = width, k1 = 0;
-		for (final int[] c : floor) {
-			i0 = Math.min(i0, c[0]);
-			i1 = Math.max(i1, c[0]);
-			k0 = Math.min(k0, c[2]);
-			k1 = Math.max(k1, c[2]);
-		}
-		final int half = Math.min(nave.axis() - Math.max(k0, nave.from()), Math.min(k1, nave.to()) - nave.axis());
+	/** Trusses from wall to wall over an open floor: columns in the hall stood where people walk, and carried nothing a truss does not. */
+	private boolean nave(Room room, List<int[]> floor, int axis) {
+		final int i0 = floor.stream().mapToInt(c -> c[0]).min().orElse(0);
+		final int i1 = floor.stream().mapToInt(c -> c[0]).max().orElse(0);
+		final int k0 = floor.stream().mapToInt(c -> c[2]).min().orElse(0);
+		final int k1 = floor.stream().mapToInt(c -> c[2]).max().orElse(0);
 		if (i1 - i0 < NAVE_BAY + 4) {
 			return false;
 		}
 		final int n = (i1 - i0 + 1) / NAVE_BAY;
 		final double bay = (i1 - i0 + 1) / (double) n;
-		final int off = Math.max(NARROW, Math.min(BROAD, half - AISLE));
-		final boolean aisled = half - off >= 4;
 		final String beam = finish == null ? room.skin().trim() : finish.beam();
-		final String stone = room.skin().trim();
-		final List<int[]> feet = new ArrayList<>();
-		int high = 0;
-		for (final int[] c : floor) {
-			high = Math.max(high, ceiling(room, c[0], c[2]) - room.floor());
-		}
-		final int left = nave.axis() - off;
-		final int right = nave.axis() + off - 1;
-		// a column has its fellow across the hall, or neither is there; and one pair alone is no colonnade
-		final List<Integer> rows = new ArrayList<>();
-		for (int b = 1; b < n && aisled; b++) {
-			final int i = Math.min(i1, i0 + (int) Math.round(b * bay));
-			if (footing(room, i, left) && footing(room, i, right)) {
-				rows.add(i);
-			}
-		}
-		if (rows.size() < 2) {
-			rows.clear();
-		}
 		for (int b = 0; b <= n; b++) {
 			final int i = Math.min(i1, i0 + (int) Math.round(b * bay));
-			if (rows.contains(i)) {
-				for (final int k : new int[]{left, right}) {
-					final int top = ceiling(room, i, k); // a column carries the ceiling itself, the truss stops against it
-					for (int y = room.floor() + 1; y < top; y++) {
-						solid(i, y, k, y == top - 1 ? Role.COLUMN_CAP : Role.COLUMN, y == room.floor() + 1 || y == room.floor() + 7 || y >= top - 2 ? stone : nave.shaft(), Side.STREET);
-					}
-					feet.add(new int[]{i, k, top});
-				}
-			}
-			// a truss from wall to wall
 			for (int k = k0; k <= k1; k++) {
 				final int top = ceiling(room, i, k);
 				for (int y = top - 1; y >= top - (top - room.floor() >= 12 ? 2 : 1) && top - room.floor() > 5 && piece(i, y, k) == null; y--) {
@@ -3150,25 +3102,9 @@ final class RoomModel {
 		// the way itself is paved between two lines of another stone
 		for (final int[] c : floor) {
 			final Piece laid = piece(c[0], room.floor(), c[2]);
-			final int away = c[2] < nave.axis() ? nave.axis() - 1 - c[2] : c[2] - nave.axis();
-			if (finish != null && laid != null && laid.role() == Role.FLOOR && away == NARROW - 2) {
+			final int away = c[2] < axis ? axis - 1 - c[2] : c[2] - axis;
+			if (finish != null && laid != null && laid.role() == Role.FLOOR && away == NAVE_EDGE) {
 				lay(c[0], room.floor(), c[2], finish.border());
-			}
-		}
-		// arches from column to column, struck under the ceiling
-		for (final int[] p : feet) {
-			for (final int[] q : feet) {
-				if (p[1] != q[1] || q[0] <= p[0] || q[0] - p[0] > NAVE_BAY + 2) {
-					continue;
-				}
-				final int span = q[0] - p[0] - 1;
-				for (int w = 0; w < span; w++) {
-					final int top = ceilingOver(p[0] + 1 + w, p[2] - 5, p[1]);
-					final int drop = nave.head() == Head.FLAT ? 1 : 1 + 4 - rise(new Cut(span, 0, 4, 0, nave.head(), false, 0), w);
-					for (int y = top - 1; y >= top - drop && y > room.floor() + 4 && piece(p[0] + 1 + w, y, p[1]) == null; y--) {
-						solid(p[0] + 1 + w, y, p[1], Role.WALL, nave.head() == Head.FLAT ? beam : stone, Side.STREET);
-					}
-				}
 			}
 		}
 		return true;
@@ -3940,16 +3876,16 @@ final class RoomModel {
 		final double mi = floor.stream().mapToInt(c -> c[0]).average().orElse(0);
 		final double mk = floor.stream().mapToInt(c -> c[2]).average().orElse(0);
 		final int apart = decor == null ? 13 : 10;
-		final Nave nave = naves.get(room.name());
+		final Integer nave = naves.get(room.name());
 		final List<int[]> near = new ArrayList<>(floor);
 		near.sort(java.util.Comparator.comparingDouble(c -> Math.abs(c[0] - mi) * 2 + Math.abs(Math.abs(c[2] - mk) - (count > 2 ? 0 : 7))));
 		if (nave != null) {
 			// a way as wide as the doors stays open from the street to the trains; what stands free stands beside it
-			near.removeIf(c -> Math.abs(c[2] - nave.axis()) < WAY);
+			near.removeIf(c -> Math.abs(c[2] - nave) < WAY);
 		}
 		final List<int[]> placed = new ArrayList<>();
 		if (decor != null) {
-			paired(room, near, nave == null ? (int) Math.round(mk + .5) : nave.axis(), apart, count, kit, placed);
+			paired(room, near, nave == null ? (int) Math.round(mk + .5) : nave, apart, count, kit, placed);
 			return;
 		}
 		for (final int[] c : near) {
