@@ -17,7 +17,8 @@ import java.util.regex.Pattern;
  * roof's arch count, each only when the words left it open; they end up in the {@link StationSpec};</li>
  * <li>the planner ({@link StationPlanner}): which of the four platform colours platform 1 starts on ({@link #colourOffset}) and
  * where the first bench stands ({@link #benchStart});</li>
- * <li>a station designed whole ({@link StationSite}): which sides of its hall its towers stand on ({@link StationSite#choice}).</li>
+ * <li>a station designed whole ({@link StationSite}): which of the plans its country and its site allow it is built to, and which way that
+ * plan faces ({@link StationScheme#kind}), how far a viaduct's platforms lie to one side, and where its towers stand ({@link StationSite#choice}).</li>
  * </ul>
  * {@link #effective(StationSpec)} names exactly that, so two specs with the same words and the same effective seed plan the same
  * station, whatever their seeds are. Within one description the distinct plans a seed can reach are therefore bounded by the

@@ -202,7 +202,7 @@ final class DesignedSite extends StationSite {
 					// the hall in the corner, the range before the other tracks; what is no whole bay goes to the hall
 					final int bays = (2 * half - 2 * hall) / BAY;
 					hall += (2 * half - 2 * hall - bays * BAY + 1) / 2;
-					yield StationScheme.end(StationScheme.side(spec), bays, scale, true, StationScheme.side(spec) * bays * BAY / 2);
+					yield StationScheme.end(StationScheme.side(spec), bays, scale, StationScheme.side(spec) * bays * BAY / 2);
 				}
 				case FORWARD -> {
 					final int bays = (2 * half - 2 * hall) / BAY;
@@ -268,7 +268,7 @@ final class DesignedSite extends StationSite {
 		final StationScheme scheme = switch (kind) {
 			case END -> {
 				final int bays = Math.max(2, Math.min(grand ? 14 : city ? 9 : 5, most / BAY));
-				yield StationScheme.end(side, bays, scale, beside, side * Math.min(slack, bays * BAY / 2));
+				yield StationScheme.end(side, bays, scale, side * Math.min(slack, bays * BAY / 2));
 			}
 			case FORWARD -> {
 				final int bays = Math.max(4, Math.min(grand ? 14 : 9, most / BAY));
@@ -643,7 +643,7 @@ final class DesignedSite extends StationSite {
 
 	@Override
 	String choice() {
-		return "plan " + p.scheme().kind() + StationScheme.side(p.spec()) + " towers " + java.util.Arrays.toString(look.towers(p.scale(), p.scheme(), p.hall())) + look.choice();
+		return p.scheme() + " towers " + java.util.Arrays.toString(look.towers(p.scale(), p.scheme(), p.hall())) + look.choice(!p.scheme().kind().low() && p.scheme().kind() != StationScheme.Kind.SCREEN);
 	}
 
 	/** The middle cell of a wing's bay, the mirror of the other side's. */
@@ -714,6 +714,10 @@ final class DesignedSite extends StationSite {
 						|| waits && p.head() && at > 0) {
 					m.cut(middle(s, from, at), m(p.deep()), door(3, 1, 4));
 					m.over(middle(s, from, at), m(p.deep()), 0, Side.TRACKS, 3, sign(lot));
+				} else if (waits && at > 0) {
+					// past the end of a short platform one waits off the room before it
+					m.cutAcross(wall, m(p.deep() - 4), door(2, 1, 3));
+					m.over(wall, m(p.deep() - 4), 0, here, 3, sign(lot));
 				}
 				if (shop) {
 					final double near = s * (from + at * BAY);
@@ -880,7 +884,7 @@ final class DesignedSite extends StationSite {
 			m.escalator(m(3), m(FOOT - 2), Side.TRACKS, 0, UP, true);
 		}
 		if (p.spec().stepFree()) {
-			m.lift(m(p.hall() - 5), m(FOOT + CLIMB + 2), Side.LEFT, look.lift(), look.stone(), look.cap(), 0, UP);
+			m.lift(m(p.hall() - 5), m(FOOT + CLIMB + 4), Side.LEFT, look.lift(), look.stone(), look.cap(), 0, UP);
 		}
 		m.cut(0, m(p.deep()), door(2 * p.bridge() - 4, UP + 1, 4));
 	}

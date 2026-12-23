@@ -84,20 +84,55 @@ class PlayTestFixesTest {
 		assertTrue(flush > 0, "no kiosk against a wall to check");
 	}
 
+	/**
+	 * Jah found a glass wall across the waiting room and two ways of sitting mixed in it. Every waiting room is one open floor with
+	 * seats, and they are either islands of benches back to back or a row along the walls, never both.
+	 */
 	@Test
 	void theWaitingAreaHasNoPartitionAndOneSeatingLayout() {
-		final StationPlan plan = plan(PLAYED);
-		assertEquals(0, plan.blocks().stream().filter(b -> b.blockId().equals(StationPlanner.WAITING_ROOM_GLASS)
-				&& b.y() >= StationGeometry.UPPER_WALK_Y).count(), "the glass wall across the waiting bay");
-		final List<PlannedBlock> seats = plan.blocks().stream().filter(b -> b.role() == Role.BENCH && b.y() == StationGeometry.UPPER_WALK_Y
-				&& b.u() > StationLayout.streetWall() && b.u() < 23 && b.v() > 85 && b.v() < 115).toList();
-		assertFalse(seats.isEmpty(), "the upper floor has seats");
-		// every seat is in an island of back-to-back benches, none along the side walls as well
-		for (final PlannedBlock seat : seats) {
-			final boolean backToBack = plan.blocks().stream().anyMatch(b -> b.role() == Role.BENCH && b.y() == seat.y() && b.u() == seat.u()
-					&& Math.abs(b.v() - seat.v()) == 1 && b.front() != seat.front());
-			assertTrue(backToBack, "a seat outside the islands: " + seat);
+		int rooms = 0;
+		for (final String words : List.of(PLAYED, "three track coventry station, 200 long, city station building", "two track brick station, side platforms, 120 long, small station building",
+				"four track clinker terminus, 180 long, city station building")) {
+			final StationSpec spec = StationDescriptionParser.parse(words).spec();
+			final RoomModel model = StationSite.of(spec).model(spec);
+			for (final List<int[]> floor : model.floors(RoomModel.Use.WAITING)) {
+				rooms++;
+				final java.util.Set<List<Integer>> cells = new java.util.HashSet<>();
+				floor.forEach(c -> cells.add(List.of(c[0], c[2])));
+				final int y = floor.get(0)[1];
+				int seats = 0;
+				int islands = 0;
+				for (final int[] c : floor) {
+					final RoomModel.Piece piece = model.piece(c[0], y, c[2]);
+					assertFalse(piece != null && piece.block().equals(StationPlanner.WAITING_ROOM_GLASS), words + ": a glass wall across the waiting room");
+					if (piece != null && piece.role() == Role.BENCH) {
+						seats++;
+						for (final int back : new int[]{-1, 1}) {
+							final RoomModel.Piece other = cells.contains(List.of(c[0] + back, c[2])) ? model.piece(c[0] + back, y, c[2]) : null;
+							islands += other != null && other.role() == Role.BENCH && other.front() == piece.front().opposite() ? 1 : 0;
+						}
+					}
+				}
+				assertTrue(seats > 1, words + ": a waiting room without seats");
+				assertTrue(islands == 0 || islands == seats, words + ": " + islands + " of " + seats + " seats stand in islands, the others along the walls");
+				// one floor: from its first free cell a passenger gets to all of them
+				final java.util.Set<List<Integer>> open = new java.util.HashSet<>(cells);
+				open.removeIf(c -> model.piece(c.get(0), y, c.get(1)) != null);
+				final java.util.ArrayDeque<List<Integer>> next = new java.util.ArrayDeque<>(List.of(open.iterator().next()));
+				open.remove(next.peek());
+				while (!next.isEmpty()) {
+					final List<Integer> c = next.poll();
+					for (final int[] step : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+						final List<Integer> to = List.of(c.get(0) + step[0], c.get(1) + step[1]);
+						if (open.remove(to)) {
+							next.add(to);
+						}
+					}
+				}
+				assertTrue(open.isEmpty(), words + ": " + open.size() + " cells of a waiting room are partitioned off");
+			}
 		}
+		assertTrue(rooms >= 4, "waiting rooms to check: " + rooms);
 	}
 
 	@Test
@@ -114,15 +149,29 @@ class PlayTestFixesTest {
 		assertFalse(seats.stream().anyMatch(b -> b.u() == 20 && b.v() == 92), "the stray seat by the lift");
 	}
 
+	/** The entrance once carried a platform's sign. The name stands on the street front in the building's letters, spelled for who comes from the street. */
 	@Test
 	void theFacadeNameIsLetteringNotAPlatformBoard() {
-		final StationPlan plan = plan(PLAYED);
-		final List<PlannedBlock> over = plan.blocks().stream().filter(b -> b.y() == PlanFitOut.CANOPY_Y + 1
-				&& b.u() < StationLayout.streetWall() && b.role() == Role.FIXTURE).toList();
-		assertFalse(over.isEmpty(), "a name over the entrance canopy");
-		for (final PlannedBlock block : over) {
-			assertEquals(PlanFitOut.LETTERING, block.blockId(), "over the canopy: " + block);
-			assertEquals("hi", block.text());
+		for (final String words : List.of(PLAYED, "three track coventry station, 200 long, city station building, named hi", "two track brick station, 120 long, small station building, named hi",
+				"six track victorian terminus, 180 long, train shed, named hi")) {
+			final StationPlan plan = plan(words);
+			final boolean head = plan.spec().terminus();
+			final int platforms = head ? plan.layout().platforms().stream().mapToInt(TrackLayout.PlatformBand::vTo).max().orElseThrow()
+					: plan.layout().platforms().stream().mapToInt(TrackLayout.PlatformBand::uMin).min().orElseThrow();
+			final LocalDir street = head ? LocalDir.PLUS_V : LocalDir.MINUS_U;
+			final List<PlannedBlock> front = plan.blocks().stream().filter(b -> (head ? b.v() > platforms : b.u() < platforms) && b.front() == street).toList();
+			assertTrue(front.stream().noneMatch(b -> b.role() == Role.NAME_SIGN), words + ": a platform's name sign on the street front");
+			// by row, in the order someone in the street reads them: their right hand is towards lower columns, or lower rows
+			final java.util.Map<List<Integer>, java.util.TreeMap<Integer, String>> rows = new java.util.HashMap<>();
+			for (final PlannedBlock b : front) {
+				if (b.blockId().equals(PlanFitOut.LETTER)) {
+					rows.computeIfAbsent(List.of(head ? b.v() : b.u(), b.y()), r -> new java.util.TreeMap<>()).put(head ? -b.u() : -b.v(), b.state().replaceAll(".*letter=(.).*", "$1"));
+				}
+			}
+			// or on one band over the doors, where the letters stand on the roof as tall as a storey
+			final boolean band = front.stream().anyMatch(b -> b.blockId().equals(PlanFitOut.LETTERING) && b.text().equals("hi"));
+			assertTrue(front.stream().noneMatch(b -> b.blockId().equals(PlanFitOut.LETTERING) && !b.text().equals("hi")), words + ": another name on the front");
+			assertTrue(band || rows.values().stream().anyMatch(row -> String.join("", row.values()).equals("hi") && row.lastKey() - row.firstKey() == 1), words + ": the name over the entrance, but " + rows.values());
 		}
 	}
 

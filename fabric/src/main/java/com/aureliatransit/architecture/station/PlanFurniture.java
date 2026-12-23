@@ -1248,7 +1248,7 @@ abstract class PlanFurniture extends PlanRoofs {
 					final int u = back + step * k;
 					if (u < band.uMin() || u > band.uMax() || u + step < band.uMin() || u + step > band.uMax()
 							|| inEdgeZone(band, u) || inEdgeZone(band, u + step) || !inScreenReach(u) || !inScreenReach(u + step)
-							|| !standing(u, v) || taken(u, StationGeometry.WALK_Y, v) || taken(u, StationGeometry.WALK_Y + 1, v)
+							|| !standing(u, v) || beforeSteps(u, v) || beforeSteps(u + step, v) || taken(u, StationGeometry.WALK_Y, v) || taken(u, StationGeometry.WALK_Y + 1, v)
 							|| taken(u, StationGeometry.WALK_Y + 2, v) || taken(u, StationGeometry.WALK_Y + 2, v + 1)
 							|| taken(u + step, StationGeometry.WALK_Y + 2, v + 1)) {
 						continue;
@@ -1261,6 +1261,17 @@ abstract class PlanFurniture extends PlanRoofs {
 					put(Role.FIXTURE, u + step, StationGeometry.WALK_Y + 2, v + 1, LocalDir.PLUS_V, PIDS, centredOn(LocalDir.PLUS_V, step));
 					return true;
 				}
+			}
+		}
+		return false;
+	}
+
+	/** Whether a stair starts within three rows of (u, v): a site's own stairs are blocks by now, and no flights of the layout. */
+	private boolean beforeSteps(int u, int v) {
+		for (int row = v - 3; row <= v + 3; row++) {
+			final PlannedBlock block = at(u, StationGeometry.WALK_Y, row);
+			if (block != null && (block.role() == Role.STAIR || block.role() == Role.ESCALATOR)) {
+				return true;
 			}
 		}
 		return false;

@@ -43,16 +43,39 @@ final class ViaductSite extends StationSite {
 	private final int wide;
 	private final int street;
 	private final int hall;
+	/** The middle and the ends of the platforms, from the middle of the hall. */
+	private final int shift;
+	private final int left;
+	private final int right;
 
 	private ViaductSite(StationSpec spec, TrackLayout rail, int wide) {
-		super(m(-half(rail) - 1), m(half(rail) + 1), m(-FORECOURT - Forecourt.depth(spec)), m(wide + BEHIND), -spec.options().deckRise() - 2, StationLook.HIGHEST, 0, decks(rail));
+		super(m(-half(rail) - 1 + shift(spec, rail)), m(half(rail) + 1 + shift(spec, rail)), m(-FORECOURT - Forecourt.depth(spec)), m(wide + BEHIND), -spec.options().deckRise() - 2, StationLook.HIGHEST, 0, decks(rail, shift(spec, rail)));
 		this.spec = spec;
 		this.rail = rail;
 		this.wide = wide;
 		look = StationLook.of(spec);
 		scale = size(spec, rail);
 		street = -spec.options().deckRise() - 1;
-		hall = Math.min(half(rail) - 18, scale == StationScale.GRAND ? 24 : scale == StationScale.CITY ? 19 : 15);
+		hall = hall(scale, rail);
+		shift = shift(spec, rail);
+		left = shift - half(rail);
+		right = shift + half(rail);
+	}
+
+	private static int hall(StationScale scale, TrackLayout rail) {
+		return Math.min(half(rail) - 18, scale == StationScale.GRAND ? 24 : scale == StationScale.CITY ? 19 : 15);
+	}
+
+	/**
+	 * How far the middle of the platforms lies to the right of the hall's: a street seldom passes under the middle of a station. As far
+	 * as leaves a bay of arches past the stairs and the lifts, and not at all where a second line's box is laid out from the hall.
+	 */
+	private static int shift(StationSpec spec, TrackLayout rail) {
+		if (spec.options().lowerTracks() > 0) {
+			return 0;
+		}
+		final int slack = half(rail) - hall(size(spec, rail), rail) - spec.options().deckRise() - 1 - 8 - 2 * BAY;
+		return StationScheme.slide(spec, Math.max(0, Math.min(slack, half(rail) / 2)));
 	}
 
 	static boolean fits(StationSpec spec) {
@@ -99,8 +122,8 @@ final class ViaductSite extends StationSite {
 		return half(rail) - 1 - v;
 	}
 
-	private static Deck[] decks(TrackLayout rail) {
-		return rail.platforms().stream().map(band -> new Deck(m(along(rail, band.vTo())), m(along(rail, band.vFrom()) + 1), m(1 + band.uMin()), m(2 + band.uMax()), band.trackLeft(), band.trackRight()))
+	private static Deck[] decks(TrackLayout rail, int shift) {
+		return rail.platforms().stream().map(band -> new Deck(m(shift + along(rail, band.vTo())), m(shift + along(rail, band.vFrom()) + 1), m(1 + band.uMin()), m(2 + band.uMax()), band.trackLeft(), band.trackRight()))
 				.toArray(Deck[]::new);
 	}
 
@@ -153,7 +176,7 @@ final class ViaductSite extends StationSite {
 	}
 
 	private int row(RoomModel m, int v) {
-		return m.width - 1 - m.k(m(along(rail, v)));
+		return m.width - 1 - m.k(m(shift + along(rail, v)));
 	}
 
 	@Override
@@ -168,7 +191,7 @@ final class ViaductSite extends StationSite {
 
 	@Override
 	String choice() {
-		return look.choice();
+		return "platforms " + shift + look.choice(true);
 	}
 
 	@Override
@@ -203,10 +226,10 @@ final class ViaductSite extends StationSite {
 		m.mass(box(m, -free, 1 - free + OFFICE, wide - 8, wide - 1), look.tunnel(), street + 5, flat(0), storey(street, room("ticket office", Use.OFFICE, null)));
 		m.mass(box(m, -hall, hall, 0, wide), look.skin(), -2, flat(0), storey(street, room("booking hall", Use.HALL, null)));
 		final List<boolean[]> shops = shops(m);
-		m.paving(box(m, -half(rail) - 4, half(rail) + 4, 1 - FORECOURT - Forecourt.depth(spec), wide + BEHIND), street, look.paving());
-		Forecourt.build(m, spec, m.i(m(-FORECOURT)), Math.max(0, m.k(m(-half(rail) - 4))), Math.min(m.width, m.k(m(half(rail) + 4))) - 1, m.k(0), street);
+		m.paving(box(m, left - 4, right + 4, 1 - FORECOURT - Forecourt.depth(spec), wide + BEHIND), street, look.paving());
+		Forecourt.build(m, spec, m.i(m(-FORECOURT)), Math.max(0, m.k(m(left - 4))), Math.min(m.width, m.k(m(right + 4))) - 1, m.k(0), street);
 		if (spec.features().square()) {
-			m.square(m(-half(rail) - 4), m(half(rail) + 4), m(1 - FORECOURT), 0, 0, street, hall + 3);
+			m.square(m(left - 4), m(right + 4), m(1 - FORECOURT), 0, 0, street, hall + 3);
 		}
 		platforms(m);
 		ways(m);
@@ -222,14 +245,14 @@ final class ViaductSite extends StationSite {
 	/** Rooms in the arches past the stairs and the lifts: what lives under a viaduct. */
 	private List<boolean[]> shops(RoomModel m) {
 		final List<boolean[]> out = new ArrayList<>();
-		final String[][] names = {{"flower shop", "bicycle repair"}, {"coffee shop", "locksmith"}};
-		final Use[][] uses = {{Use.SHOP, Use.SHOP}, {Use.CAFE, Use.SHOP}};
+		final String[][] names = {{"flower shop", "bicycle repair", "bakery"}, {"coffee shop", "locksmith", "bookshop"}};
+		final Use[][] uses = {{Use.SHOP, Use.SHOP, Use.SHOP}, {Use.CAFE, Use.SHOP, Use.SHOP}};
 		final int deep = Math.min(wide, 18);
 		// a second line's stairs come up in the bays on the left
 		for (final int s : spec.options().lowerTracks() > 0 ? new int[]{1} : new int[]{-1, 1}) {
 			// whole bays, between the middles of two piers
 			int bay = (hall + (s < 0 ? 8 : -street + 8)) / BAY + 1;
-			for (int n = 0; n < 2 && (bay + 1) * BAY <= half(rail) - 4; n++, bay++) {
+			for (int n = 0; n < 3 && (bay + 1) * BAY <= (s < 0 ? -left : right) - 4; n++, bay++) {
 				final boolean[] shop = s < 0 ? box(m, -(bay + 1) * BAY + 1, -bay * BAY, 0, deep) : box(m, bay * BAY + 1, (bay + 1) * BAY, 0, deep);
 				m.mass(shop, look.skin(), -2, flat(0), storey(street, room(names[s < 0 ? 0 : 1][n], uses[s < 0 ? 0 : 1][n], null)));
 				out.add(shop);
@@ -242,15 +265,21 @@ final class ViaductSite extends StationSite {
 	/** The gates across both ends of the hall, stairs up past the right ones and lifts past the left ones. */
 	private void ways(RoomModel m) {
 		m.gatesAcross(m(hall - PAID), m(0), m(wide), street, Math.max(4, 3 * rail.platforms().size()));
+		final String all = TrackLayout.platformsText(rail.platforms().stream().flatMap(band -> rail.platformNumbers(band).stream()).toList());
+		m.over(m(hall - PAID), m(wide / 2.0), street, Side.LEFT, 5, "UP:" + all);
+		m.over(m(hall - PAID), m(wide / 2.0), street, Side.RIGHT, 5, "NONE:Way out");
 		if (spec.stepFree()) {
 			m.gatesAcross(m(-hall + PAID), m(0), m(wide), street, 4);
+			m.over(m(-hall + PAID), m(wide / 2.0), street, Side.RIGHT, 5, "NONE:Lifts");
+			m.over(m(-hall + PAID), m(wide / 2.0), street, Side.LEFT, 5, "NONE:Way out");
 		}
 		int n = 0;
 		for (final TrackLayout.PlatformBand band : rail.platforms()) {
 			n++;
 			final double[] slot = DesignedSite.slot(band, 1);
 			final int cells = (int) slot[3];
-			m.shaft("platform stair " + n, m(hall - 1), m(slot[0] + 1 + cells / 2), Side.RIGHT, street, 0, cells, look.tunnel(), look.steps(), spec.escalators());
+			m.over(m.shaft("platform stair " + n, m(hall - 1), m(slot[0] + 1 + cells / 2), Side.RIGHT, street, 0, cells, look.tunnel(), look.steps(), spec.escalators()), street, Side.LEFT, 3,
+					"UP:" + TrackLayout.platformsText(rail.platformNumbers(band)));
 			if (spec.stepFree()) {
 				m.lift(m(-hall + (look.skin().lining() == null ? 0 : 1)), m(Math.max(band.uMin() + 3, Math.min(slot[2] - 1, band.uMax() - 2))), Side.RIGHT, look.lift(), look.stone(), look.cap(), street, 0);
 			}
@@ -290,13 +319,14 @@ final class ViaductSite extends StationSite {
 	private void roofs(RoomModel m) {
 		if (spec.roof() == RoofType.HALL) {
 			final double[] feet = {m(0), m(wide)};
-			final double end = m(half(rail) - 2);
-			if (scale != StationScale.GRAND || !look.crossed() || half(rail) < 3 * CROSS) {
-				look.shed(m, spec, false, feet, -end, end, m(0), m(wide), 7);
+			final double start = m(left + 2);
+			final double end = m(right - 2);
+			if (scale != StationScale.GRAND || !look.crossed() || Math.min(-left, right) < 3 * CROSS) {
+				look.shed(m, spec, false, feet, start, end, m(0), m(wide), 7);
 				return;
 			}
 			// two sheds against the hall across them, whose posts stand near the platforms' edges
-			look.shed(m, spec, false, feet, -end, m(-CROSS), m(0), m(wide), 7);
+			look.shed(m, spec, false, feet, start, m(-CROSS), m(0), m(wide), 7);
 			look.shed(m, spec, false, feet, m(CROSS), end, m(0), m(wide), 7);
 			final List<Double> rows = new ArrayList<>(List.of(m(0)));
 			for (final TrackLayout.PlatformBand band : rail.platforms()) {
@@ -310,7 +340,7 @@ final class ViaductSite extends StationSite {
 		for (final TrackLayout.PlatformBand band : rail.platforms()) {
 			if (StationGeometry.roof(spec, band.number()) == RoofType.CANOPY) {
 				final int share = band.length() * (scale == StationScale.COMPACT ? 2 : 3) / 8;
-				final int middle = along(rail, (band.vFrom() + band.vTo()) / 2);
+				final int middle = shift + along(rail, (band.vFrom() + band.vTo()) / 2);
 				look.canopy(m, spec, m(Math.min(middle - share, -hall - 5)), m(Math.max(middle + share, hall - street + 8)), m(1 + band.uMin()), m(2 + band.uMax()), true);
 			}
 		}

@@ -106,6 +106,11 @@ record StationScheme(Kind kind, Wing left, Wing right, int shift, int stand, int
 		return (pick(spec) >> 2 & 1) == 0 ? -1 : 1;
 	}
 
+	/** How far a station on a viaduct slides along its street: the middle, or either way by what it has room for. */
+	static int slide(StationSpec spec, int most) {
+		return (Math.floorMod(pick(spec), 3) - 1) * most;
+	}
+
 	private static List<Kind> country(BuildingStyle building) {
 		return switch (building) {
 			case VICTORIAN, GOTHIC_BRICK, CLINKER, AMSTERDAM -> List.of(Kind.HOUSE, Kind.CENTRED);
@@ -134,12 +139,14 @@ record StationScheme(Kind kind, Wing left, Wing right, int shift, int stand, int
 	private static final String[] SHOPS = {"food shop", "bookshop", "chemist", "flower shop"};
 
 	/** A hall at an end: the range goes to {@code side}. Its rooms by the platforms need a way from there where they are far from the hall. */
-	static StationScheme end(int side, int bays, StationScale scale, boolean open, int shift) {
+	static StationScheme end(int side, int bays, StationScale scale, int shift) {
 		final List<Lot> lots = new ArrayList<>();
 		if (scale == StationScale.COMPACT) {
-			final int office = open ? Math.max(0, bays - 3) : 0;
-			lots.addAll(row(Zone.FULL, 0, room("ticket office", Use.TICKETS, Math.min(2, office)), room("waiting room", Use.WAITING, bays > 2 ? 2 : 1), room("toilets", Use.TOILETS, 1),
-					room("coffee shop", Use.CAFE, bays - (bays > 2 ? 3 : 2) - Math.min(2, office))));
+			// tickets and somewhere to wait before anything else
+			final int office = bays > 4 ? 2 : 1;
+			final int waiting = bays > 3 ? 2 : 1;
+			lots.addAll(row(Zone.FULL, 0, room("ticket office", Use.TICKETS, office), room("waiting room", Use.WAITING, waiting), room("toilets", Use.TOILETS, Math.min(1, bays - office - waiting)),
+					room("coffee shop", Use.CAFE, bays - office - waiting - 1)));
 		} else {
 			final boolean grand = scale == StationScale.GRAND;
 			final int first = grand ? 5 : 4;
@@ -203,7 +210,8 @@ record StationScheme(Kind kind, Wing left, Wing right, int shift, int stand, int
 
 	/** Everything in a row, the waiting room on {@code side}. */
 	static StationScheme row(int side, int waiting, int tickets, int shift) {
-		final Wing much = Wing.of(waiting(waiting));
+		// where stairs leave no room on the other side, tickets are sold between the hall and the waiting room
+		final Wing much = Wing.of(tickets > 0 ? waiting(waiting) : row(Zone.FULL, 0, room("ticket office", Use.TICKETS, 1), room("waiting room", Use.WAITING, Math.max(1, waiting - 1))));
 		final Wing little = Wing.of(tickets(tickets));
 		return new StationScheme(Kind.LONG, side < 0 ? much : little, side < 0 ? little : much, shift, 0, 0);
 	}

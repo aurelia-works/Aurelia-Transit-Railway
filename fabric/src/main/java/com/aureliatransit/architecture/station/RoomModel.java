@@ -1851,7 +1851,12 @@ final class RoomModel {
 
 	/** Whether a letter can hang on a wall or a fascia, with open air before it. */
 	private boolean lettered(int line, int x, int y) {
-		return board(line, x, y) && space(faceI(line, x, 1), y, faceK(line, x, 1)) == OPEN && piece(faceI(line, x, 1), y, faceK(line, x, 1)) == null;
+		return board(line, x, y) && unhung(line, x, y);
+	}
+
+	/** Open air with nothing in it before a wall or a board. */
+	private boolean unhung(int line, int x, int y) {
+		return space(faceI(line, x, 1), y, faceK(line, x, 1)) == OPEN && piece(faceI(line, x, 1), y, faceK(line, x, 1)) == null;
 	}
 
 	/** A name in letters of blocks along the edge of a roof, centred, read from the street; false, and nothing built, where it is wider than {@code room} or has no letters. */
@@ -1877,7 +1882,7 @@ final class RoomModel {
 		final int x = along(a, d);
 		final int half = Math.max(2, (text.length() + 3) / 4);
 		for (int w = -half; w <= half; w++) {
-			if (fix(faceI(line, x + w, 0), y, faceK(line, x + w, 0), Role.WALL, board, face, "") && lettered(line, x + w, y)) {
+			if (fix(faceI(line, x + w, 0), y, faceK(line, x + w, 0), Role.WALL, board, face, "") && unhung(line, x + w, y)) {
 				sign(line, x + w, y, text);
 			}
 		}
@@ -2729,6 +2734,24 @@ final class RoomModel {
 		}
 	}
 
+	/** The cells over the floor of every room of a use, room by room, whatever stands in them. */
+	List<List<int[]>> floors(Use use) {
+		final List<List<int[]>> out = new ArrayList<>();
+		for (final Room room : rooms) {
+			final List<int[]> cells = new ArrayList<>();
+			final int y = room.floor() + 1;
+			for (int c = 0; c < width * depth && room.id() > 0 && room.use() == use; c++) {
+				if (space(c / width, y, c % width) == room.id() && space(c / width, y - 1, c % width) == SOLID) {
+					cells.add(new int[]{c / width, y, c % width});
+				}
+			}
+			if (!cells.isEmpty()) {
+				out.add(cells);
+			}
+		}
+		return out;
+	}
+
 	/** Fits out every room for its use: light, then what stands along the walls, then what stands free, never in a kept cell. */
 	void furnish(Kit kit) {
 		finish = kit.finish();
@@ -2779,10 +2802,18 @@ final class RoomModel {
 				}
 				case WAITING -> {
 					posters(room, floor);
-					along(room, floor, 5, 3, List.of(kit.bench()), 1, "", "");
+					// one way of sitting to a room: islands of benches back to back, or where there is no room to walk round one, seats along the walls
+					final int[] rows = decor == null ? null : islands(room, floor);
+					if (rows == null) {
+						along(room, floor, 5, 3, List.of(kit.bench()), 1, "", "");
+					}
 					hang(room, floor, 11, 2, "aurelia_transit_architecture:information_case", 5);
 					clocks(room, floor, 3);
-					benches(room, floor, kit, 7);
+					if (rows != null) {
+						benches(room, floor, kit, ROWS, ISLANDS, rows[0], rows[1]);
+					} else if (decor == null) {
+						benches(room, floor, kit, 7);
+					}
 				}
 				case TICKETS -> {
 					counter(room, floor, kit);
@@ -2984,13 +3015,15 @@ final class RoomModel {
 	private static final int TIERED = 12;
 
 	/** The upper walls of a tall room: a moulded course over the doors and boards, and pilasters from it to the ceiling, between the windows. */
-	private void upper(Room room, List<int[]> floor, int tier) {
+	private void upper(Room room, List<int[]> all, int tier) {
 		final String slab = slab(room);
 		final java.util.Set<Integer> cells = new java.util.HashSet<>();
+		final int y0 = room.floor() + 1 + tier;
+		// not over a gallery, whose people stand where the course would run
+		final List<int[]> floor = all.stream().filter(c -> ceilingOver(c[0], room.floor() + 1, c[2]) > y0).toList();
 		for (final int[] c : floor) {
 			cells.add(c[0] * width + c[2]);
 		}
-		final int y0 = room.floor() + 1 + tier;
 		for (final int[] c : floor) {
 			if (ceilingOver(c[0], y0, c[2]) - room.floor() <= TIERED) {
 				continue;
@@ -4070,9 +4103,32 @@ final class RoomModel {
 
 	/** Rows of three or four benches back to back in the open middle of a big room, never one on its own. */
 	private void benches(Room room, List<int[]> floor, Kit kit, int spare) {
+		benches(room, floor, kit, spare, 8, 4, 1);
+	}
+
+	/** Cells from one row of a waiting room's benches to the next, and from one island to the one beside it: as near as people pass between them. */
+	private static final int ROWS = 5;
+	private static final int ISLANDS = 6;
+
+	/** Where the rows and the islands of a waiting room begin so that they seat the most people; null where not even one fits. */
+	private int[] islands(Room room, List<int[]> floor) {
+		final int[] seats = new int[ROWS * ISLANDS];
+		for (final int[] c : floor) {
+			if (seat(room, c, 0) && seat(room, c, 1) && (seat(room, c, -1) || seat(room, c, 2))) {
+				seats[Math.floorMod(c[0], ROWS) * ISLANDS + Math.floorMod(c[2], ISLANDS)]++;
+			}
+		}
+		int best = 0;
+		for (int n = 1; n < seats.length; n++) {
+			best = seats[n] > seats[best] ? n : best;
+		}
+		return seats[best] == 0 ? null : new int[]{best / ISLANDS, best % ISLANDS};
+	}
+
+	private void benches(Room room, List<int[]> floor, Kit kit, int spare, int apart, int row, int column) {
 		for (final int[] c : floor) {
 			// the second place of a row, which every row has
-			if (Math.floorMod(c[0], spare) != 4 || Math.floorMod(c[2], 8) != 1 || !seat(room, c, 0) || !seat(room, c, 1)) {
+			if (Math.floorMod(c[0], spare) != row || Math.floorMod(c[2], apart) != column || !seat(room, c, 0) || !seat(room, c, 1)) {
 				continue;
 			}
 			final boolean before = seat(room, c, -1);

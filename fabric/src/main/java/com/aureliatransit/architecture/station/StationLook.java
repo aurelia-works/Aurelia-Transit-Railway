@@ -200,9 +200,9 @@ final class StationLook {
 
 	private static final String[] ACCENTS = {"blue", "green", "red", "orange"};
 
-	/** What the seed decides of it, by name. */
-	String choice() {
-		return manner == Manner.GLAZED ? " accent " + accent() + " " + crown + (slab ? " tower" : "") : "";
+	/** What the seed decides of it, by name: the roof of a hall only where there is one to see, not under a range's roof or a shed's. */
+	String choice(boolean roof) {
+		return manner == Manner.GLAZED ? " accent " + accent() + (roof ? " " + crown + (slab ? " tower" : "") : "") : "";
 	}
 
 	private String accent() {
@@ -690,7 +690,7 @@ final class StationLook {
 			m.rowWhereWhole(m(-half + 2), m(half - 2), 0, m(half * 2 - 7), window(3, 2, 3, head()));
 		} else {
 			// open to the street the whole width of the hall
-			m.row(m(-half + 1), m(f.stairHall() > 0 ? half - 3 : half - 1), 0, m(5), portal(4, 1, 4, Head.FLAT));
+			m.row(m(f.edge(-1) == half ? 4 - half : 1 - half), m(f.edge(1) == half || f.stairHall() > 0 ? half - 4 : half - 1), 0, m(5), portal(4, 1, 4, Head.FLAT));
 		}
 		final int left = -half - f.wide(-1);
 		final int right = half + f.stairHall() == f.from(1) && f.stairHall() == 0 ? half + f.wide(1) : half;
