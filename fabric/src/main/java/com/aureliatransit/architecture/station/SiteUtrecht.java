@@ -105,7 +105,7 @@ final class SiteUtrecht extends StationSite {
 
 	@Override
 	RoomModel.Kit kit() {
-		return new RoomModel.Kit(ATA + "steel_bench", ATA + "hall_pendant_lamp", ATA + "metro_recessed_light", QUARTZ, ATA + "ticket_vending_machine");
+		return new RoomModel.Kit(ATA + "steel_bench", ATA + "hall_pendant_lamp", QUARTZ, ATA + "ticket_vending_machine");
 	}
 
 	/** Three waves from the city to the Jaarbeurs, the middle one the highest. */

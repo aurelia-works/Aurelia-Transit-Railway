@@ -95,8 +95,7 @@ final class SiteStPancras extends StationSite {
 
 	@Override
 	RoomModel.Kit kit() {
-		return new RoomModel.Kit("aurelia_transit_architecture:wooden_bench", "aurelia_transit_architecture:hall_pendant_lamp",
-				"aurelia_transit_architecture:metro_recessed_light", STONE, "aurelia_transit_architecture:ticket_vending_machine");
+		return new RoomModel.Kit("aurelia_transit_architecture:wooden_bench", "aurelia_transit_architecture:hall_pendant_lamp", STONE, "aurelia_transit_architecture:ticket_vending_machine");
 	}
 
 	@Override

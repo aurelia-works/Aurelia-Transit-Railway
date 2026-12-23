@@ -129,6 +129,6 @@ final class UndergroundLook {
 	}
 
 	RoomModel.Kit kit() {
-		return new RoomModel.Kit(bench, ATA + "hall_pendant_lamp", light, counter, ATA + "ticket_vending_machine");
+		return new RoomModel.Kit(bench, ATA + "hall_pendant_lamp", counter, ATA + "ticket_vending_machine");
 	}
 }

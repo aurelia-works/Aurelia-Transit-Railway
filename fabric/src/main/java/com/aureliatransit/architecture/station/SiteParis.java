@@ -86,8 +86,7 @@ final class SiteParis extends StationSite {
 
 	@Override
 	RoomModel.Kit kit() {
-		return new RoomModel.Kit("aurelia_transit_architecture:wooden_bench", "aurelia_transit_architecture:hall_pendant_lamp",
-				"aurelia_transit_architecture:metro_recessed_light", TRIM, "aurelia_transit_architecture:ticket_vending_machine");
+		return new RoomModel.Kit("aurelia_transit_architecture:wooden_bench", "aurelia_transit_architecture:hall_pendant_lamp", TRIM, "aurelia_transit_architecture:ticket_vending_machine");
 	}
 
 	/** The front gable's height over its eaves, in blocks. */
