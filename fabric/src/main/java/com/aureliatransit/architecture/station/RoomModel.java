@@ -1335,6 +1335,117 @@ final class RoomModel {
 		cut(a, d, new Cut(wide, y, high, 0, Head.ROUND, false, light));
 	}
 
+	/** The orders of a deep doorway: rings of stone round an opening's sides and head, each standing a block further out than the one inside it. */
+	void orders(double a, double d, Cut cut, int count, String stone, String between) {
+		final int mid = along(a, d);
+		final int line = line(a, d);
+		for (int n = 1; n <= count; n++) {
+			final Cut outer = new Cut(cut.wide() + 2 * n, cut.y(), cut.high() + n, 0, cut.head(), false, 0);
+			final Cut inner = new Cut(outer.wide() - 2, cut.y(), outer.high() - 1, 0, cut.head(), false, 0);
+			for (int w = 0; w < outer.wide(); w++) {
+				final int to = rise(outer, w);
+				final int from = w == 0 || w == outer.wide() - 1 ? 0 : rise(inner, w - 1);
+				for (int h = from; h < to; h++) {
+					final int x = mid - outer.wide() / 2 + w;
+					for (int out = 1; out <= n && wall(line, x, cut.y() + h); out++) {
+						face(line, x, out, cut.y() + h, Role.WALL, n == count ? stone : between, "");
+					}
+				}
+			}
+		}
+	}
+
+	/** The top of the wall being faced, at a cell along it. */
+	private int wallTop(int line, int x, int from) {
+		int y = from;
+		while (wall(line, x, y + 1)) {
+			y++;
+		}
+		return y;
+	}
+
+	/** A window as high as the gable over it leaves room for. */
+	void gableWindow(double a, double d, int y, int wide, int light, Head head) {
+		final int mid = along(a, d);
+		final int line = line(a, d);
+		final int odd = (wide - 1) / 2 * 2 + 1;
+		for (int high = height; high >= 4 && odd >= 3; high--) {
+			final Cut cut = new Cut(odd, y, high, 0, head, true, light);
+			boolean room = true;
+			for (int w = 0; w < odd && room; w++) {
+				room = wallTop(line, mid - odd / 2 + w, y) >= y + rise(cut, w) + 1;
+			}
+			if (room) {
+				cut(a, d, cut);
+				return;
+			}
+		}
+	}
+
+	/** Stone along the rake of a gable, standing over the slate behind it, with a cross on its point. */
+	void coping(double a, double d, double half, int eaves, String stone) {
+		final int mid = along(a, d);
+		final int line = line(a, d);
+		final int wide = (int) Math.round(half * S);
+		int peak = eaves;
+		for (int w = -wide; w <= wide; w++) {
+			final int x = mid + w;
+			if (!wall(line, x, eaves)) {
+				continue;
+			}
+			int top = wallTop(line, x, eaves);
+			for (final int n : new int[]{-1, 1}) {
+				top = Math.abs(w) == wide ? top : Math.min(top, wallTop(line, x, eaves)); // the outermost keeps its own height
+			}
+			repaint(faceI(line, x, 0), top, faceK(line, x, 0), stone);
+			solid(faceI(line, x, 0), top + 1, faceK(line, x, 0), Role.WALL, stone, face);
+			peak = Math.max(peak, top + 1);
+		}
+		stack(faceI(line, mid, 0), faceK(line, mid, 0), peak + 1, stone, "minecraft:sandstone_wall", "minecraft:lightning_rod");
+	}
+
+	/** A buttress in two stages, the lower two blocks deep, each with a sloped head, and a pinnacle on it over the eaves. */
+	void buttress(double a, double d, int wide, int top, String block, String stone, boolean pinnacle) {
+		final int x0 = along(a, d);
+		final int line = line(a, d);
+		final String step = STAIRS.get(stone);
+		final int stage = top * 3 / 5;
+		for (int w = 0; w < wide; w++) {
+			for (int y = 1; y <= top && wall(line, x0 + w, y); y++) {
+				for (int out = 1; out <= (y <= stage ? 2 : 1); out++) {
+					final boolean head = out == 2 && y == stage || y == top;
+					face(line, x0 + w, out, y, Role.WALL, head && !pinnacle || out == 2 && y == stage ? stone : block, "");
+				}
+				if (y == stage + 1 && step != null) {
+					fix(faceI(line, x0 + w, 2), y, faceK(line, x0 + w, 2), Role.WALL, step, face.opposite(), "half=bottom,shape=straight");
+				}
+			}
+			for (int n = 1; pinnacle && n <= 3; n++) {
+				fix(faceI(line, x0 + w, 1), top + n, faceK(line, x0 + w, 1), Role.WALL, n == 3 ? stone : block, face, "");
+			}
+		}
+		if (pinnacle) {
+			fix(faceI(line, x0, 1), top + 4, faceK(line, x0, 1), Role.WALL, "minecraft:sandstone_wall", face, "");
+		}
+	}
+
+	/** A pinnacle on each corner of a tower, at the foot of its spire. */
+	void pinnacles(boolean[] outline, int y, String block, String stone) {
+		final int[] b = bounds(outline, y);
+		for (final int i : new int[]{b[0], b[1]}) {
+			for (final int k : new int[]{b[2], b[3]}) {
+				for (int n = 0; n < 4; n++) {
+					final Piece was = piece(i, y + n, k);
+					if (was == null || was.role() == Role.BUILDING_ROOF) {
+						solid(i, y + n, k, Role.WALL, n == 3 ? stone : block, Side.STREET);
+					}
+				}
+				fix(i, y + 4, k, Role.WALL, "minecraft:sandstone_wall", Side.STREET, "");
+				fix(i, y + 5, k, Role.FIXTURE, "minecraft:lightning_rod", Side.STREET, "");
+			}
+		}
+	}
+
 	/**
 	 * The ring of an arch standing out from a wall: between two radii, in cells, about the centre an arch
 	 * {@code high} over its springing at {@code y} is struck from.
@@ -2837,8 +2948,20 @@ final class RoomModel {
 					}
 					benches(room, floor, kit, 9);
 				}
-				case SHOP -> shop(room, floor, kit);
-				case CAFE -> cafe(room, floor, kit);
+				case SHOP -> {
+					if (decor == null) {
+						shop(room, floor, kit);
+					} else {
+						new RoomTrades(this, kit).shop(room, floor);
+					}
+				}
+				case CAFE -> {
+					if (decor == null) {
+						cafe(room, floor, kit);
+					} else {
+						new RoomTrades(this, kit).cafe(room, floor);
+					}
+				}
 				case LOUNGE -> lounge(room, floor);
 				case OFFICE -> office(room, floor);
 				case TOILETS -> toilets(room, floor);
@@ -2896,6 +3019,99 @@ final class RoomModel {
 		}
 	}
 
+	/** The axis of a hall set out as a nave, in cells, and the head of the arches between its columns; by the hall's name. */
+	private record Nave(int axis, int from, int to, Head head) {
+	}
+
+	private final Map<String, Nave> naves = new HashMap<>();
+	/** The rows of columns that stand in the open floor of a room, as columns of cells. */
+	private final Map<Integer, List<Integer>> aisles = new HashMap<>();
+
+	/** Sets a hall out from the street towards the tracks: a clear way down its middle from the doors at {@code a}, an aisle on both sides behind a row of columns. */
+	void nave(String room, double a, double from, double to, Head head) {
+		naves.put(room, new Nave(k(a), k(from), k(to), head));
+	}
+
+	/** Bays of a nave along its length, and how wide it is between its columns at least and at most. */
+	private static final int NAVE_BAY = 6;
+	private static final int NARROW = 6;
+	private static final int BROAD = 11;
+
+	private boolean nave(Room room, List<int[]> floor, Nave nave) {
+		int i0 = depth, i1 = 0, k0 = width, k1 = 0;
+		for (final int[] c : floor) {
+			i0 = Math.min(i0, c[0]);
+			i1 = Math.max(i1, c[0]);
+			k0 = Math.min(k0, c[2]);
+			k1 = Math.max(k1, c[2]);
+		}
+		final int half = Math.min(nave.axis() - Math.max(k0, nave.from()), Math.min(k1, nave.to()) - nave.axis());
+		if (i1 - i0 < NAVE_BAY + 4) {
+			return false;
+		}
+		final int n = (i1 - i0 + 1) / NAVE_BAY;
+		final double bay = (i1 - i0 + 1) / (double) n;
+		final int off = Math.max(NARROW, Math.min(BROAD, half * 3 / 5));
+		final boolean aisled = half - off >= 4;
+		final String beam = finish == null ? room.skin().trim() : finish.beam();
+		final String stone = room.skin().trim();
+		final List<int[]> feet = new ArrayList<>();
+		int high = 0;
+		for (final int[] c : floor) {
+			high = Math.max(high, ceiling(room, c[0], c[2]) - room.floor());
+		}
+		for (int b = 0; b <= n; b++) {
+			final int i = Math.min(i1, i0 + (int) Math.round(b * bay));
+			// a truss from wall to wall
+			for (int k = k0; k <= k1; k++) {
+				final int top = ceiling(room, i, k);
+				for (int y = top - 1; y >= top - (high >= 12 ? 2 : 1) && top - room.floor() > 5 && piece(i, y, k) == null; y--) {
+					solid(i, y, k, Role.WALL, beam, Side.TRACKS);
+				}
+			}
+			if (b == 0 || b == n || !aisled) {
+				continue;
+			}
+			for (final int s : new int[]{-1, 1}) {
+				final int k = nave.axis() + s * off - (s > 0 ? 1 : 0);
+				int top = room.floor() + 1;
+				while (space(i, top, k) == room.id() && piece(i, top, k) == null) {
+					top++;
+				}
+				boolean clear = top - room.floor() > 6 && shaftClear(room, i, k, top) && solidFloor(room, i, k);
+				for (int di = -1; di <= 1 && clear; di++) {
+					for (int dk = -1; dk <= 1 && clear; dk++) {
+						clear = free(i + di, room.floor() + 1, k + dk) && space(i + di, room.floor(), k + dk) == SOLID;
+					}
+				}
+				if (clear) {
+					for (int y = room.floor() + 1; y < top; y++) {
+						solid(i, y, k, Role.WALL, y == room.floor() + 1 || y >= top - 2 ? stone : finish == null || stone.equals(finish.beam()) || nave.head() == Head.FLAT ? stone : beam, Side.STREET);
+					}
+					feet.add(new int[]{i, k, top});
+					aisles.computeIfAbsent(room.id(), q -> new ArrayList<>()).add(k);
+				}
+			}
+		}
+		// arches from column to column, struck under the ceiling
+		for (final int[] p : feet) {
+			for (final int[] q : feet) {
+				if (p[1] != q[1] || q[0] <= p[0] || q[0] - p[0] > NAVE_BAY + 2) {
+					continue;
+				}
+				final int span = q[0] - p[0] - 1;
+				for (int w = 0; w < span; w++) {
+					final int top = ceilingOver(p[0] + 1 + w, p[2] - 5, p[1]);
+					final int drop = nave.head() == Head.FLAT ? 1 : 1 + 4 - rise(new Cut(span, 0, 4, 0, nave.head(), false, 0), w);
+					for (int y = top - 1; y >= top - drop && y > room.floor() + 4 && piece(p[0] + 1 + w, y, p[1]) == null; y--) {
+						solid(p[0] + 1 + w, y, p[1], Role.WALL, nave.head() == Head.FLAT ? beam : stone, Side.STREET);
+					}
+				}
+			}
+		}
+		return true;
+	}
+
 	/** Cells between two beams of a ceiling, and the widest a beam goes without a pillar under it. */
 	private static final int FRAME = 9;
 	private static final int LOW = 9;
@@ -2906,6 +3122,9 @@ final class RoomModel {
 	 * rows of pillars where the room is wider than a beam can span. The beams are set out where most of them meet whole wall.
 	 */
 	private void frame(Room room, List<int[]> floor) {
+		if (naves.containsKey(room.name()) && nave(room, floor, naves.get(room.name()))) {
+			return;
+		}
 		int i0 = depth, k0 = width, i1 = 0, k1 = 0;
 		for (final int[] c : floor) {
 			i0 = Math.min(i0, c[0]);
@@ -3336,7 +3555,7 @@ final class RoomModel {
 	}
 
 	/** Groups of a fitting along the walls: {@code group} in a row, a group every {@code pitch} cells, clear of windows when tall; never one of a group on its own. */
-	private void along(Room room, List<int[]> floor, int pitch, int group, List<String> blocks, int high, String lower, String upper) {
+	void along(Room room, List<int[]> floor, int pitch, int group, List<String> blocks, int high, String lower, String upper) {
 		final Map<List<Object>, List<int[]>> groups = new java.util.LinkedHashMap<>();
 		for (final int[] c : floor) {
 			final Side wall = wallBehind(c[0], c[1], c[2]);
@@ -3476,7 +3695,7 @@ final class RoomModel {
 
 	/** Whether one place along a wall suits a fitting: a floor cell in front of the wall on a side. */
 	@FunctionalInterface
-	private interface Place {
+	interface Place {
 		boolean suits(int i, int k, Side wall);
 	}
 
@@ -3516,6 +3735,12 @@ final class RoomModel {
 	}
 
 	private record Stretch(int i, int k, Side wall) {
+	}
+
+	/** The first cell of the best run of wall for something {@code length} cells long, and which side the wall is on; null where there is none. */
+	int[] wallRun(List<int[]> floor, int length, Place place) {
+		final Stretch s = stretch(floor, length, place);
+		return s == null ? null : new int[]{s.i(), s.k(), s.wall().ordinal()};
 	}
 
 	/** A departure board on a hall's wall over people's heads, as wide as the wall allows. */
@@ -3620,6 +3845,8 @@ final class RoomModel {
 		return free(i, room.floor() + 1, k) && free(i, room.floor() + 2, k) && space(i, room.floor(), k) == SOLID;
 	}
 
+	/** Cells from the axis of a hall to anything that stands free in it. */
+	private static final int WAY = 5;
 	/** Floor cells of a hall for each thing that stands free in it, and the most of those. */
 	private static final int STAND_ALONE = 260;
 	private static final int STANDS = 5;
@@ -3633,8 +3860,14 @@ final class RoomModel {
 		final double mi = floor.stream().mapToInt(c -> c[0]).average().orElse(0);
 		final double mk = floor.stream().mapToInt(c -> c[2]).average().orElse(0);
 		final int apart = decor == null ? 13 : 10;
+		final Nave nave = naves.get(room.name());
+		final int clear = nave == null || !aisles.containsKey(room.id()) ? 0 : aisles.get(room.id()).stream().mapToInt(k -> Math.abs(k - nave.axis())).max().orElse(0);
 		final List<int[]> near = new ArrayList<>(floor);
 		near.sort(java.util.Comparator.comparingDouble(c -> Math.abs(c[0] - mi) * 2 + Math.abs(Math.abs(c[2] - mk) - (count > 2 ? 0 : 7))));
+		if (nave != null) {
+			// a way as wide as the doors stays open from the street to the trains; what stands free stands beside it
+			near.removeIf(c -> Math.abs(c[2] - nave.axis()) < Math.max(WAY, clear - 2));
+		}
 		final List<int[]> placed = new ArrayList<>();
 		for (final int[] c : near) {
 			if (placed.size() >= count) {
@@ -4258,7 +4491,7 @@ final class RoomModel {
 	}
 
 	/** True when a cell and every one within {@code n} of it are free floor of the room. */
-	private boolean around(Room room, int[] c, int n) {
+	boolean around(Room room, int[] c, int n) {
 		for (int di = -n; di <= n; di++) {
 			for (int dk = -n; dk <= n; dk++) {
 				if (!free(c[0] + di, c[1], c[2] + dk) || space(c[0] + di, c[1], c[2] + dk) != room.id() || space(c[0] + di, c[1] - 1, c[2] + dk) != SOLID) {
