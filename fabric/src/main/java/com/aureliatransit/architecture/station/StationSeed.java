@@ -16,7 +16,9 @@ import java.util.regex.Pattern;
  * <li>the parser ({@link StationDescriptionParser}): the platform floor, the roof material, the canopy profile and the hall
  * roof's arch count, each only when the words left it open; they end up in the {@link StationSpec};</li>
  * <li>the planner ({@link StationPlanner}): which of the four platform colours platform 1 starts on ({@link #colourOffset}) and
- * where the first bench stands ({@link #benchStart}).</li>
+ * where the first bench stands ({@link #benchStart});</li>
+ * <li>a station designed whole ({@link StationSite}): which of the plans its country and its site allow it is built to, and which way that
+ * plan faces ({@link StationScheme#kind}), how far a viaduct's platforms lie to one side, and where its towers stand ({@link StationSite#choice}).</li>
  * </ul>
  * {@link #effective(StationSpec)} names exactly that, so two specs with the same words and the same effective seed plan the same
  * station, whatever their seeds are. Within one description the distinct plans a seed can reach are therefore bounded by the
@@ -79,14 +81,16 @@ public final class StationSeed {
 		final StylePalette palette = StylePalette.of(spec);
 		final int colours = StationPlanner.PLATFORM_COLOURS.size();
 		final boolean hall = spec.roof() == RoofType.HALL;
+		final boolean site = StationSite.covers(spec);
 		// canopies and flat or pitched halls are roofed in the palette's roof block; an arched shed is steel cladding, glazed
 		// when the roof material says glass, whatever else the palette says
 		final boolean roofBlock = spec.roof() == RoofType.CANOPY || hall && !spec.shed().arched();
 		final boolean glazedShed = hall && spec.shed().arched();
 		return spec.toBuilder().seed(0).surface(SurfaceMaterial.STYLE_DEFAULT).roofMaterial(RoofMaterial.STYLE_DEFAULT).build()
 				+ " floor=" + palette.blockId(Role.PLATFORM_SURFACE)
-				+ " roof=" + (roofBlock ? palette.blockId(Role.ROOF) : "-") + " glass=" + (glazedShed ? Boolean.toString(palette.roofMaterialGlass()) : "-")
-				+ " colour=" + (spec.terminus() ? Integer.toString(colourOffset(spec.seed(), colours)) : "-")
-				+ " bench=" + (spec.furniture() ? Integer.toString(benchStart(spec.seed(), colours)) : "-");
+				+ " roof=" + (!roofBlock ? "-" : !hall && (DesignedSite.fits(spec) || ViaductSite.fits(spec)) ? StationLook.of(spec).canopySheet(spec) : palette.blockId(Role.ROOF)) + " glass=" + (glazedShed ? Boolean.toString(palette.roofMaterialGlass()) : "-")
+				+ " colour=" + (spec.terminus() && !site ? Integer.toString(colourOffset(spec.seed(), colours)) : "-")
+				+ " bench=" + (spec.furniture() ? Integer.toString(benchStart(spec.seed(), colours)) : "-")
+				+ " shape=" + (site ? StationSite.of(spec).choice() : "-");
 	}
 }

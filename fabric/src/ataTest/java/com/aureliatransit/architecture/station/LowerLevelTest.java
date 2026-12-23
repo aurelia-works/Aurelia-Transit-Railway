@@ -23,9 +23,15 @@ class LowerLevelTest {
 			assertTrue(report.buildable(), words + " " + report.problems());
 			// both lines' corridors are reserved
 			assertEquals(spec.trackCount() + lower.spec().trackCount(), plan.trackEnvelopes().size(), words);
-			// the box's stairs come up to the street under the deck
-			final int street = -spec.options().deckRise();
-			assertTrue(plan.blocks().stream().anyMatch(b -> b.role() == Role.STAIR && b.y() == street && lower.footprint().contains(b.u(), b.y(), b.v())), words);
+			// the box's stairs come up to the street under the deck: their last step is level with its paving, and leads on to it under the sky or a high ceiling
+			final int street = (int) StationSite.of(spec).street()[2];
+			assertTrue(street < -3, words + ": the street lies well under the deck");
+			final java.util.Map<StationPlanner.Cell, PlannedBlock> cells = new java.util.HashMap<>();
+			plan.blocks().forEach(b -> cells.put(new StationPlanner.Cell(b.u(), b.y(), b.v()), b));
+			assertTrue(plan.blocks().stream().anyMatch(b -> b.role() == Role.STAIR && b.y() == street && lower.footprint().contains(b.u(), b.y(), b.v())
+					&& java.util.stream.IntStream.rangeClosed(1, 3).allMatch(y -> !cells.containsKey(new StationPlanner.Cell(b.u(), street + y, b.v())))
+					&& java.util.stream.IntStream.of(-1, 1).anyMatch(on -> java.util.stream.Stream.of(new StationPlanner.Cell(b.u() + on, street, b.v()), new StationPlanner.Cell(b.u(), street, b.v() + on))
+							.anyMatch(c -> cells.containsKey(c) && cells.get(c).role() != Role.STAIR && !cells.containsKey(new StationPlanner.Cell(c.u(), street + 1, c.v()))))), words);
 		}
 	}
 

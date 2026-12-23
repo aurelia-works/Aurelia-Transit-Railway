@@ -1,0 +1,28 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    {
+      "item": "aurelia_transit_architecture:hall_pendant_lamp"
+    },
+    {
+      "item": "aurelia_transit_architecture:hall_pendant_lamp"
+    },
+    {
+      "item": "aurelia_transit_architecture:hall_pendant_lamp"
+    },
+    {
+      "item": "aurelia_transit_architecture:hall_pendant_lamp"
+    },
+    {
+      "item": "minecraft:iron_ingot"
+    },
+    {
+      "item": "minecraft:chain"
+    }
+  ],
+  "result": {
+    "item": "aurelia_transit_architecture:hall_chandelier",
+    "count": 1
+  }
+}

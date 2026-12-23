@@ -60,6 +60,50 @@ public record StationPlan(StationSpec spec, TrackLayout layout, List<PlannedBloc
 		return counts;
 	}
 
+	/** What this plan has in a cell, as an edit of it remembers: its role, or {@link StationOverride#AIR}. */
+	public String over(Cell cell) {
+		return blocks.stream().filter(b -> b.u() == cell.u() && b.y() == cell.y() && b.v() == cell.v()).map(b -> b.role().name()).findFirst().orElse(StationOverride.AIR);
+	}
+
+	/**
+	 * The saved edits that belong on this plan. An edit belongs where the plan still has what it was made over (a wall, a floor,
+	 * empty air); when fewer than half of them do, the station was laid out anew and none does. An edit from before edits
+	 * remembered that belongs on every plan but a measured station's, which no older version built.
+	 */
+	public Map<Cell, StationOverride> fitting(Map<Cell, StationOverride> overrides) {
+		if (overrides.isEmpty()) {
+			return overrides;
+		}
+		final Map<Cell, String> here = new java.util.HashMap<>();
+		for (final PlannedBlock block : blocks) {
+			final Cell cell = new Cell(block.u(), block.y(), block.v());
+			if (overrides.containsKey(cell)) {
+				here.put(cell, block.role().name());
+			}
+		}
+		final Map<Cell, StationOverride> fit = new java.util.LinkedHashMap<>();
+		final Map<Cell, StationOverride> old = new java.util.LinkedHashMap<>();
+		int known = 0;
+		for (final Map.Entry<Cell, StationOverride> entry : overrides.entrySet()) {
+			final String over = entry.getValue().over();
+			if (over.isEmpty()) {
+				old.put(entry.getKey(), entry.getValue());
+				continue;
+			}
+			known++;
+			if (over.equals(here.getOrDefault(entry.getKey(), StationOverride.AIR))) {
+				fit.put(entry.getKey(), entry.getValue());
+			}
+		}
+		if (fit.size() * 2 < known) {
+			fit.clear();
+		}
+		if (spec.real() == RealStation.NONE) {
+			fit.putAll(old);
+		}
+		return fit;
+	}
+
 	/**
 	 * This plan with the player's per-cell edits applied last: an override replaces whatever the planner put in that cell, and
 	 * a new cell is added with the role of the block it replaces (fixture when the cell was empty). An override of

@@ -7,24 +7,28 @@ import com.aureliatransit.architecture.station.StationPlan;
 import com.aureliatransit.architecture.station.StationSpec;
 import com.aureliatransit.architecture.station.SurveyReport;
 import com.aureliatransit.architecture.station.Violation;
+import it.unimi.dsi.fastutil.longs.LongSet;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
 import net.minecraft.world.World;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 /**
  * Per-player state of the station generator and the one tick that drives it: pending plans, previews, site tasks, running
- * jobs and the last build's undo log. Server thread only. A pending plan, its preview and a site task go when the player
+ * jobs and the last build's undo log (the builds before it are on disk). Server thread only. A pending plan, its preview and a site task go when the player
  * leaves; a running job does not.
  */
 public final class StationSessions {
@@ -73,7 +77,12 @@ public final class StationSessions {
 	private static final Map<UUID, Task> TASKS = new LinkedHashMap<>();
 	/** Server time the site tasks together may use in a tick; see {@link #taskBudget}. */
 	private static long taskNanos = NANOS_PER_TICK;
+	/** Each player's last build. The builds before it are on disk ({@link UndoStore}) and are read when their turn comes. */
 	private static final Map<UUID, UndoLog> UNDO = new HashMap<>();
+	/** Earlier builds, oldest first, whose journal could not be written, so memory is all there is. */
+	private static final Map<UUID, Deque<UndoLog>> UNSAVED = new HashMap<>();
+	/** Unsaved builds kept per player; a world folder that cannot be written is a broken server, not a history to grow. */
+	private static final int MAX_UNSAVED = 3;
 	/** Server tick of each player's last wrench cancel, so a held left-click does not repeat it. */
 	private static final Map<UUID, Integer> LAST_CANCEL = new HashMap<>();
 	/** Cells all running jobs together may change this tick; {@link StationBuildSettings} sets it each tick when a server ticks. */
@@ -234,22 +243,88 @@ public final class StationSessions {
 	 */
 	public static UndoLog undoLog(MinecraftServer server, UUID player) {
 		final UndoLog log = UNDO.get(player);
-		if (log != null && !log.isEmpty()) {
+		if (log != null && !log.isEmpty() || JOBS.containsKey(player)) {
 			return log;
 		}
-		final UndoLog loaded = UndoStore.latest(server, player);
-		if (loaded != null) {
-			UNDO.put(player, loaded);
-			return loaded;
-		}
-		return log;
+		return last(player, UndoStore.latest(UndoStore.root(server), player));
 	}
 
-	/** Writes every running job's undo log now; called before the server stops. */
+	/** Makes the newer of {@code saved} (the newest build on disk, or null) and the player's unsaved builds their last build again. */
+	private static UndoLog last(UUID player, UndoLog saved) {
+		final Deque<UndoLog> unsaved = UNSAVED.get(player);
+		final UndoLog kept = unsaved == null ? null : unsaved.peekLast();
+		final UndoLog last = kept != null && (saved == null || kept.createdAt() > saved.createdAt()) ? unsaved.pollLast() : saved;
+		if (last != null) {
+			UNDO.put(player, last);
+		}
+		return last;
+	}
+
+	/** How many builds the player can undo, one after another. */
+	public static int undoable(MinecraftServer server, UUID player) {
+		final UndoLog last = UNDO.get(player);
+		final Deque<UndoLog> unsaved = UNSAVED.get(player);
+		return UndoStore.count(UndoStore.root(server), player) + (unsaved == null ? 0 : unsaved.size())
+				+ (last != null && !last.isEmpty() && (last.file() == null || !last.file().exists()) ? 1 : 0);
+	}
+
+	/** The player's last build changes; the one it was stays in the history. */
+	private static void newLast(UUID player, UndoLog log) {
+		final UndoLog earlier = UNDO.put(player, log);
+		if (earlier == null || earlier == log || earlier.isEmpty() || earlier.buildId().equals(log.replaces())) {
+			return;
+		}
+		earlier.saveUndone();
+		if (!earlier.onDisk()) {
+			final Deque<UndoLog> unsaved = UNSAVED.computeIfAbsent(player, key -> new ArrayDeque<>());
+			unsaved.addLast(earlier);
+			if (unsaved.size() > MAX_UNSAVED) {
+				unsaved.removeFirst();
+			}
+		}
+	}
+
+	/**
+	 * Undoes the player's last build. Its journal, and newer journals of other players, are read a piece at a time as a site
+	 * task, so the undo job may start some ticks later.
+	 *
+	 * @param start gets the build and the cells of it that newer builds of other players cover; not called when nothing is left to undo
+	 */
+	public static void startUndo(MinecraftServer server, UUID player, BiConsumer<UndoLog, LongSet> start, Runnable nothing) {
+		final UndoLog log = UNDO.get(player);
+		if (log != null && !log.isEmpty()) {
+			startTask(player, new UndoOverlap(server, log, start));
+			return;
+		}
+		final UndoStore.Latest latest = new UndoStore.Latest(UndoStore.root(server), player);
+		startTask(player, new Task() {
+			@Override
+			public boolean step(long deadline) {
+				if (!latest.step(deadline)) {
+					return false;
+				}
+				final UndoLog last = last(player, latest.result());
+				if (last == null) {
+					nothing.run();
+				} else {
+					startTask(player, new UndoOverlap(server, last, start));
+				}
+				return true;
+			}
+
+			@Override
+			public void cancel() {
+				latest.close();
+			}
+		});
+	}
+
+	/** Writes what every running build changed and how far every undo got; called before the server stops. */
 	public static void flushUndo() {
 		for (final StationBuildJob job : JOBS.values()) {
 			job.flushUndo();
 		}
+		UNDO.values().forEach(UndoLog::saveUndone);
 	}
 
 	/** A chat sender for a player who may be offline by the time a job speaks. */
@@ -262,6 +337,17 @@ public final class StationSessions {
 		};
 	}
 
+	/** Reaps the finished jobs now instead of on the next tick; for the game tests, which run a job themselves. */
+	public static void reapFinished() {
+		new ArrayList<>(JOBS.values()).forEach(StationSessions::reap);
+	}
+
+	/** Forgets what memory holds of a player's undo, as a restart does; for the game tests. */
+	public static void forgetUndo(UUID player) {
+		UNDO.remove(player);
+		UNSAVED.remove(player);
+	}
+
 	/** Forgets a finished job and keeps what it leaves for undo. */
 	private static void reap(StationBuildJob job) {
 		if (!job.finished() || JOBS.get(job.owner()) != job) {
@@ -270,13 +356,17 @@ public final class StationSessions {
 		JOBS.remove(job.owner());
 		if (job.mode() == StationBuildJob.Mode.REBUILD) {
 			// the rebuild's log took over the last build's cells, kept or not, so it replaces that log even when empty
-			UNDO.put(job.owner(), job.undoLog());
+			newLast(job.owner(), job.undoLog());
 		} else if (job.mode() == StationBuildJob.Mode.BUILD) {
 			if (!job.undoLog().isEmpty()) {
-				UNDO.put(job.owner(), job.undoLog());
+				newLast(job.owner(), job.undoLog());
+			} else {
+				BUILT.remove(job.owner());
 			}
 		} else if (job.undoLog().isEmpty()) {
 			UNDO.remove(job.owner());
+			// the last build is now another one, whose plan is no longer known, so a rebuild must not pair it with this one's
+			BUILT.remove(job.owner());
 		}
 	}
 
@@ -289,6 +379,7 @@ public final class StationSessions {
 		TASKS.values().forEach(Task::cancel);
 		TASKS.clear();
 		UNDO.clear();
+		UNSAVED.clear();
 		LAST_CANCEL.clear();
 	}
 

@@ -4,9 +4,12 @@
 
 ## Ownership and handoff
 
-One owner carries a change through reproduction, implementation and proof. Use separate worktrees for concurrent builders (maximum two). Check current ownership before editing. When authorized, delegate repeatable work with known inputs and outputs or independent review. Keep each bug, feature or refactor with one owner.
+One owner carries a change through reproduction, implementation and proof ([how](AGENTS.md#how-to-work)). Check who owns a file before editing it. Concurrent builders use separate worktrees and never the same files. When authorized, delegate repeatable work with known inputs and outputs, and independent review. Do not split one bug, feature or refactor between owners.
 
-Record feature behavior in `SPEC.md`. The agreed acceptance check must pass before completion or merge. Hand off goal, branch, scope, exclusions, acceptance check and result. Keep hashes, next steps, failures and resume command in `HANDOFF.md`. Dispatchers file tasks only. Documentation workers edit only `README.md`, `CHANGELOG.md` and `lang/` translations.
+Station generation behavior and its acceptance checks are in [SPEC.md](SPEC.md); other features are described in `docs/`. Hand off goal, branch, scope, exclusions, acceptance check and result. Keep hashes, next steps, failures and the resume command in `HANDOFF.md`. Dispatchers file tasks only. Documentation workers edit only `README.md`, `CHANGELOG.md` and `lang/` translations.
+
+### Models
+Choose by what the work needs, not by name: a small fast model for lookups and mechanical edits with a clear check, a strong one for design, hard bugs and architectural or engineering judgement. Use only providers Jahmeer has authorized. A reviewer needs a fresh context and enough ability to find what the builder missed.
 
 ## ATR 1.2 responsibilities
 
@@ -21,11 +24,12 @@ On a shared machine, reserve heavy builds, game runs, renders and benchmarks one
 
 ## Independent review
 
-- Give a fresh read-only reviewer the request, base and head commits, diff, tests and evidence. In T3 Code prefer GPT-6.2 Sol when available and authorized.
-- Try to break the change. Report severity (1–3), reproduction, impact and any unverified claims. Record PASS or FAIL with evidence against the exact head. A push needs a fresh verdict. Escalate after three rounds.
+- Give a fresh read-only reviewer the request, base and head commits, diff, tests and evidence. Leave out your own score or verdict.
+- Try to break the change. Report severity (1–3), reproduction, impact and any unverified claims. Record PASS or FAIL with evidence against the exact head. A push needs a fresh verdict, which covers what changed since the last one.
+- Fix substantiated findings without waiting to be asked, and answer the others with evidence. At most three rounds; then report what is still open. Do not repeat a review of an unchanged head.
 - For gameplay changes verify a build and launch with no new errors. For other changes name the affected test classes and `DropInSignaturesTest`. Follow the documentation exception in [CI](.github/workflows/ci.yml).
 - Jahmeer controls merges. An agent may merge only with explicit authorization covering that PR, independent PASS, green `ci-ok`, all required checks and reviews, and no outstanding objections. Recheck the head immediately before merging. Never bypass protections.
-- Leave visual, architectural and public release decisions with Jahmeer. Stop the affected change if evidence or approval is missing.
+- Inside an approved outcome the owner makes the visual and architectural choices and shows them. Jahmeer has the last word on how it looks, and alone decides on merges, public releases, waived requirements, compatibility breaks and existing worlds. Without that approval, stop the affected part and go on with the rest.
 
 Never commit build output, jars, worlds, logs, secrets or environment files. Run `git status --short` before committing.
 

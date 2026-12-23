@@ -43,8 +43,4 @@ public record SurveyReport(List<SiteIssue> issues, Map<SiteIssue.Kind, Integer> 
 	public boolean buildable() {
 		return !hasHardIssue() && (approvableIssues() == 0 || replaceTerrain);
 	}
-
-	public long placeCount() {
-		return ops.stream().filter(op -> op.kind() == WorldOp.Kind.PLACE).count();
-	}
 }

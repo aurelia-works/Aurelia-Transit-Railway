@@ -48,7 +48,7 @@ abstract class PlanMovingWalks extends PlanBridges {
 				put(Role.ESCALATOR, u, y, v, up, StylePalette.MTR_ESCALATOR_STEP, "side=" + half + ",direction=" + runsUp + ",status=true");
 				put(Role.ESCALATOR, u, y + 1, v, up, StylePalette.MTR_ESCALATOR_SIDE, "side=" + half);
 				for (int below = StationGeometry.WALK_Y; below < y; below++) {
-					put(Role.BRIDGE_PIER, u, below, v, up, palette.building().pier());
+					put(Role.BRIDGE_PIER, u, below, v, up, palette.building().wall());
 				}
 				if (i < StationLayout.ESCALATOR_TOP) {
 					keepClear(u, y + 2, v);
@@ -192,11 +192,6 @@ abstract class PlanMovingWalks extends PlanBridges {
 			return null;
 		}
 		final java.util.Set<Integer> lines = new java.util.HashSet<>(columnLines(band, roof(band)));
-		// a footbridge's piers stand only in its own row, which the lanes stay clear of; a real station's hall has pier rows
-		// all along
-		if (spec.real().hallOverTracks()) {
-			lines.addAll(bridgePierLines(band));
-		}
 		int low = -1;
 		for (int c = band.uMin() + 2; c + 1 <= band.uMax() - 2 && low < 0; c++) {
 			if (!lines.contains(c) && !lines.contains(c + 1)) {

@@ -16,6 +16,7 @@ import com.aureliatransit.architecture.station.studio.Connections;
 import com.aureliatransit.architecture.station.studio.StudioApi;
 import com.aureliatransit.architecture.station.world.BlockStateResolver;
 import com.mojang.blaze3d.systems.RenderSystem;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.client.MinecraftClient;
@@ -212,7 +213,7 @@ public final class StationPreview {
 	 */
 	private static BufferBuilder.BuiltBuffer[] mesh(StationPlan plan, LocalFrame frame, int[] bounds) {
 		final MinecraftClient client = MinecraftClient.getInstance();
-		final Map<Long, PlannedBlock> at = new HashMap<>();
+		final Long2ObjectOpenHashMap<PlannedBlock> at = new Long2ObjectOpenHashMap<>();
 		int minX = Integer.MAX_VALUE;
 		int minY = Integer.MAX_VALUE;
 		int minZ = Integer.MAX_VALUE;
@@ -243,8 +244,7 @@ public final class StationPreview {
 						.map(b -> BlockStateResolver.withState(BlockStateResolver.state(b, heading), other.state())
 								.isSideSolidFullSquare(EmptyBlockView.INSTANCE, BlockPos.ORIGIN, direction(side)))
 						.orElse(false);
-		final Map<Long, BlockState> states = new HashMap<>();
-		final List<long[]> order = new ArrayList<>();
+		final Long2ObjectOpenHashMap<BlockState> states = new Long2ObjectOpenHashMap<>();
 		for (final PlannedBlock block : plan.blocks()) {
 			final Optional<Block> found = blocks.computeIfAbsent(block.blockId(), BlockStateResolver::block);
 			if (found.isEmpty()) {
@@ -254,9 +254,7 @@ public final class StationPreview {
 			final int z = frame.z(block.u(), block.v());
 			final Heading heading = frame.heading(block.front());
 			final BlockState state = BlockStateResolver.withState(BlockStateResolver.state(found.get(), heading), Connections.state(block, at, full, frame));
-			final long key = StudioApi.cell(x, block.y(), z);
-			states.put(key, state);
-			order.add(new long[]{key, x - minX, block.y() - minY, z - minZ});
+			states.put(StudioApi.cell(x, block.y(), z), state);
 		}
 		final Map<BlockState, Boolean> fullCube = new HashMap<>();
 		OPAQUE_BUILDER.begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR_TEXTURE_LIGHT_NORMAL);
@@ -265,15 +263,18 @@ public final class StationPreview {
 		final Random random = Random.create(42L);
 		final float[] shade = new float[4];
 		final int[] light = {LIGHT, LIGHT, LIGHT, LIGHT};
-		for (final long[] entry : order) {
-			final BlockState state = states.get(entry[0]);
+		for (final PlannedBlock block : plan.blocks()) {
+			final int x = frame.x(block.u(), block.v());
+			final int y = block.y();
+			final int z = frame.z(block.u(), block.v());
+			final BlockState state = states.get(StudioApi.cell(x, y, z));
+			if (state == null) {
+				continue;
+			}
 			final BakedModel model = client.getBlockRenderManager().getModel(state);
 			final BufferBuilder out = RenderLayers.getBlockLayer(state) == RenderLayer.getTranslucent() ? TRANSLUCENT_BUILDER : OPAQUE_BUILDER;
-			final int x = (int) entry[1] + minX;
-			final int y = (int) entry[2] + minY;
-			final int z = (int) entry[3] + minZ;
 			matrices.push();
-			matrices.translate(entry[1], entry[2], entry[3]);
+			matrices.translate(x - minX, y - minY, z - minZ);
 			for (final Direction direction : DIRECTIONS) {
 				final BlockState neighbour = states.get(StudioApi.cell(x + direction.getOffsetX(), y + direction.getOffsetY(), z + direction.getOffsetZ()));
 				if (neighbour != null && fullCube.computeIfAbsent(neighbour, s -> s.isOpaqueFullCube(EmptyBlockView.INSTANCE, BlockPos.ORIGIN))) {

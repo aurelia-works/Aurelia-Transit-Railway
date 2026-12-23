@@ -122,10 +122,6 @@ abstract class PlanUnderground extends PlanStairs {
 		return layout.tracks().stream().anyMatch(t -> Math.abs(u - t.u()) <= StationGeometry.ENVELOPE_HALF_WIDTH);
 	}
 
-	boolean onPlatform(int u, int v) {
-		return layout.platforms().stream().anyMatch(band -> u >= band.uMin() && u <= band.uMax() && band.runs(v));
-	}
-
 	/** A column down the middle of each platform wide enough to walk round it, every {@link StationGeometry#COLUMN_SPACING}. */
 	void boxColumns() {
 		for (final TrackLayout.PlatformBand band : layout.platforms()) {

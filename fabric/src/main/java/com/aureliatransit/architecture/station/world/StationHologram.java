@@ -3,9 +3,8 @@ package com.aureliatransit.architecture.station.world;
 import com.aureliatransit.architecture.AureliaTransitArchitecture;
 import com.aureliatransit.architecture.network.ModPackets;
 import com.aureliatransit.architecture.station.LocalFrame;
-import com.aureliatransit.architecture.station.PlannedBlock;
+import com.aureliatransit.architecture.station.PlanCodec;
 import com.aureliatransit.architecture.station.StationPlan;
-import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -16,10 +15,6 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 
 import java.io.ByteArrayOutputStream;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 import java.util.zip.Deflater;
 
 /**
@@ -31,12 +26,11 @@ import java.util.zip.Deflater;
 public final class StationHologram {
 
 	/** Bumped when the packet layout changes; a client from another build drops the packet. */
-	public static final int PROTOCOL = 1;
+	public static final int PROTOCOL = 2;
 	/** Outer message types of {@link ModPackets#STATION_HOLOGRAM}. */
 	public static final int TYPE_CLEAR = 0;
 	public static final int TYPE_PLAN = 1;
 	private static final int MAX_ID = 256;
-	private static final int MAX_STATE = 512;
 	/** Vanilla drops a custom payload over 1 MiB; the plan is compressed well below it or not sent. */
 	private static final int MAX_PAYLOAD = 1_000_000;
 
@@ -80,20 +74,7 @@ public final class StationHologram {
 	}
 
 	private static byte[] encode(String dimension, LocalFrame frame, StationPlan plan, ServerWorld world) {
-		final List<PlannedBlock> blocks = plan.blocks();
-		final Map<String, Integer> paletteIndex = new HashMap<>();
-		final List<String> blockIds = new ArrayList<>();
-		final List<String> states = new ArrayList<>();
-		for (final PlannedBlock block : blocks) {
-			final String key = block.blockId() + "\u0000" + block.state();
-			if (!paletteIndex.containsKey(key)) {
-				paletteIndex.put(key, blockIds.size());
-				blockIds.add(block.blockId());
-				states.add(block.state());
-			}
-		}
-		final ByteBuf raw = Unpooled.buffer();
-		final PacketByteBuf buf = new PacketByteBuf(raw);
+		final PacketByteBuf buf = new PacketByteBuf(Unpooled.buffer());
 		try {
 			buf.writeVarInt(PROTOCOL);
 			buf.writeString(dimension, MAX_ID);
@@ -101,24 +82,7 @@ public final class StationHologram {
 			buf.writeInt(frame.oy());
 			buf.writeInt(frame.oz());
 			buf.writeVarInt(frame.forward().ordinal());
-			buf.writeVarInt(blockIds.size());
-			for (int i = 0; i < blockIds.size(); i++) {
-				buf.writeString(blockIds.get(i), MAX_ID);
-				buf.writeString(states.get(i), MAX_STATE);
-			}
-			buf.writeVarInt(blocks.size());
-			for (final PlannedBlock block : blocks) {
-				final int x = frame.x(block.u(), block.v());
-				final int y = frame.y(block.y());
-				final int z = frame.z(block.u(), block.v());
-				buf.writeVarInt(paletteIndex.get(block.blockId() + "\u0000" + block.state()));
-				writeSigned(buf, block.u());
-				writeSigned(buf, block.y());
-				writeSigned(buf, block.v());
-				buf.writeVarInt(block.front().ordinal());
-				buf.writeVarInt(block.role().ordinal());
-				buf.writeBoolean(replaces(world, x, y, z));
-			}
+			buf.writeByteArray(PlanCodec.encode(plan.blocks(), block -> replaces(world, frame.x(block.u(), block.v()), frame.y(block.y()), frame.z(block.u(), block.v()))));
 			final byte[] bytes = new byte[buf.readableBytes()];
 			buf.readBytes(bytes);
 			return bytes;
@@ -135,12 +99,8 @@ public final class StationHologram {
 		return !world.getBlockState(new BlockPos(x, y, z)).isAir();
 	}
 
-	private static void writeSigned(PacketByteBuf buf, int value) {
-		buf.writeVarInt((value << 1) ^ (value >> 31));
-	}
-
 	private static byte[] deflate(byte[] raw) {
-		final Deflater deflater = new Deflater(Deflater.BEST_SPEED);
+		final Deflater deflater = new Deflater();
 		try {
 			deflater.setInput(raw);
 			deflater.finish();

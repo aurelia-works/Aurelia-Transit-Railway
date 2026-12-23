@@ -15,6 +15,7 @@ import net.minecraft.client.render.block.entity.BlockEntityRenderer;
 import net.minecraft.client.render.block.entity.BlockEntityRendererFactory;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.RotationAxis;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 
 import java.util.List;
@@ -27,6 +28,10 @@ import java.util.WeakHashMap;
  */
 public class ClockRenderer implements BlockEntityRenderer<ClockBlockEntity> {
 
+	/** The dial the hands' sizes below are drawn for, in model pixels, and how far off a tower's are drawn. */
+	private static final float DIAL = 12;
+	private static final int FAR = 128;
+	private static final int NEAR = 32;
 	private static final int DIGITS = 0xFFFFB347;
 	private static final int HAND = 0xFF1B1F23;
 	private static final int SECOND_ACCENT = 0xFFB23A3A;
@@ -92,6 +97,7 @@ public class ClockRenderer implements BlockEntityRenderer<ClockBlockEntity> {
 
 	private void drawHands(MatrixStack matrices, VertexConsumerProvider vertexConsumers, ClockBlock.Face face, int minute, int light) {
 		PanelDrawer.beginFace(matrices, 8, face.centerY(), face.frontZ(), true);
+		matrices.scale(face.width() / DIAL, face.width() / DIAL, 1);
 
 		matrices.push();
 		matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(-ClockTime.hourAngle(minute)));
@@ -109,6 +115,12 @@ public class ClockRenderer implements BlockEntityRenderer<ClockBlockEntity> {
 
 	@Override
 	public int getRenderDistance() {
-		return 32;
+		return FAR;
+	}
+
+	@Override
+	public boolean isInRenderDistance(ClockBlockEntity entity, Vec3d eye) {
+		final boolean tower = entity.getCachedState().getBlock() instanceof ClockBlock block && block.getFace().width() > 16;
+		return Vec3d.ofCenter(entity.getPos()).isInRange(eye, tower ? FAR : NEAR);
 	}
 }

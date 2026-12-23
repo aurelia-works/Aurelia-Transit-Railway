@@ -54,11 +54,6 @@ abstract class PlanRoofs extends PlanColumns {
 				purlinRight[i] = right > StationGeometry.MAX_CANTILEVER ? Math.min(armRight[i], right - StationGeometry.MAX_CANTILEVER) : 0;
 			}
 			for (int v = canopyStart(band); v <= canopyEnd(band); v++) {
-				// under a real station's hall its floor is the roof: no canopy and no girders under it, but in its two edge rows,
-				// where the canopy's girders run in to the piers inside its walls and carry the canopy's end
-				if (underHall(v) && Math.abs(v - site.bridgeV()) < bridgeWall() - 1) {
-					continue;
-				}
 				// on every column: an arm across the platform on its cap; between columns a girder along the line and an edge
 				// girder along each arm's end, resting on the arms
 				for (int i = 0; i < lines.size(); i++) {
@@ -166,7 +161,15 @@ abstract class PlanRoofs extends PlanColumns {
 		final String girder = palette.blockId(Role.BEAM);
 		final String kind = "kind=" + palette.girderKind();
 		for (final PlannedBlock pier : List.copyOf(cells.values())) {
-			if (pier.role() != Role.BRIDGE_PIER || pier.y() != y || !pier.blockId().contains("steel_column")) {
+			if (pier.role() != Role.BRIDGE_PIER || pier.y() != y || !pier.blockId().contains("column")) {
+				continue;
+			}
+			// a post beside a stair's foot where the canopy is narrower than the platform carries nothing: left out
+			if (at(pier.u(), y + 1, pier.v()) == null && java.util.Arrays.stream(LocalDir.values())
+					.noneMatch(side -> framed(at(pier.u() + ConcourseFit.du(side), y, pier.v() + ConcourseFit.dv(side))))) {
+				for (int foot = y; at(pier.u(), foot, pier.v()) != null && at(pier.u(), foot, pier.v()).role() == Role.BRIDGE_PIER; foot--) {
+					cells.remove(new Cell(pier.u(), foot, pier.v()));
+				}
 				continue;
 			}
 			for (final LocalDir side : new LocalDir[]{LocalDir.PLUS_U, LocalDir.PLUS_V}) {
@@ -179,6 +182,10 @@ abstract class PlanRoofs extends PlanColumns {
 				}
 			}
 		}
+	}
+
+	private static boolean framed(PlannedBlock block) {
+		return block != null && (block.role() == Role.BEAM || block.role() == Role.RIB);
 	}
 
 	/** The lamp offset of a row with no lamp. */
@@ -545,7 +552,7 @@ abstract class PlanRoofs extends PlanColumns {
 			for (int u = u0; u <= u1; u++) {
 				final PlannedBlock below = cells.get(new Cell(u, bridgeRoof, vB));
 				if (below != null && below.role() == Role.BUILDING_ROOF && (along.contains(u - u0) || lit[u])) {
-					bridgePier(u, bridgeRoof, beamY, vB);
+					roofPier(u, bridgeRoof, beamY, vB);
 				}
 			}
 			// where the cross girder would still span more than a girder may (a vault's tie over several tracks), more piers
@@ -571,7 +578,7 @@ abstract class PlanRoofs extends PlanColumns {
 					if (pick < 0) {
 						break;
 					}
-					bridgePier(pick, bridgeRoof, beamY, vB);
+					roofPier(pick, bridgeRoof, beamY, vB);
 					from = pick;
 				}
 				previous = u;
@@ -742,17 +749,7 @@ abstract class PlanRoofs extends PlanColumns {
 		switch (spec.shed()) {
 			case FLAT -> {
 			}
-			case ARCH -> {
-				final List<Integer> cuts = valleyCuts(u0, n);
-				if (spec.real().trainShed() && cuts.size() == 4) {
-					// the nave springs from the column rows kept under its edges
-					naveAndAisles(rise, n, cuts.get(1), cuts.get(2), spec.real().roofTopY() - (hallBeamY() + 1));
-				} else if (spec.real().trainShed()) {
-					naveAndAisles(rise, n, spec.real().naveShare(), spec.real().roofTopY() - (hallBeamY() + 1));
-				} else {
-					vault(rise, 0, n - 1, Profile.ROUND, vaultRise());
-				}
-			}
+			case ARCH -> vault(rise, 0, n - 1, Profile.ROUND, vaultRise());
 			case POINTED -> vault(rise, 0, n - 1, Profile.POINTED, ARCH_RISE);
 			case MULTI_ARCH, GABLED -> {
 				// a valley between two neighbouring tracks with no platform between them: one vault per platform and its tracks
@@ -775,36 +772,6 @@ abstract class PlanRoofs extends PlanColumns {
 			}
 		}
 		return rise;
-	}
-
-	/**
-	 * A real train shed's cross-section (Hamburg): a round vault over the middle {@code share} of the width rising
-	 * {@code crown} over the frame, and a lower round aisle each side. The nave springs from the aisles' crowns, so a glazed
-	 * clerestory step stands between them, as in a basilica. With no room for aisles it is one vault.
-	 */
-	static void naveAndAisles(int[] rise, int n, double share, int crown) {
-		final int aisle = (int) Math.round(n * (1 - share) / 2);
-		naveAndAisles(rise, n, aisle, n - 1 - aisle, crown);
-	}
-
-	/** The same with the nave from {@code a} to {@code b}: the aisles are 0..a and b..n - 1, as wide as the column rows put them. */
-	static void naveAndAisles(int[] rise, int n, int a, int b, int crown) {
-		final int aisle = Math.max(a, n - 1 - b);
-		if (Math.min(a, n - 1 - b) < 4 || crown < 4) {
-			vault(rise, 0, n - 1, Profile.ROUND, ARCH_RISE);
-			return;
-		}
-		vault(rise, 0, a, Profile.ROUND, ARCH_RISE);
-		vault(rise, b, n - 1, Profile.ROUND, ARCH_RISE);
-		// the wider aisle vault's crown, as vault() sizes it from its span of aisle + 1 blocks
-		final int base = Math.min(crown - 2, (int) Math.round((aisle + 1) * ARCH_RISE));
-		final double half = (b - a) / 2.0;
-		final double centre = (a + b) / 2.0;
-		final int top = Math.min(MAX_VAULT_RISE, crown);
-		for (int u = a; u <= b; u++) {
-			final double x = Math.min(1, Math.abs(u - centre) / half);
-			rise[u] = Math.max(rise[u], base + (int) Math.round((top - base) * Math.sqrt(1 - x * x)));
-		}
 	}
 
 	/**
@@ -991,8 +958,9 @@ abstract class PlanRoofs extends PlanColumns {
 	}
 
 	/**
-	 * The visible batten: a thin white plate hung just under the canopy frame, one line per platform half. The later
-	 * dressing (screens, speakers, cameras) wins any cell it needs, so a batten stops for information and monitoring.
+	 * The visible batten: a slim pale deck fixed up against the canopy's girders, one line per platform half, wherever a run
+	 * of it meets a girder to hang from. The later dressing (screens, speakers, cameras) wins any cell it needs, so a batten
+	 * stops for information and monitoring.
 	 */
 	void batten(int uMin, int uMax, int from, int to, TrackLayout.PlatformBand band) {
 		final int width = uMax - uMin + 1;
@@ -1003,11 +971,18 @@ abstract class PlanRoofs extends PlanColumns {
 			}
 		}
 		for (final int u : lines) {
-			for (int v = from; v <= to; v++) {
-				if (!coveredAbove(u, v)) {
+			int start = from;
+			boolean held = false;
+			for (int v = from; v <= to + 1; v++) {
+				if (v <= to && coveredAbove(u, v) && !taken(u, LAMP_HEAD_Y + 1, v)) {
+					held |= girder(u, LAMP_HEAD_Y + 2, v);
 					continue;
 				}
-				put(Role.FIXTURE, u, LAMP_HEAD_Y + 1, v, LocalDir.PLUS_V, ata("uk_concrete_canopy"));
+				for (int run = start; held && run < v; run++) {
+					put(Role.FIXTURE, u, LAMP_HEAD_Y + 1, run, LocalDir.PLUS_V, BATTEN);
+				}
+				start = v + 1;
+				held = false;
 			}
 		}
 	}
@@ -1029,7 +1004,7 @@ abstract class PlanRoofs extends PlanColumns {
 		final List<Cell> pendants = new ArrayList<>();
 		for (final int u : lines) {
 			for (int v = from; v <= to; v += 8) {
-				if (isStrip(u, y, v) && at(u, y + 1, v) == null && dropChain(u, y, v)) {
+				if (isStrip(u, y, v) && at(u, y + 1, v) == null && dropRod(u, y, v)) {
 					pendants.add(new Cell(u, y, v));
 				}
 			}
@@ -1043,7 +1018,7 @@ abstract class PlanRoofs extends PlanColumns {
 					}
 					joined |= at(u, y + 1, v) != null || at(u, y - 1, v) != null || at(u - 1, y, v) != null || at(u + 1, y, v) != null;
 				} else if (start >= 0) {
-					if (!joined && (v > to || at(u, y, v) == null) && dropChain(u, y, start)) {
+					if (!joined && (v > to || at(u, y, v) == null) && dropRod(u, y, start)) {
 						pendants.add(new Cell(u, y, start));
 					}
 					start = -1;
@@ -1063,23 +1038,8 @@ abstract class PlanRoofs extends PlanColumns {
 	 */
 	static final String PENDANT = ata("hall_pendant_lamp");
 
-	/** True when (u, y, v) holds a canopy strip light. */
-	boolean isStrip(int u, int y, int v) {
-		final PlannedBlock strip = at(u, y, v);
-		return strip != null && strip.role().equals(Role.FIXTURE) && strip.blockId().equals(CANOPY_LIGHT);
-	}
-
-	/** A thin steel rod from the light at (u, y, v) up to the frame above it; false when there is no frame to hang from. */
-	boolean dropChain(int u, int y, int v) {
-		final int top = ceilingAbove(u, y, v);
-		if (top < 0) {
-			return false;
-		}
-		for (int h = y + 1; h < top; h++) {
-			put(Role.FIXTURE, u, h, v, LocalDir.PLUS_V, DROP_ROD, "hanger=none");
-		}
-		return true;
-	}
+	/** A deck whose ribs reach the top of its block, so it sits up against the girder over it. */
+	static final String BATTEN = ata("munich_ribbed_roof_deck");
 
 	/** True when a roof, deck or slab stands over (u, v) high enough to hang a strip from. */
 	boolean coveredAbove(int u, int v) {
