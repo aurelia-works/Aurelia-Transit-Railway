@@ -176,7 +176,7 @@ abstract class StationFamily {
 			// one doorway, recessed in orders, the only wide opening at the foot of the front
 			final int door = grand ? 7 : 5;
 			final int high = compact ? 6 : grand ? 11 : 9;
-			final Cut portal = new Cut(door, 1, high, 4, Head.POINTED, false, 0);
+			final Cut portal = new Cut(door, 1, high, 4, compact ? Head.SEGMENT : Head.POINTED, false, 0); // a pointed arch this low comes down to people's heads
 			m.cut(middle, d, portal);
 			m.orders(middle, d, portal, compact ? 1 : 2, skin.trim(), skin.wall());
 			// lancets beside it, two and two between buttresses

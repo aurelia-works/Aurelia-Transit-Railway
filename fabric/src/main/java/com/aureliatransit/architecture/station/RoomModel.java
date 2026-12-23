@@ -807,6 +807,10 @@ final class RoomModel {
 			return new Cut(wide, y, high, open, head, dressed, cells);
 		}
 
+		Cut with(Head other) {
+			return new Cut(wide, y, high, open, other, dressed, light);
+		}
+
 		/** Without the stone surround: the wall runs up to the glass, as between windows that stand close. */
 		Cut plain() {
 			return new Cut(wide, y, high, open, head, false, light);
@@ -929,7 +933,10 @@ final class RoomModel {
 		cut(i(d), k(a), cut, across);
 	}
 
-	private void cut(int i, int k, Cut cut, boolean across) {
+	private void cut(int i, int k, Cut asked, boolean across) {
+		// an arch that would come down to the heads of those who walk through it is struck flatter
+		final Cut cut = asked.open() > 0 && asked.high() >= 3 && rise(asked, 0) < 3
+				? asked.with(rise(asked.with(Head.SEGMENT), 0) < 3 ? Head.FLAT : Head.SEGMENT) : asked;
 		final Side in = across ? Side.RIGHT : Side.TRACKS;
 		final double a = a0 + (k - MARGIN) / S;
 		final double d = d0 + (i - MARGIN) / S;
@@ -3895,8 +3902,8 @@ final class RoomModel {
 	}
 
 	/**
-	 * Ticket machines back to back in the open floor between the doors and the gates, one stand each side of the way through, under a
-	 * lit roof between two piers: the first thing a passenger without a ticket comes to.
+	 * Ticket machines back to back in the open floor between the doors and the gates, one stand each side of the way through, no wall
+	 * between them: the first thing a passenger without a ticket comes to.
 	 */
 	private void island(Room room, List<int[]> floor, Kit kit) {
 		final int gate = headers.stream().filter(h -> h.room() == room.id() && h.along()).mapToInt(Header::line).min().orElse(-1);
@@ -3911,16 +3918,10 @@ final class RoomModel {
 			if (first != null && Math.abs(first[2] + c[2] - 2 * mk) > 1.5 || first != null && first[0] != c[0] || !stand(room, c)) {
 				continue;
 			}
-			for (int dk = -2; dk <= 2; dk++) {
-				final boolean end = Math.abs(dk) == 2;
-				for (int y = 0; y < 3; y++) {
-					solid(c[0], c[1] + y, c[2] + dk, Role.WALL, y == 2 && kit.accent() != null ? kit.accent() : finish == null ? room.skin().trim() : finish.beam(), Side.STREET);
-				}
-				for (final Side side : new Side[]{Side.STREET, Side.TRACKS}) {
-					if (!end) {
-						set(c[0] + side.di, c[1], c[2] + dk, Role.FIXTURE, kit.machine(), side, "half=lower");
-						set(c[0] + side.di, c[1] + 1, c[2] + dk, Role.FIXTURE, kit.machine(), side, "half=upper");
-					}
+			for (int dk = -1; dk <= 1; dk++) {
+				for (int y = 0; y < 2; y++) {
+					set(c[0], c[1] + y, c[2] + dk, Role.FIXTURE, kit.machine(), Side.STREET, y == 0 ? "half=lower" : "half=upper");
+					set(c[0] + 1, c[1] + y, c[2] + dk, Role.FIXTURE, kit.machine(), Side.TRACKS, y == 0 ? "half=lower" : "half=upper");
 				}
 			}
 			if (first != null) {
@@ -4638,14 +4639,12 @@ final class RoomModel {
 			lamps.add(new int[]{i, y - 1, k});
 		} else {
 			final int low = Math.max(floor + 6, y - 12);
-			int rod = low + 1;
 			if (decor != null && y - low > 3 && room.use() == Use.HALL && decor.chandelier(i, low, k, kit.lamp(), kit.accent() != null)) {
-				rod++;
 				chandeliers.add(new int[]{i, low, k, room.id()});
 			} else {
 				set(i, low, k, Role.FIXTURE, kit.lamp(), Side.TRACKS, "");
 			}
-			for (int h = rod; h < y; h++) {
+			for (int h = low + 1; h < y; h++) {
 				set(i, h, k, Role.FIXTURE, PlanState.DROP_ROD, Side.RIGHT, PlanState.PLAIN_ROD);
 			}
 			lamps.add(new int[]{i, low, k});
@@ -4706,9 +4705,28 @@ final class RoomModel {
 		for (final int[] r : rails) {
 			if (piece(r[0], r[1] - 1, r[2]).role() != Role.STAIR || sideOpen(r)) {
 				set(r[0], r[1], r[2], Role.RAILING, rail, Side.TRACKS, "");
+				if (piece(r[0], r[1] - 1, r[2]).role() == Role.STAIR) {
+					climb(r, rail, 1);
+					climb(r, rail, -1);
+				}
 			}
 		}
 		reach = null;
+	}
+
+	/** Carries a rail on from one step of a flight to the end of it, up or down: half a rail along a stair helps nobody. */
+	private void climb(int[] r, String rail, int rise) {
+		final Side up = piece(r[0], r[1] - 1, r[2]).front();
+		for (int n = 1; ; n++) {
+			final int i = r[0] + rise * n * up.di;
+			final int y = r[1] + rise * n;
+			final int k = r[2] + rise * n * up.dk;
+			final Piece step = in(i, y, k) && in(i, y - 1, k) ? piece(i, y - 1, k) : null;
+			if (step == null || step.role() != Role.STAIR || step.front() != up || piece(i, y, k) != null) {
+				return;
+			}
+			set(i, y, k, Role.RAILING, rail, Side.TRACKS, "");
+		}
 	}
 
 	/** A drop of two blocks or more out of doors, where the ground lies at the street's floor. */

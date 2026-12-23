@@ -46,6 +46,7 @@ final class RoomDecor {
 		if (!PUBLIC.contains(room.use()) || room.skin().lining() == null) {
 			return;
 		}
+		piers(room, floor);
 		dado(room, floor);
 		if (finish.field() != null) {
 			for (final Side side : Side.values()) {
@@ -56,6 +57,48 @@ final class RoomDecor {
 		if (finish.coffers() && (room.use() == Use.HALL || room.use() == Use.PASSAGE)) {
 			coffers(room, floor);
 		}
+	}
+
+	/** The widest strip of plaster between two stone corners that is stone as well. */
+	private static final int PIER = 3;
+
+	/** A wall no wider than a pier is stone from side to side: the scrap of plaster and tile left between its corners read as a patch. */
+	private void piers(Room room, List<int[]> floor) {
+		final String plaster = room.skin().lining();
+		final String trim = room.skin().trim();
+		final Set<Integer> marks = new HashSet<>();
+		for (final int[] c : floor) {
+			final int top = m.ceilingOver(c[0], c[1], c[2]);
+			for (final Side side : Side.values()) {
+				final Side on = side.right();
+				for (int y = c[1]; y < top; y++) {
+					if (!is(c[0] + side.di, y, c[2] + side.dk, plaster)) {
+						continue;
+					}
+					int wide = 1;
+					int ends = 0;
+					for (final int way : new int[]{-1, 1}) {
+						int w = way;
+						while (Math.abs(w) <= PIER && is(c[0] + side.di + w * on.di, y, c[2] + side.dk + w * on.dk, plaster)) {
+							w += way;
+							wide++;
+						}
+						ends += is(c[0] + side.di + w * on.di, y, c[2] + side.dk + w * on.dk, trim) ? 1 : 0;
+					}
+					if (ends == 2 && wide <= PIER) {
+						marks.add(cell(c[0] + side.di, y, c[2] + side.dk));
+					}
+				}
+			}
+		}
+		for (final int mark : marks) {
+			m.repaint(mark / m.width % m.depth, mark / m.width / m.depth, mark % m.width, trim);
+		}
+	}
+
+	private boolean is(int i, int y, int k, String block) {
+		final Piece wall = m.piece(i, y, k);
+		return wall != null && wall.role() == Role.WALL && wall.state().isEmpty() && wall.block().equals(block);
 	}
 
 	/** Skirting, dado and the course over it on every plastered wall and pier, lower in a low room. */
@@ -111,10 +154,12 @@ final class RoomDecor {
 			final int i = mark / m.width % m.depth;
 			final int y = mark / m.width / m.depth;
 			boolean wide = false;
-			for (int n = 0; n < 4; n++) { // no lone strips
-				final int w = n % 2 * 2 - 1;
-				final int h = n / 2 * 2 - 1;
-				wide |= marks.contains(cell(i + w * on.di, y, k + w * on.dk)) && marks.contains(cell(i, y + h, k)) && marks.contains(cell(i + w * on.di, y + h, k + w * on.dk));
+			for (int n = 0; n < 15 && !wide; n++) { // part of a panel five cells by three: anything less reads as a patch in the plaster
+				wide = true;
+				for (int o = 0; o < 15 && wide; o++) {
+					final int w = n % 5 - o % 5;
+					wide = marks.contains(cell(i + w * on.di, y + n / 5 - o / 5, k + w * on.dk));
+				}
 			}
 			if (wide) {
 				m.repaint(i, y, k, finish.field());
@@ -137,32 +182,22 @@ final class RoomDecor {
 		}
 	}
 
-	/** A great lamp in a high room: four arms with a light under each and one in the middle, or three lights in a row in a later look; false where it has no room. */
+	/** A great lamp in a high room: five shades at two heights, each on its own rod from the ceiling, or three in a row in a later look; false where it has no room. */
 	boolean chandelier(int i, int low, int k, String lamp, boolean bar) {
-		for (int di = -2; di <= 2; di++) {
-			for (int dk = -2; dk <= 2; dk++) {
-				for (int y = low; y <= low + 1; y++) {
-					if (!m.free(i + di, y, k + dk)) {
-						return false;
-					}
-				}
+		final int[][] at = bar ? new int[][]{{0, 0, -2}, {0, 0, 0}, {0, 0, 2}} : new int[][]{{0, 0, 0}, {-2, 2, 0}, {2, 2, 0}, {0, 2, -2}, {0, 2, 2}};
+		for (final int[] a : at) {
+			final int top = m.ceilingOver(i + a[0], low, k + a[2]);
+			final Piece over = m.piece(i + a[0], top, k + a[2]);
+			if (over == null || !over.state().isEmpty() || !over.role().covers() && over.role() != Role.WALL || top - low - a[1] < 2) {
+				return false;
 			}
 		}
-		final String slab = finish.beam().endsWith("_planks") ? RoomModel.slabOf(finish.beam()) : "minecraft:polished_blackstone_slab";
-		if (bar) {
-			for (int dk = -2; dk <= 2; dk++) {
-				m.set(i, low + 1, k + dk, Role.FIXTURE, slab, Side.TRACKS, dk == 0 ? "type=double" : "type=bottom");
-				if (dk % 2 == 0) {
-					m.set(i, low, k + dk, Role.FIXTURE, lamp, Side.TRACKS, "");
-				}
+		for (final int[] a : at) {
+			m.set(i + a[0], low + a[1], k + a[2], Role.FIXTURE, lamp, Side.TRACKS, "");
+			final int top = m.ceilingOver(i + a[0], low + a[1] + 1, k + a[2]);
+			for (int y = low + a[1] + 1; y < top && (a[0] != 0 || a[2] != 0); y++) { // the middle one's rod is its room's
+				m.set(i + a[0], y, k + a[2], Role.FIXTURE, PlanState.DROP_ROD, Side.RIGHT, PlanState.PLAIN_ROD);
 			}
-			return true;
-		}
-		m.set(i, low + 1, k, Role.FIXTURE, slab, Side.TRACKS, "type=double"); // the rod it hangs on comes down to its top
-		m.set(i, low, k, Role.FIXTURE, lamp, Side.TRACKS, "");
-		for (final Side arm : Side.values()) {
-			m.set(i + arm.di, low + 1, k + arm.dk, Role.FIXTURE, slab, Side.TRACKS, "type=bottom");
-			m.set(i + arm.di, low, k + arm.dk, Role.FIXTURE, lamp, Side.TRACKS, "");
 		}
 		return true;
 	}

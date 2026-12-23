@@ -192,7 +192,8 @@ final class StationLook {
 
 	/** The older looks have steps of their own stone. */
 	String steps() {
-		return manner == Manner.CLASSICAL || manner == Manner.TOWERED ? cornice : manner == Manner.GABLED ? "minecraft:polished_andesite_stairs" : ATA + "station_stair";
+		// steps of a harder, darker stone than the walls, so a flight can be told from the wall beside it
+		return manner == Manner.CLASSICAL || manner == Manner.TOWERED || manner == Manner.GABLED ? "minecraft:polished_andesite_stairs" : ATA + "station_stair";
 	}
 
 	String paving() {
