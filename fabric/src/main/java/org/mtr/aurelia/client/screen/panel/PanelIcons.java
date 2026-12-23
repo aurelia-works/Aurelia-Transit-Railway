@@ -3,13 +3,12 @@ package org.mtr.aurelia.client.screen.panel;
 import net.minecraft.client.gui.DrawContext;
 
 /**
- * The panel's pixel icons, one per tile plus the cog, drawn from the masks below one GUI pixel per {@code #}, so they
+ * The panel's pixel icons, one per group, drawn from the masks below one GUI pixel per {@code #}, so they
  * stay sharp at every GUI scale and need no texture.
  */
 public final class PanelIcons {
 
 	public static final int SIZE = 12;
-	public static final int COG_SIZE = 10;
 
 	public static final String[] TRAIN = {
 			"..########..",
@@ -122,18 +121,6 @@ public final class PanelIcons {
 			".##......##.",
 			"...######...",
 			"............",
-	};
-	public static final String[] COG = {
-			"....##....",
-			".##.##.##.",
-			".########.",
-			"..##..##..",
-			"####..####",
-			"####..####",
-			"..##..##..",
-			".########.",
-			".##.##.##.",
-			"....##....",
 	};
 
 	private PanelIcons() {

@@ -569,6 +569,8 @@
 	"gui.aurelia.dashboard41.more": "+%s more",
 	"gui.aurelia.dashboard41.teleport": "Teleport",
 	"gui.aurelia.dashboard41.version": "Aurelia Transit Railway %s",
+	"gui.aurelia.editor.no_exits": "No exits yet",
+	"gui.aurelia.editor.select_exit": "Add or select an exit",
 	"gui.aurelia.depot_window.title": "Depot %s",
 	"gui.aurelia.depot_window.tab.edit": "Edit",
 	"gui.aurelia.depot_window.tab.colour": "Colour",

@@ -1,5 +1,7 @@
 package org.mtr.mod.screen;
 
+import org.mtr.aurelia.client.ui.AureliaPalette;
+import org.mtr.aurelia.client.ui.AureliaUi;
 import org.mtr.libraries.it.unimi.dsi.fastutil.ints.Int2ObjectAVLTreeMap;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectSet;
@@ -171,7 +173,8 @@ public class DashboardList implements IGui {
 	}
 
 	public void render(GraphicsHolder graphicsHolder, boolean formatted) {
-		graphicsHolder.drawCenteredText(String.format("%s/%s", page + 1, totalPages), x + SQUARE_SIZE * 2, y + TEXT_PADDING + TEXT_FIELD_PADDING / 2, ARGB_WHITE);
+		final boolean styled = !chromeHidden && AureliaUi.active();
+		graphicsHolder.drawCenteredText(String.format("%s/%s", page + 1, totalPages), x + SQUARE_SIZE * 2, y + TEXT_PADDING + TEXT_FIELD_PADDING / 2, styled ? AureliaPalette.TEXT_DIM : ARGB_WHITE);
 		final int itemsToShow = itemsToShow();
 		for (int i = 0; i < itemsToShow; i++) {
 			if (i + itemsToShow * page < dataFiltered.size()) {
@@ -180,6 +183,14 @@ public class DashboardList implements IGui {
 
 				final GuiDrawing guiDrawing = new GuiDrawing(graphicsHolder);
 				guiDrawing.beginDrawingRectangle();
+				if (styled) {
+					final int rowY = y + drawY - TEXT_PADDING;
+					final boolean hovered = i == hoverIndex && (buttonFind.visible || buttonEdit.visible || buttonAdd.visible || buttonDelete.visible || buttonDrawArea.visible || buttonUp.visible || buttonDown.visible);
+					guiDrawing.drawRectangle(x, rowY, x + width, rowY + SQUARE_SIZE - 1, hovered ? AureliaPalette.RAISED_HOVER : AureliaPalette.RAISED);
+					if (hovered) {
+						guiDrawing.drawRectangle(x, rowY, x + 2, rowY + SQUARE_SIZE - 1, AureliaPalette.ACCENT_LIGHT);
+					}
+				}
 				guiDrawing.drawRectangle(x + TEXT_PADDING, y + drawY, x + TEXT_PADDING + TEXT_HEIGHT, y + drawY + TEXT_HEIGHT, ARGB_BLACK | data.getColor(formatted));
 				guiDrawing.finishDrawingRectangle();
 

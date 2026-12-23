@@ -37,10 +37,10 @@ public final class PanelWindow {
 	}
 
 	/** Centred with a small margin; the picture shrinks to a strip on short screens so the controls keep their rows. */
-	public static Frame frame(int width, int height, boolean chips) {
+	public static Frame frame(int width, int height, boolean chips, int offset) {
 		final int w = Math.min(MAX_WIDTH, width - 2 * MARGIN);
 		final int h = height - 2 * MARGIN;
-		final int x = (width - w) / 2;
+		final int x = offset + (width - w) / 2;
 		final int y = MARGIN;
 		final int picture = height >= 360 ? 72 : height >= 290 ? 48 : 26;
 		final int chipsY = y + picture + 5;
@@ -60,7 +60,8 @@ public final class PanelWindow {
 		final PanelHome.Rect[] rects = new PanelHome.Rect[names.size()];
 		int x = frame.x() + PAD;
 		for (int i = 0; i < names.size(); i++) {
-			final int w = textRenderer.getWidth(names.get(i)) + 2 * pad;
+			final int natural = textRenderer.getWidth(names.get(i)) + 2 * pad;
+			final int w = textWidth + gaps + 2 * pad * names.size() <= room ? natural : (room - gaps) / names.size();
 			rects[i] = new PanelHome.Rect(x, frame.chipsY(), w, CHIP_HEIGHT);
 			x += w + CHIP_GAP;
 		}
@@ -83,14 +84,14 @@ public final class PanelWindow {
 		AureliaChrome.roundedFrame(context, f.x(), f.y(), f.w(), f.h(), RADIUS, AureliaPalette.OUTLINE);
 	}
 
-	/** One section chip: blue when it is the open section, lighter under the mouse or keyboard. */
+	/** One section chip: accented when it is the open section, lighter under the mouse or keyboard. */
 	public static void drawChip(DrawContext context, TextRenderer textRenderer, Text name, PanelHome.Rect r, boolean open, boolean hovered) {
 		final int fill = open ? AureliaPalette.ACCENT : hovered ? AureliaPalette.RAISED_HOVER : AureliaPalette.RAISED;
 		AureliaChrome.rounded(context, r.x(), r.y(), r.w(), r.h(), r.h() / 2, fill);
 		if (!open) {
 			AureliaChrome.roundedFrame(context, r.x(), r.y(), r.w(), r.h(), r.h() / 2, hovered ? AureliaPalette.ACCENT_LIGHT : AureliaPalette.OUTLINE);
 		}
-		context.drawCenteredTextWithShadow(textRenderer, name, r.centerX(), r.y() + (r.h() - 8) / 2, open || hovered ? AureliaPalette.TEXT : AureliaPalette.TEXT_DIM);
+		context.drawCenteredTextWithShadow(textRenderer, textRenderer.trimToWidth(name.getString(), r.w() - 4), r.centerX(), r.y() + (r.h() - 8) / 2, open || hovered ? AureliaPalette.TEXT : AureliaPalette.TEXT_DIM);
 	}
 
 	/** {@code assets/aurelia/textures/gui/panel/<group>.png}: an in-game shot of that part of ATR. */

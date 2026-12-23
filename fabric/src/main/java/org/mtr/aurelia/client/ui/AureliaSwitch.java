@@ -89,7 +89,7 @@ public final class AureliaSwitch {
 		track(context, switchX, switchY, knob, active);
 	}
 
-	/** The switch itself: a pill, blue when on, with a white knob that slides. */
+	/** The switch itself: a pill, mint when on, with a contrasting knob that slides. */
 	public static void track(DrawContext context, int x, int y, float knob, boolean active) {
 		final float t = Math.max(0, Math.min(1, knob));
 		final int offTrack = AureliaPalette.CONTROL_BORDER;
@@ -98,6 +98,6 @@ public final class AureliaSwitch {
 		AureliaChrome.rounded(context, x, y, WIDTH, HEIGHT, HEIGHT / 2, active ? fill : AureliaChrome.fade(fill, 0.45F));
 		final int knobSize = HEIGHT - 4;
 		final int knobX = x + 2 + Math.round((WIDTH - 4 - knobSize) * t);
-		AureliaChrome.rounded(context, knobX, y + 2, knobSize, knobSize, knobSize / 2, active ? AureliaPalette.TEXT : AureliaPalette.TEXT_DISABLED);
+		AureliaChrome.rounded(context, knobX, y + 2, knobSize, knobSize, knobSize / 2, active ? AureliaPalette.FIELD : AureliaPalette.TEXT_DISABLED);
 	}
 }
