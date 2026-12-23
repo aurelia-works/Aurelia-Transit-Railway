@@ -127,7 +127,7 @@ final class StationLook {
 		};
 		// the later looks leave the shape of the hall open: under one flat roof, under one low curve, or beside a clock tower
 		final boolean open = look.manner == Manner.GLAZED && crown == Crown.PLAIN && spec.building() != BuildingStyle.BEIJING;
-		final int shape = open ? Math.floorMod(spec.seed() != 0 ? (int) (spec.seed() ^ spec.seed() >>> 32) >> 5 : spec.trackCount() * 7 + spec.platformLength() / 10 + (spec.terminus() ? 1 : 0), 3) : 0;
+		final int shape = open && spec.building() != BuildingStyle.CONCRETE ? Math.floorMod(spec.seed() != 0 ? (int) (spec.seed() ^ spec.seed() >>> 32) >> 5 : spec.trackCount() * 7 + spec.platformLength() / 10 + (spec.terminus() ? 1 : 0), 3) : 0;
 		final BuildingStyle building = building(spec);
 		final String ceiling = ceiling(building);
 		return new StationLook(look.manner, shape == 1 ? Crown.ARC : crown, ceiling == null ? look.skin : look.skin.ceiling(ceiling), look.cornice, look.bench, look.seed, finish(building, look.accent(), look.skin.trim()), shape == 2 && (spec.buildingScale() != StationScale.COMPACT || spec.mezzanine()), StationFamily.of(building, look.skin, look.cornice));
@@ -326,7 +326,7 @@ final class StationLook {
 
 	/** The sides of the hall a tower stands on: both, or one, which the seed decides. */
 	int[] towers(StationScale scale, StationScheme scheme, int hall) {
-		if (hall < 12 || manner != Manner.TOWERED && manner != Manner.MODERNE && !slab) {
+		if (hall < 12 || family == null && manner != Manner.TOWERED && manner != Manner.MODERNE && !slab) {
 			return new int[0];
 		}
 		if (scheme.kind().low() || scheme.kind() == StationScheme.Kind.SCREEN) {
@@ -374,7 +374,7 @@ final class StationLook {
 				from += s < 0 ? m(towerWide(scale)) : 0;
 				to -= s > 0 ? m(towerWide(scale)) : 0;
 			}
-			return family.hallRoof(scale, from, to);
+			return family.hallRoof(scale, from, to, front, back);
 		}
 		if (crown == Crown.DOME) {
 			// open from the hall's floor to the top of the dome

@@ -44,6 +44,13 @@ abstract class StationFamily {
 			case GOTHIC_BRICK -> new Gothic(skin, cornice);
 			case AMSTERDAM -> new Range(skin, cornice);
 			case CLINKER -> new Monolith(skin, cornice);
+			case PARIS -> new StoneFamilies.Lunettes(skin, cornice);
+			case ZURICH -> new StoneFamilies.Triumph(skin, cornice);
+			case MILAN -> new StoneFamilies.Colossal(skin, cornice);
+			case ANTWERP -> new StoneFamilies.Domed(skin, cornice, Head.ROUND);
+			case MUMBAI -> new StoneFamilies.Domed(skin, cornice, Head.POINTED);
+			case KUALA_LUMPUR -> new StoneFamilies.Kiosks(skin, cornice);
+			case CONCRETE -> new StoneFamilies.Frame(skin, cornice);
 			default -> null;
 		};
 	}
@@ -72,6 +79,11 @@ abstract class StationFamily {
 
 	/** The hall's roof, in metres; {@code from} and {@code to} are the part of its front no tower takes. */
 	abstract Roof hallRoof(StationScale scale, double from, double to);
+
+	/** The same where the roof is set out from its depth as well; {@code front} and {@code back} are the hall's walls. */
+	Roof hallRoof(StationScale scale, double from, double to, double front, double back) {
+		return hallRoof(scale, from, to);
+	}
 
 	abstract Roof wingRoof(StationScale scale, double deep, double front);
 

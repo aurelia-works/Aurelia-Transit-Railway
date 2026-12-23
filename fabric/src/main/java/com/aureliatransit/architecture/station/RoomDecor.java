@@ -184,23 +184,18 @@ final class RoomDecor {
 		}
 	}
 
-	/** A great lamp in a high room: five shades at two heights, each on its own rod from the ceiling, or three in a row in a later look; false where it has no room. */
-	boolean chandelier(int i, int low, int k, String lamp, boolean bar) {
-		final int[][] at = bar ? new int[][]{{0, 0, -2}, {0, 0, 0}, {0, 0, 2}} : new int[][]{{0, 0, 0}, {-2, 2, 0}, {2, 2, 0}, {0, 2, -2}, {0, 2, 2}};
-		for (final int[] a : at) {
-			final int top = m.ceilingOver(i + a[0], low, k + a[2]);
-			final Piece over = m.piece(i + a[0], top, k + a[2]);
-			if (over == null || !over.state().isEmpty() || !over.role().covers() && over.role() != Role.WALL || top - low - a[1] < 2) {
-				return false;
+	/** A great lamp three blocks wide on the rod its room hangs it from: globes on a hoop, or a ring of light in a modern hall; false where it has no room. */
+	boolean chandelier(int i, int low, int k, boolean modern) {
+		for (int di = -1; di <= 1; di++) {
+			for (int dk = -1; dk <= 1; dk++) {
+				for (int y = low - 1; y <= low + 1; y++) {
+					if (!m.free(i + di, y, k + dk)) {
+						return false;
+					}
+				}
 			}
 		}
-		for (final int[] a : at) {
-			m.set(i + a[0], low + a[1], k + a[2], Role.FIXTURE, lamp, Side.TRACKS, "");
-			final int top = m.ceilingOver(i + a[0], low + a[1] + 1, k + a[2]);
-			for (int y = low + a[1] + 1; y < top && (a[0] != 0 || a[2] != 0); y++) { // the middle one's rod is its room's
-				m.set(i + a[0], y, k + a[2], Role.FIXTURE, PlanState.DROP_ROD, Side.RIGHT, PlanState.PLAIN_ROD);
-			}
-		}
+		m.set(i, low, k, Role.FIXTURE, "aurelia_transit_architecture:" + (modern ? "hall_ring_light" : "hall_chandelier"), Side.TRACKS, "");
 		return true;
 	}
 

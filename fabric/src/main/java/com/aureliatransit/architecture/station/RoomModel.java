@@ -894,20 +894,29 @@ final class RoomModel {
 	/** As {@link #row}, leaving out each bay where something is cut already or a wall inside meets the opening. */
 	void rowWhereWhole(double a0, double a1, double d, double pitch, Cut cut) {
 		for (final int first : bays(k(a0), k(a1), pitch, cut.wide())) {
-			boolean whole = false;
-			for (int n = 0; n < 5 && !whole; n++) {
-				final int i = i(d) + (n + 1) / 2 * ((n & 1) == 0 ? 1 : -1);
-				whole = true;
-				for (int w = 0; w < cut.wide() && whole; w++) {
-					for (int y = cut.y(); y < cut.y() + cut.high() && whole; y++) {
-						whole = space(i, y, first + w) == SOLID && through(i, y, first + w, Side.TRACKS) != null;
-					}
-				}
-			}
-			if (whole) {
+			if (whole(i(d), first, cut)) {
 				cut(i(d), first + cut.wide() / 2, cut, false);
 			}
 		}
+	}
+
+	/** Whether an opening about a point would have a wall to go in and nothing behind it. */
+	boolean whole(double a, double d, Cut cut) {
+		return whole(i(d), k(a) - cut.wide() / 2, cut);
+	}
+
+	private boolean whole(int line, int first, Cut cut) {
+		boolean whole = false;
+		for (int n = 0; n < 5 && !whole; n++) {
+			final int i = line + (n + 1) / 2 * ((n & 1) == 0 ? 1 : -1);
+			whole = true;
+			for (int w = 0; w < cut.wide() && whole; w++) {
+				for (int y = cut.y(); y < cut.y() + cut.high() && whole; y++) {
+					whole = space(i, y, first + w) == SOLID && through(i, y, first + w, Side.TRACKS) != null;
+				}
+			}
+		}
+		return whole;
 	}
 
 	/** As {@link #rowAcross}, leaving out each bay where a wall inside meets the opening. */
@@ -1397,12 +1406,23 @@ final class RoomModel {
 		int peak = eaves;
 		for (int w = -wide; w <= wide; w++) {
 			final int x = mid + w;
-			if (!wall(line, x, eaves)) {
+			int from = eaves;
+			while (from < eaves + 24 && !wall(line, x, from)) {
+				from++; // over the head of a window that rises into the gable
+			}
+			if (!wall(line, x, from)) {
 				continue;
 			}
-			final int top = wallTop(line, x, eaves);
+			final int top = wallTop(line, x, from);
 			pieces[at(faceI(line, x, 0), top, faceK(line, x, 0))] = new Piece(Role.WALL, stone, face, "", "");
 			solid(faceI(line, x, 0), top + 1, faceK(line, x, 0), Role.WALL, stone, face);
+			for (int y = from; y < top; y++) {
+				final Piece under = piece(faceI(line, x, 0), y, faceK(line, x, 0));
+				if (under != null && under.role() == Role.BUILDING_ROOF) {
+					// a covering two cells thick shows through the stone as a hole
+					pieces[at(faceI(line, x, 0), y, faceK(line, x, 0))] = new Piece(Role.WALL, stone, face, "", "");
+				}
+			}
 			peak = w == 0 ? top + 1 : peak;
 		}
 		stack(faceI(line, mid, 0), faceK(line, mid, 0), peak + 1, stone, "minecraft:sandstone_wall", "minecraft:lightning_rod");
@@ -1621,7 +1641,7 @@ final class RoomModel {
 				fix(i + di, y, k + dk, Role.WALL, stone, Side.STREET, "");
 			}
 		}
-		final int[][] body = {{0, 1, 0}, {2, 1, 0}, {0, 2, 0}, {2, 2, 0}, {0, 3, 0}, {1, 3, 0}, {2, 3, 0}, {0, 4, 0}, {-1, 5, 0}, {0, 5, 0}, {1, 4, -1}, {1, 4, 1}, {1, 5, -1}, {1, 5, 1}, {2, 5, -1}, {2, 5, 1}, {2, 6, -1}, {2, 6, 1}};
+		final int[][] body = {{0, 1, 0}, {2, 1, 0}, {0, 2, 0}, {2, 2, 0}, {0, 3, 0}, {1, 3, 0}, {2, 3, 0}, {0, 4, 0}, {-1, 5, 0}, {0, 5, 0}, {1, 4, 0}, {1, 4, -1}, {1, 4, 1}, {1, 5, -1}, {1, 5, 1}, {2, 5, -1}, {2, 5, 1}, {2, 6, -1}, {2, 6, 1}};
 		for (final int[] b : body) {
 			fix(i + b[0], y + b[1], k + b[2], Role.WALL, stone, Side.STREET, "");
 		}
@@ -1727,6 +1747,10 @@ final class RoomModel {
 		for (int di = -1; di <= 1; di++) {
 			for (int dk = -1; dk <= 1; dk++) {
 				final boolean corner = di != 0 && dk != 0;
+				final Piece under = piece(i + di, y, k + dk);
+				if (under != null && under.role() == Role.BUILDING_ROOF && !under.block().equals(roof)) {
+					pieces[at(i + di, y, k + dk)] = new Piece(Role.BUILDING_ROOF, roof, under.front(), "", ""); // half a block of covering would leave a gap under it
+				}
 				fix(i + di, y + 1, k + dk, Role.WALL, stone, Side.STREET, "");
 				if (corner || di == 0 && dk == 0) {
 					fix(i + di, y + 2, k + dk, Role.WALL, corner ? post : stone, Side.STREET, "");
@@ -2913,11 +2937,11 @@ final class RoomModel {
 					if (room == main && !ticketOffice) {
 						counter(room, floor, kit);
 					}
+					middle(room, floor, kit);
+					along(room, floor, machines(floor, 12), 4, List.of(kit.machine()), 2, "half=lower", "half=upper");
 					if (room == main && machinesFirst) {
 						island(room, floor, kit);
 					}
-					middle(room, floor, kit);
-					along(room, floor, machines(floor, 12), 4, List.of(kit.machine()), 2, "half=lower", "half=upper");
 					if (room == main) {
 						kiosk(room, floor);
 					}
@@ -3416,6 +3440,10 @@ final class RoomModel {
 				return;
 			}
 		}
+		final Piece over = piece(i, y + 1, k);
+		if (over != null && over.block().endsWith("_slab")) {
+			return; // a corner piece hangs from the ceiling alone, and a rib of slabs does not reach down to it
+		}
 		for (final Side side : Side.values()) {
 			final Side turn = side.right();
 			if (plain(i + side.di + turn.di, y, k + side.dk + turn.dk)) {
@@ -3772,8 +3800,18 @@ final class RoomModel {
 			return;
 		}
 		final int low = room.floor() + 4;
-		for (final int wide : new int[]{9, 7, 5, 3}) {
+		for (final int size : new int[]{9, 7, 5, 3, -9, -7, -5, -3}) {
+			final int wide = Math.abs(size);
 			final Stretch s = stretch(floor, wide, (i, k, wall) -> {
+				final Piece under = piece(i + wall.di, room.floor() + 1, k + wall.dk);
+				if (size > 0 && (under == null || under.role() == Role.GATE)) {
+					return false; // over the gates only where there is no wall for it: they have their own signs on their beam
+				}
+				for (int y = room.floor() + 1; y < low; y++) {
+					if (piece(i, y, k) != null && climbs(piece(i, y, k))) {
+						return false;
+					}
+				}
 				for (int y = low; y < low + 2; y++) {
 					if (!free(i, y, k) || space(i, y, k) != room.id() || space(i + wall.di, y, k + wall.dk) != SOLID) {
 						return false;
@@ -3925,8 +3963,8 @@ final class RoomModel {
 	private void island(Room room, List<int[]> floor, Kit kit) {
 		final int gate = headers.stream().filter(h -> h.room() == room.id() && h.along()).mapToInt(Header::line).min().orElse(-1);
 		final List<int[]> before = floor.stream().filter(c -> c[0] < gate).toList();
-		if (before.size() < STAND_ALONE / 2) {
-			return;
+		if (before.size() < STAND_ALONE / 2 || before.stream().filter(c -> piece(c[0], c[1], c[2]) != null && piece(c[0], c[1], c[2]).block().equals(kit.machine())).count() >= 2) {
+			return; // machines along a wall leave the floor clear
 		}
 		final double mi = before.stream().mapToInt(c -> c[0]).average().orElse(0);
 		final double mk = before.stream().mapToInt(c -> c[2]).average().orElse(0);
@@ -4029,20 +4067,20 @@ final class RoomModel {
 		return true;
 	}
 
-	/** A round counter with a clock on a pillar in its middle; the staff's way in is on the side away from the street. */
+	/** A square counter with a clock on a pillar in its middle; the staff's way in is on the side away from the street. */
 	private void desk(int[] c, Room room, Kit kit) {
 		for (int di = -2; di <= 2; di++) {
 			for (int dk = -2; dk <= 2; dk++) {
 				final int far = Math.max(Math.abs(di), Math.abs(dk));
-				if (far == 2 && Math.abs(di) + Math.abs(dk) < 4 && (di != 2 || dk != 0)) {
-					set(c[0] + di, c[1], c[2] + dk, Role.FIXTURE, kit.counter(), Side.STREET, "");
+				if (far == 2 && (di != 2 || dk != 0)) {
+					set(c[0] + di, c[1], c[2] + dk, Role.FIXTURE, "aurelia_transit_architecture:service_counter", Side.STREET, "");
 				} else if (far == 1) {
 					kept.set(at(c[0] + di, c[1], c[2] + dk));
 				}
 			}
 		}
-		for (int y = 0; y < 4; y++) {
-			set(c[0], c[1] + y, c[2], Role.FIXTURE, y == 3 ? "minecraft:sea_lantern" : room.skin().trim(), Side.STREET, "");
+		for (int y = 0; y < 3; y++) {
+			set(c[0], c[1] + y, c[2], Role.FIXTURE, room.skin().trim(), Side.STREET, "");
 		}
 		for (final Side side : Side.values()) {
 			set(c[0] + side.di, c[1] + 2, c[2] + side.dk, Role.FIXTURE, "aurelia_transit_architecture:station_analog_clock", side, "");
@@ -4656,8 +4694,10 @@ final class RoomModel {
 			lamps.add(new int[]{i, y - 1, k});
 		} else {
 			final int low = Math.max(floor + 6, y - 12);
-			if (decor != null && y - low > 3 && room.use() == Use.HALL && decor.chandelier(i, low, k, kit.lamp(), kit.accent() != null)) {
+			if (decor != null && y - low > 3 && room.use() == Use.HALL && decor.chandelier(i, low, k, kit.accent() != null)) {
 				chandeliers.add(new int[]{i, low, k, room.id()});
+			} else if (chandeliers.stream().anyMatch(l -> l[3] == room.id())) {
+				return; // a single shade on a long rod among the great lamps looks left over
 			} else {
 				set(i, low, k, Role.FIXTURE, kit.lamp(), Side.TRACKS, "");
 			}

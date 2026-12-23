@@ -8,7 +8,8 @@
     "screen": "aurelia_transit_architecture:block/tvm_screen",
     "header": "aurelia_transit_architecture:block/tvm_header",
     "pad": "aurelia_transit_architecture:block/tvm_keypad",
-    "slot": "aurelia_transit_architecture:block/tvm_slot"
+    "slot": "aurelia_transit_architecture:block/tvm_slot",
+    "side": "aurelia_transit_architecture:block/tvm_side"
   },
   "display": {
     "gui": {
@@ -193,10 +194,10 @@
           "uv": [
             0.0,
             0.0,
-            11.5,
-            14.5
+            16.0,
+            16.0
           ],
-          "texture": "#body"
+          "texture": "#side"
         },
         "south": {
           "uv": [
@@ -209,12 +210,12 @@
         },
         "west": {
           "uv": [
-            4.5,
+            0.0,
             0.0,
             16.0,
-            14.5
+            16.0
           ],
-          "texture": "#body"
+          "texture": "#side"
         },
         "up": {
           "uv": [
@@ -579,11 +580,11 @@
         "east": {
           "uv": [
             0.0,
-            0.0,
-            11.5,
-            0.0
+            11.2,
+            16.0,
+            16.0
           ],
-          "texture": "#body"
+          "texture": "#side"
         },
         "south": {
           "uv": [
@@ -596,12 +597,12 @@
         },
         "west": {
           "uv": [
-            4.5,
             0.0,
+            11.2,
             16.0,
-            0.0
+            16.0
           ],
-          "texture": "#body"
+          "texture": "#side"
         },
         "up": {
           "uv": [

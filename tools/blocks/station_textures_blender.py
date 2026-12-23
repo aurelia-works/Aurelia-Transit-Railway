@@ -421,6 +421,33 @@ def tower_clock_dial():
     dial(8, (52, 55, 58))
 
 
+def tvm_side():
+    """The machine's flank: a stripe in the header's blue, a panel with its lock, a vent at the foot. Both halves use it."""
+    box(-1, -1, 17, 17, -1, 0, (205, 209, 212), rough=.5)
+    box(-1, 5.5, 17, 10.5, 0, .12, (28, 82, 168), rough=.4)
+    box(-1, 10.5, 17, 11.1, 0, .12, WHITE, rough=.4)
+    for x in (.4, 15.6):
+        for y in (1.2, 14.8):
+            disc(x + (.8 if x < 8 else -.8), y, .35, 0, .2, (150, 155, 160), bevel=.1)
+
+
+def counter_front():
+    """A service counter: a pale worktop over reeded oak on a dark plinth."""
+    box(-1, -1, 17, 17, -1, 0, (92, 62, 36))
+    for n in range(8):
+        box(n * 2 + .1, 1, n * 2 + 1.9, 14.5, -.2, .35, (158, 112, 68), bevel=.3, rough=.6)
+    box(-1, -1, 17, 2.4, 0, .9, (232, 230, 224), bevel=.15, rough=.4)
+    box(-1, 13.8, 17, 17, 0, .6, (44, 47, 51), rough=.5)
+
+
+def counter_top():
+    box(-1, -1, 17, 17, -1, 0, (232, 230, 224), rough=.4)
+    r = random.Random(8)
+    for n in range(90):
+        x, y, s = r.uniform(0, 16), r.uniform(0, 16), r.uniform(.12, .3)
+        box(x - s, y - s, x + s, y + s, 0, .01, (206, 202, 194), glow=True)
+
+
 NAMES = [n for n, f in list(globals().items()) if callable(f) and getattr(f, "__module__", "") == __name__ and f.__code__.co_argcount == 0]
 
 for name in WANTED or NAMES:
