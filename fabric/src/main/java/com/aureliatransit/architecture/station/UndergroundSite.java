@@ -864,6 +864,35 @@ final class UndergroundSite extends StationSite {
 			m.fix(i(to), ground + 3, k(at), Role.FIXTURE, ATA + "platform_lamp", Side.STREET, "");
 		}
 		m.pylon(i(to + side), ground, k(x + 4), side < 0 ? Side.STREET : Side.TRACKS, name);
+		shelter(m, x, Math.min(from, to), Math.max(from, to), side);
+	}
+
+	private static final int SHELTER = 6;
+
+	/** A roof on posts over a stairwell in the street, glazed round its foot, with the station's name over the way down: what one looks for from across the road. */
+	private void shelter(RoomModel m, int x, int z0, int z1, int side) {
+		final boolean steel = look.glazed;
+		final String post = steel ? ATA + "steel_column_square" : look.head.trim();
+		final String roof = steel ? ATA + "steel_panel_dark" : look.head.roof();
+		final int mouth = side < 0 ? z0 : z1;
+		for (int z = z0; z <= z1; z++) {
+			for (int at = x - 3; at <= x + 3; at++) {
+				final boolean flank = Math.abs(at - x) == 3;
+				final boolean corner = flank && (z == z0 || z == z1 || Math.floorMod(z - z0, 6) == 0);
+				for (int y = ground + 2; y < ground + SHELTER && (corner || (flank || z != mouth && (z == z0 || z == z1)) && y < ground + 4); y++) {
+					m.fix(i(z), y, k(at), corner ? Role.WALL : Role.WINDOW, corner ? post : ATA + "clear_float_glass", Side.STREET, "");
+				}
+			}
+		}
+		for (int z = z0 - 1; z <= z1 + 1; z++) {
+			for (int at = x - 4; at <= x + 4; at++) {
+				final boolean rim = z == z0 - 1 || z == z1 + 1 || Math.abs(at - x) == 4;
+				m.fix(i(z), ground + SHELTER, k(at), Role.BUILDING_ROOF, rim ? steel ? look.band : post : roof, Side.STREET, "");
+				if (!steel && !rim) {
+					m.fix(i(z), ground + SHELTER + 1, k(at), Role.BUILDING_ROOF, look.head.roofSlab(), Side.STREET, "type=bottom");
+				}
+			}
+		}
 	}
 
 	// ---- Bored tunnels

@@ -1029,10 +1029,12 @@ final class Planning extends PlanLineSigns {
 			for (final LocalDir up : LocalDir.values()) {
 				final int below = climbLength(block, up, -1);
 				final int above = climbLength(block, up, 1);
-				if (above == 0 || below + above + 1 < CLIMB) {
+				// a flight that ends against a wall has no landing rail to run into: its rail slopes to its last step
+				final boolean landing = !onStair(block.u() + above * du(up), block.y() + above, block.v() + above * dv(up));
+				if (above == 0 && (landing || below == 0) || below + above + 1 < CLIMB) {
 					continue;
 				}
-				final String part = above == 1 ? "top" : below == 0 ? "bottom" : "middle";
+				final String part = above == 1 && landing ? "top" : below == 0 ? "bottom" : "middle";
 				sloped.add(new PlannedBlock(block.u(), block.y(), block.v(), block.role(), STAIR_RAILS.get(block.blockId()), up, block.text(),
 						"kind=" + part + ",edge=" + stairRailEdge(block, up)));
 				break;
@@ -1052,7 +1054,18 @@ final class Planning extends PlanLineSigns {
 		if (EDGE_RAILINGS.contains(block.blockId()) && drop(block, right) != drop(block, right.opposite())) {
 			return drop(block, right) ? "right" : "left";
 		}
+		// beside its foot, or a wall, there is no drop: the outer side is the one the flight does not go on to
+		final boolean stairRight = onStair(block.u() + du(right), block.y(), block.v() + dv(right));
+		if (EDGE_RAILINGS.contains(block.blockId()) && onStair(block.u(), block.y(), block.v()) && stairRight != onStair(block.u() - du(right), block.y(), block.v() - dv(right))) {
+			return stairRight ? "left" : "right";
+		}
 		return "none";
+	}
+
+	/** Whether a cell's floor is a step of a stair. */
+	private boolean onStair(int u, int y, int v) {
+		final PlannedBlock below = cells.get(new Cell(u, y - 1, v));
+		return below != null && below.role() == Role.STAIR;
 	}
 
 	/** How many climb rails follow {@code block} up the stair rising toward {@code up} ({@code rise} 1), or down it ({@code rise} -1). */

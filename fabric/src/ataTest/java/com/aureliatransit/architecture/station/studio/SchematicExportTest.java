@@ -343,6 +343,16 @@ class SchematicExportTest {
 		assertTrue(joined || railingJoined, "no joined pane, rail or girder found in a footbridge station");
 	}
 
+	/** The game places a planned stair straight; drawn as the first shape its blockstate names, every flight became a row of corners (2026-12-23). */
+	@Test
+	void aStairWhoseShapeIsNotPlannedIsDrawnStraight() {
+		final String variants = "{\"variants\":{\"facing=north,half=bottom,shape=inner_left\":{\"model\":\"t:block/corner\"},\"facing=north,half=bottom,shape=straight\":{\"model\":\"t:block/flight\"}}}";
+		final String box = "{\"elements\":[{\"from\":[0,0,0],\"to\":[16,%d,16],\"faces\":{\"up\":{\"texture\":\"#a\"}}}]}";
+		final BlockModels models = new BlockModels((namespace, path) -> (path.startsWith("blockstates") ? variants : path.endsWith("corner.json") ? box.formatted(5) : path.endsWith("flight.json") ? box.formatted(7) : "{}")
+				.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+		assertTrue(models.describe("t:x_stairs", Heading.NORTH, "").contains("[16,7,16]"), models.describe("t:x_stairs", Heading.NORTH, ""));
+	}
+
 	/** Turned to face any of the four ways, every block lands in its place with its facing turned the same way. */
 	@Test
 	void anyHeadingTurnsBlocksAndFacingsTogether() {

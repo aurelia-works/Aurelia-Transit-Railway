@@ -5,8 +5,10 @@ import com.aureliatransit.architecture.station.RoomModel.Room;
 import com.aureliatransit.architecture.station.RoomModel.Side;
 import com.aureliatransit.architecture.station.RoomModel.Use;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Deque;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
@@ -46,6 +48,7 @@ final class RoomDecor {
 		if (!PUBLIC.contains(room.use()) || room.skin().lining() == null) {
 			return;
 		}
+		piers(room, floor);
 		dado(room, floor);
 		if (finish.field() != null) {
 			for (final Side side : Side.values()) {
@@ -56,6 +59,48 @@ final class RoomDecor {
 		if (finish.coffers() && (room.use() == Use.HALL || room.use() == Use.PASSAGE)) {
 			coffers(room, floor);
 		}
+	}
+
+	/** The widest strip of plaster between two stone corners that is stone as well. */
+	private static final int PIER = 3;
+
+	/** A wall no wider than a pier is stone from side to side: the scrap of plaster and tile left between its corners read as a patch. */
+	private void piers(Room room, List<int[]> floor) {
+		final String plaster = room.skin().lining();
+		final String trim = room.skin().trim();
+		final Set<Integer> marks = new HashSet<>();
+		for (final int[] c : floor) {
+			final int top = m.ceilingOver(c[0], c[1], c[2]);
+			for (final Side side : Side.values()) {
+				final Side on = side.right();
+				for (int y = c[1]; y < top; y++) {
+					if (!is(c[0] + side.di, y, c[2] + side.dk, plaster)) {
+						continue;
+					}
+					int wide = 1;
+					int ends = 0;
+					for (final int way : new int[]{-1, 1}) {
+						int w = way;
+						while (Math.abs(w) <= PIER && is(c[0] + side.di + w * on.di, y, c[2] + side.dk + w * on.dk, plaster)) {
+							w += way;
+							wide++;
+						}
+						ends += is(c[0] + side.di + w * on.di, y, c[2] + side.dk + w * on.dk, trim) ? 1 : 0;
+					}
+					if (ends == 2 && wide <= PIER) {
+						marks.add(cell(c[0] + side.di, y, c[2] + side.dk));
+					}
+				}
+			}
+		}
+		for (final int mark : marks) {
+			m.repaint(mark / m.width % m.depth, mark / m.width / m.depth, mark % m.width, trim);
+		}
+	}
+
+	private boolean is(int i, int y, int k, String block) {
+		final Piece wall = m.piece(i, y, k);
+		return wall != null && wall.role() == Role.WALL && wall.state().isEmpty() && wall.block().equals(block);
 	}
 
 	/** Skirting, dado and the course over it on every plastered wall and pier, lower in a low room. */
@@ -111,10 +156,12 @@ final class RoomDecor {
 			final int i = mark / m.width % m.depth;
 			final int y = mark / m.width / m.depth;
 			boolean wide = false;
-			for (int n = 0; n < 4; n++) { // no lone strips
-				final int w = n % 2 * 2 - 1;
-				final int h = n / 2 * 2 - 1;
-				wide |= marks.contains(cell(i + w * on.di, y, k + w * on.dk)) && marks.contains(cell(i, y + h, k)) && marks.contains(cell(i + w * on.di, y + h, k + w * on.dk));
+			for (int n = 0; n < 15 && !wide; n++) { // part of a panel five cells by three: anything less reads as a patch in the plaster
+				wide = true;
+				for (int o = 0; o < 15 && wide; o++) {
+					final int w = n % 5 - o % 5;
+					wide = marks.contains(cell(i + w * on.di, y + n / 5 - o / 5, k + w * on.dk));
+				}
 			}
 			if (wide) {
 				m.repaint(i, y, k, finish.field());
@@ -137,33 +184,18 @@ final class RoomDecor {
 		}
 	}
 
-	/** A great lamp in a high room: four arms with a light under each and one in the middle, or three lights in a row in a later look; false where it has no room. */
-	boolean chandelier(int i, int low, int k, String lamp, boolean bar) {
-		for (int di = -2; di <= 2; di++) {
-			for (int dk = -2; dk <= 2; dk++) {
-				for (int y = low; y <= low + 1; y++) {
+	/** A great lamp three blocks wide on the rod its room hangs it from: globes on a hoop, or a ring of light in a modern hall; false where it has no room. */
+	boolean chandelier(int i, int low, int k, boolean modern) {
+		for (int di = -1; di <= 1; di++) {
+			for (int dk = -1; dk <= 1; dk++) {
+				for (int y = low - 1; y <= low + 1; y++) {
 					if (!m.free(i + di, y, k + dk)) {
 						return false;
 					}
 				}
 			}
 		}
-		final String slab = finish.beam().endsWith("_planks") ? RoomModel.slabOf(finish.beam()) : "minecraft:polished_blackstone_slab";
-		if (bar) {
-			for (int dk = -2; dk <= 2; dk++) {
-				m.set(i, low + 1, k + dk, Role.FIXTURE, slab, Side.TRACKS, dk == 0 ? "type=double" : "type=bottom");
-				if (dk % 2 == 0) {
-					m.set(i, low, k + dk, Role.FIXTURE, lamp, Side.TRACKS, "");
-				}
-			}
-			return true;
-		}
-		m.set(i, low + 1, k, Role.FIXTURE, slab, Side.TRACKS, "type=double"); // the rod it hangs on comes down to its top
-		m.set(i, low, k, Role.FIXTURE, lamp, Side.TRACKS, "");
-		for (final Side arm : Side.values()) {
-			m.set(i + arm.di, low + 1, k + arm.dk, Role.FIXTURE, slab, Side.TRACKS, "type=bottom");
-			m.set(i + arm.di, low, k + arm.dk, Role.FIXTURE, lamp, Side.TRACKS, "");
-		}
+		m.set(i, low, k, Role.FIXTURE, "aurelia_transit_architecture:" + (modern ? "hall_ring_light" : "hall_chandelier"), Side.TRACKS, "");
 		return true;
 	}
 
@@ -181,9 +213,14 @@ final class RoomDecor {
 		if (Math.min(i1 - i0, k1 - k0) < 5) {
 			return;
 		}
-		final int r = room.use() == Use.HALL ? Math.min(MEDALLION, Math.min(i1 - i0, k1 - k0) / 2 - 3) : 0;
+		// a nave has the way from the doors to the gates laid in its floor: a star across that hides both
 		final double mi = (i0 + i1) / 2.0;
 		final double mk = (k0 + k1) / 2.0;
+		final int widest = room.use() == Use.HALL && !m.isNave(room) ? Math.min(MEDALLION, Math.min(i1 - i0, k1 - k0) / 2 - 3) : 0;
+		// nor is there one where a pillar or a wall would cut into it
+		final int r = floor.stream().filter(c -> Math.hypot(c[0] - mi, c[2] - mk) <= widest + .5).count() >= FIGURE * Math.PI * widest * widest ? widest : 0;
+		// the border follows the walls and passes by what stands free of them
+		pillars(cells, i0, i1, k0, k1);
 		for (final int[] c : floor) {
 			final Piece laid = m.piece(c[0], room.floor(), c[2]);
 			if (laid == null || laid.role() != Role.FLOOR || !laid.block().equals(room.skin().floor()) && !laid.block().equals(room.skin().inlay())) {
@@ -205,6 +242,31 @@ final class RoomDecor {
 				continue;
 			}
 			m.lay(c[0], room.floor(), c[2], tile);
+		}
+	}
+
+	/** The part of a floor's figure that has to be there for it to read as one. */
+	private static final double FIGURE = .95;
+
+	/** Counts what stands in the middle of a floor as part of it: every cell the outside cannot be reached from without crossing the floor. */
+	private void pillars(Set<Integer> cells, int i0, int i1, int k0, int k1) {
+		final Set<Integer> outside = new HashSet<>();
+		final Deque<int[]> next = new ArrayDeque<>(List.of(new int[]{i0 - 1, k0 - 1}));
+		while (!next.isEmpty()) {
+			final int[] c = next.pop();
+			final int at = c[0] * m.width + c[1];
+			if (c[0] >= i0 - 1 && c[0] <= i1 + 1 && c[1] >= k0 - 1 && c[1] <= k1 + 1 && !cells.contains(at) && outside.add(at)) {
+				for (final Side side : Side.values()) {
+					next.push(new int[]{c[0] + side.di, c[1] + side.dk});
+				}
+			}
+		}
+		for (int i = i0; i <= i1; i++) {
+			for (int k = k0; k <= k1; k++) {
+				if (!outside.contains(i * m.width + k)) {
+					cells.add(i * m.width + k);
+				}
+			}
 		}
 	}
 

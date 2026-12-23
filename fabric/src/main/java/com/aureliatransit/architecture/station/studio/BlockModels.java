@@ -274,10 +274,10 @@ public final class BlockModels {
 
 	/**
 	 * A guess at the game's default for a property the plan does not set: false or none when the property has them (sides
-	 * that are not connected), else the first value the file names.
+	 * that are not connected), straight for a stair, else the first value the file names.
 	 */
 	private static String guessDefault(String name, List<String> values) {
-		return values.contains("false") ? "false" : values.contains("none") ? "none" : UNNAMED_DEFAULTS.getOrDefault(name, values.get(0));
+		return values.contains("false") ? "false" : values.contains("none") ? "none" : values.contains("straight") ? "straight" : UNNAMED_DEFAULTS.getOrDefault(name, values.get(0));
 	}
 
 	/**

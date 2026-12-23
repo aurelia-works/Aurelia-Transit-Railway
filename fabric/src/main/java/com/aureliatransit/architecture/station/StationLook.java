@@ -85,7 +85,9 @@ final class StationLook {
 
 	/** What the hall's roof is, where the manner leaves a choice. */
 	private enum Crown {
-		PLAIN, DOME, BARREL, SHELLS,
+		PLAIN, DOME, BARREL,
+		/** One low curve over the whole hall. */
+		ARC,
 		/** Its towers end in domes. */
 		CUPOLAS
 	}
@@ -99,8 +101,10 @@ final class StationLook {
 	private final Finish finish;
 	/** Whether a later look has a clock tower by its hall. */
 	private final boolean slab;
+	/** What composes the whole building, where its style has a family of its own. */
+	private final StationFamily family;
 
-	private StationLook(Manner manner, Crown crown, Skin skin, String cornice, int bench, long seed, Finish finish, boolean slab) {
+	private StationLook(Manner manner, Crown crown, Skin skin, String cornice, int bench, long seed, Finish finish, boolean slab, StationFamily family) {
 		this.manner = manner;
 		this.crown = crown;
 		this.skin = skin;
@@ -109,6 +113,7 @@ final class StationLook {
 		this.seed = seed;
 		this.finish = finish;
 		this.slab = slab;
+		this.family = family;
 	}
 
 	static StationLook of(StationSpec spec) {
@@ -120,12 +125,12 @@ final class StationLook {
 			// a modern station with an arched shed has a hall to match
 			default -> look.manner == Manner.GLAZED && spec.roof() == RoofType.HALL && spec.shed().arched() ? Crown.BARREL : Crown.PLAIN;
 		};
-		// the later looks leave the shape of the hall open: under one flat roof, under shells, or beside a clock tower
+		// the later looks leave the shape of the hall open: under one flat roof, under one low curve, or beside a clock tower
 		final boolean open = look.manner == Manner.GLAZED && crown == Crown.PLAIN && spec.building() != BuildingStyle.BEIJING;
-		final int shape = open ? Math.floorMod(spec.seed() != 0 ? (int) (spec.seed() ^ spec.seed() >>> 32) >> 5 : spec.trackCount() * 7 + spec.platformLength() / 10 + (spec.terminus() ? 1 : 0), 3) : 0;
+		final int shape = open && spec.building() != BuildingStyle.CONCRETE ? Math.floorMod(spec.seed() != 0 ? (int) (spec.seed() ^ spec.seed() >>> 32) >> 5 : spec.trackCount() * 7 + spec.platformLength() / 10 + (spec.terminus() ? 1 : 0), 3) : 0;
 		final BuildingStyle building = building(spec);
 		final String ceiling = ceiling(building);
-		return new StationLook(look.manner, shape == 1 ? Crown.SHELLS : crown, ceiling == null ? look.skin : look.skin.ceiling(ceiling), look.cornice, look.bench, look.seed, finish(building, look.accent(), look.skin.trim()), shape == 2 && (spec.buildingScale() != StationScale.COMPACT || spec.mezzanine()));
+		return new StationLook(look.manner, shape == 1 ? Crown.ARC : crown, ceiling == null ? look.skin : look.skin.ceiling(ceiling), look.cornice, look.bench, look.seed, finish(building, look.accent(), look.skin.trim()), shape == 2 && (spec.buildingScale() != StationScale.COMPACT || spec.mezzanine()), StationFamily.of(building, look.skin, look.cornice));
 	}
 
 	/** The look of a station that says nothing of a building, from its style and its platforms' roofs. */
@@ -166,7 +171,7 @@ final class StationLook {
 
 	private static StationLook look(Manner manner, String wall, String trim, String plinth, String lining, String floor, String inlay, String[] roof, String glass, int bench, long seed) {
 		final String stone = trim.startsWith("minecraft:") ? trim : SANDSTONE;
-		return new StationLook(manner, Crown.PLAIN, new Skin(wall, stone, plinth, lining, floor, inlay, lining, roof[0], roof[1], roof[2], glass), RoomModel.STAIRS.get(stone), bench, seed, null, false);
+		return new StationLook(manner, Crown.PLAIN, new Skin(wall, stone, plinth, lining, floor, inlay, lining, roof[0], roof[1], roof[2], glass), RoomModel.STAIRS.get(stone), bench, seed, null, false, null);
 	}
 
 	Skin skin() {
@@ -187,7 +192,8 @@ final class StationLook {
 
 	/** The older looks have steps of their own stone. */
 	String steps() {
-		return manner == Manner.CLASSICAL || manner == Manner.TOWERED ? cornice : manner == Manner.GABLED ? "minecraft:polished_andesite_stairs" : ATA + "station_stair";
+		// steps of a harder, darker stone than the walls, so a flight can be told from the wall beside it
+		return manner == Manner.CLASSICAL || manner == Manner.TOWERED || manner == Manner.GABLED ? "minecraft:polished_andesite_stairs" : ATA + "station_stair";
 	}
 
 	String paving() {
@@ -272,6 +278,9 @@ final class StationLook {
 
 	/** The head of this look's arches and doorways. */
 	Head head() {
+		if (family != null) {
+			return family.head();
+		}
 		return manner == Manner.CLASSICAL || manner == Manner.TOWERED ? Head.ROUND : manner == Manner.GABLED ? Head.SEGMENT : Head.FLAT;
 	}
 
@@ -282,6 +291,9 @@ final class StationLook {
 			return scale == StationScale.COMPACT ? 7 : 9;
 		}
 		final int least = gallery ? 15 : 0;
+		if (family != null) {
+			return Math.max(least, family.hallTop(scale));
+		}
 		return Math.max(least, switch (scale) {
 			case COMPACT -> 9;
 			case CITY -> manner == Manner.GABLED ? 11 : 14;
@@ -295,6 +307,9 @@ final class StationLook {
 	}
 
 	int wingTop(StationScale scale) {
+		if (family != null) {
+			return family.wingTop(scale);
+		}
 		return switch (scale) {
 			case COMPACT -> 6;
 			case CITY -> manner == Manner.CLASSICAL || manner == Manner.TOWERED ? 8 : 7;
@@ -311,35 +326,56 @@ final class StationLook {
 
 	/** The sides of the hall a tower stands on: both, or one, which the seed decides. */
 	int[] towers(StationScale scale, StationScheme scheme, int hall) {
-		if (hall < 12 || manner != Manner.TOWERED && manner != Manner.MODERNE && !slab) {
+		if (hall < 12 || family == null && manner != Manner.TOWERED && manner != Manner.MODERNE && !slab) {
 			return new int[0];
 		}
 		if (scheme.kind().low() || scheme.kind() == StationScheme.Kind.SCREEN) {
 			return new int[0];
 		}
-		if (scheme.tower() != 0) {
+		if (family == null && scheme.tower() != 0) {
 			return new int[]{scheme.tower()}; // the corner of the station, seen from far down the street
 		}
-		final int side = (seed & 1) == 0 ? -1 : 1;
+		final int side = scheme.tower() != 0 ? scheme.tower() : (seed & 1) == 0 ? -1 : 1;
+		if (family != null) {
+			return family.towers(scale, side);
+		}
 		return manner == Manner.TOWERED && (scale == StationScale.GRAND || (seed >> 1 & 3) == 0) ? new int[]{-1, 1} : new int[]{side};
 	}
 
 	int towerWide(StationScale scale) {
+		if (family != null) {
+			return family.towerWide(scale);
+		}
 		return manner == Manner.MODERNE || slab ? 6 : scale == StationScale.GRAND ? 9 : 7;
 	}
 
 	int towerTop(StationScale scale, int hallTop) {
+		if (family != null) {
+			return family.towerTop(scale, hallTop);
+		}
 		return hallTop + (manner == Manner.MODERNE || slab ? 9 : scale == StationScale.GRAND ? 8 : 7);
 	}
 
 	Roof spire(double half) {
+		if (family != null) {
+			return family.spire(half);
+		}
 		return manner == Manner.MODERNE || slab ? flat(1)
 				: crown == Crown.CUPOLAS ? pitched(true, RoomModel.cloister(half * StationGeometry.BLOCKS_PER_METRE - 1, half * StationGeometry.BLOCKS_PER_METRE + .5)) : pitched(true, hip(2.4, 9));
 	}
 
 	// Roofs; sizes in metres
 
-	Roof hallRoof(StationScale scale, double half, double front, double back) {
+	Roof hallRoof(StationScale scale, double half, double front, double back, int[] towers) {
+		if (family != null) {
+			double from = -half;
+			double to = half;
+			for (final int s : towers) {
+				from += s < 0 ? m(towerWide(scale)) : 0;
+				to -= s > 0 ? m(towerWide(scale)) : 0;
+			}
+			return family.hallRoof(scale, from, to, front, back);
+		}
 		if (crown == Crown.DOME) {
 			// open from the hall's floor to the top of the dome
 			final double middle = (front + back) / 2;
@@ -349,12 +385,8 @@ final class StationLook {
 		if (crown == Crown.BARREL) {
 			return pitched(false, RoomModel.barrel(-half, half, scale == StationScale.GRAND ? 13 : 9));
 		}
-		if (crown == Crown.SHELLS) {
-			final int n = shells(scale);
-			return pitched(false, (a, d, edge) -> {
-				final double at = (a + half) / (2 * half) * n;
-				return at <= 0 || at >= n ? 0 : shellRise(scale) * Math.sqrt(Math.sin(Math.PI * (at - Math.floor(at))));
-			});
+		if (crown == Crown.ARC) {
+			return pitched(false, (a, d, edge) -> Math.max(0, arc(scale) * (1 - a * a / (half * half))));
 		}
 		return switch (manner) {
 			case GABLED -> pitched(true, gable(0, half, front, back, scale == StationScale.GRAND ? .75 : 1));
@@ -393,16 +425,15 @@ final class StationLook {
 		return pitched(false, gable(middle, half, -1e4, 1e4, manner == Manner.CLASSICAL ? .8 : 1.1));
 	}
 
-	/** Vaults side by side over a hall roofed in shells, and how high each is. */
-	private static int shells(StationScale scale) {
-		return scale == StationScale.COMPACT ? 1 : 3;
-	}
-
-	private static int shellRise(StationScale scale) {
-		return scale == StationScale.GRAND ? 7 : 5;
+	/** How high the one low curve over a hall rises. */
+	private static int arc(StationScale scale) {
+		return scale == StationScale.GRAND ? 9 : scale == StationScale.CITY ? 7 : 4;
 	}
 
 	Roof wingRoof(StationScale scale, double deep, double front) {
+		if (family != null) {
+			return family.wingRoof(scale, deep, front);
+		}
 		return switch (manner) {
 			case GABLED -> pitched(true, ridge(front + deep / 2, deep / 2, -1e4, 1e4, .9));
 			case CLASSICAL -> scale == StationScale.GRAND ? pitched(true, mansard(2, 4, .5, 6)) : flat(2);
@@ -413,6 +444,9 @@ final class StationLook {
 
 	/** The roof of an elevated station's entrance, which stands in front of its viaduct. */
 	Roof entranceRoof(double half, double front, double back) {
+		if (family != null) {
+			return pitched(true, gable(0, half, front, back, .9));
+		}
 		return switch (manner) {
 			case GABLED -> pitched(true, gable(0, half, front, back, .7));
 			case CLASSICAL, TOWERED -> pitched(true, hip(1, 4));
@@ -430,18 +464,39 @@ final class StationLook {
 		m.crossHall(half, d0, d1, rows, 32, 16, ATA + "steel_column_square", "minecraft:light_gray_concrete", GLASS);
 	}
 
-	/** Its front: doors under one tall window each, the name over them. */
+	/** The front of a station under a viaduct: one arch from the pavement to the deck, seen from the end of the street, plain bays of windows beside it. */
 	void entrance(RoomModel m, String name, double half, double front, int street) {
-		final int high = 3 - street;
-		m.row(-half + m(2), half - m(2), front, m(7), arched() ? portal(5, street + 1, high, head()).lights(2) : new Cut(6, street + 1, high, 3, Head.FLAT, false, 0));
-		if (arched()) {
-			m.piers(-half + m(2), half - m(2), front, m(7), 5, 1, street + 1, 3, skin.wall(), skin.trim());
-		}
-		m.porch(-half - m(1), half + m(1), front - m(4), front, street + 5, ATA + "uk_concrete_canopy", skin.trim());
-		named(m, name, 0, front - m(4), street + 5);
+		final int wide = (int) Math.round(2 * half * StationGeometry.BLOCKS_PER_METRE);
 		final boolean shallow = front > m(-8);
+		if (!arched()) {
+			// glass between fins under a roof that comes out over the pavement
+			final double pitch = StationFamily.odd(2, wide - 2, 6, 5);
+			m.row(-half + m(2), half - m(2), front, pitch, new Cut(5, street + 1, 3 - street, 3, Head.FLAT, false, 0));
+			m.piers(-half + m(2), half - m(2), front, pitch, 5, 1, street + 1, 3, finish == null ? skin.trim() : finish.dado(), skin.trim());
+			m.porch(-half - m(3), half + m(3), front - m(5), front, 6, ATA + "uk_concrete_canopy", skin.trim());
+			m.colonnade(-half - m(1), half + m(1), front - m(4), m(9), 6, 1, ATA + "steel_column_round", ATA + "steel_column_round");
+			named(m, name, 0, front - m(5), 6);
+			m.placard(name, 0, front, street + 6, ATA + "steel_panel_dark");
+		} else {
+			final int bay = wide >= 26 ? 11 : 5;
+			final int high = 1 - street;
+			final Cut arch = new Cut(bay, street + 1, high, 4, head(), false, bay > 5 ? 2 : 1);
+			m.cut(0, front, arch);
+			m.orders(0, front, arch, 2, skin.trim(), skin.wall());
+			final int aside = (wide - bay) / 2 - 2;
+			for (final int s : new int[]{-1, 1}) {
+				final double at = s < 0 ? -m((bay + aside) / 2 + 2) : m((bay + aside) / 2 + 1);
+				m.cut(at, front, window(3, street + 2, 3, head()));
+				m.cut(at, front, window(3, street + 8, high - 8, head()));
+				m.block(s * (half - m(1)), front, 2, street + 1, 4, 1, skin.trim());
+			}
+			named(m, name, 0, front, 6);
+			if (manner == Manner.GABLED || family != null) {
+				m.dial(0, front, 11, 2.2, skin.trim(), "minecraft:white_concrete", CLOCK);
+			}
+		}
 		for (final int s : new int[]{-1, 1}) {
-			m.cutAcross(s * half, front / 2, shallow ? window(2, street + 3, high - 3) : arched() ? window(3, street + 3, high - 3, head()).lights(1) : window(4, street + 3, high - 2).plain());
+			m.cutAcross(s * half, front / 2, shallow ? window(2, street + 3, -street) : arched() ? window(3, street + 3, -street, head()).lights(1) : window(4, street + 3, 1 - street).plain());
 		}
 	}
 
@@ -451,6 +506,9 @@ final class StationLook {
 	}
 
 	Roof endRoof(double wide) {
+		if (family != null) {
+			return family.endRoof(wide);
+		}
 		return switch (manner) {
 			case GABLED -> pitched(true, hip(1, 9));
 			case CLASSICAL -> pitched(true, mansard(2.4, 6, .5, 8));
@@ -499,6 +557,10 @@ final class StationLook {
 			screen(m, name, f);
 			return;
 		}
+		if (family != null) {
+			family.hall(m, name, f, this, clear(f));
+			return;
+		}
 		switch (manner) {
 			case GABLED -> gabled(m, name, f);
 			case CLASSICAL -> classical(m, name, f);
@@ -519,6 +581,15 @@ final class StationLook {
 			}
 			final double a0 = m(s < 0 ? -from - wide : from);
 			final double a1 = m(s < 0 ? -from : from + wide);
+			if (family != null) {
+				family.range(m, f, a0, a1, 0, true);
+				family.range(m, f, a0, a1, m(f.deep()), false);
+				if (grand) {
+					free(m, a0, a1, m(8), window(3, 9, 2).plain());
+				}
+				accents(m, f, s, from, wide / 6);
+				continue;
+			}
 			final Cut front = switch (manner) {
 				case GABLED -> window(3, 2, 3, Head.SEGMENT);
 				case CLASSICAL, TOWERED -> window(3, 2, f.scale() == StationScale.COMPACT ? 3 : 4, Head.ROUND);
@@ -564,7 +635,9 @@ final class StationLook {
 		for (int b = 0; b < bays; b++) {
 			final double a = m(s < 0 ? -from - (b + 1) * 6 + 3 : from + b * 6 + 2);
 			final boolean accent = bays % 3 == 0 ? b % 3 == 1 : bays >= 5 && b == bays / 2;
-			if (accent) {
+			if (family != null) {
+				family.accent(m, f, a, accent);
+			} else if (accent) {
 				switch (manner) {
 					case GABLED -> m.gablet(a, m(3), 0, f.wingTop(), 1, 4, 1, skin.wall(), ATA + "uk_red_brick_dressing", skin.trim(), false);
 					case CLASSICAL -> m.gablet(a, m(3), 0, f.wingTop(), 2, 2, 1, skin.wall(), skin.trim(), null, false);
@@ -597,6 +670,10 @@ final class StationLook {
 
 	/** Courses and a cornice round one part of the building, at its own height. */
 	private void trims(RoomModel m, boolean[] outline) {
+		if (family != null) {
+			family.trims(m, outline);
+			return;
+		}
 		final int top = m.top(outline);
 		if (manner == Manner.GLAZED) {
 			m.band(outline, top, top + 1, skin.trim());
@@ -621,7 +698,7 @@ final class StationLook {
 		for (final Side side : sides) {
 			// down to the ground at the end of a building whose rooms are all on the other side
 			sided(m, f.outline(), side, side.dk != 0 && f.edge(side.dk) == f.hall() ? 2 : f.wingTop() + 2);
-			for (final boolean[] tower : f.towers()) {
+			for (final boolean[] tower : family != null ? List.<boolean[]>of() : f.towers()) {
 				m.bays(tower, side, 9, window(3, 9, m.top(tower) - 17, head()), m(towerWide(f.scale())), null, null);
 			}
 		}
@@ -644,6 +721,10 @@ final class StationLook {
 
 	/** One side of a building in this look's bays, its windows from a height up. */
 	void sided(RoomModel m, boolean[] outline, Side side, int low) {
+		if (family != null) {
+			family.sided(m, outline, side, low);
+			return;
+		}
 		final int high = Math.min(7, m.top(outline) - low - 1);
 		switch (manner) {
 			case GABLED -> m.bays(outline, side, low, window(3, low, high, Head.SEGMENT), m(7), skin.wall(), ATA + "uk_red_brick_dressing");
@@ -669,6 +750,8 @@ final class StationLook {
 					m.cut(m(middle), m(wing.front()), window(3, f.wingTop() + 1, 3, head()));
 				} else if (f.scheme().kind() == StationScheme.Kind.SCREEN) {
 					m.cut(m(middle), 0, manner == Manner.GLAZED ? window(9, 1, f.wingTop() - 3).plain() : window(5, 2, f.wingTop() - 4, head()).lights(2));
+				} else if (family != null) {
+					family.pavilion(m, f, m(middle), m(wing.front()), wing.end());
 				} else {
 					m.cut(m(middle), m(wing.front()), manner == Manner.GLAZED && f.scale() == StationScale.GRAND ? window(9, 1, 9).plain() : portal(5, 1, high, head()).lights(2));
 				}
@@ -720,8 +803,11 @@ final class StationLook {
 	private void screen(RoomModel m, String name, Front f) {
 		final int half = f.hall();
 		final int top = f.hallTop();
-		final boolean modern = manner == Manner.GLAZED || manner == Manner.MODERNE;
+		final boolean modern = (manner == Manner.GLAZED || manner == Manner.MODERNE) && (family == null || head() == Head.FLAT);
 		trims(m, f.outline());
+		if (family != null && !modern) {
+			m.quoins(f.outline(), 2, top - 2, skin.trim());
+		}
 		m.row(m(-half + 3), m(half - 3), 0, m(8), portal(5, 1, 5, modern || manner == Manner.CLASSICAL ? Head.FLAT : head()));
 		final double[] feet = f.feet();
 		for (int n = 0; n + 1 < feet.length; n++) {
@@ -868,12 +954,16 @@ final class StationLook {
 			m.cut(0, d, portal(5, 1, top - 2, Head.ROUND));
 			m.rowWhereWhole(m(clear[0]), m(clear[1]), d, m(f.hall() * 2 - 7), window(3, 2, 4, Head.ROUND));
 		} else {
-			m.row(m(clear[0]), m(clear[1]), d, m(7), portal(4, 1, grand ? 6 : top - 4, Head.ROUND));
+			final double pitch = StationFamily.odd(clear[0], clear[1], 7, 4);
+			m.row(m(clear[0]), m(clear[1]), d, pitch, portal(4, 1, grand ? 6 : top - 4, Head.ROUND));
 			if (grand) {
 				m.band(f.outline(), 7, 7, skin.trim());
 			}
-			tall(m, f, d, 7, 4, 9, top - 3, Head.ROUND, 0);
-			m.piers(m(clear[0]), m(clear[1]), d, m(7), 4, 1, 1, top - 2, skin.wall(), skin.trim());
+			m.rowWhereWhole(m(clear[0]), m(clear[1]), d, pitch, window(4, 9, Math.max(3, top - 11), Head.ROUND));
+			if (!f.gallery()) {
+				m.rowWhereWhole(m(-f.hall() + 2), m(f.hall() - 2), m(f.deep()), m(7), window(4, 9, Math.max(3, top - 11), Head.ROUND));
+			}
+			m.piers(m(clear[0]), m(clear[1]), d, pitch, 4, 1, 1, top - 2, skin.wall(), skin.trim());
 		}
 		m.band(f.outline(), top - 1, top, skin.trim());
 		m.quoins(f.outline(), 2, top - 2, skin.trim());
@@ -902,7 +992,7 @@ final class StationLook {
 	}
 
 	/** The arches a tower's foot opens to the hall through. */
-	private void opened(RoomModel m, Front f, int s, int wide, int high) {
+	void opened(RoomModel m, Front f, int s, int wide, int high) {
 		final int from = -f.stand() - 2;
 		// between the lined front wall of the hall and the tower's own back wall
 		final int inner = 2 - f.stand();
@@ -914,25 +1004,52 @@ final class StationLook {
 	}
 
 	/** Where an opening is centred on a tower. */
-	private double middle(Front f, int s) {
+	double middle(Front f, int s) {
 		final int wide = towerWide(f.scale());
 		return m(s < 0 ? -f.hall() + wide / 2 : f.hall() - wide + wide / 2);
 	}
 
 	private void moderne(RoomModel m, String name, Front f) {
 		final double d = m(-f.stand());
-		final int half = f.hall();
 		final int top = f.hallTop();
-		final double pitch = m(6);
 		final int[] clear = clear(f);
-		m.row(m(clear[0]), m(clear[1]), d, pitch, door(3, 1, 3));
-		m.rowWhereWhole(m(clear[0]), m(clear[1]), d, pitch, window(4, 6, top - 8).lights(1));
-		m.piers(m(clear[0]), m(clear[1]), d, pitch, 4, 1, 6, top - 1, skin.trim(), skin.trim());
+		final double middle = m((clear[0] + clear[1]) / 2.0);
+		final boolean compact = f.scale() == StationScale.COMPACT;
+		if (f.scale() == StationScale.GRAND) {
+			// doors along the whole foot of a great hall, and a fin between every two bays
+			m.row(m(clear[0]), m(clear[1]), d, m(6), door(3, 1, 3));
+			m.rowWhereWhole(m(clear[0]), m(clear[1]), d, m(6), window(4, 6, top - 8).lights(1));
+			m.piers(m(clear[0]), m(clear[1]), d, m(6), 4, 1, 6, top - 1, skin.trim(), skin.trim());
+			canopied(m, name, f, middle, d);
+			return;
+		}
+		// the way in under one tall sheet of glass between two fins, windows to both sides of it
+		final int bay = compact ? 5 : 11;
+		final double pitch = m(6);
+		m.cut(middle, d, new Cut(bay, 1, 4, 4, Head.FLAT, false, 0));
+		if (top >= 11) {
+			m.cut(middle, d, new Cut(bay, 7, top - 9, 0, Head.FLAT, false, bay > 5 ? 3 : 1));
+		}
+		m.rowWhereWhole(m(clear[0]), middle - m(bay / 2 + 2), d, pitch, window(3, 2, 3));
+		m.rowWhereWhole(middle + m(bay / 2 + 3), m(clear[1]), d, pitch, window(3, 2, 3));
+		if (top >= 11) {
+			m.rowWhereWhole(m(clear[0]), middle - m(bay / 2 + 2), d, pitch, window(3, 8, top - 11));
+			m.rowWhereWhole(middle + m(bay / 2 + 3), m(clear[1]), d, pitch, window(3, 8, top - 11));
+		}
+		for (final int s : new int[]{-1, 1}) {
+			m.block(middle + m(s * (bay / 2 + 1.5)), d, 2, 1, top + 1, 2, skin.trim());
+		}
+		canopied(m, name, f, middle, d);
+	}
+
+	/** What both fronts have: windows over the tracks, the canopy with the name on it, and the tower. */
+	private void canopied(RoomModel m, String name, Front f, double middle, double d) {
+		final int half = f.hall();
 		if (!f.gallery()) {
-			m.rowWhereWhole(m(-half + 2), m(half - 2), m(f.deep()), pitch, window(4, 7, top - 9).lights(1));
+			m.rowWhereWhole(m(-half + 2), m(half - 2), m(f.deep()), m(6), window(4, 7, f.hallTop() - 9).lights(1));
 		}
 		m.porch(m(-half - 3), m(half + 3), d - m(4), d, 5, ATA + "uk_concrete_canopy", skin.trim());
-		named(m, name, m((clear[0] + clear[1]) / 2.0), d - m(4), 5);
+		named(m, name, middle, d - m(4), 5);
 		slabTowers(m, f);
 	}
 
@@ -975,13 +1092,9 @@ final class StationLook {
 			m.piers(m(-6 * each - 2), m(6 * each + 3), d, m(6), 5, 1, 1, top - 1, finish.dado(), skin.trim());
 		}
 		slabTowers(m, f);
-		if (crown == Crown.SHELLS) {
-			// each vault ends on the front in a window of its own
-			final int n = shells(f.scale());
-			final double wide = 2.0 * half / n;
-			for (int v = 0; v < n; v++) {
-				m.greatWindow(m(-half + (v + .5) * wide), d, top + 1, (int) wide - (wide % 1 == 0 ? 4 : 5), shellRise(f.scale()) - 2, 3);
-			}
+		if (crown == Crown.ARC) {
+			// the curve shows on the front, glazed to its rim
+			m.gableWindow(0, d, top + 1, 2 * half - 7, 5, Head.SEGMENT);
 			m.porch(m(-half - 2), m(half + 2), d - m(5), d, 6, ATA + "uk_concrete_canopy", ATA + "shop_fascia_" + accent());
 			m.colonnade(m(-half), m(half), d - m(4), m(6), 6, 1, ATA + "steel_column_round", ATA + "steel_column_round");
 			named(m, name, 0, d - m(5), 6);
@@ -1022,7 +1135,7 @@ final class StationLook {
 			case TOWERED -> ATA + "uk_hardwood_canopy";
 			case CLASSICAL -> asked;
 			case MODERNE -> ATA + "uk_concrete_canopy";
-			case GLAZED -> asked.equals(ATA + "canopy_flat") && (slab || crown == Crown.SHELLS) ? ATA + "uk_hardwood_canopy" : asked;
+			case GLAZED -> asked.equals(ATA + "canopy_flat") && (slab || crown == Crown.ARC) ? ATA + "uk_hardwood_canopy" : asked;
 		};
 	}
 
