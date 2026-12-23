@@ -3057,8 +3057,6 @@ final class RoomModel {
 	}
 
 	private final Map<String, Nave> naves = new HashMap<>();
-	/** The rows of columns that stand in the open floor of a room, as columns of cells. */
-	private final Map<Integer, List<Integer>> aisles = new HashMap<>();
 
 	/** Sets a hall out from the street towards the tracks: a clear way down its middle from the doors at {@code a}, an aisle on both sides behind a row of columns. */
 	void nave(String room, double a, double from, double to, Head head, String shaft) {
@@ -3078,7 +3076,21 @@ final class RoomModel {
 	/** Bays of a nave along its length, and how wide it is between its columns at least and at most. */
 	private static final int NAVE_BAY = 6;
 	private static final int NARROW = 6;
-	private static final int BROAD = 11;
+	private static final int BROAD = 15;
+	/** How wide the aisle behind a row of columns is: they stand by the wall and leave the hall whole. */
+	private static final int AISLE = 5;
+
+	/** Whether a column of a nave can stand at a cell, with room to walk round it. */
+	private boolean footing(Room room, int i, int k) {
+		final int top = ceiling(room, i, k);
+		boolean clear = top - room.floor() > 6 && shaftClear(room, i, k, top) && solidFloor(room, i, k);
+		for (int di = -1; di <= 1 && clear; di++) {
+			for (int dk = -1; dk <= 1 && clear; dk++) {
+				clear = free(i + di, room.floor() + 1, k + dk) && space(i + di, room.floor(), k + dk) == SOLID;
+			}
+		}
+		return clear;
+	}
 
 	private boolean nave(Room room, List<int[]> floor, Nave nave) {
 		int i0 = depth, i1 = 0, k0 = width, k1 = 0;
@@ -3094,7 +3106,7 @@ final class RoomModel {
 		}
 		final int n = (i1 - i0 + 1) / NAVE_BAY;
 		final double bay = (i1 - i0 + 1) / (double) n;
-		final int off = Math.max(NARROW, Math.min(BROAD, half * 3 / 5));
+		final int off = Math.max(NARROW, Math.min(BROAD, half - AISLE));
 		final boolean aisled = half - off >= 4;
 		final String beam = finish == null ? room.skin().trim() : finish.beam();
 		final String stone = room.skin().trim();
@@ -3103,23 +3115,28 @@ final class RoomModel {
 		for (final int[] c : floor) {
 			high = Math.max(high, ceiling(room, c[0], c[2]) - room.floor());
 		}
+		final int left = nave.axis() - off;
+		final int right = nave.axis() + off - 1;
+		// a column has its fellow across the hall, or neither is there; and one pair alone is no colonnade
+		final List<Integer> rows = new ArrayList<>();
+		for (int b = 1; b < n && aisled; b++) {
+			final int i = Math.min(i1, i0 + (int) Math.round(b * bay));
+			if (footing(room, i, left) && footing(room, i, right)) {
+				rows.add(i);
+			}
+		}
+		if (rows.size() < 2) {
+			rows.clear();
+		}
 		for (int b = 0; b <= n; b++) {
 			final int i = Math.min(i1, i0 + (int) Math.round(b * bay));
-			for (final int s : b == 0 || b == n || !aisled ? new int[0] : new int[]{-1, 1}) {
-				final int k = nave.axis() + s * off - (s > 0 ? 1 : 0);
-				final int top = ceiling(room, i, k); // a column carries the ceiling itself, the truss stops against it
-				boolean clear = top - room.floor() > 6 && shaftClear(room, i, k, top) && solidFloor(room, i, k);
-				for (int di = -1; di <= 1 && clear; di++) {
-					for (int dk = -1; dk <= 1 && clear; dk++) {
-						clear = free(i + di, room.floor() + 1, k + dk) && space(i + di, room.floor(), k + dk) == SOLID;
-					}
-				}
-				if (clear) {
+			if (rows.contains(i)) {
+				for (final int k : new int[]{left, right}) {
+					final int top = ceiling(room, i, k); // a column carries the ceiling itself, the truss stops against it
 					for (int y = room.floor() + 1; y < top; y++) {
 						solid(i, y, k, y == top - 1 ? Role.COLUMN_CAP : Role.COLUMN, y == room.floor() + 1 || y == room.floor() + 7 || y >= top - 2 ? stone : nave.shaft(), Side.STREET);
 					}
 					feet.add(new int[]{i, k, top});
-					aisles.computeIfAbsent(room.id(), q -> new ArrayList<>()).add(k);
 				}
 			}
 			// a truss from wall to wall
@@ -3911,6 +3928,8 @@ final class RoomModel {
 	/** Floor cells of a hall for each thing that stands free in it, and the most of those. */
 	private static final int STAND_ALONE = 260;
 	private static final int STANDS = 5;
+	/** The most that stands in the open floor of the largest hall. */
+	private static final int GROUPS = 8;
 
 	/** What stands free in a big hall, clear of every way through it: an information desk in the middle, then kiosks and planters round it. */
 	private void middle(Room room, List<int[]> floor, Kit kit) {
@@ -3922,34 +3941,61 @@ final class RoomModel {
 		final double mk = floor.stream().mapToInt(c -> c[2]).average().orElse(0);
 		final int apart = decor == null ? 13 : 10;
 		final Nave nave = naves.get(room.name());
-		final int clear = nave == null || !aisles.containsKey(room.id()) ? 0 : aisles.get(room.id()).stream().mapToInt(k -> Math.abs(k - nave.axis())).max().orElse(0);
 		final List<int[]> near = new ArrayList<>(floor);
 		near.sort(java.util.Comparator.comparingDouble(c -> Math.abs(c[0] - mi) * 2 + Math.abs(Math.abs(c[2] - mk) - (count > 2 ? 0 : 7))));
 		if (nave != null) {
 			// a way as wide as the doors stays open from the street to the trains; what stands free stands beside it
-			near.removeIf(c -> Math.abs(c[2] - nave.axis()) < Math.max(WAY, clear - 2));
+			near.removeIf(c -> Math.abs(c[2] - nave.axis()) < WAY);
 		}
 		final List<int[]> placed = new ArrayList<>();
+		if (decor != null) {
+			paired(room, near, nave == null ? (int) Math.round(mk + .5) : nave.axis(), apart, count, kit, placed);
+			return;
+		}
 		for (final int[] c : near) {
 			if (placed.size() >= count) {
 				return;
 			}
-			if (placed.stream().allMatch(p -> Math.abs(p[0] - c[0]) >= apart || Math.abs(p[2] - c[2]) >= apart) && open(room, c, decor == null ? 5 : 4)) {
+			if (placed.stream().allMatch(p -> Math.abs(p[0] - c[0]) >= apart || Math.abs(p[2] - c[2]) >= apart) && open(room, c, 5)) {
 				if (count > 2 && placed.isEmpty()) {
 					desk(c, room, kit);
 				} else if (placed.size() % 2 == (count > 2 ? 1 : 0)) {
 					kiosk(c, room, placed.size(), kit.accent());
-				} else if (decor != null) {
-					decor.seats(c, room, kit.bench());
 				} else {
 					planter(c[0], c[1], c[2], room.skin().trim(), false);
 				}
 				placed.add(c);
 			}
 		}
-		// a hall whose ways through leave no room for those still has seats between them
+	}
+
+	/** The same laid out: in twos either side of the hall's axis, in rows across it and lines along it, so that the ways between stay straight. */
+	private void paired(Room room, List<int[]> near, int axis, int apart, int count, Kit kit, List<int[]> placed) {
+		for (final int reach : new int[]{4, 3}) {
+			for (final int[] c : near) {
+				final int off = c[2] - axis;
+				final int[] fellow = {c[0], c[1], axis - 1 - off};
+				if (placed.size() + 1 >= Math.max(2, Math.min(GROUPS, count)) || off < WAY || !placed.isEmpty() && (reach == 3 || placed.stream().noneMatch(p -> p[0] == c[0] || p[2] == c[2]))) {
+					continue;
+				}
+				if (placed.stream().anyMatch(p -> Math.abs(p[0] - c[0]) < apart && Math.abs(p[2] - c[2]) < apart || p[0] != c[0] && Math.abs(p[0] - c[0]) < apart)
+						|| !open(room, c, reach) || !open(room, fellow, reach)) {
+					continue;
+				}
+				if (count > 2 && placed.isEmpty() && reach == 4) {
+					desk(fellow, room, kit);
+					kiosk(c, room, 1, kit.accent());
+				} else {
+					decor.seats(c, room, kit.bench());
+					decor.seats(fellow, room, kit.bench());
+				}
+				placed.add(c);
+				placed.add(fellow);
+			}
+		}
 		for (final int[] c : near) {
-			if (decor != null && placed.size() < (count + 1) / 2 && placed.stream().allMatch(p -> Math.abs(p[0] - c[0]) >= apart || Math.abs(p[2] - c[2]) >= apart) && open(room, c, 3)) {
+			if (placed.isEmpty() && open(room, c, 3)) {
+				// a hall whose ways through leave no room for two still has seats between them
 				decor.seats(c, room, kit.bench());
 				placed.add(c);
 			}

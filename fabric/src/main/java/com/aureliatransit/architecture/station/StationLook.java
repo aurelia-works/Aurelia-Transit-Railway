@@ -803,8 +803,11 @@ final class StationLook {
 	private void screen(RoomModel m, String name, Front f) {
 		final int half = f.hall();
 		final int top = f.hallTop();
-		final boolean modern = manner == Manner.GLAZED || manner == Manner.MODERNE;
+		final boolean modern = (manner == Manner.GLAZED || manner == Manner.MODERNE) && (family == null || head() == Head.FLAT);
 		trims(m, f.outline());
+		if (family != null && !modern) {
+			m.quoins(f.outline(), 2, top - 2, skin.trim());
+		}
 		m.row(m(-half + 3), m(half - 3), 0, m(8), portal(5, 1, 5, modern || manner == Manner.CLASSICAL ? Head.FLAT : head()));
 		final double[] feet = f.feet();
 		for (int n = 0; n + 1 < feet.length; n++) {
