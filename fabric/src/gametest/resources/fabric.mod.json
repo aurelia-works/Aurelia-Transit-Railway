@@ -9,6 +9,7 @@
 	"entrypoints": {
 		"fabric-gametest": [
 			"com.aureliatransit.architecture.gametest.AureliaGameTests",
+			"com.aureliatransit.architecture.gametest.UndoHistoryGameTests",
 			"org.mtr.mod.gametest.RailNodeGameTests",
 			"org.mtr.aurelia.road.gametest.StratosPermissionGameTests"
 		]

@@ -27,6 +27,7 @@ public final class InteractiveBlocks {
 	private static final VoxelShape HANGING_CLOCK = union(box(0, 4, 6, 16, 12, 10), box(3.5, 12, 7.5, 4.5, 16, 8.5), box(11.5, 12, 7.5, 12.5, 16, 8.5));
 	private static final VoxelShape WALL_CLOCK = box(1, 4, 13, 15, 12, 16);
 	private static final VoxelShape ANALOG_CLOCK = box(1, 1, 13, 15, 15, 16);
+	private static final VoxelShape TOWER_CLOCK = box(0, 0, 13, 16, 16, 16);
 	private static final VoxelShape END_CAP = union(box(0, 0, 0, 16, 3, 1.5), box(14.5, 0, 1.5, 16, 3, 16), box(0, 0, 1.5, 14.5, 2, 16));
 
 	// ---- Passenger information: clocks -----------------------------------------------------------------------------
@@ -42,6 +43,11 @@ public final class InteractiveBlocks {
 	public static final Block STATION_ANALOG_CLOCK = ModBlocks.register("station_analog_clock", BlockFamily.PASSENGER_INFO, RenderKind.CUTOUT,
 			new ClockBlock(ModBlocks.metal().luminance(state -> 4), Placement.TOWARD_PLAYER, ANALOG_CLOCK,
 					new ClockBlock.Face(true, 8, 12, 12, 13, -1)), TIP_WALL, TIP_CLOCK);
+
+	/** The face of a clock tower: three blocks wide, drawn from the block in its middle. */
+	public static final Block STATION_TOWER_CLOCK = ModBlocks.register("station_tower_clock", BlockFamily.PASSENGER_INFO, RenderKind.CUTOUT,
+			new ClockBlock(ModBlocks.metal().luminance(state -> 8), Placement.TOWARD_PLAYER, TOWER_CLOCK,
+					new ClockBlock.Face(true, 8, 44, 44, 13, -1)), TIP_WALL, TIP_CLOCK);
 
 	// ---- Architecture ----------------------------------------------------------------------------------------------
 

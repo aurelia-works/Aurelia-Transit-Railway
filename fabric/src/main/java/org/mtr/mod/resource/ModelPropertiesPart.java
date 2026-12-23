@@ -38,9 +38,11 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 	private boolean pantographMoves;
 	/**
 	 * ATR seats: this part's element boxes in the part's own coordinates, kept from {@link #writeCache} for
-	 * {@link #aureliaSeatPlacements}. Empty for OBJ models.
+	 * {@link #aureliaSeatPlacements}. One box per named object for OBJ models.
 	 */
 	private ObjectArrayList<Box> aureliaElementBoxes = new ObjectArrayList<>();
+	/** The boxes of the elements where they are drawn, with every turn and the model's Y offset in them; for {@link #aureliaLampPlacements}. */
+	private ObjectArrayList<Box> aureliaDrawnBoxes = new ObjectArrayList<>();
 
 	private static final int LINE_PADDING = 2;
 	/** A speed in blocks per millisecond times 1000 (to metres per second) times 3.6. */
@@ -151,6 +153,7 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 		});
 
 		aureliaElementBoxes = new ObjectArrayList<>(mutableBox.getAll());
+		aureliaDrawnBoxes = new ObjectArrayList<>(mutableBox.aureliaGetTurned());
 
 		if (isPantograph()) {
 			pantographMoves = true;
@@ -208,6 +211,12 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 				mutableBox.add(new Box(-objModel.getMinX(), -objModel.getMinY(), -objModel.getMinZ(), -objModel.getMaxX(), -objModel.getMaxY(), -objModel.getMaxZ()));
 			}
 		});
+
+		aureliaElementBoxes = new ObjectArrayList<>(mutableBox.getAll());
+		aureliaDrawnBoxes = new ObjectArrayList<>();
+		for (final Box box : aureliaElementBoxes) {
+			aureliaDrawnBoxes.add(new Box(box.getMinXMapped(), box.getMinYMapped() + modelYOffset, box.getMinZMapped(), box.getMaxXMapped(), box.getMaxYMapped() + modelYOffset, box.getMaxZMapped()));
+		}
 
 		optimizedModelDoor = () -> isDoor() ? OptimizedModelWrapper.fromObjModels(objModels) : null;
 
@@ -693,6 +702,22 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 			}
 			final Box box = partDetails.box;
 			builder.add(box.getMinXMapped(), box.getMinYMapped(), box.getMinZMapped(), box.getMaxXMapped(), box.getMaxYMapped(), box.getMaxZMapped(), elements, partDetails.flipped);
+		}
+	}
+
+	/**
+	 * ATR train lamps: when this part is a head or tail lamp (an always-lit part that depends on the way the train runs),
+	 * hands over each lamp's box in car coordinates.
+	 */
+	public void aureliaLampPlacements(org.mtr.aurelia.client.LampSpots.Builder builder) {
+		if (renderStage != RenderStage.ALWAYS_ON_LIGHT || condition != PartCondition.ON_ROUTE_FORWARDS && condition != PartCondition.ON_ROUTE_BACKWARDS) {
+			return;
+		}
+		for (final PartDetails partDetails : partDetailsList) {
+			for (final Box element : aureliaDrawnBoxes) {
+				final Box box = addBox(element, partDetails.x, partDetails.y, partDetails.z, partDetails.flipped);
+				builder.add(box.getMinXMapped(), box.getMinYMapped(), box.getMinZMapped(), box.getMaxXMapped(), box.getMaxYMapped(), box.getMaxZMapped(), condition == PartCondition.ON_ROUTE_FORWARDS);
+			}
 		}
 	}
 

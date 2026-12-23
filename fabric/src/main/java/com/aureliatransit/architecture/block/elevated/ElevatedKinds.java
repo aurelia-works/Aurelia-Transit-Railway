@@ -261,7 +261,9 @@ public final class ElevatedKinds {
 		/** Box camera on a pendant from the ceiling. */
 		PENDANT,
 		/** Dome under the ceiling. */
-		DOME;
+		DOME,
+		/** Box camera on top of a post. */
+		POST;
 
 		@Override
 		public String asString() {

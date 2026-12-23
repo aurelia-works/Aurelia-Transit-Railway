@@ -1,0 +1,119 @@
+{
+	"parts": [
+		{
+			"names": [
+				"end_light"
+			],
+			"positionDefinitions": [
+				"window7"
+			],
+			"renderStage": "LIGHT"
+		},
+		{
+			"names": [
+				"end"
+			],
+			"positionDefinitions": [
+				"window7"
+			],
+			"renderStage": "INTERIOR"
+		},
+		{
+			"names": [
+				"end_translucent"
+			],
+			"positionDefinitions": [
+				"window7"
+			],
+			"renderStage": "INTERIOR_TRANSLUCENT"
+		},
+		{
+			"names": [
+				"cab_floor"
+			],
+			"positionDefinitions": [
+				"window9"
+			],
+			"type": "FLOOR"
+		},
+		{
+			"names": [
+				"end_floor"
+			],
+			"positionDefinitions": [
+				"window7"
+			],
+			"type": "FLOOR"
+		},
+		{
+			"names": [
+				"doorway_1",
+				"doorway_2"
+			],
+			"positionDefinitions": [
+				"window7"
+			],
+			"type": "DOORWAY"
+		},
+		{
+			"names": [
+				"door_1"
+			],
+			"positionDefinitions": [
+				"window7"
+			],
+			"renderStage": "INTERIOR",
+			"doorZMultiplier": 14,
+			"doorAnimationType": "STANDARD"
+		},
+		{
+			"names": [
+				"door_2"
+			],
+			"positionDefinitions": [
+				"window7"
+			],
+			"renderStage": "INTERIOR",
+			"doorZMultiplier": 14,
+			"doorAnimationType": "STANDARD"
+		},
+		{
+			"names": [
+				"door_exterior_end_1"
+			],
+			"positionDefinitions": [
+				"window7"
+			],
+			"renderStage": "EXTERIOR",
+			"doorZMultiplier": 14,
+			"doorAnimationType": "STANDARD"
+		},
+		{
+			"names": [
+				"door_exterior_end_2"
+			],
+			"positionDefinitions": [
+				"window7"
+			],
+			"renderStage": "EXTERIOR",
+			"doorZMultiplier": 14,
+			"doorAnimationType": "STANDARD"
+		},
+		{
+			"names": [
+				"next_station_display"
+			],
+			"positionDefinitions": [
+				"window7"
+			],
+			"type": "DISPLAY",
+			"displayXPadding": 0.2,
+			"displayColor": "FF9900",
+			"displayOptions": [
+				"SCROLL_NORMAL"
+			],
+			"displayType": "NEXT_STATION_UK"
+		}
+	],
+	"modelYOffset": 1
+}

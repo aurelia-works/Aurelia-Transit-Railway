@@ -1,5 +1,7 @@
 package org.mtr.mod.resource;
 
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
 import org.mtr.core.serializer.ReaderBase;
 import org.mtr.core.tool.Utilities;
 import org.mtr.mapping.holder.Box;
@@ -16,6 +18,24 @@ public final class BlockbenchElement extends BlockbenchElementSchema {
 
 	public String getUuid() {
 		return uuid;
+	}
+
+	/** The element's box where it is drawn: turned with the element and every group round it, in blocks, in the same axes as {@link #setModelPart}'s box. */
+	public Box aureliaTurnedBox(GroupTransformations groupTransformations, float modelYOffset) {
+		final Matrix4f matrix = new GroupTransformations(groupTransformations, origin, rotation).aureliaMatrix(modelYOffset);
+		final Vector3f min = new Vector3f(Float.MAX_VALUE);
+		final Vector3f max = new Vector3f(-Float.MAX_VALUE);
+		for (int i = 0; i < 8; i++) {
+			// the element's corner from its own pivot, in the drawn model's axes (x and y the other way round)
+			final Vector3f corner = matrix.transformPosition(new Vector3f(
+					(float) (Utilities.getElement(origin, 0, 0D) - Utilities.getElement((i & 1) == 0 ? from : to, 0, 0D)),
+					(float) (Utilities.getElement(origin, 1, 0D) - Utilities.getElement((i & 2) == 0 ? from : to, 1, 0D)),
+					(float) (Utilities.getElement((i & 4) == 0 ? from : to, 2, 0D) - Utilities.getElement(origin, 2, 0D))
+			));
+			min.min(corner);
+			max.max(corner);
+		}
+		return new Box(-max.x / 16, -max.y / 16, -max.z / 16, -min.x / 16, -min.y / 16, -min.z / 16);
 	}
 
 	public Box setModelPart(ModelPartExtension parentModelPart, GroupTransformations groupTransformations, ModelDisplayPart modelDisplayPart, float modelYOffset) {

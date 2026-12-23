@@ -18,6 +18,8 @@ import com.aureliatransit.architecture.text.AccentPalette;
 import com.aureliatransit.architecture.text.SignArrow;
 import com.aureliatransit.architecture.text.SignData;
 import com.aureliatransit.architecture.text.TextAlignment;
+import it.unimi.dsi.fastutil.longs.LongSet;
+import it.unimi.dsi.fastutil.longs.LongSets;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -147,6 +149,11 @@ public final class StationBuildJob {
 	private int restored;
 	private int skipped;
 	private int keptNodes;
+	/** Undo only: cells that belong to a newer build of another player, how many of them were left, and the first cell left for a change. */
+	private LongSet covered = LongSets.EMPTY_SET;
+	private int coveredLeft;
+	@Nullable
+	private BlockPos firstSkipped;
 
 	private StationBuildJob(ServerWorld world, UUID owner, Mode mode, List<Prepared> ops, boolean approved, UndoLog log, int total, Consumer<Text> out,
 							StationZone zone) {
@@ -168,7 +175,7 @@ public final class StationBuildJob {
 		this.total = total;
 		this.out = out;
 		if (mode != Mode.UNDO) {
-			log.attach(world, owner);
+			log.attach(UndoStore.root(world.getServer()), owner);
 		}
 		for (final Prepared prepared : all) {
 			if (prepared.op().kind() != WorldOp.Kind.CLEAR) {
@@ -213,7 +220,8 @@ public final class StationBuildJob {
 	 * Builds {@code resolution} over the station {@code last} logged, at the same spot: a cell that would be written the same
 	 * stays as it stands, a cell the new plan leaves out goes back to its state before that build, and only the rest is written.
 	 * The old station's MTR lifts and station area go first and are formed again when the job finishes. The new job's log
-	 * takes over from {@code last}, so one undo still restores the site as it was before either build. The resolution must come
+	 * takes over from {@code last}, so one undo still restores the site as it was before either build, also when
+	 * the rebuild ends early. The resolution must come
 	 * from a survey that read our own cells as their state before the build ({@link WorldSiteProbe#under}).
 	 */
 	public static StationBuildJob rebuild(ServerWorld world, UUID owner, BlockStateResolver.Resolution resolution, boolean approved, Consumer<Text> out,
@@ -258,6 +266,7 @@ public final class StationBuildJob {
 		}
 		MtrRailContract.remove(world, new ArrayList<>(staleRails));
 		final UndoLog log = new UndoLog(world.getRegistryKey());
+		log.replace(last);
 		log.copySoil(last);
 		log.copyPaint(last);
 		log.copyRails(last, railNodesNow);
@@ -268,7 +277,9 @@ public final class StationBuildJob {
 			rewritten.add(wanted.get(i).pos());
 		}
 		for (final Map.Entry<BlockPos, String> key : built.entrySet()) {
-			if (!leaving.contains(key.getKey()) && !rewritten.contains(key.getKey())) {
+			if (rewritten.contains(key.getKey())) {
+				log.expect(cells.get(key.getKey()), key.getValue());
+			} else if (!leaving.contains(key.getKey())) {
 				log.add(cells.get(key.getKey()), key.getValue());
 			}
 		}
@@ -363,8 +374,17 @@ public final class StationBuildJob {
 		return new BlockPos(op.x(), op.y(), op.z());
 	}
 
-	/** Undoes the log's entries from the newest back; the log shrinks as cells are handled. */
+	/** {@link #undo(ServerWorld, UUID, UndoLog, LongSet, Consumer)} where no other player built over it since. */
 	public static StationBuildJob undo(ServerWorld world, UUID owner, UndoLog log, Consumer<Text> out) {
+		return undo(world, owner, log, LongSets.EMPTY_SET, out);
+	}
+
+	/**
+	 * Undoes the log's entries from the newest back; the log shrinks as cells are handled.
+	 *
+	 * @param covered cells a newer build of another player wrote; they belong to that build now and stay as they are
+	 */
+	public static StationBuildJob undo(ServerWorld world, UUID owner, UndoLog log, LongSet covered, Consumer<Text> out) {
 		// MTR keeps lifts in its own data; a plain block reset would leave the lift behind
 		final List<BlockPos> lifts = log.takeLifts();
 		final List<Long> stations = log.takeStations();
@@ -379,7 +399,9 @@ public final class StationBuildJob {
 					+ (!lifts.isEmpty() && !stations.isEmpty() ? " and " : "") + (stations.isEmpty() ? "" : "the station this build added") + ".")
 					.formatted(Formatting.GRAY));
 		}
-		return new StationBuildJob(world, owner, Mode.UNDO, List.of(), true, log, log.size(), out, null);
+		final StationBuildJob job = new StationBuildJob(world, owner, Mode.UNDO, List.of(), true, log, log.size(), out, null);
+		job.covered = covered;
+		return job;
 	}
 
 	public UUID owner() {
@@ -445,6 +467,11 @@ public final class StationBuildJob {
 		return keptNodes;
 	}
 
+	/** Undo only: cells left in place because a newer build of another player stands there. */
+	public int coveredLeft() {
+		return coveredLeft;
+	}
+
 	public UndoLog undoLog() {
 		return log;
 	}
@@ -502,8 +529,8 @@ public final class StationBuildJob {
 				finish();
 			}
 		}
-		if (mode != Mode.UNDO) {
-			log.flush(world, false);
+		if (mode != Mode.UNDO && state == State.RUNNING) {
+			log.flush(false);
 		}
 		return used;
 	}
@@ -517,7 +544,7 @@ public final class StationBuildJob {
 		paused = false;
 		probe.release();
 		if (mode != Mode.UNDO) {
-			log.flush(world, true);
+			ended();
 			say(Formatting.YELLOW, "Build cancelled at " + done + "/" + total + ": " + placed + " blocks placed, " + terrainChanged
 					+ " terrain cells changed." + (log.isEmpty() ? "" : " /ata_station undo reverts them."));
 		} else {
@@ -650,7 +677,7 @@ public final class StationBuildJob {
 	 */
 	private BlockState postProcessAsPlanned(BlockState state, BlockPos pos) {
 		// Rods only read down. The layer below is complete, so it has the display joins missing from the raw plan.
-		// A rebuild can retain a legacy rod with stale hangers. Keep its planned state authoritative there.
+		// A rebuild shapes its rods once the station is finished (hangers()), the ones it kept among them.
 		if (mode == Mode.BUILD && state.getBlock() instanceof DropRodBlock) {
 			final BlockPos below = pos.down();
 			return state.getStateForNeighborUpdate(Direction.DOWN, world.getBlockState(below), world, pos, below);
@@ -685,7 +712,7 @@ public final class StationBuildJob {
 		paused = false;
 		probe.release();
 		if (mode != Mode.UNDO) {
-			log.flush(world, true);
+			ended();
 		}
 		final String tail = mode != Mode.UNDO
 				? done + " of " + total + " ops done." + (undoHint && !log.isEmpty() ? " /ata_station undo reverts them." : "")
@@ -707,6 +734,11 @@ public final class StationBuildJob {
 			if (part(cell.getValue().getBlock()) == Part.ESCALATOR) {
 				steps.add(() -> escalator(cell.getKey()));
 			}
+		}
+		if (mode == Mode.REBUILD) {
+			// a rod kept from the last build takes its hangers from what hangs under it now, from the lowest up
+			planned.entrySet().stream().filter(cell -> cell.getValue().getBlock() instanceof DropRodBlock).map(Map.Entry::getKey)
+					.sorted(java.util.Comparator.comparingInt(BlockPos::getY)).forEach(rod -> steps.add(() -> hangers(rod)));
 		}
 		for (int i = 0; i < screenCells.size(); i++) {
 			final int screen = i;
@@ -742,23 +774,31 @@ public final class StationBuildJob {
 		paused = false;
 		probe.release();
 		if (mode != Mode.UNDO) {
-			log.flush(world, true);
+			ended();
 			out.accept(Text.literal((mode == Mode.REBUILD ? "Station rebuilt: " + kept + " cells kept as they stood, " + restored + " taken back, " : "Station built: ")
 					+ placed + " blocks placed, " + terrainChanged + " terrain cells changed. ").formatted(Formatting.GREEN)
 					.append(StationText.button("Undo", "/ata_station undo", Formatting.YELLOW, "Take the whole station away again")));
 		} else {
-			// this build's file has served its purpose; the next build starts a new one
-			UndoStore.done(world.getServer(), log);
+			// this build is out of the history; the one before it is the last build again
+			UndoStore.done(log);
 			say(Formatting.GREEN, "Undo finished: " + restored + " cells restored"
 					+ (keptNodes > 0 ? ", " + keptNodes + " rail nodes kept (connected in MTR since the build)" : "")
-					+ (skipped > 0 ? ", " + skipped + " skipped (changed since the build)" : "") + ".");
+					+ (coveredLeft > 0 ? ", " + coveredLeft + " left to a newer build of another player" : "")
+					+ (skipped > 0 ? ", " + skipped + " left as they are (changed since the build, the first at " + firstSkipped.toShortString() + ")" : "") + ".");
 		}
+	}
+
+	private void ended() {
+		log.settle();
+		log.flush(true);
 	}
 
 	/** Writes the undo log now, for a server that is stopping between batches. */
 	public void flushUndo() {
-		if (mode != Mode.UNDO) {
-			log.flush(world, true);
+		if (mode == Mode.UNDO) {
+			log.saveUndone();
+		} else {
+			log.flush(true);
 		}
 	}
 
@@ -787,6 +827,20 @@ public final class StationBuildJob {
 		final BlockState shaped = escalator(state) ? Block.postProcessState(state, world, pos) : state;
 		if (shaped != state && escalator(shaped)) {
 			world.setBlockState(pos, shaped, Block.NOTIFY_LISTENERS);
+		}
+	}
+
+	private void hangers(BlockPos pos) {
+		if (!probe.loaded(pos.getX(), pos.getZ())) {
+			return;
+		}
+		final BlockState state = world.getBlockState(pos);
+		if (state.getBlock() instanceof DropRodBlock) {
+			final BlockPos below = pos.down();
+			final BlockState hung = state.getStateForNeighborUpdate(Direction.DOWN, world.getBlockState(below), world, pos, below);
+			if (hung != state) {
+				world.setBlockState(pos, hung, Block.NOTIFY_LISTENERS);
+			}
 		}
 	}
 
@@ -919,7 +973,9 @@ public final class StationBuildJob {
 		log.removeLast();
 		done++;
 		final BlockState current = world.getBlockState(pos);
-		if (connectedNode(current, entry.placed())) {
+		if (covered.contains(pos.asLong())) {
+			coveredLeft++;
+		} else if (connectedNode(current, entry.placed())) {
 			keptNodes++;
 		} else if (stillPlaced(current, entry.placed())) {
 			final BlockState processed = Block.postProcessState(entry.previous(), world, pos);
@@ -932,7 +988,9 @@ public final class StationBuildJob {
 			StreetPaint.undo(world, pos, log.previousPaint(pos));
 			restored++; // a neighbour put it back already (the lower half of a two-high block goes with its upper half)
 		} else {
-			skipped++;
+			if (skipped++ == 0) {
+				firstSkipped = pos;
+			}
 		}
 		return Step.DONE;
 	}

@@ -34,6 +34,15 @@ public final class StationFittingBlocks {
 			RenderKind.SOLID, new ShapedBlock(ModBlocks.metal().nonOpaque().luminance(state -> 15), box(3, 7, 3, 13, 16, 13)),
 			TIP + "violet_hall_pendant_lamp");
 
+	/** The great lamps of a high hall, three blocks wide round the block in their middle: globes on an iron hoop, and a ring of light. */
+	public static final Block HALL_CHANDELIER = ModBlocks.register("hall_chandelier", BlockFamily.ARCHITECTURE, RenderKind.SOLID,
+			new ShapedBlock(ModBlocks.metal().nonOpaque().luminance(state -> 15), box(0, 0, 0, 16, 16, 16)), TIP + "great_lamp");
+	public static final Block HALL_RING_LIGHT = ModBlocks.register("hall_ring_light", BlockFamily.ARCHITECTURE, RenderKind.SOLID,
+			new ShapedBlock(ModBlocks.metal().nonOpaque().luminance(state -> 15), box(0, 0, 0, 16, 16, 16)), TIP + "great_lamp");
+	/** The counter of an information desk. */
+	public static final Block SERVICE_COUNTER = ModBlocks.register("service_counter", BlockFamily.ARCHITECTURE, RenderKind.SOLID,
+			new ShapedBlock(ModBlocks.metal(), box(0, 0, 0, 16, 16, 16)), TIP + "service_counter");
+
 	private StationFittingBlocks() {
 	}
 

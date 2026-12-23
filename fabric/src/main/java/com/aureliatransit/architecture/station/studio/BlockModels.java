@@ -213,6 +213,8 @@ public final class BlockModels {
 		final Heading heading = facing == null ? Heading.NORTH : facing;
 		if (blockId.equals(StylePalette.MTR_RAIL_NODE)) {
 			props.put("facing", Boolean.toString(heading.alongX()));
+		} else if (SIX_WAY_FACING.contains(blockId)) {
+			props.put("facing", blockId.equals("minecraft:barrel") ? "north" : "up");
 		} else if (names.contains("facing")) {
 			props.put("facing", (FACING_AWAY.contains(blockId) ? heading.opposite() : heading).name().toLowerCase(java.util.Locale.ROOT));
 		} else if (names.contains("axis")) {
@@ -272,17 +274,18 @@ public final class BlockModels {
 
 	/**
 	 * A guess at the game's default for a property the plan does not set: false or none when the property has them (sides
-	 * that are not connected), else the first value the file names.
+	 * that are not connected), straight for a stair, else the first value the file names.
 	 */
 	private static String guessDefault(String name, List<String> values) {
-		return values.contains("false") ? "false" : values.contains("none") ? "none" : UNNAMED_DEFAULTS.getOrDefault(name, values.get(0));
+		return values.contains("false") ? "false" : values.contains("none") ? "none" : values.contains("straight") ? "straight" : UNNAMED_DEFAULTS.getOrDefault(name, values.get(0));
 	}
 
 	/**
 	 * Defaults the blockstate files never name because they draw nothing: a railing's {@code corner} is {@code none}
-	 * ({@code RailingBlock.Corner.NONE}); guessing its first value would stand a corner post on every railing.
+	 * ({@code RailingBlock.Corner.NONE}), a drop rod's {@code reach} and a mast's {@code ballast} too; guessing the first value would
+	 * stand a corner post on every railing, run every rod through its roof and heap gravel up every mast.
 	 */
-	private static final Map<String, String> UNNAMED_DEFAULTS = Map.of("corner", "none");
+	private static final Map<String, String> UNNAMED_DEFAULTS = Map.of("corner", "none", "reach", "none", "ballast", "none");
 
 	/** The variant agreeing with the most properties: the plan's own count for more than the guessed defaults. */
 	private static Map<String, Object> bestVariant(Map<String, Object> variants, Map<String, String> set, Map<String, String> props) {

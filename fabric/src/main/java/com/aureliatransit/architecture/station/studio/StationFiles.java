@@ -18,7 +18,8 @@ import java.util.regex.Pattern;
  * Station files: one station per file, saved and opened by the browser Station Studio. A file holds the Studio form (its
  * field names and values, as the page sends them to {@code /api/plan}), planned with {@link StudioApi#description(Map)}:
  * <pre>{"format":1,"name":"Leidsche Rijn","form":{"text":"...","tracks":"2","pinned":"tracks"}}</pre>
- * The file name is the station name as a slug ({@code leidsche-rijn.json}). Fields this version does not know are kept as
+ * The file name is the station name as a slug ({@code leidsche-rijn.json}), numbered when a station of another name has that
+ * file already ({@code station-2.json}: a name without Latin letters leaves an empty slug). Fields this version does not know are kept as
  * they are, so a newer Studio's file survives a save from an older editor. No Minecraft classes: the Studio server and the
  * game client both use it.
  */
@@ -53,9 +54,30 @@ public final class StationFiles {
 		return file != null && FILE.matcher(file).matches();
 	}
 
-	/** The id a station called {@code name} is saved under. */
-	public static String fileFor(String name) {
-		return StudioApi.slug(name == null ? "" : name);
+	/** The id a station called {@code name} is saved under: the file that holds it already, or else the first free one of its slug. */
+	private String fileFor(String name) throws IOException {
+		final String slug = StudioApi.slug(name);
+		String free = null;
+		for (int i = 1; i <= MAX_FILES; i++) {
+			final String file = i == 1 ? slug : slug + "-" + i;
+			if (Files.notExists(dir.resolve(file + ".json"))) {
+				free = free == null ? file : free;
+			} else if (holds(file, name)) {
+				return file;
+			}
+		}
+		if (free == null) {
+			throw new IOException("too many station files called " + slug);
+		}
+		return free;
+	}
+
+	private boolean holds(String file, String name) {
+		try {
+			return read(file).getOrDefault("name", "").strip().equals(name.strip());
+		} catch (IOException | IllegalArgumentException e) {
+			return false; // not a station, so not ours to replace
+		}
 	}
 
 	/** Every station file, newest first; unreadable files are left out. */
@@ -96,11 +118,11 @@ public final class StationFiles {
 	}
 
 	/**
-	 * Saves {@code form} under its station name and returns the file id. A file of that name is replaced; the write goes to a
-	 * temporary file first, so a crash never leaves half a station.
+	 * Saves {@code form} under its station name and returns the file id. The station's own file is replaced, never another
+	 * station's; the write goes to a temporary file first, so a crash never leaves half a station.
 	 */
-	public String write(Map<String, String> form) throws IOException {
-		final String file = fileFor(form.get("name"));
+	public synchronized String write(Map<String, String> form) throws IOException {
+		final String file = fileFor(form.getOrDefault("name", ""));
 		Files.createDirectories(dir);
 		final Path target = dir.resolve(file + ".json");
 		final Path temp = dir.resolve(file + ".json.tmp");

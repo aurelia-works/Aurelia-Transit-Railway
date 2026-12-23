@@ -223,6 +223,7 @@ public final class StationAudit {
 			railNodes();
 			roof();
 			headroom();
+			flights();
 			access();
 			fareLine();
 			nameSigns();
@@ -400,8 +401,7 @@ public final class StationAudit {
 				if (block.role().platformFloor() && !inLower(block)) {
 					final TrackLayout.PlatformBand band = bandAt(block.u());
 					// the street entrance's paving is not a platform: no roof was asked for over it
-					if (band == null && StationGeometry.streetEntrance(spec) && (block.u() < StationGeometry.squareDepth(spec) + StationGeometry.streetWidth(spec)
-							|| spec.real().hallOverTracks() && block.u() >= plan.layout().width() - StationGeometry.streetWidth(spec))) {
+					if (band == null && StationGeometry.streetEntrance(spec) && block.u() < StationGeometry.squareDepth(spec) + StationGeometry.STREET_WIDTH) {
 						continue;
 					}
 					// paving past a platform's end (the floor beside a terminus overrun, a column's footing) is not where people wait
@@ -432,6 +432,8 @@ public final class StationAudit {
 				fail(Topic.ROOF, "A roof covers " + (openCovered * 100 / openFloor) + "% of the open platforms although none was requested", "Choose \"no roof\" or open platforms for the roof, or set each platform's roof in the platform list.");
 			} else if (floor == 0) {
 				pass(Topic.ROOF, "Open platforms, no roof, as requested");
+			} else if (StationSite.covers(spec)) {
+				pass(Topic.ROOF, "The " + what + " cover " + (covered * 100 / floor) + "% of the platforms, the part roofed at the real station");
 			} else if (covered == floor) {
 				pass(Topic.ROOF, "The " + what + " cover 100% of the " + (openFloor > 0 ? "roofed " : "") + "platform area"
 						+ (openFloor > 0 ? "; the others are open, as requested" : ""));
@@ -502,6 +504,35 @@ public final class StationAudit {
 				pass(Topic.HEADROOM, "Open sky over every walkable platform cell");
 			} else {
 				pass(Topic.HEADROOM, "At least " + lowest + " blocks of headroom over every walkable platform cell");
+			}
+		}
+
+		/** Nothing of the building stands on a step, or so low over it that a passenger cannot pass. */
+		private void flights() {
+			int blocked = 0;
+			PlannedBlock example = null;
+			for (final PlannedBlock step : plan.blocks()) {
+				if (step.role() != Role.STAIR && !(step.role() == Role.ESCALATOR && step.blockId().equals(StylePalette.MTR_ESCALATOR_STEP))) {
+					continue;
+				}
+				for (int y = step.y() + 1; y <= step.y() + 2; y++) {
+					final PlannedBlock above = at(step.u(), y, step.v());
+					if (above == null || above.role() == Role.ESCALATOR) {
+						continue;
+					}
+					if (above.role() == Role.STAIR && y == step.y() + 1) {
+						break; // the flight's own underside
+					}
+					if (above.role().overhead() || above.role() == Role.COLUMN || above.role() == Role.WINDOW || above.role() == Role.BRIDGE_PIER) {
+						blocked++;
+						example = example == null ? above : example;
+						break;
+					}
+				}
+			}
+			if (blocked > 0) {
+				fail(Topic.HEADROOM, blocked + (blocked == 1 ? " step of a stair or an escalator is" : " steps of stairs or escalators are") + " blocked, e.g. by " + example.role() + " at u=" + example.u()
+						+ " y=" + example.y() + " v=" + example.v(), "Move the stair or what stands on it; if nothing was moved by hand, report the description.");
 			}
 		}
 
@@ -944,6 +975,11 @@ public final class StationAudit {
 				deepAccess();
 				return;
 			}
+			if (StationSite.covers(spec)) {
+				measuredGrid();
+				walkedAccess();
+				return;
+			}
 			if (spec.options().raised()) {
 				medianAccess();
 				return;
@@ -1032,7 +1068,12 @@ public final class StationAudit {
 				pass(Topic.FARE_LINE, "Open fare line: anyone walks past the check-in poles, as asked");
 				return;
 			}
-			final boolean walked = spec.options().deepStation() || spec.options().raised();
+			final boolean measured = StationSite.covers(spec);
+			if (measured && plan.blocks().stream().noneMatch(block -> block.role() == Role.GATE)) {
+				pass(Topic.FARE_LINE, "Open station: the real one has no fare gates");
+				return;
+			}
+			final boolean walked = measured || spec.options().deepStation() || spec.options().raised();
 			if (!walked && plan.blocks().stream().noneMatch(block -> block.blockId().equals(PlanPlatforms.CHECK_IN_LANE))) {
 				// no check-in poles: gate lines in station buildings are not walked round yet (fencing open platforms is Jah's call)
 				return;
@@ -1048,6 +1089,8 @@ public final class StationAudit {
 						dvMin = layout.vMin();
 						dvMax = layout.vMax();
 						streetY = spec.options().streetDepth();
+					} else if (measured) {
+						measuredGrid();
 					} else {
 						medianGrid();
 					}
@@ -1127,7 +1170,7 @@ public final class StationAudit {
 		private boolean deepFloor(int u, int y, int v) {
 			final PlannedBlock block = at(u, y - 1, v);
 			if (block == null) {
-				return y == streetY && !dug(u, y - 1, v);
+				return y == streetY && !dug(u, y - 1, v) && !(StationSite.covers(spec) && trackColumn(u, v));
 			}
 			return block.role().flatFloor() || block.role() == Role.BUILDING_ROOF || block.role() == Role.STAIR
 					|| block.role() == Role.ESCALATOR && block.blockId().equals(StylePalette.MTR_ESCALATOR_STEP);
@@ -1149,9 +1192,12 @@ public final class StationAudit {
 			final boolean[] seen = new boolean[layout.width() * (dyMax - dyMin + 1) * (dvMax - dvMin + 1)];
 			final ArrayDeque<int[]> queue = new ArrayDeque<>();
 			final int street = streetY;
+			final int front = StationSite.covers(spec) && StationSite.of(spec).flank() ? layout.width() - 1 : 0;
 			for (int u = 0; u < layout.width(); u++) {
 				for (int v = dvMin; v <= dvMax; v++) {
-					final boolean edge = u == 0 || u == layout.width() - 1 || v == dvMin || v == dvMax;
+					// a measured station is entered from its street front: past its other sides the ground is the railway's
+					final boolean edge = StationSite.covers(spec) ? layout.terminus() ? v == dvMax : u == front
+							: u == 0 || u == layout.width() - 1 || v == dvMin || v == dvMax;
 					if (edge && deepStand(u, street, v) && !seen[deepIndex(u, street, v)]) {
 						seen[deepIndex(u, street, v)] = true;
 						queue.add(new int[]{u, street, v});
@@ -1176,13 +1222,15 @@ public final class StationAudit {
 						if (isStep(nu, y, nv) && deepStand(nu, y + 1, nv) && deepOpen(u, y + 2, v)) {
 							enqueue(seen, queue, nu, y + 1, nv);
 						}
-						if (inDeepGrid(nu, y - 1, nv) && isStep(nu, y - 2, nv) && deepStand(nu, y - 1, nv) && deepOpen(nu, y + 1, nv)) {
+						// down onto a lower step, or off the lowest one onto the floor it stands on
+						if (inDeepGrid(nu, y - 1, nv) && (isStep(nu, y - 2, nv) || isStep(u, y - 1, v)) && deepStand(nu, y - 1, nv) && deepOpen(nu, y + 1, nv)) {
 							enqueue(seen, queue, nu, y - 1, nv);
 						}
 					}
 				}
 				final List<int[]> landings = lifts.get(AuditLift.key(u, v, 0));
-				if (landings != null) {
+				// a lift is got into at its own floors, not from another level over or under its landing
+				if (landings != null && landings.stream().anyMatch(l -> l[1] == y)) {
 					for (final int[] other : landings) {
 						if (deepStand(other[0], other[1], other[2])) {
 							enqueue(seen, queue, other[0], other[1], other[2]);
@@ -1261,6 +1309,15 @@ public final class StationAudit {
 			dyMax = StationGeometry.WALK_Y + StationGeometry.HEADROOM + 2;
 			dvMin = layout.vMin();
 			dvMax = layout.vMax();
+		}
+
+		/** The walk's grid for a measured station: its street in front, its tunnels under the tracks and its bridges over them. */
+		private void measuredGrid() {
+			streetY = 1 - StationSite.of(spec).rise();
+			dyMin = Math.min(streetY, plan.blocks().stream().mapToInt(PlannedBlock::y).min().orElse(0)) - 2;
+			dyMax = StationGeometry.WALK_Y + 24;
+			dvMin = Math.min(layout.vMin(), plan.footprint().vMin());
+			dvMax = Math.max(layout.vMax(), plan.footprint().vMax());
 		}
 
 		/** Each platform's grade from the walk in the grid {@link #deepAccess} or {@link #medianAccess} set up. */
@@ -1454,8 +1511,8 @@ public final class StationAudit {
 				if (floor.role() == Role.FLOOR && layout.tracks().stream().anyMatch(t -> t.level() > StationGeometry.PLATFORM_Y && t.level() == y)) {
 					continue;
 				}
-				// the street over a deep station is the ground: its edges drop nowhere, but for the hole its shaft makes in the hall floor
-				final boolean ground = spec.options().deepStation() && floor.y() == spec.options().streetDepth() - 1;
+				// the street over an underground station is the ground: its edges drop nowhere, but for the hole its shaft makes in the hall floor
+				final boolean ground = (spec.options().deepStation() || spec.options().underground() && StationSite.covers(spec)) && floor.y() == spec.options().streetDepth() - 1;
 				for (final int[] side : SIDES) {
 					final int nu = u + side[0], nv = v + side[1];
 					if (!open(nu, y, nv)) {
@@ -1482,12 +1539,12 @@ public final class StationAudit {
 			}
 		}
 
-		private Set<Long> dugCells;
+		private LongOpenHashSet dugCells;
 
 		/** True when the cell is dug out (a box of the plan's headroom): a deep station's void, where the ground is not. */
 		private boolean dug(int u, int y, int v) {
 			if (dugCells == null) {
-				dugCells = new HashSet<>();
+				dugCells = new LongOpenHashSet();
 				for (final Box box : plan.headroom()) {
 					for (int bu = box.uMin(); bu <= box.uMax(); bu++) {
 						for (int by = box.yMin(); by <= box.yMax(); by++) {
@@ -1555,7 +1612,8 @@ public final class StationAudit {
 			int floating = 0;
 			PlannedBlock example = null;
 			for (final PlannedBlock block : plan.blocks()) {
-				if (!joined[cells.get(key(block.u(), block.y(), block.v()))]) {
+				// a light with no body hangs on nothing and shows nothing
+				if (!joined[cells.get(key(block.u(), block.y(), block.v()))] && !block.blockId().equals(PlanRoofs.CANOPY_LIGHT)) {
 					floating++;
 					if (example == null) {
 						example = block;
@@ -1573,6 +1631,10 @@ public final class StationAudit {
 		private void lighting() {
 			if (!spec.hasBuilding()) {
 				pass(Topic.LIGHTING, "No indoor areas, no lighting needed");
+				return;
+			}
+			if (StationSite.covers(spec)) {
+				roomLighting();
 				return;
 			}
 			final List<int[]> lights = new ArrayList<>();
@@ -1621,6 +1683,49 @@ public final class StationAudit {
 			}
 		}
 
+		/** How far a lamp of level 15 lights: one more step and the floor is dark enough for mobs. */
+		private static final int LAMP_REACH = 14;
+
+		/** Every floor cell inside a measured station's rooms, on any storey, has a lamp near it. */
+		private void roomLighting() {
+			final Map<Long, List<PlannedBlock>> lamps = new HashMap<>();
+			int count = 0;
+			for (final PlannedBlock block : plan.blocks()) {
+				if (block.role() == Role.LIGHT_PANEL || block.blockId().contains("lamp") || block.blockId().contains("light")) {
+					lamps.computeIfAbsent(key(block.u() >> 4, block.y() >> 4, block.v() >> 4), k -> new ArrayList<>()).add(block);
+					count++;
+				}
+			}
+			int dark = 0;
+			PlannedBlock example = null;
+			for (final PlannedBlock block : plan.blocks()) {
+				if (block.role().flatFloor() && !block.role().platformFloor() && dug(block.u(), block.y() + 1, block.v()) && standableAt(block.u(), block.y() + 1, block.v()) && !lampNear(lamps, block)) {
+					dark++;
+					example = example == null ? block : example;
+				}
+			}
+			if (dark > 0) {
+				fail(Topic.LIGHTING, dark + " floor cells indoors are too far from any light, e.g. u=" + example.u() + " y=" + example.y() + " v=" + example.v(), "Report it with the station's name: a room of it needs another lamp.");
+			} else {
+				pass(Topic.LIGHTING, "Every room is lit (" + count + " lights)");
+			}
+		}
+
+		private static boolean lampNear(Map<Long, List<PlannedBlock>> lamps, PlannedBlock floor) {
+			for (int du = -1; du <= 1; du++) {
+				for (int dy = -1; dy <= 1; dy++) {
+					for (int dv = -1; dv <= 1; dv++) {
+						for (final PlannedBlock lamp : lamps.getOrDefault(key((floor.u() >> 4) + du, (floor.y() >> 4) + dy, (floor.v() >> 4) + dv), List.of())) {
+							if (Math.abs(lamp.u() - floor.u()) + Math.abs(lamp.y() - floor.y() - 1) + Math.abs(lamp.v() - floor.v()) <= LAMP_REACH) {
+								return true;
+							}
+						}
+					}
+				}
+			}
+			return false;
+		}
+
 		private void furnishing() {
 			if (!spec.hasBuilding()) {
 				pass(Topic.FURNISHING, "No station building, no interior fitting needed");
@@ -1644,7 +1749,7 @@ public final class StationAudit {
 				if (block.blockId().contains("clock")) {
 					clock = true;
 				}
-				if (block.role() == Role.BENCH && layout.indoor(block.u(), block.v())) {
+				if (block.role() == Role.BENCH && (layout.indoor(block.u(), block.v()) || StationSite.covers(spec) && dug(block.u(), block.y() + 1, block.v()))) {
 					bench = true;
 				}
 			}
@@ -1652,7 +1757,7 @@ public final class StationAudit {
 			if (!window) {
 				missing.add("ticket window");
 			}
-			if (!gate) {
+			if (!gate && !StationSite.covers(spec)) { // a measured station has gates where the real one does
 				missing.add("fare gates");
 			}
 			if (!board && spec.features().departureBoards()) {
@@ -1664,7 +1769,9 @@ public final class StationAudit {
 			if (!bench && spec.furniture()) {
 				missing.add("benches");
 			}
-			if (missing.isEmpty()) {
+			if (missing.isEmpty() && !gate) {
+				pass(Topic.FURNISHING, "Ticket window, departure boards, clock and benches fitted; no fare gates, as at the real station");
+			} else if (missing.isEmpty()) {
 				pass(Topic.FURNISHING, spec.features().departureBoards() ? "Ticket window, fare gates, departure boards, clock and benches fitted"
 						: "Ticket window, fare gates, clock and benches fitted (departure boards switched off)");
 			} else {

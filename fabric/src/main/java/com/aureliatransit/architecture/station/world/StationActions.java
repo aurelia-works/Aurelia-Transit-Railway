@@ -42,9 +42,6 @@ import java.util.function.Function;
  */
 public final class StationActions {
 
-	/** Operator level needed for every action, the same as the {@code /ata_station} command. */
-	public static final int PERMISSION_LEVEL = 2;
-
 	/**
 	 * Track count times platform length up to which a station is planned at once on the server thread (well under a tenth of
 	 * a second); bigger ones go to the planner thread.
@@ -247,6 +244,7 @@ public final class StationActions {
 			StationHologram.clear(player);
 			out.accept(Text.literal("Building " + job.total() + " changes, " + StationBuildSettings.blocksPerTick(player.getServer())
 					+ " per tick. Cancel stops it.").formatted(Formatting.GREEN));
+			setAside(world, pending, pending.frame(), out);
 		});
 		if (StationSessions.task(id) != null) {
 			out.accept(Text.literal("Surveying a big site before building; cancel stops it.").formatted(Formatting.GRAY));
@@ -316,8 +314,8 @@ public final class StationActions {
 			final LocalDir front = built.plan().blocks().stream()
 					.filter(b -> b.u() == cell.u() && b.y() == cell.y() && b.v() == cell.v())
 					.map(com.aureliatransit.architecture.station.PlannedBlock::front).findFirst().orElse(LocalDir.PLUS_V);
-			if (!StationOverrides.put(world, frame, cell, new StationOverride(blockId, front))) {
-				error(player, "This station has too many fine edits; remove one first.");
+			if (!StationOverrides.put(world, frame, cell, new StationOverride(blockId, front).over(built.plan().over(cell)))) {
+				error(player, StationOverrides.count(world, frame) == 0 ? "This world already holds fine edits for as many stations as it can." : "This station has too many fine edits; remove one first.");
 				return false;
 			}
 			player.sendMessage(Text.literal("Fine edit saved: " + blockId + " at cell " + cell.u() + ", " + cell.y() + ", " + cell.v()
@@ -391,11 +389,7 @@ public final class StationActions {
 
 	public static boolean undo(ServerPlayerEntity player) {
 		final UUID id = player.getUuid();
-		final UndoLog log = StationSessions.undoLog(player.getServer(), id);
-		if (log == null || log.isEmpty()) {
-			error(player, "Nothing to undo.");
-			return false;
-		}
+		final MinecraftServer server = player.getServer();
 		if (StationSessions.job(id) != null) {
 			error(player, "A build of yours is still running; cancel it first.");
 			return false;
@@ -403,14 +397,30 @@ public final class StationActions {
 		if (stillPlanning(player)) {
 			return false;
 		}
-		final ServerWorld world = player.getServer().getWorld(log.dimension());
-		if (world == null) {
-			error(player, "The build's dimension is not loaded.");
+		if (StationSessions.undoable(server, id) == 0) {
+			error(player, "Nothing to undo.");
 			return false;
 		}
-		StationSessions.start(StationBuildJob.undo(world, id, log, message(player)));
-		player.sendMessage(Text.literal("Undoing " + log.size() + " changes.").formatted(Formatting.YELLOW), false);
-		return true;
+		final Consumer<Text> out = message(player);
+		final boolean[] failed = {false};
+		StationSessions.startUndo(server, id, (log, covered) -> {
+			final ServerWorld world = server.getWorld(log.dimension());
+			if (world == null) {
+				failed[0] = true;
+				out.accept(Text.literal("The build's dimension is not loaded.").formatted(Formatting.RED));
+				return;
+			}
+			final int size = log.size();
+			if (StationSessions.start(StationBuildJob.undo(world, id, log, covered, out))) {
+				final int earlier = StationSessions.undoable(server, id) - 1;
+				out.accept(Text.literal("Undoing your last build: " + size + " changes."
+						+ (earlier > 0 ? " Undo again after it for the build before (" + earlier + " more)." : "")).formatted(Formatting.YELLOW));
+			}
+		}, () -> {
+			failed[0] = true;
+			out.accept(Text.literal("Nothing to undo.").formatted(Formatting.RED));
+		});
+		return !failed[0];
 	}
 
 	/**
@@ -453,11 +463,21 @@ public final class StationActions {
 			StationSessions.discard(id);
 			StationHologram.clear(player);
 			out.accept(Text.literal("Rebuilding: " + job.kept() + " cells stay as they are, " + job.total() + " changes.").formatted(Formatting.GREEN));
+			setAside(world, pending, built.frame(), out);
 		});
 		if (StationSessions.task(id) != null) {
 			out.accept(Text.literal("Surveying a big site before rebuilding; cancel stops it.").formatted(Formatting.GRAY));
 		}
 		return !failed[0];
+	}
+
+	/** Says so when saved edits do not fit the new plan: they are kept, and come back with a plan they fit. */
+	private static void setAside(ServerWorld world, StationSessions.Pending pending, LocalFrame frame, Consumer<Text> out) {
+		final int aside = StationOverrides.setAside(world, pending.plan(), frame);
+		if (aside > 0) {
+			out.accept(Text.literal(aside + " saved fine edit" + (aside == 1 ? " does" : "s do") + " not fit this station's new shape. "
+					+ (aside == 1 ? "It is" : "They are") + " kept, and used again by a plan with the old shape.").formatted(Formatting.YELLOW));
+		}
 	}
 
 	public static boolean status(ServerPlayerEntity player) {
@@ -469,7 +489,9 @@ public final class StationActions {
 				+ (StationSessions.task(id) != null ? " (surveying a site)" : "")), false);
 		player.sendMessage(Text.literal("Job: " + (job == null ? "none"
 				: job.mode().name().toLowerCase(Locale.ROOT) + " " + job.done() + "/" + job.total() + (job.paused() ? " (waiting for an unloaded chunk)" : ""))), false);
-		player.sendMessage(Text.literal("Undo: " + (log == null || log.isEmpty() ? "nothing" : log.size() + " changes")), false);
+		final int builds = StationSessions.undoable(player.getServer(), id);
+		player.sendMessage(Text.literal("Undo: " + (log == null || log.isEmpty() ? "nothing" : "last build " + log.size() + " changes"
+				+ (builds > 1 ? ", then " + (builds - 1) + " earlier" : ""))), false);
 		return true;
 	}
 

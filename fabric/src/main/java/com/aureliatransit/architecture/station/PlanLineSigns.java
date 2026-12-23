@@ -189,7 +189,8 @@ abstract class PlanLineSigns extends PlanAirport {
 			}
 			final PlannedBlock floor = at(u, walk - 1, v);
 			if (floor == null || !floor.role().flatFloor() || floor.role().platformFloor() || taken(u, walk, v) || taken(u, y, v)
-					|| cleared(u, walk, v) || cleared(u, y, v) || !covered(u, y, v) || inPassage(u, y, v)) {
+					|| cleared(u, walk, v) || cleared(u, y, v) || !covered(u, y, v) || inPassage(u, y, v)
+					|| taken(u + ConcourseFit.du(out), walk, v + ConcourseFit.dv(out))) { // room to stand and read it
 				return null;
 			}
 		}

@@ -1,5 +1,6 @@
 package com.aureliatransit.architecture.station;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -192,18 +193,14 @@ abstract class PlanFitOut extends PlanLandmark {
 		final int door = StationGeometry.DOOR_HEIGHT;
 		final int wide = half + 1 + Math.max(CANOPY_WING, half);
 		if (!sheet) {
-			glassBay(f, x0, half, wide, b, out);
+			glassBay(f, x0, half, b, out);
 			shopfront(f, x0, half, b, out);
 		}
-		// the portal: jambs either side of the doorway, glass over the opening up to a lintel under the canopy, and a glass
-		// screen either side out to a post at the canopy's corner
-		for (int x = x0 - wide; x <= x0 + wide; x++) {
+		// the portal: jambs either side of the doorway, glass over the opening up to a lintel under the canopy. The front beside
+		// it keeps its own bays
+		for (int x = x0 - half - 1; x <= x0 + half + 1; x++) {
 			final int side = Math.abs(x - x0);
-			if (sheet && side > half + 1) {
-				// a real station's own front keeps its walls beside the doorway
-				continue;
-			}
-			final boolean post = side == half + 1 || side == wide;
+			final boolean post = side == half + 1;
 			for (int y = side <= half ? door + 1 : 1; y <= CANOPY_Y; y++) {
 				final boolean glass = !post && y < CANOPY_Y;
 				face(f.u(x, 0), y, f.v(x, 0), out, glass ? Role.WINDOW : Role.WALL, glass ? FRONT_GLASS : FRAME);
@@ -294,7 +291,7 @@ abstract class PlanFitOut extends PlanLandmark {
 
 	/**
 	 * The name again along the canopy's front, hung under its edge between the corner posts, where it reads from across the
-	 * street. Only when the band leaves full headroom over the forecourt.
+	 * street. Only when the band leaves full headroom over the forecourt and has a post to be fixed to.
 	 */
 	private void nameBand(Front f, int x0, int wide, LocalDir out) {
 		final int y = CANOPY_Y - 1;
@@ -302,13 +299,22 @@ abstract class PlanFitOut extends PlanLandmark {
 		if (y - StationGeometry.WALK_Y < StationGeometry.HEADROOM) {
 			return;
 		}
-		for (int x = x0 - wide + 1; x <= x0 + wide - 1; x++) {
+		final List<Integer> free = new ArrayList<>();
+		boolean held = false;
+		for (int x = x0 - wide; x <= x0 + wide; x++) {
 			final int u = f.u(x, z);
 			final int v = f.v(x, z);
 			final PlannedBlock roof = at(u, CANOPY_Y, v);
-			if (inside(f, x, z) && roof != null && roof.role().covers() && !taken(u, y, v)) {
-				putText(Role.FIXTURE, u, y, v, out, LETTERING, spec.name());
+			if (inside(f, x, z) && roof != null && roof.role().covers()) {
+				if (taken(u, y, v)) {
+					held = true;
+				} else {
+					free.add(x);
+				}
 			}
+		}
+		for (final int x : held ? free : List.<Integer>of()) {
+			putText(Role.FIXTURE, f.u(x, z), y, f.v(x, z), out, LETTERING, spec.name());
 		}
 	}
 
@@ -390,9 +396,9 @@ abstract class PlanFitOut extends PlanLandmark {
 	 * doorway: a station entrance reads from the street as a glazed bay. Trim already on the wall (the floor bands, a cornice)
 	 * stays, so the storeys still show through it.
 	 */
-	private void glassBay(Front f, int x0, int half, int wide, StylePalette.Building b, LocalDir out) {
-		for (int x = x0 - wide; x <= x0 + wide; x++) {
-			final boolean post = Math.abs(x - x0) == half + 1 || Math.abs(x - x0) == wide;
+	private void glassBay(Front f, int x0, int half, StylePalette.Building b, LocalDir out) {
+		for (int x = x0 - half - 1; x <= x0 + half + 1; x++) {
+			final boolean post = Math.abs(x - x0) == half + 1;
 			final int u = f.u(x, 0);
 			final int v = f.v(x, 0);
 			for (int y = CANOPY_Y + 1; ; y++) {
@@ -423,8 +429,17 @@ abstract class PlanFitOut extends PlanLandmark {
 	 */
 	private void porch(Front f, int x0, int half, int wide, StylePalette.Building b, LocalDir out) {
 		final int front = -CANOPY_DEPTH;
-		canopyPost(f, x0 - wide, front, b, out);
-		canopyPost(f, x0 + wide, front, b, out);
+		// on a lot narrower than the canopy the posts stand at the lot's edge, where the canopy ends
+		int left = x0 - wide;
+		int right = x0 + wide;
+		while (left < x0 && !inside(f, left, front)) {
+			left++;
+		}
+		while (right > x0 && !inside(f, right, front)) {
+			right--;
+		}
+		canopyPost(f, left, front, b, out);
+		canopyPost(f, right, front, b, out);
 		cheek(f, x0, x0 - half - 1, b, out);
 		cheek(f, x0, x0 + half + 1, b, out);
 		doorReturn(f, x0 - half - 1, b);
@@ -710,6 +725,16 @@ abstract class PlanFitOut extends PlanLandmark {
 		final boolean openings = density == ConcourseFit.Density.WAITING_ROOM;
 		final Set<ConcourseFit.Spot> doors = new HashSet<>();
 		final Set<ConcourseFit.Spot> walls = new HashSet<>();
+		if (!openings && wingBays > 0) {
+			// the doorways through the block's end walls into its wings' upper rooms
+			for (int u = streetWall() + 2; u <= streetWall() + 4; u++) {
+				for (final int v : new int[]{site.vStart(), site.vEnd()}) {
+					if (floor.contains(new ConcourseFit.Spot(u, v))) {
+						doors.add(new ConcourseFit.Spot(u, v));
+					}
+				}
+			}
+		}
 		for (final ConcourseFit.Spot spot : floor) {
 			for (final LocalDir dir : LocalDir.values()) {
 				final ConcourseFit.Spot next = spot.step(dir);

@@ -320,6 +320,8 @@ tasks.register("ataTest", Test) {
 	testClassesDirs = sourceSets.ataTest.output.classesDirs
 	classpath = sourceSets.ataTest.runtimeClasspath
 	useJUnitPlatform()
+	// PlayTestFixesTest keeps every preset's plan, which no longer fits in Gradle's default 512 MB
+	maxHeapSize = "1g"
 	// The test classes share no files or ports; fabric-loader-junit creates mods/ as each JVM starts
 	maxParallelForks = System.getenv("CI") ? Runtime.runtime.availableProcessors() : Math.max(1, Runtime.runtime.availableProcessors().intdiv(2))
 	doFirst { mkdir("mods") }

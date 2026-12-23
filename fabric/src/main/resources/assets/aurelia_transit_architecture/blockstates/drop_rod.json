@@ -1,61 +1,276 @@
 {
-  "variants": {
-    "facing=north,hanger=none": {
-      "model": "aurelia_transit_architecture:block/drop_rod"
+  "multipart": [
+    {
+      "when": {
+        "hanger": "none"
+      },
+      "apply": {
+        "model": "aurelia_transit_architecture:block/drop_rod"
+      }
     },
-    "facing=north,hanger=both": {
-      "model": "aurelia_transit_architecture:block/drop_rod_hanger"
+    {
+      "when": {
+        "facing": "north",
+        "hanger": "both"
+      },
+      "apply": {
+        "model": "aurelia_transit_architecture:block/drop_rod_hanger"
+      }
     },
-    "facing=north,hanger=low": {
-      "model": "aurelia_transit_architecture:block/drop_rod_hanger_low"
+    {
+      "when": {
+        "facing": "north",
+        "hanger": "low"
+      },
+      "apply": {
+        "model": "aurelia_transit_architecture:block/drop_rod_hanger_low"
+      }
     },
-    "facing=north,hanger=high": {
-      "model": "aurelia_transit_architecture:block/drop_rod_hanger_high"
+    {
+      "when": {
+        "facing": "north",
+        "hanger": "high"
+      },
+      "apply": {
+        "model": "aurelia_transit_architecture:block/drop_rod_hanger_high"
+      }
     },
-    "facing=east,hanger=none": {
-      "model": "aurelia_transit_architecture:block/drop_rod"
+    {
+      "when": {
+        "facing": "north",
+        "hanger": "both",
+        "reach": "lower|upper"
+      },
+      "apply": {
+        "model": "aurelia_transit_architecture:block/drop_rod_yoke"
+      }
     },
-    "facing=east,hanger=both": {
-      "model": "aurelia_transit_architecture:block/drop_rod_hanger",
-      "y": 90
+    {
+      "when": {
+        "facing": "north",
+        "hanger": "low",
+        "reach": "lower|upper"
+      },
+      "apply": {
+        "model": "aurelia_transit_architecture:block/drop_rod_yoke_low"
+      }
     },
-    "facing=east,hanger=low": {
-      "model": "aurelia_transit_architecture:block/drop_rod_hanger_low",
-      "y": 90
+    {
+      "when": {
+        "facing": "north",
+        "hanger": "high",
+        "reach": "lower|upper"
+      },
+      "apply": {
+        "model": "aurelia_transit_architecture:block/drop_rod_yoke_high"
+      }
     },
-    "facing=east,hanger=high": {
-      "model": "aurelia_transit_architecture:block/drop_rod_hanger_high",
-      "y": 90
+    {
+      "when": {
+        "facing": "east",
+        "hanger": "both"
+      },
+      "apply": {
+        "model": "aurelia_transit_architecture:block/drop_rod_hanger",
+        "y": 90
+      }
     },
-    "facing=south,hanger=none": {
-      "model": "aurelia_transit_architecture:block/drop_rod"
+    {
+      "when": {
+        "facing": "east",
+        "hanger": "low"
+      },
+      "apply": {
+        "model": "aurelia_transit_architecture:block/drop_rod_hanger_low",
+        "y": 90
+      }
     },
-    "facing=south,hanger=both": {
-      "model": "aurelia_transit_architecture:block/drop_rod_hanger",
-      "y": 180
+    {
+      "when": {
+        "facing": "east",
+        "hanger": "high"
+      },
+      "apply": {
+        "model": "aurelia_transit_architecture:block/drop_rod_hanger_high",
+        "y": 90
+      }
     },
-    "facing=south,hanger=low": {
-      "model": "aurelia_transit_architecture:block/drop_rod_hanger_low",
-      "y": 180
+    {
+      "when": {
+        "facing": "east",
+        "hanger": "both",
+        "reach": "lower|upper"
+      },
+      "apply": {
+        "model": "aurelia_transit_architecture:block/drop_rod_yoke",
+        "y": 90
+      }
     },
-    "facing=south,hanger=high": {
-      "model": "aurelia_transit_architecture:block/drop_rod_hanger_high",
-      "y": 180
+    {
+      "when": {
+        "facing": "east",
+        "hanger": "low",
+        "reach": "lower|upper"
+      },
+      "apply": {
+        "model": "aurelia_transit_architecture:block/drop_rod_yoke_low",
+        "y": 90
+      }
     },
-    "facing=west,hanger=none": {
-      "model": "aurelia_transit_architecture:block/drop_rod"
+    {
+      "when": {
+        "facing": "east",
+        "hanger": "high",
+        "reach": "lower|upper"
+      },
+      "apply": {
+        "model": "aurelia_transit_architecture:block/drop_rod_yoke_high",
+        "y": 90
+      }
     },
-    "facing=west,hanger=both": {
-      "model": "aurelia_transit_architecture:block/drop_rod_hanger",
-      "y": 270
+    {
+      "when": {
+        "facing": "south",
+        "hanger": "both"
+      },
+      "apply": {
+        "model": "aurelia_transit_architecture:block/drop_rod_hanger",
+        "y": 180
+      }
     },
-    "facing=west,hanger=low": {
-      "model": "aurelia_transit_architecture:block/drop_rod_hanger_low",
-      "y": 270
+    {
+      "when": {
+        "facing": "south",
+        "hanger": "low"
+      },
+      "apply": {
+        "model": "aurelia_transit_architecture:block/drop_rod_hanger_low",
+        "y": 180
+      }
     },
-    "facing=west,hanger=high": {
-      "model": "aurelia_transit_architecture:block/drop_rod_hanger_high",
-      "y": 270
+    {
+      "when": {
+        "facing": "south",
+        "hanger": "high"
+      },
+      "apply": {
+        "model": "aurelia_transit_architecture:block/drop_rod_hanger_high",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "hanger": "both",
+        "reach": "lower|upper"
+      },
+      "apply": {
+        "model": "aurelia_transit_architecture:block/drop_rod_yoke",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "hanger": "low",
+        "reach": "lower|upper"
+      },
+      "apply": {
+        "model": "aurelia_transit_architecture:block/drop_rod_yoke_low",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "hanger": "high",
+        "reach": "lower|upper"
+      },
+      "apply": {
+        "model": "aurelia_transit_architecture:block/drop_rod_yoke_high",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "hanger": "both"
+      },
+      "apply": {
+        "model": "aurelia_transit_architecture:block/drop_rod_hanger",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "hanger": "low"
+      },
+      "apply": {
+        "model": "aurelia_transit_architecture:block/drop_rod_hanger_low",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "hanger": "high"
+      },
+      "apply": {
+        "model": "aurelia_transit_architecture:block/drop_rod_hanger_high",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "hanger": "both",
+        "reach": "lower|upper"
+      },
+      "apply": {
+        "model": "aurelia_transit_architecture:block/drop_rod_yoke",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "hanger": "low",
+        "reach": "lower|upper"
+      },
+      "apply": {
+        "model": "aurelia_transit_architecture:block/drop_rod_yoke_low",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "hanger": "high",
+        "reach": "lower|upper"
+      },
+      "apply": {
+        "model": "aurelia_transit_architecture:block/drop_rod_yoke_high",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "hanger": "none|both|low|high",
+        "reach": "lower"
+      },
+      "apply": {
+        "model": "aurelia_transit_architecture:block/drop_rod_reach_lower"
+      }
+    },
+    {
+      "when": {
+        "hanger": "none|both|low|high",
+        "reach": "upper"
+      },
+      "apply": {
+        "model": "aurelia_transit_architecture:block/drop_rod_reach_upper"
+      }
     }
-  }
+  ]
 }

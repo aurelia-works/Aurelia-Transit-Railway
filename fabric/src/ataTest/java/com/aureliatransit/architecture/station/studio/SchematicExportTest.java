@@ -284,7 +284,11 @@ class SchematicExportTest {
 			for (int y = 0; y <= 2; y++) {
 				assertFalse(taken.contains(origin[0] + "," + (origin[1] + y) + "," + origin[2]), test.getKey() + ": no room to stand at height " + y);
 			}
-			assertEquals(0, origin[1], test.getKey() + ": ground level");
+			// level with the paving it is stepped on to from the street: neither in it nor a step above it
+			final PlannedBlock paving = plan.blocks().stream().filter(b -> b.y() <= 1 && (spec.terminus() ? b.u() == origin[0] && b.v() < origin[2] : b.v() == origin[2] && b.u() > origin[0]))
+					.min(java.util.Comparator.comparingInt((PlannedBlock b) -> Math.abs(b.u() - origin[0]) + Math.abs(b.v() - origin[2])).thenComparing(b -> -b.y())).orElseThrow();
+			assertTrue(Math.abs(paving.u() - origin[0]) + Math.abs(paving.v() - origin[2]) <= 6, test.getKey() + ": the paving begins at " + paving);
+			assertEquals(paving.y() + 1, origin[1], test.getKey() + ": ground level");
 			if (spec.terminus()) {
 				assertEquals(plan.layout().vMax() + 1, origin[2], test.getKey() + ": just past the head building's front");
 			} else {
@@ -337,6 +341,16 @@ class SchematicExportTest {
 			railingJoined |= cell.contains("handrail[") && cell.contains("=true") || cell.contains("station_girder[") && cell.contains("=true");
 		}
 		assertTrue(joined || railingJoined, "no joined pane, rail or girder found in a footbridge station");
+	}
+
+	/** The game places a planned stair straight; drawn as the first shape its blockstate names, every flight became a row of corners (2026-12-23). */
+	@Test
+	void aStairWhoseShapeIsNotPlannedIsDrawnStraight() {
+		final String variants = "{\"variants\":{\"facing=north,half=bottom,shape=inner_left\":{\"model\":\"t:block/corner\"},\"facing=north,half=bottom,shape=straight\":{\"model\":\"t:block/flight\"}}}";
+		final String box = "{\"elements\":[{\"from\":[0,0,0],\"to\":[16,%d,16],\"faces\":{\"up\":{\"texture\":\"#a\"}}}]}";
+		final BlockModels models = new BlockModels((namespace, path) -> (path.startsWith("blockstates") ? variants : path.endsWith("corner.json") ? box.formatted(5) : path.endsWith("flight.json") ? box.formatted(7) : "{}")
+				.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+		assertTrue(models.describe("t:x_stairs", Heading.NORTH, "").contains("[16,7,16]"), models.describe("t:x_stairs", Heading.NORTH, ""));
 	}
 
 	/** Turned to face any of the four ways, every block lands in its place with its facing turned the same way. */

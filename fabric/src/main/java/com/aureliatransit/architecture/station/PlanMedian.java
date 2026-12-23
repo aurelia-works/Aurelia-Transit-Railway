@@ -137,7 +137,7 @@ abstract class PlanMedian extends PlanSubSurface {
 	private void stairAndLift(Carve carve, int c0, StylePalette.Building b, int floor) {
 		// the lift: doors at the hall's floor and the island's, the car rising through the deck
 		if (spec.stepFree()) {
-			deepLift(carve, c0, liftDoor(), 1, new int[]{floor + 1, StationGeometry.WALK_Y}, b.pier());
+			deepLift(carve, c0, liftDoor(), 1, new int[]{floor + 1, StationGeometry.WALK_Y}, b.wall());
 			// the car's pit under the hall's doors is the lift's, not the hall floor's
 			for (int c = c0; c <= c0 + 1; c++) {
 				for (int v = liftDoor() + 1; v <= liftDoor() + 2; v++) {

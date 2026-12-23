@@ -41,6 +41,9 @@ public abstract class PacketRequestResponseBase extends PacketHandler {
 
 	@Override
 	public final void runServer(MinecraftServer minecraftServer, ServerPlayerEntity serverPlayerEntity) {
+		if (!NetworkEdits.allowed(getKey(), content, serverPlayerEntity.data)) {
+			return;
+		}
 		runServerOutbound(serverPlayerEntity.getServerWorld(), serverPlayerEntity);
 	}
 

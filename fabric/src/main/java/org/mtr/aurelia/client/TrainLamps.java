@@ -3,14 +3,17 @@ package org.mtr.aurelia.client;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.client.render.LightmapTextureManager;
+import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.world.ClientWorld;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.LightType;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
 import org.mtr.aurelia.config.AureliaSettings;
 import org.mtr.aurelia.road.fabric.client.compat.IrisCompat;
 import org.mtr.core.data.TransportMode;
@@ -19,9 +22,14 @@ import org.mtr.core.tool.Vector;
 import org.mtr.libraries.com.google.gson.JsonObject;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectObjectImmutablePair;
+import org.mtr.mapping.holder.Box;
+import org.mtr.mod.client.CustomResourceLoader;
 import org.mtr.mod.client.MinecraftClientData;
 import org.mtr.mod.data.VehicleExtension;
 import org.mtr.mod.render.PositionAndRotation;
+import org.mtr.mod.resource.PartCondition;
+import org.mtr.mod.resource.VehicleResource;
+import org.mtr.mod.resource.VehicleResourceCache;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -30,8 +38,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Lights on trains near the camera: white headlights at the leading end and red tail lights at the trailing end, which
- * swap when the train reverses because the leading end is read from MTR's head position; and a warm ceiling strip in
+ * Lights on trains near the camera: a soft glow after dark round each train model's own lit head and tail lamps (the lamps
+ * themselves are part of the model; {@link LampSpots} reads where they are); and a warm ceiling strip in
  * every car that glows at night and in tunnels (low sky light at the car) and is off in daylight. Glow only: flat lit
  * quads at full brightness, no light blocks and no lighting of the world. Drawn in the world pass, skipped in a shader
  * pack's shadow pass. Switched by "Head and tail lights" and "Cabin glow" on the panel's Rendering page. Trains too far to
@@ -45,24 +53,31 @@ public final class TrainLamps {
 	private static final long DARK_REFRESH_MILLIS = 1000;
 	/** A car whose sky light, less the time of day's darkness, is at most this glows inside. */
 	private static final int DARK_SKY = 7;
+	/** The lamps' glow is full at this light and gone at {@link #GLOW_NO_LIGHT}, so it comes up through dusk. */
+	private static final int GLOW_FULL_LIGHT = 5;
+	private static final int GLOW_NO_LIGHT = 13;
 
-	/** Lamp centres: this high above the rail, this far in from the car's side, this far out from its end. */
-	private static final double LAMP_HEIGHT = 1.15;
-	private static final double LAMP_IN_FROM_SIDE = 0.4;
-	private static final double LAMP_OUT = 0.03;
-	private static final double LAMP_HALF_WIDTH = 0.12;
-	private static final double LAMP_HALF_HEIGHT = 0.07;
-	/** The soft halo round a lamp after dark. */
-	private static final double HALO_HALF_WIDTH = 0.34;
-	private static final double HALO_HALF_HEIGHT = 0.22;
-	private static final int HALO_ALPHA = 0x48;
+	/** The glow round a lamp after dark: this many times the lamp's own radius, plus a fixed part so small lamps show too. */
+	private static final double GLOW_SCALE = 2.2;
+	private static final double GLOW_EXTRA = 0.16;
+	/** The glow stands this far in front of the lamp, towards the camera, so the train's skin does not cut through it. */
+	private static final double GLOW_LIFT = 0.25;
+	private static final int GLOW_ALPHA = 0xB0;
 	private static final int HEAD_RGB = 0xFFF4E0;
 	private static final int TAIL_RGB = 0xFF2010;
+	private static final Identifier GLOW_TEXTURE = new Identifier("aurelia", "textures/effect/lamp_glow.png");
+	private static final int MAX_CACHED_CARS = 512;
+	/** How often a car without lamps is read again. */
+	private static final long SPOTLESS_REFRESH_MILLIS = 2000;
 
 	/** The ceiling strip: this high above the rail, this wide, stopping this short of each end of the car. */
 	private static final double CABIN_HEIGHT = 3.0;
 	private static final double CABIN_HALF_WIDTH = 0.22;
 	private static final double CABIN_END_GAP = 0.8;
+	/** At the front and the back of the train the strip ends this far past the last doorway, so it stays out of the driver's windscreen. */
+	private static final double CABIN_PAST_DOOR = 1;
+	/** The same end when the doorways are not known: this far from the end of the car. */
+	private static final double CABIN_CAB_GAP = 5;
 	private static final int CABIN_RGB = 0xFFF0D0;
 	private static final int CABIN_ALPHA = 0xF0;
 
@@ -74,8 +89,16 @@ public final class TrainLamps {
 
 	private final Map<Long, Dark> dark = new HashMap<>();
 
-	/** Whether each car of a train is dark enough to glow, read at most every {@link #DARK_REFRESH_MILLIS}. */
-	private record Dark(boolean[] cars, long millis) {
+	private final Map<String, List<LampSpots.Spot>> spots = new HashMap<>();
+	/** When cars without lamps were last read: their models may still be loading, or have no lamps at all. */
+	private final Map<String, Long> spotless = new HashMap<>();
+
+	/** A lit lamp in the world: where it is and which way its end of the train faces, and how strong its glow is (0 to 1). */
+	private record Glow(Vector position, Vector outward, LampSpots.Spot spot, double strength) {
+	}
+
+	/** The sky light left at each car of a train, read at most every {@link #DARK_REFRESH_MILLIS}. */
+	private record Dark(int[] cars, long millis) {
 	}
 
 	private TrainLamps() {
@@ -122,6 +145,7 @@ public final class TrainLamps {
 		final long now = System.currentTimeMillis();
 		final List<Long> seen = new ArrayList<>();
 		VertexConsumer quads = null;
+		final List<Glow> glows = new ArrayList<>();
 		for (final VehicleExtension vehicle : MinecraftClientData.getInstance().vehicles) {
 			if (vehicle.getTransportMode() != TransportMode.TRAIN) {
 				continue;
@@ -140,56 +164,137 @@ public final class TrainLamps {
 				continue;
 			}
 			seen.add(vehicle.getId());
-			final boolean[] carDark = cabin() ? dark(vehicle.getId(), cars, world, now) : null;
+			final int[] carLight = light(vehicle.getId(), cars, world, now);
 			for (int car = 0; car < cars.size(); car++) {
 				final boolean first = car == 0;
 				final boolean last = car == cars.size() - 1;
-				final boolean glow = carDark != null && car < carDark.length && carDark[car];
-				if (!glow && !(lamps() && (first || last))) {
+				final boolean glowInside = cabin() && carLight[car] <= DARK_SKY;
+				final double lampStrength = lamps() && (first || last) ? Math.min(1, (GLOW_NO_LIGHT - carLight[car]) / (double) (GLOW_NO_LIGHT - GLOW_FULL_LIGHT)) : 0;
+				if (!glowInside && lampStrength <= 0) {
 					continue;
 				}
 				final PositionAndRotation pose = pose(cars.get(car));
 				if (pose == null || pose.position.distanceTo(cameraVector) > DRAW_DISTANCE) {
 					continue;
 				}
-				if (quads == null) {
+				if (glowInside && quads == null) {
 					quads = consumers.getBuffer(RenderLayer.getTextBackground());
 				}
 				final VehicleCar vehicleCar = cars.get(car).left();
 				final double halfLength = vehicleCar.getLength() / 2;
-				final double halfWidth = vehicleCar.getWidth() / 2;
-				if (glow) {
-					final double halfStrip = Math.max(0.5, halfLength - CABIN_END_GAP);
-					quad(quads, view, camera, pose, 0, CABIN_HEIGHT, 0, 1, 0, 0, 0, 0, 1, CABIN_HALF_WIDTH, halfStrip, CABIN_RGB, CABIN_ALPHA);
-				}
-				if (lamps() && (first || last)) {
-					// which end of this car is the train's leading end: the one nearer MTR's head position
-					final double front = world(pose, 0, 0, halfLength).distanceTo(head) <= world(pose, 0, 0, -halfLength).distanceTo(head) ? 1 : -1;
-					if (first) {
-						lampPair(quads, view, camera, pose, front * (halfLength + LAMP_OUT), front, halfWidth, HEAD_RGB, carDark != null && carDark[car]);
+				if (glowInside) {
+					final double[] ends = {CABIN_END_GAP - halfLength, halfLength - CABIN_END_GAP};
+					if (first || last) {
+						keepOutOfCab(ends, vehicle, vehicleCar, car, cars.size(), halfLength);
 					}
-					if (last) {
-						// a one-car train: its tail is the end away from the head
-						lampPair(quads, view, camera, pose, -front * (halfLength + LAMP_OUT), -front, halfWidth, TAIL_RGB, carDark != null && carDark[car]);
+					if (ends[1] > ends[0]) {
+						quad(quads, view, camera, pose, 0, CABIN_HEIGHT, (ends[0] + ends[1]) / 2, 0, 1, 0, 1, 0, 0, CABIN_HALF_WIDTH, (ends[1] - ends[0]) / 2, CABIN_RGB, CABIN_ALPHA);
+					}
+				}
+				if (lampStrength > 0) {
+					for (final LampSpots.Spot spot : spots(vehicle, vehicleCar, car, cars.size())) {
+						if (VehicleResource.matchesCondition(vehicle, spot.forwards() ? PartCondition.ON_ROUTE_FORWARDS : PartCondition.ON_ROUTE_BACKWARDS, true)) {
+							glows.add(new Glow(world(pose, spot.x(), spot.y(), spot.z()), new Vector(0, 0, Math.signum(spot.z())).rotateX(pose.pitch).rotateY(pose.yaw), spot, lampStrength));
+						}
 					}
 				}
 			}
 		}
 		dark.keySet().retainAll(seen);
-		if (quads != null && consumers instanceof VertexConsumerProvider.Immediate immediate) {
+		if (!glows.isEmpty()) {
+			final VertexConsumer glowQuads = consumers.getBuffer(RenderLayer.getEntityTranslucentEmissive(GLOW_TEXTURE));
+			final Vector3f up = context.camera().getVerticalPlane();
+			final Vector3f right = context.camera().getHorizontalPlane().cross(up, new Vector3f());
+			glows.forEach(glow -> glow(glowQuads, view, camera, right, up, glow));
+		}
+		if ((quads != null || !glows.isEmpty()) && consumers instanceof VertexConsumerProvider.Immediate immediate) {
 			immediate.draw();
 		}
 	}
 
-	/** Two lamps on one end of a car, at car z {@code endZ}, facing out along {@code facing} (+1 or -1); halos after dark. */
-	private static void lampPair(VertexConsumer quads, Matrix4f view, Vec3d camera, PositionAndRotation pose, double endZ, double facing, double halfWidth, int rgb, boolean darkOut) {
-		final double x = Math.max(0.1, halfWidth - LAMP_IN_FROM_SIDE);
-		for (final double side : new double[]{-1, 1}) {
-			quad(quads, view, camera, pose, side * x, LAMP_HEIGHT, endZ, 0, 0, facing, 1, 0, 0, LAMP_HALF_HEIGHT, LAMP_HALF_WIDTH, rgb, 0xFF);
-			if (darkOut) {
-				quad(quads, view, camera, pose, side * x, LAMP_HEIGHT, endZ + facing * 0.01, 0, 0, facing, 1, 0, 0, HALO_HALF_HEIGHT, HALO_HALF_WIDTH, rgb, HALO_ALPHA);
+	/** A soft round glow that always faces the camera and fades out when the lamp points away from it. */
+	private static void glow(VertexConsumer glowQuads, Matrix4f view, Vec3d camera, Vector3f right, Vector3f up, Glow glow) {
+		final double dx = camera.x - glow.position().x;
+		final double dy = camera.y - glow.position().y;
+		final double dz = camera.z - glow.position().z;
+		final double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+		if (distance < 0.5) {
+			return;
+		}
+		final double towards = (dx * glow.outward().x + dy * glow.outward().y + dz * glow.outward().z) / distance;
+		final int alpha = (int) Math.round(GLOW_ALPHA * glow.strength() * Math.max(0, Math.min(1, towards * 1.6 + 0.1)));
+		if (alpha <= 0) {
+			return;
+		}
+		final double lift = Math.min(GLOW_LIFT, distance / 2) / distance;
+		final float x = (float) (dx * lift - dx);
+		final float y = (float) (dy * lift - dy);
+		final float z = (float) (dz * lift - dz);
+		final float size = (float) (glow.spot().radius() * GLOW_SCALE + GLOW_EXTRA);
+		final int rgb = glow.spot().head() ? HEAD_RGB : TAIL_RGB;
+		for (int i = 0; i < 4; i++) {
+			final float a = i == 1 || i == 2 ? size : -size;
+			final float b = i >= 2 ? size : -size;
+			glowQuads.vertex(view, x + right.x * a + up.x * b, y + right.y * a + up.y * b, z + right.z * a + up.z * b).color((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF, alpha)
+					.texture(a > 0 ? 1 : 0, b > 0 ? 0 : 1).overlay(OverlayTexture.DEFAULT_UV).light(LIGHT).normal(0, 1, 0).next();
+		}
+	}
+
+	/** Cuts the ceiling strip off behind the driver's cab: the front (-z) of the first car and the back of the last one. */
+	private static void keepOutOfCab(double[] ends, VehicleExtension vehicle, VehicleCar vehicleCar, int car, int totalCars, double halfLength) {
+		final VehicleResource[] resource = {null};
+		CustomResourceLoader.getVehicleById(vehicle.getTransportMode(), vehicleCar.getVehicleId(), details -> resource[0] = details.left());
+		final VehicleResourceCache cache = resource[0] == null ? null : resource[0].getCachedVehicleResource(car, totalCars, false);
+		double front = CABIN_CAB_GAP - halfLength;
+		double back = halfLength - CABIN_CAB_GAP;
+		if (cache != null && !cache.doorways.isEmpty()) {
+			front = halfLength;
+			back = -halfLength;
+			for (final Box doorway : cache.doorways) {
+				front = Math.min(front, doorway.getMinZMapped() - CABIN_PAST_DOOR);
+				back = Math.max(back, doorway.getMaxZMapped() + CABIN_PAST_DOOR);
 			}
 		}
+		if (car == 0) {
+			ends[0] = Math.max(ends[0], front);
+		}
+		if (car == totalCars - 1) {
+			ends[1] = Math.min(ends[1], back);
+		}
+	}
+
+	/** The car's own lamps. Not kept while the car's models are still loading, so they are read again a little later. */
+	private List<LampSpots.Spot> spots(VehicleExtension vehicle, VehicleCar vehicleCar, int car, int totalCars) {
+		final VehicleResource[] resource = {null};
+		CustomResourceLoader.getVehicleById(vehicle.getTransportMode(), vehicleCar.getVehicleId(), details -> resource[0] = details.left());
+		if (resource[0] == null) {
+			return List.of();
+		}
+		final String key = System.identityHashCode(resource[0]) + "|" + car + "|" + totalCars;
+		final List<LampSpots.Spot> cached = spots.get(key);
+		if (cached != null) {
+			return cached;
+		}
+		final long now = System.currentTimeMillis();
+		if (now - spotless.getOrDefault(key, 0L) < SPOTLESS_REFRESH_MILLIS) {
+			return List.of();
+		}
+		final LampSpots.Builder builder = new LampSpots.Builder();
+		resource[0].iterateModels(car, totalCars, (index, model) -> model.modelProperties.iterateParts(part -> part.aureliaLampPlacements(builder)));
+		final List<LampSpots.Spot> read = builder.build();
+		if (!read.isEmpty()) {
+			if (spots.size() >= MAX_CACHED_CARS) {
+				spots.clear();
+			}
+			spots.put(key, read);
+			spotless.remove(key);
+		} else {
+			if (spotless.size() >= MAX_CACHED_CARS) {
+				spotless.clear();
+			}
+			spotless.put(key, now);
+		}
+		return read;
 	}
 
 	/**
@@ -219,25 +324,34 @@ public final class TrainLamps {
 		}
 	}
 
-	/** Which cars of the train are dark enough to glow: night, or little sky above them (a tunnel, a covered station). */
-	private boolean[] dark(long id, ObjectArrayList<ObjectObjectImmutablePair<VehicleCar, ObjectArrayList<ObjectObjectImmutablePair<Vector, Vector>>>> cars, ClientWorld world,
+	/** The sky light left at each car: low at night and where there is little sky above (a tunnel, a covered station). */
+	private int[] light(long id, ObjectArrayList<ObjectObjectImmutablePair<VehicleCar, ObjectArrayList<ObjectObjectImmutablePair<Vector, Vector>>>> cars, ClientWorld world,
 						   long now) {
 		final Dark cached = dark.get(id);
 		if (cached != null && cached.cars().length == cars.size() && now - cached.millis() <= DARK_REFRESH_MILLIS) {
 			return cached.cars();
 		}
-		final boolean[] read = new boolean[cars.size()];
-		final int timeDarkness = world.getAmbientDarkness();
+		final int[] read = new int[cars.size()];
+		final int timeDarkness = timeDarkness(world);
 		for (int car = 0; car < cars.size(); car++) {
 			final PositionAndRotation pose = pose(cars.get(car));
 			if (pose == null) {
+				read[car] = 15;
 				continue;
 			}
 			final BlockPos pos = BlockPos.ofFloored(pose.position.x, pose.position.y + 2, pose.position.z);
-			read[car] = world.getLightLevel(LightType.SKY, pos) - timeDarkness <= DARK_SKY;
+			read[car] = world.getLightLevel(LightType.SKY, pos) - timeDarkness;
 		}
 		dark.put(id, new Dark(read, now));
 		return read;
+	}
+
+	/** Minecraft's own sum for the sky's darkness (0 by day, 11 at midnight). The client's copy of that value is only set when a world is joined. */
+	private static int timeDarkness(ClientWorld world) {
+		final double rain = 1 - world.getRainGradient(1) * 5 / 16;
+		final double thunder = 1 - world.getThunderGradient(1) * 5 / 16;
+		final double sun = 0.5 + 2 * Math.max(-0.25, Math.min(0.25, Math.cos(world.getSkyAngle(1) * Math.PI * 2)));
+		return (int) ((1 - sun * rain * thunder) * 11);
 	}
 
 	@Nullable

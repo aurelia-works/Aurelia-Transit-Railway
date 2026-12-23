@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    {
+      "item": "aurelia_transit_architecture:station_analog_clock"
+    },
+    {
+      "item": "aurelia_transit_architecture:station_analog_clock"
+    },
+    {
+      "item": "aurelia_transit_architecture:station_analog_clock"
+    },
+    {
+      "item": "aurelia_transit_architecture:station_analog_clock"
+    },
+    {
+      "item": "minecraft:iron_ingot"
+    }
+  ],
+  "result": {
+    "item": "aurelia_transit_architecture:station_tower_clock",
+    "count": 1
+  }
+}

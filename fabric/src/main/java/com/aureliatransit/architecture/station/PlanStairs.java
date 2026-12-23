@@ -83,7 +83,7 @@ abstract class PlanStairs extends PlanFurniture {
 					? StationGeometry.UPPER_FLOOR_Y - 1 : StationGeometry.WALK_Y;
 			for (int y = base; y < StationGeometry.UPPER_FLOOR_Y; y++) {
 				if (!taken(u, y, flight.wallV())) {
-					put(Role.BRIDGE_PIER, u, y, flight.wallV(), LocalDir.PLUS_V, b.pier());
+					put(Role.BRIDGE_PIER, u, y, flight.wallV(), LocalDir.PLUS_V, b.trim());
 				}
 			}
 		}

@@ -199,11 +199,6 @@ public final class StudioApi {
 		return match;
 	}
 
-	/** True when {@code words} is a preset's description (with or without {@code named ...} or extra comma-separated clauses). */
-	static boolean isPresetWords(String words) {
-		return presetBase(words) != null;
-	}
-
 	/** Drops a picked preset's own track, platform, length or mode words when the player adjusted that control by hand. */
 	private static String presetAdjusted(Map<String, String> q, String text) {
 		final String base = presetBase(text);
@@ -818,7 +813,7 @@ public final class StudioApi {
 				.append(",\"scale\":").append(Json.quote(spec.hasBuilding() ? spec.buildingScale().label() : "-"))
 				.append(",\"roof\":").append(Json.quote(roof(spec))).append(",\"footbridge\":").append(StationLayout.of(spec, layout).bridge())
 				.append(",\"airport\":").append(airportJson(spec)).append(",\"underground\":").append(spec.options().underground()).append(",\"streetY\":")
-				.append(spec.options().deepStation() ? spec.options().streetDepth() - 1 : StationGeometry.UPPER_FLOOR_Y)
+				.append(spec.options().underground() ? spec.options().streetDepth() - 1 : StationGeometry.UPPER_FLOOR_Y)
 				.append(",\"undergroundType\":").append(Json.quote(spec.options().underground() ? spec.options().type().label() : ""))
 				.append(",\"name\":").append(Json.quote(spec.name())).append('}');
 		out.append(",\"size\":{\"width\":").append(audit.width()).append(",\"length\":").append(audit.length()).append(",\"height\":")
@@ -1003,6 +998,11 @@ public final class StudioApi {
 	 * the side building's entrance), on the first spot with three clear blocks, looking at the door; null without a building.
 	 */
 	private static String street(LocalFrame frame, StationSpec spec, TrackLayout layout, Map<Long, String> idAt) {
+		final int[] from = StationPlacement.entrance(spec);
+		if (from != null) {
+			return "{\"x\":" + frame.x(from[0], from[2]) + ",\"y\":" + (from[1] + 1) + ",\"z\":" + frame.z(from[0], from[2]) + ",\"tx\":" + frame.x(from[3], from[4]) + ",\"tz\":"
+					+ frame.z(from[3], from[4]) + "}";
+		}
 		final int u;
 		final int du;
 		final int v;
@@ -1015,12 +1015,6 @@ public final class StudioApi {
 		} else if (spec.hasBuilding() && layout.buildingWidth() > 0) {
 			u = StationLayout.streetWall() - 1;
 			v = StationLayout.of(spec, layout).entranceV();
-			du = -1;
-			dv = 0;
-		} else if (spec.real().hallOverTracks()) {
-			// Utrecht Centraal: the broad stairs up from the square to its hall, at the street end of the hall's walk
-			u = 0;
-			v = StationLayout.of(spec, layout).bridgeV();
 			du = -1;
 			dv = 0;
 		} else {

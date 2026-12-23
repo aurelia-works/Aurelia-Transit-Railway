@@ -26,6 +26,9 @@ public final class PacketDeleteRailAction extends PacketHandler {
 
 	@Override
 	public void runServer(MinecraftServer minecraftServer, ServerPlayerEntity serverPlayerEntity) {
+		if (!org.mtr.aurelia.dashboard.DashboardPackets.mayEdit(serverPlayerEntity.data)) {
+			return;
+		}
 		Init.getRailActionModule(serverPlayerEntity.getServerWorld(), railActionModule -> railActionModule.removeRailAction(id));
 	}
 }

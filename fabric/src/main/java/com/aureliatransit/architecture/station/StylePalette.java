@@ -17,7 +17,6 @@ public final class StylePalette {
 	public static final String MTR_LIFT_FLOOR = "mtr:lift_track_floor_1";
 	public static final String MTR_LIFT_DOOR = "mtr:lift_door_1";
 	public static final String MTR_LIFT_BUTTONS = "mtr:lift_buttons_1";
-	public static final String MTR_ROUTE_SIGN = "mtr:route_sign_wall_light";
 	/** MTR's escalator: a step, with its handrail block in the cell above. */
 	public static final String MTR_ESCALATOR_STEP = "mtr:escalator_step";
 	public static final String MTR_ESCALATOR_SIDE = "mtr:escalator_side";
@@ -190,13 +189,7 @@ public final class StylePalette {
 	public static StylePalette of(StationSpec spec) {
 		final boolean hall = spec.roof() == RoofType.HALL;
 		final boolean tactile = spec.tactile();
-		// a real station's platforms: what its sources show, not a look (Utrecht Centraal's canopies were renewed from 2010, some
-		// with solar cells; their shape and material are not in the sources, so plain steel canopies on round columns stand in,
-		// see docs/REAL_STATIONS.md)
-		final StylePalette base = spec.real().hallOverTracks() ? new StylePalette(ata("platform_paving_light"),
-				ata(tactile ? "platform_edge_warning" : "platform_edge"), ata("steel_column_round"), ata("steel_column_round"),
-				ata("canopy_flat"), ata("canopy_edge"), ata("canopy_light"), ata("platform_lamp"), ata("steel_bench"), ata("dutch_station_sign"))
-				: switch (spec.style()) {
+		final StylePalette base = switch (spec.style()) {
 			case MODERN -> new StylePalette(ata("platform_paving_light"), ata(tactile ? "platform_edge_warning" : "platform_edge"),
 					ata("steel_column_square"), ata("steel_column_square"), ata("canopy_flat"), ata("canopy_edge"), ata("canopy_light"),
 					ata("platform_lamp"), ata("steel_bench"), ata("station_name_sign"));
@@ -215,7 +208,7 @@ public final class StylePalette {
 		};
 		final StylePalette british = british(spec.building(), tactile, hall, base);
 		final StylePalette palette = new StylePalette(surfaceOverride(spec.surface(), british.surface), british.edge, british.column, british.cap,
-				roofOverride(spec.roofMaterial(), hall, british.roof), british.roofEdge, base.roofLight, base.lamp, british.bench,
+				roofOverride(spec.roofMaterial(), british.roof), british.roofEdge, base.roofLight, base.lamp, british.bench,
 				spec.operator() == Operator.NONE ? base.sign : spec.operator().signId());
 		palette.building = Building.of(spec.building());
 		palette.buildingStyle = spec.building();
@@ -361,11 +354,11 @@ public final class StylePalette {
 		};
 	}
 
-	private static String roofOverride(RoofMaterial material, boolean hall, String styleDefault) {
+	private static String roofOverride(RoofMaterial material, String styleDefault) {
 		return switch (material) {
 			case STYLE_DEFAULT -> styleDefault;
 			case STEEL -> ata("canopy_flat");
-			case GLASS -> ata(hall ? "hamburg_glass_roof" : "canopy_skylight");
+			case GLASS -> ata("canopy_skylight");
 			case TIMBER -> ata("leidsche_rijn_timber_soffit_canopy");
 		};
 	}
@@ -414,15 +407,12 @@ public final class StylePalette {
 	}
 
 	/**
-	 * The frame of a free-standing lift tower: its corner posts, floor band and head. NS towers are glass boxes framed in
-	 * full anthracite steel panels, corners too (a slim post read as a pole standing on nothing: Jah 11-09); elsewhere the
-	 * frame is the building's trim and piers.
+	 * The frame of a free-standing lift tower: its corner posts, floor band and head, in full blocks the glass meets and the
+	 * call buttons are fixed to (a slim post read as a pole standing on nothing: Jah 11-09). NS towers are framed in
+	 * anthracite steel panels, others in the building's trim.
 	 */
-	public String liftFrame(boolean corner) {
-		if (glassLiftHead()) {
-			return ata("steel_panel_dark");
-		}
-		return corner ? building.pier() : building.trim();
+	public String liftFrame() {
+		return glassLiftHead() ? ata("steel_panel_dark") : building.trim();
 	}
 
 	/**

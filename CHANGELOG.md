@@ -8,7 +8,25 @@
 - A depot frequency out of range can no longer freeze the server for good, and a world that was saved with one opens again.
 - Route control and depot options can no longer grow until nobody can join the world.
 
+### Added
+- Eleven real stations are built from their measurements at 1.5 blocks to the metre, building and railway both: Woking, Surbiton, Amsterdam Centraal, Milano Centrale, Frankfurt Hbf, Zürich HB, Paris Gare du Nord, Mumbai CSMT, London St Pancras with its 82 m clock tower, Hamburg Hbf and Utrecht Centraal.
+- Undo goes back more than one build. Each press takes away the last station, airport or earthworks that still stands, up to 20 builds back, also after a restart. Blocks changed since stay as they are and are counted, and so does another player's newer build on the same spot. The oldest builds leave the history first when it takes more than 512 MB for one player or 2 GB for the world.
+
+### Changed
+- The Class 802 (GWR and TPE) has a new smooth nose, made in Blender from photos of the real train. The rest of the train, its sounds and its ids are as they were.
+- Head and tail lights have a soft glow after dark round the lamps of each train's own model. It replaces the two white rectangles that stood in front of every train.
+- Escalators have glass balustrades above a thin steel skirt (#341).
+- Station streets are paved in Stratos asphalt with painted lines; undo puts back the paint that was there (#342).
+- After a teleport the game asks for less train data at a time, one request after another (#339).
+- Stations made from a description are laid out from the passenger's way through them: street, hall, gates and platforms are rooms with doors, light and furniture, on the ground, on a viaduct and underground. Stations already built in a world stay as they are; placing a saved description again gives the new building.
+- Platforms under the ground are at least 8 blocks wide; narrower ones are widened, with a warning.
+
 ### Fixed
+- Trains no longer vanish when the France Addon 2.1 for MTR is installed. A door sound hook of that add-on missed its place in 1.2.0.
+- The cabin glow comes on at night in the open too. The game told it the time of day only when a world was joined.
+- Undo after a rebuild that was cancelled or cut off also takes away the parts of the old station the rebuild had not reached; they used to stay.
+- Saving a station in Station Studio no longer replaces another one whose name gives the same file name, such as two names in Chinese or Japanese characters. Files you already saved keep their names.
+- The build preview shows stations of any size: the largest ones used to vanish without a word.
 - Chunk building threads no longer corrupt the station and platform lookup added in 1.2.0, which could crash the game or lose station colours.
 - What the server keeps about a player who leaves is cleared on the server thread, so a disconnect no longer changes it in the middle of a tick.
 - What the game keeps from a server is cleared on the client thread, so being kicked or losing the connection no longer changes it in the middle of a frame.

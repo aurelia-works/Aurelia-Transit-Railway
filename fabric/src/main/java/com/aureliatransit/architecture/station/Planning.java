@@ -6,6 +6,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import static com.aureliatransit.architecture.station.StationPlanner.*;
 
@@ -40,15 +41,63 @@ final class Planning extends PlanLineSigns {
 				}
 				final List<Integer> columns = flights.get(0).columns();
 				if (putText(Role.FIXTURE, columns.get(columns.size() / 2), y, bridge.bridgeV(), LocalDir.MINUS_U, HANGING_SIGN,
-						"DOWN:" + TrackLayout.platformsText(layout.platformNumbers(band))) && spec.real().hallOverTracks()) {
-					hangFromRoof(columns.get(columns.size() / 2), y, bridge.bridgeV());
+						"DOWN:" + TrackLayout.platformsText(layout.platformNumbers(band)))) {
+					dropRod(columns.get(columns.size() / 2), y, bridge.bridgeV());
 				}
 			}
 		}
 		if (site.building()) {
 			final int from = site.platformWall(layout);
 			putText(Role.FIXTURE, from + 1, y, site.bridgeV(), LocalDir.PLUS_U, EXIT_SIGN, "NONE:Way out");
+			dropRod(from + 1, y, site.bridgeV());
 		}
+	}
+
+	/** Boards, letters, clocks and signs that are fixed flat to the wall behind them. */
+	private static final Set<String> WALL_FIXED = Set.of(PlanFitOut.LETTER, PlanFitOut.SHOP_SIGN, PlanFurniture.CONCOURSE_BOARD, Landmarks.CLOCK_FACE,
+			"aurelia_transit_architecture:wall_digital_clock");
+
+	/**
+	 * Something solid behind whatever is fixed flat to a wall. Where the wall is glazed there its pane, which is thin and in
+	 * the middle of its block, would leave the fixing in the air, so that pane becomes a panel of the building's trim.
+	 * Planned last, on the walls as planned.
+	 */
+	void wallFixings() {
+		for (final PlannedBlock block : List.copyOf(cells.values())) {
+			if (!WALL_FIXED.contains(block.blockId()) && !block.state().contains("wall=true")) {
+				continue;
+			}
+			final Cell behind = new Cell(block.u() - du(block.front()), block.y(), block.v() - dv(block.front()));
+			if (!isPane(behind)) {
+				continue;
+			}
+			// the panel goes the width of its window, as a transom: one cell of it looked like a pane left out
+			final int alongU = Math.abs(dv(block.front()));
+			final int alongV = Math.abs(du(block.front()));
+			int from = 0;
+			int to = 0;
+			while (to - from <= WINDOW_WIDTH && isPane(new Cell(behind.u() + alongU * (from - 1), behind.y(), behind.v() + alongV * (from - 1)))) {
+				from--;
+			}
+			while (to - from <= WINDOW_WIDTH && isPane(new Cell(behind.u() + alongU * (to + 1), behind.y(), behind.v() + alongV * (to + 1)))) {
+				to++;
+			}
+			// a glass wall with no bars has no window to span
+			final boolean window = to - from < WINDOW_WIDTH;
+			for (int i = window ? from : 0; i <= (window ? to : 0); i++) {
+				final PlannedBlock pane = at(behind.u() + alongU * i, behind.y(), behind.v() + alongV * i);
+				cells.put(new Cell(pane.u(), pane.y(), pane.v()),
+						new PlannedBlock(pane.u(), pane.y(), pane.v(), Role.WALL, palette.building().trim(), pane.front(), "", ""));
+			}
+		}
+	}
+
+	/** The widest window a wall fixing's panel spans. */
+	private static final int WINDOW_WIDTH = 6;
+
+	private boolean isPane(Cell cell) {
+		final PlannedBlock block = cells.get(cell);
+		return block != null && block.role() == Role.WINDOW;
 	}
 
 	void nameSigns() {
@@ -165,11 +214,11 @@ final class Planning extends PlanLineSigns {
 
 	/**
 	 * A Dutch footbridge carries the station name on its outer face over each track, so it reads from the platform ends and
-	 * from a train running in. The board hangs flat on the top glass row of both long walls ({@code wall=true}: no legs). A
+	 * from a train running in. The board hangs flat on a solid panel in the top glass row of both long walls ({@code wall=true}: no legs). A
 	 * fixture, not a {@link Role#NAME_SIGN}: the platform rows stay one per platform.
 	 */
 	void bridgeNameBoards() {
-		if (spec.name().isEmpty() || spec.style() != StationStyle.DUTCH || !site.bridge() || spec.real().hallOverTracks()
+		if (spec.name().isEmpty() || spec.style() != StationStyle.DUTCH || !site.bridge()
 				|| spec.options().underground()) {
 			return;
 		}
@@ -264,13 +313,6 @@ final class Planning extends PlanLineSigns {
 			put(Role.NAME_SIGN, u, StationGeometry.WALK_Y, v + i, front);
 		}
 		return true;
-	}
-
-	/** A real station's hall roof is far over its floor: a rod from a sign hung at the corridor's height up to the roof. */
-	void hangFromRoof(int u, int y, int v) {
-		for (int h = y + 1; h <= spec.real().roofTopY() && !taken(u, h, v); h++) {
-			put(Role.FIXTURE, u, h, v, LocalDir.PLUS_V, DROP_ROD, "hanger=none");
-		}
 	}
 
 	/** A car park: a kerb, a run of bays, a lane, a central planter, a lane and a second run of bays, across PARKING_DEPTH cells. */
@@ -1004,10 +1046,12 @@ final class Planning extends PlanLineSigns {
 			for (final LocalDir up : LocalDir.values()) {
 				final int below = climbLength(block, up, -1);
 				final int above = climbLength(block, up, 1);
-				if (above == 0 || below + above + 1 < CLIMB) {
+				// a flight that ends against a wall has no landing rail to run into: its rail slopes to its last step
+				final boolean landing = !onStair(block.u() + above * du(up), block.y() + above, block.v() + above * dv(up));
+				if (above == 0 && (landing || below == 0) || below + above + 1 < CLIMB) {
 					continue;
 				}
-				final String part = above == 1 ? "top" : below == 0 ? "bottom" : "middle";
+				final String part = above == 1 && landing ? "top" : below == 0 ? "bottom" : "middle";
 				sloped.add(new PlannedBlock(block.u(), block.y(), block.v(), block.role(), STAIR_RAILS.get(block.blockId()), up, block.text(),
 						"kind=" + part + ",edge=" + stairRailEdge(block, up)));
 				break;
@@ -1027,7 +1071,18 @@ final class Planning extends PlanLineSigns {
 		if (EDGE_RAILINGS.contains(block.blockId()) && drop(block, right) != drop(block, right.opposite())) {
 			return drop(block, right) ? "right" : "left";
 		}
+		// beside its foot, or a wall, there is no drop: the outer side is the one the flight does not go on to
+		final boolean stairRight = onStair(block.u() + du(right), block.y(), block.v() + dv(right));
+		if (EDGE_RAILINGS.contains(block.blockId()) && onStair(block.u(), block.y(), block.v()) && stairRight != onStair(block.u() - du(right), block.y(), block.v() - dv(right))) {
+			return stairRight ? "left" : "right";
+		}
 		return "none";
+	}
+
+	/** Whether a cell's floor is a step of a stair. */
+	private boolean onStair(int u, int y, int v) {
+		final PlannedBlock below = cells.get(new Cell(u, y - 1, v));
+		return below != null && below.role() == Role.STAIR;
 	}
 
 	/** How many climb rails follow {@code block} up the stair rising toward {@code up} ({@code rise} 1), or down it ({@code rise} -1). */
@@ -1063,12 +1118,34 @@ final class Planning extends PlanLineSigns {
 	 */
 	void edgeRailings() {
 		final List<PlannedBlock> moved = new ArrayList<>();
+		for (final PlannedBlock rail : cells.values().stream().filter(block -> block.role() == Role.RAILING).toList()) {
+			solidRoof(rail.u(), rail.y() - 1, rail.v());
+			// a flight's parapet leaves the canopy's row to the canopy; where that is cut back for the stair it goes on up to its rail
+			final PlannedBlock parapet = at(rail.u(), rail.y() - 2, rail.v());
+			if (rail.y() - 1 == StationGeometry.CANOPY_Y && parapet != null && parapet.role() == Role.WALL && at(rail.u(), rail.y() - 1, rail.v()) == null) {
+				put(Role.WALL, rail.u(), rail.y() - 1, rail.v(), parapet.front(), parapet.blockId());
+			}
+		}
 		for (final PlannedBlock block : cells.values()) {
 			final boolean railing = EDGE_RAILINGS.contains(block.blockId());
 			if (!railing && !block.blockId().equals(GLASS_BARRIER)) {
 				continue;
 			}
 			final List<LocalDir> drops = new ArrayList<>();
+			if (!railing) {
+				// beside an escalator the panel stands against its balustrade, not on the far side of its block over nothing
+				for (final LocalDir side : new LocalDir[]{block.front(), block.front().opposite()}) {
+					final PlannedBlock flight = at(block.u() + du(side), block.y(), block.v() + dv(side));
+					if (drops.isEmpty() && flight != null && flight.role() == Role.ESCALATOR) {
+						drops.add(side);
+					}
+				}
+				if (!drops.isEmpty()) {
+					moved.add(new PlannedBlock(block.u(), block.y(), block.v(), block.role(), block.blockId(), drops.get(0), block.text(),
+							(block.state().isEmpty() ? "" : block.state() + ",") + "edge=true"));
+					continue;
+				}
+			}
 			for (final LocalDir side : LocalDir.values()) {
 				if (drop(block, side)) {
 					drops.add(side);
@@ -1095,6 +1172,19 @@ final class Planning extends PlanLineSigns {
 		}
 		for (final PlannedBlock block : moved) {
 			cells.put(new Cell(block.u(), block.y(), block.v()), block);
+			// a glass run goes straight on past the end of the drop, on the same side of its blocks
+			for (final int step : block.blockId().equals(GLASS_BARRIER) ? new int[]{-1, 1} : new int[0]) {
+				final boolean alongV = !block.front().alongTrack();
+				for (int d = step; ; d += step) {
+					final Cell cell = new Cell(block.u() + (alongV ? 0 : d), block.y(), block.v() + (alongV ? d : 0));
+					final PlannedBlock next = cells.get(cell);
+					if (next == null || !next.blockId().equals(GLASS_BARRIER) || !next.state().isEmpty()
+							|| next.front().alongTrack() != block.front().alongTrack()) {
+						break;
+					}
+					cells.put(cell, new PlannedBlock(next.u(), next.y(), next.v(), next.role(), next.blockId(), block.front(), next.text(), "edge=true"));
+				}
+			}
 		}
 		cornerPosts(moved);
 	}
@@ -1171,9 +1261,70 @@ final class Planning extends PlanLineSigns {
 		return side == LocalDir.PLUS_V ? 1 : side == LocalDir.MINUS_V ? -1 : 0;
 	}
 
-	boolean wallAt(int u, int y, int v) {
-		final PlannedBlock block = cells.get(new Cell(u, y, v));
-		return block != null && (block.role() == Role.WALL || block.role() == Role.WINDOW);
+	/** A real station from its measurements: its rooms first, then the railway's own passes round them. */
+	void site() {
+		final StationSite site = StationSite.of(spec);
+		site.build(this);
+		for (final StationSite.Line line : site.lines()) {
+			new LineFrame(this, line).plan(() -> railway(site));
+		}
+		if (site.lines().isEmpty()) {
+			railway(site);
+		}
+		networkMap();
+	}
+
+	private void railway(StationSite site) {
+		floors();
+		railNodes();
+		trackBed();
+		bayEnds();
+		platformEquipment();
+		doorMarkers();
+		benchesAndBins();
+		nameSigns();
+		speakers();
+		cameras();
+		endFences();
+		if (site.wires()) {
+			overheadLine();
+		}
+		stairRails();
+		overrunFences();
+		edgeRailings();
+		wallFixings();
+		lineDiagrams();
+		openTrackBed();
+		lowerLevel();
+	}
+
+	/**
+	 * The ground a station's street lies level with is higher than its track bed. The trains' envelopes clear it over the tracks;
+	 * this clears it over the ballast and the cess beside them, which would otherwise stay under turf.
+	 */
+	private void openTrackBed() {
+		if (spec.options().underground()) {
+			return; // its trenches are rooms, dug already
+		}
+		final int ground = StationPlacement.depth(spec) - 1;
+		final Map<Integer, java.util.TreeSet<Integer>> bed = new java.util.TreeMap<>();
+		cells.forEach((cell, block) -> {
+			if (block.role() == Role.TRACK_BED && cell.y() == -1 && ground > cell.y() && !cells.containsKey(new Cell(cell.u(), 0, cell.v()))) {
+				bed.computeIfAbsent(cell.u(), u -> new java.util.TreeSet<>()).add(cell.v());
+			}
+		});
+		bed.forEach((u, rows) -> {
+			int from = rows.first();
+			int to = from;
+			for (final int v : rows.tailSet(from, false)) {
+				if (v != to + 1) {
+					extraHeadroom.add(new Box(u, 0, from, u, ground, to));
+					from = v;
+				}
+				to = v;
+			}
+			extraHeadroom.add(new Box(u, 0, from, u, ground, to));
+		});
 	}
 
 	StationPlan finish() {
@@ -1232,7 +1383,7 @@ final class Planning extends PlanLineSigns {
 		supports.addAll(extraSupport);
 		headroom.addAll(extraHeadroom);
 		envelopes.addAll(extraEnvelopes);
-		return new StationPlan(spec, layout, swapped(blocks), envelopes, headroom, holes.isEmpty() ? supports : without(supports, holes),
+		return new StationPlan(spec, layout, mounted(swapped(blocks)), envelopes, headroom, holes.isEmpty() ? supports : without(supports, holes),
 				spec.options().swapped(palette.blockId(Role.FOUNDATION)), skipped, skippedByBlock);
 	}
 
@@ -1254,7 +1405,7 @@ final class Planning extends PlanLineSigns {
 		// under and over the shapes drawn in the editor
 		supports.addAll(extraSupport);
 		headroom.addAll(extraHeadroom);
-		return new StationPlan(spec, layout, swapped(blocks), railEnvelopes, headroom, supports, spec.options().swapped("minecraft:stone_bricks"),
+		return new StationPlan(spec, layout, mounted(swapped(blocks)), railEnvelopes, headroom, supports, spec.options().swapped("minecraft:stone_bricks"),
 				skipped, skippedByBlock);
 	}
 
@@ -1264,6 +1415,22 @@ final class Planning extends PlanLineSigns {
 		final int v0 = rail.dv() - AirportStation.END;
 		final int v1 = rail.dv() + rail.layout().platformLength() - 1 + AirportStation.END;
 		return box.yMin() <= -1 && box.yMax() >= -1 && box.uMax() >= u0 && box.uMin() < u0 + AirportStation.WIDTH && box.vMax() >= v0 && box.vMin() <= v1;
+	}
+
+	/** Blocks that leave a gap behind a screen: posts, columns and fences, not whole blocks. */
+	private static final Pattern SLIM = Pattern.compile("_(column|pole|fence|wall|bars|girder|truss)(_|$)|lamp");
+
+	/** Screens, speakers and help points keep the bracket that reaches a slim post only where one is behind them: the game folds it away against a whole block. */
+	private static List<PlannedBlock> mounted(List<PlannedBlock> planned) {
+		final Map<Cell, String> behind = new HashMap<>();
+		planned.forEach(block -> behind.put(new Cell(block.u(), block.y(), block.v()), block.blockId()));
+		return planned.stream().map(block -> {
+			final String state = block.state().replace(PlanFurniture.ON_ARM, "").replace("post=true", "");
+			final LocalDir back = block.front().opposite();
+			final String post = behind.getOrDefault(new Cell(block.u() + ConcourseFit.du(back), block.y(), block.v() + ConcourseFit.dv(back)), "");
+			return state.equals(block.state()) || SLIM.matcher(post).find() ? block
+					: new PlannedBlock(block.u(), block.y(), block.v(), block.role(), block.blockId(), block.front(), block.text(), state);
+		}).toList();
 	}
 
 	/** The plan's blocks with the player's block swaps made (Enviro, 10-20: "a way to replace blocks he doesn't like"). */
@@ -1308,7 +1475,7 @@ final class Planning extends PlanLineSigns {
 						}
 						final int top = attachmentAbove(u, StationGeometry.WALK_Y + StationGeometry.HEADROOM, row);
 						final int y = top - 1;
-						if (top < 0 || y < StationGeometry.WALK_Y + StationGeometry.HEADROOM || taken(u, y, row)) {
+						if (top < 0 || y < StationGeometry.WALK_Y + StationGeometry.HEADROOM || taken(u, y, row) || at(u, top, row).blockId().contains("canopy_slope")) {
 							continue;
 						}
 						placed = put(Role.FIXTURE, u, y, row, towardTrack, CCTV, "kind=pendant");
@@ -1323,12 +1490,12 @@ final class Planning extends PlanLineSigns {
 					}
 					final int y = StationGeometry.WALK_Y + StationGeometry.HEADROOM;
 					final PlannedBlock wall = at(back, y, row);
-					if (wall != null && (wall.role() == Role.WALL || wall.role() == Role.WINDOW || wall.role() == Role.COLUMN)
+					if (wall != null && wall.role() == Role.WALL
 							&& !taken(inner, y, row)) {
 						placed = put(Role.FIXTURE, inner, y, row, towardTrack.opposite(), CCTV, "kind=wall");
 					}
 				}
-				// a bored tube or an open platform: a camera on its own three-block post at the back, clear of the edge (an
+				// a bored tube or an open platform: a camera on top of its own three-block post at the back, clear of the edge (an
 				// island's back is its other edge, so there the post stands in the middle)
 				for (int dv : new int[]{0, 2, -2, 4, -4}) {
 					final int row = v + dv;
@@ -1339,11 +1506,11 @@ final class Planning extends PlanLineSigns {
 					if (inEdgeZone(band, u)) {
 						continue;
 					}
-					if (freeColumn(u, StationGeometry.WALK_Y, StationGeometry.WALK_Y + 2, row) && !taken(u, StationGeometry.WALK_Y + 3, row)) {
+					if (standing(u, row) && freeColumn(u, StationGeometry.WALK_Y, StationGeometry.WALK_Y + 2, row) && !taken(u, StationGeometry.WALK_Y + 3, row)) {
 						put(Role.FIXTURE, u, StationGeometry.WALK_Y, row, towardTrack, LAMP_POLE);
 						put(Role.FIXTURE, u, StationGeometry.WALK_Y + 1, row, towardTrack, LAMP_POLE);
 						put(Role.FIXTURE, u, StationGeometry.WALK_Y + 2, row, towardTrack, LAMP_POLE);
-						placed = put(Role.FIXTURE, u, StationGeometry.WALK_Y + 3, row, towardTrack, CCTV, "kind=wall");
+						placed = put(Role.FIXTURE, u, StationGeometry.WALK_Y + 3, row, towardTrack, CCTV, "kind=post");
 					}
 				}
 			}

@@ -61,6 +61,7 @@ public final class DynamicVehicleModel extends EntityModelExtension<EntityAbstra
 			}
 		});
 
+		aureliaAddTurnedBoxes(blockbenchModel, nameToPart, id, (float) modelProperties.getModelYOffset());
 		buildModel();
 		modelProperties.addPartsIfEmpty(nameToPart.keySet());
 		this.texture = texture;
@@ -148,6 +149,31 @@ public final class DynamicVehicleModel extends EntityModelExtension<EntityAbstra
 		final GroupTransformations newGroupTransformations = blockbenchOutline.add(groupTransformations, previousBlockbenchOutline, id);
 		blockbenchOutline.childrenUuid.forEach(uuid -> consumer.accept(uuid, newGroupTransformations));
 		blockbenchOutline.getChildren().forEach(childOutline -> iterateChildren(childOutline, blockbenchOutline, id, groupTransformations, consumer));
+	}
+
+	/** Gives each part's box the places where its elements are drawn. No lambda here or above: add-ons find MTR's lambdas in this class by number. */
+	private static void aureliaAddTurnedBoxes(BlockbenchModel blockbenchModel, Object2ObjectOpenHashMap<String, ObjectObjectImmutablePair<ModelPartExtension, MutableBox>> nameToPart, String id, float modelYOffset) {
+		final Object2ObjectOpenHashMap<String, BlockbenchElement> elements = new Object2ObjectOpenHashMap<>();
+		for (final BlockbenchElement element : blockbenchModel.getElements()) {
+			elements.put(element.getUuid(), element);
+		}
+		for (final BlockbenchOutline outline : blockbenchModel.getOutlines()) {
+			final ObjectObjectImmutablePair<ModelPartExtension, MutableBox> part = nameToPart.get(outline.getName());
+			if (part != null) {
+				iterateChildren(outline, null, id, new GroupTransformations(), new AureliaTurnedBoxes(elements, part.right(), modelYOffset));
+			}
+		}
+	}
+
+	private record AureliaTurnedBoxes(Object2ObjectOpenHashMap<String, BlockbenchElement> elements, MutableBox mutableBox, float modelYOffset) implements BiConsumer<String, GroupTransformations> {
+
+		@Override
+		public void accept(String uuid, GroupTransformations groupTransformations) {
+			final BlockbenchElement element = elements.get(uuid);
+			if (element != null) {
+				mutableBox.aureliaAddTurned(element.aureliaTurnedBox(groupTransformations, modelYOffset));
+			}
+		}
 	}
 
 	private static <T> ObjectArrayList<T> flattenCollection(ObjectCollection<? extends ObjectCollection<T>> collection) {
