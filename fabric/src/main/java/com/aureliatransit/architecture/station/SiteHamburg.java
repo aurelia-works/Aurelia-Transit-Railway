@@ -144,7 +144,7 @@ final class SiteHamburg extends StationSite {
 
 	@Override
 	RoomModel.Kit kit() {
-		return new RoomModel.Kit(ATA + "wooden_bench", ATA + "hall_pendant_lamp", ATA + "metro_recessed_light", SANDSTONE, ATA + "ticket_vending_machine");
+		return new RoomModel.Kit(ATA + "wooden_bench", ATA + "hall_pendant_lamp", SANDSTONE, ATA + "ticket_vending_machine");
 	}
 
 	@Override

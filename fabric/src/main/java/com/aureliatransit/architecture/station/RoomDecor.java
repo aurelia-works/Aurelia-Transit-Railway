@@ -137,7 +137,7 @@ final class RoomDecor {
 		}
 	}
 
-	/** A great lamp in a high room: four arms with a light under each and one in the middle, or a bar of light in a later look; false where it has no room. */
+	/** A great lamp in a high room: four arms with a light under each and one in the middle, or three lights in a row in a later look; false where it has no room. */
 	boolean chandelier(int i, int low, int k, String lamp, boolean bar) {
 		for (int di = -2; di <= 2; di++) {
 			for (int dk = -2; dk <= 2; dk++) {
@@ -150,9 +150,11 @@ final class RoomDecor {
 		}
 		final String slab = finish.beam().endsWith("_planks") ? RoomModel.slabOf(finish.beam()) : "minecraft:polished_blackstone_slab";
 		if (bar) {
-			m.set(i, low + 1, k, Role.FIXTURE, "minecraft:chain", Side.TRACKS, "axis=y");
 			for (int dk = -2; dk <= 2; dk++) {
-				m.set(i, low, k + dk, Role.FIXTURE, dk == 0 ? slab : "aurelia_transit_architecture:canopy_light", Side.TRACKS, dk == 0 ? "type=double" : ""); // the light is a thin sheet the chain would end over
+				m.set(i, low + 1, k + dk, Role.FIXTURE, slab, Side.TRACKS, dk == 0 ? "type=double" : "type=bottom");
+				if (dk % 2 == 0) {
+					m.set(i, low, k + dk, Role.FIXTURE, lamp, Side.TRACKS, "");
+				}
 			}
 			return true;
 		}

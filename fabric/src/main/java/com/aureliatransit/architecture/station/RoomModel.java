@@ -2655,10 +2655,10 @@ final class RoomModel {
 	// Fittings
 
 	/** What a room's fittings are made of. */
-	record Kit(String bench, String lamp, String light, String counter, String machine, String accent, RoomDecor.Finish finish) {
+	record Kit(String bench, String lamp, String counter, String machine, String accent, RoomDecor.Finish finish) {
 
-		Kit(String bench, String lamp, String light, String counter, String machine) {
-			this(bench, lamp, light, counter, machine, null, null);
+		Kit(String bench, String lamp, String counter, String machine) {
+			this(bench, lamp, counter, machine, null, null);
 		}
 	}
 
@@ -4254,7 +4254,7 @@ final class RoomModel {
 	/** The great lamps hung so far, and their rooms: what they light needs no other lamp. */
 	private final List<int[]> chandeliers = new ArrayList<>();
 
-	/** A lamp over a floor cell: a panel in a low ceiling, else a pendant, on a rod where the ceiling is high; none where the sky is above. */
+	/** A lamp over a floor cell, on a rod where the ceiling is high; none where the sky is above. */
 	private void lamp(Room room, int i, int floor, int k, Kit kit, List<int[]> lamps) {
 		if (space(i, floor + 1, k) != room.id() || chandeliers.stream().anyMatch(l -> l[3] == room.id() && Math.abs(l[0] - i) + Math.abs(l[2] - k) < 12)) {
 			return;
@@ -4264,11 +4264,7 @@ final class RoomModel {
 		if (over == null || over.role() != Role.BUILDING_ROOF && over.role() != Role.FLOOR) {
 			return;
 		}
-		// a panel stands up through a roof of thin slabs
-		if (y - floor <= 8 && over.role() == Role.BUILDING_ROOF && over.state().isEmpty() && !over.block().endsWith("_canopy")) {
-			pieces[at(i, y, k)] = new Piece(Role.LIGHT_PANEL, kit.light(), Side.TRACKS, "", "");
-			lamps.add(new int[]{i, y, k});
-		} else if (y - floor <= 7) {
+		if (y - floor <= 7) {
 			set(i, y - 1, k, Role.FIXTURE, kit.lamp(), Side.TRACKS, "");
 			lamps.add(new int[]{i, y - 1, k});
 		} else {

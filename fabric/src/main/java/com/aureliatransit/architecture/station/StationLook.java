@@ -199,7 +199,7 @@ final class StationLook {
 
 	/** The later looks have one colour of their own, which passengers meet again on the gates, the machines and the stalls. */
 	RoomModel.Kit kit() {
-		return new RoomModel.Kit(ATA + (bench == 0 ? "wooden_bench" : "steel_bench"), ATA + "hall_pendant_lamp", ATA + "metro_recessed_light", skin.trim(), ATA + "ticket_vending_machine",
+		return new RoomModel.Kit(ATA + (bench == 0 ? "wooden_bench" : "steel_bench"), ATA + "hall_pendant_lamp", skin.trim(), ATA + "ticket_vending_machine",
 				manner == Manner.GLAZED ? ATA + "shop_fascia_" + accent() : null, finish);
 	}
 
@@ -899,7 +899,7 @@ final class StationLook {
 			case MODERNE -> ATA + "uk_concrete_canopy_edge";
 			case GLAZED -> sheet.equals(ATA + "uk_hardwood_canopy") ? ATA + "uk_hardwood_canopy_fascia" : palette.blockId(Role.ROOF_EDGE);
 		};
-		final String strip = !plain ? null : manner == Manner.CLASSICAL ? ATA + "canopy_skylight" : manner == Manner.GLAZED ? ATA + "canopy_light" : null;
+		final String strip = plain && (manner == Manner.CLASSICAL || manner == Manner.GLAZED) ? ATA + "canopy_skylight" : null;
 		m.canopy(a0, a1, d0, d1, along, 6, manner == Manner.MODERNE || manner == Manner.GLAZED ? 8 : 6, rows, palette.blockId(Role.COLUMN), ATA + "roof_truss", sheet, strip, edge, spec.canopy());
 	}
 

@@ -82,6 +82,12 @@ class StationArchitectureTest {
 				final PlannedBlock over = cells.get(new StationPlanner.Cell(block.u(), block.y() + 1, block.v()));
 				assertTrue(over != null && over.blockId().equals(block.blockId()) && over.state().contains("half=upper"), "half of " + block + ": " + words);
 			}
+			if (block.state().contains("arm=true") || block.state().contains("post=true")) {
+				// against a whole block the game folds the bracket away, so the station built was not the station planned
+				final LocalDir back = block.front().opposite();
+				final PlannedBlock behind = cells.get(new StationPlanner.Cell(block.u() + ConcourseFit.du(back), block.y(), block.v() + ConcourseFit.dv(back)));
+				assertTrue(behind != null && !behind.blockId().contains("panel") && !behind.blockId().contains("cladding"), "a bracket on " + behind + ": " + words);
+			}
 			if (block.role() == Role.STAIR && block.blockId().contains("stair")) {
 				// beams hung across the stairs down to the undercrofts of St Pancras and Milan
 				for (int y = 2; y <= 3; y++) {
