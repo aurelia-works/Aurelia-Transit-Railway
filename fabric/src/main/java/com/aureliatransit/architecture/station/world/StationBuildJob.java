@@ -353,9 +353,9 @@ public final class StationBuildJob {
 		}
 	}
 
-	/** What identifies a write completely, for {@link RebuildDiff}: the block state as resolved and any sign or screen text. */
+	/** What identifies a write completely, for {@link RebuildDiff}: the block state as resolved, any sign or screen text and any painted line. */
 	static String key(Prepared prepared) {
-		return prepared.state() + "|" + prepared.op().text();
+		return prepared.state() + "|" + prepared.op().text() + StreetPaint.key(prepared.op());
 	}
 
 	private static BlockPos pos(WorldOp op) {

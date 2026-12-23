@@ -44,6 +44,12 @@ public final class StreetPaint {
 		return null;
 	}
 
+	/** The painted line as part of a write's identity: the line and the way it runs, or nothing for a cell without one. */
+	static String key(WorldOp op) {
+		final LineKind line = line(op.state());
+		return line == null ? "" : "|" + line.id() + chord(op.facing());
+	}
+
 	/** The block an op is built from: its own, or a white block for a painted cell when there is no paint to put it in. */
 	static String blockId(WorldOp op) {
 		return blockId(op.blockId(), op.state());
