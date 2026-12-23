@@ -1898,6 +1898,72 @@ final class RoomModel {
 		pieces[at(i, y, k)] = new Piece(p.role(), p.block(), p.front(), p.state(), text);
 	}
 
+	/** A sign over a way, in the room its passengers come from. */
+	private record Label(int i, int y, int k, Side faces, int wide, String text) {
+	}
+
+	private final List<Label> labels = new ArrayList<>();
+
+	/**
+	 * Says over an opening what lies behind it, to those who come from the side the sign {@code faces}: an arrow's name and the words,
+	 * as {@code NONE:Way out}. The place is a cell of the opening; without bare wall over it there is no sign.
+	 */
+	void over(double a, double d, int floor, Side faces, int wide, String text) {
+		over(new int[]{i(d), k(a)}, floor, faces, wide, text);
+	}
+
+	void over(int[] opening, int floor, Side faces, int wide, String text) {
+		labels.add(new Label(opening[0], floor + 2, opening[1], faces, wide / 2 * 2 + 1, text));
+	}
+
+	/** Blocks over a passenger's eyes up to which a sign can still be read. */
+	private static final int LEGIBLE = 8;
+
+	/** Puts a sign up: over the opening nearest to its place, as near as a {@link #cut} looks for its wall. */
+	private void label(Label sign) {
+		final Side on = sign.faces().right();
+		for (int off = 0; off <= 4; off++) {
+			for (int n = 0; n <= 3; n++) {
+				for (final int side : new int[]{1, -1}) {
+					for (final int back : new int[]{1, -1}) {
+						final int i = sign.i() + side * off * on.di + back * n * on.dk;
+						final int k = sign.k() + side * off * on.dk + back * n * on.di;
+						if (label(sign, i, k)) {
+							return;
+						}
+					}
+				}
+			}
+		}
+	}
+
+	private boolean label(Label sign, int i, int k) {
+		final Side on = sign.faces().right();
+		int y = sign.y();
+		while (y < sign.y() + LEGIBLE && in(i, y, k) && space(i, y, k) != SOLID) {
+			y++;
+		}
+		for (int wide = sign.wide(); wide > 1 && y > sign.y(); wide -= 2) {
+			boolean bare = true;
+			for (int w = -wide / 2; w <= wide / 2 && bare; w++) {
+				final int wi = i + w * on.di;
+				final int wk = k + w * on.dk;
+				final int fi = wi + sign.faces().di;
+				final int fk = wk + sign.faces().dk;
+				final Piece behind = in(wi, y, wk) ? piece(wi, y, wk) : null;
+				bare = behind != null && behind.role() == Role.WALL && in(fi, y, fk) && piece(fi, y, fk) == null && space(fi, y, fk) >= OPEN && !kept.get(at(fi, y, fk));
+			}
+			for (int w = -wide / 2; w <= wide / 2 && bare; w++) {
+				set(i + w * on.di + sign.faces().di, y, k + w * on.dk + sign.faces().dk, Role.FIXTURE, PlanFitOut.SHOP_SIGN, sign.faces(), "");
+				written(i + w * on.di + sign.faces().di, y, k + w * on.dk + sign.faces().dk, sign.text());
+			}
+			if (bare) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/** The station's name on a pillar beside its entrance, faced to the street: past {@code a} on its side of the middle, before the wall at {@code d}. */
 	void pylon(String name, double a, double d) {
 		final int step = a < 0 ? -1 : 1;
@@ -1948,8 +2014,8 @@ final class RoomModel {
 		shaft(name, a, d, up, from, to, wide, skin, block, false);
 	}
 
-	/** The same, with an escalator on the right of its steps where it is wide enough for both. */
-	void shaft(String name, double a, double d, Side up, int from, int to, int wide, Skin skin, String block, boolean moving) {
+	/** The same, with an escalator on the right of its steps where it is wide enough for both. Returns the middle cell of the way in. */
+	int[] shaft(String name, double a, double d, Side up, int from, int to, int wide, Skin skin, String block, boolean moving) {
 		final int belt = moving && wide >= MOVING ? 2 : 0;
 		int wall = k(a);
 		while (space(i(d), from + 1, wall) != SOLID && Math.abs(wall - k(a)) < 4) {
@@ -1976,6 +2042,7 @@ final class RoomModel {
 			// a long flight of steps has a landing and the escalator none: they end together at the top
 			escalator(left + (wide - belt) * up.right().di, wall + (first - 2 + run(to - from) - (to - from)) * up.dk, up, from, to, true);
 		}
+		return new int[]{i0 + 1 + wide / 2, wall};
 	}
 
 	private void stairs(int i, int k, Side up, int from, int to, int wide, String block) {
@@ -2745,6 +2812,7 @@ final class RoomModel {
 				}
 			}
 		}
+		labels.forEach(this::label); // on what the departure boards leave of the walls
 	}
 
 	/** The finishes of the look being fitted out, or null where a site has none. */
@@ -3461,10 +3529,8 @@ final class RoomModel {
 			boolean before = true;
 			boolean after = true;
 			for (int n = 1; n <= 5; n++) {
-				before &= free(s.i() - along.di + n * front.di, room.floor() + 1, s.k() - along.dk + n * front.dk)
-						&& space(s.i() - along.di + n * front.di, room.floor(), s.k() - along.dk + n * front.dk) == SOLID;
-				after &= free(s.i() + wide * along.di + n * front.di, room.floor() + 1, s.k() + wide * along.dk + n * front.dk)
-						&& space(s.i() + wide * along.di + n * front.di, room.floor(), s.k() + wide * along.dk + n * front.dk) == SOLID;
+				before &= passable(room, s.i() - along.di + n * front.di, s.k() - along.dk + n * front.dk);
+				after &= passable(room, s.i() + wide * along.di + n * front.di, s.k() + wide * along.dk + n * front.dk);
 			}
 			if (!before && !after) {
 				continue;
@@ -3504,6 +3570,11 @@ final class RoomModel {
 			}
 			return;
 		}
+	}
+
+	/** Whether a cell of a room's floor is free at people's feet and at their heads, where a map may hang already. */
+	private boolean passable(Room room, int i, int k) {
+		return free(i, room.floor() + 1, k) && free(i, room.floor() + 2, k) && space(i, room.floor(), k) == SOLID;
 	}
 
 	/** Floor cells of a hall for each thing that stands free in it, and the most of those. */
