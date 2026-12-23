@@ -17,6 +17,7 @@ import numpy as np
 ARGS = sys.argv[sys.argv.index("--") + 1:]
 OUT, WANTED = ARGS[0], ARGS[1:]
 SIZE = 256
+LARGE = {"tower_clock_dial": 512}
 FONT = os.path.join(bpy.utils.system_resource("DATAFILES"), "fonts", "Inter.woff2")
 
 NAVY = (20, 46, 92)
@@ -32,7 +33,7 @@ def tint(c, d):
     return tuple(max(0, min(255, v + d)) for v in c)
 
 
-def reset(sun=True):
+def reset(size=SIZE):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     s = bpy.context.scene
     s.render.engine = "CYCLES"
@@ -41,7 +42,7 @@ def reset(sun=True):
     s.cycles.max_bounces = 3
     s.render.threads_mode = "FIXED"
     s.render.threads = 3
-    s.render.resolution_x = s.render.resolution_y = SIZE
+    s.render.resolution_x = s.render.resolution_y = size
     s.view_settings.view_transform = "Standard"
     s.render.image_settings.file_format = "PNG"
     w = bpy.data.worlds.new("sky")
@@ -393,10 +394,37 @@ def information_poster():
             box(x + 2.7, y, x + 3.6, y + .28, .1, .2, (134, 140, 148), glow=True)
 
 
+def dial(r, rim):
+    """An enamel face with bar hours in a metal rim; the clock's renderer draws the hands."""
+    disc(8, 8, r, 0, .9, rim, bevel=.12, rough=.4, gloss=.4)
+    disc(8, 8, r * .9, .9, .95, (236, 233, 222), rough=.4)
+    for n in range(60):
+        a = math.radians(n * 6)
+        hour, quarter = n % 5 == 0, n % 15 == 0
+        inner, outer = r * (.58 if quarter else .64 if hour else .8), r * .85
+        wide = r * (.1 if quarter else .065 if hour else .018)
+        o = box(8 - wide / 2, 8 - outer, 8 + wide / 2, 8 - inner, .95, 1, (28, 31, 36), glow=True)
+        bpy.context.scene.cursor.location = (8, -8, 0)
+        bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
+        o.rotation_euler.z = -a
+
+
+def clock_dial():
+    """The wall clock shows x 1 to 15 and y 1 to 15."""
+    box(-1, -1, 17, 17, -1, 0, (44, 48, 53), rough=.5)
+    dial(6.7, (70, 75, 81))
+
+
+def tower_clock_dial():
+    """`station_textures.py` cuts it out along its rim."""
+    box(-1, -1, 17, 17, -1, 0, (44, 48, 53))
+    dial(8, (52, 55, 58))
+
+
 NAMES = [n for n, f in list(globals().items()) if callable(f) and getattr(f, "__module__", "") == __name__ and f.__code__.co_argcount == 0]
 
 for name in WANTED or NAMES:
-    reset()
+    reset(LARGE.get(name, SIZE))
     globals()[name]()
     bpy.context.scene.render.filepath = os.path.join(OUT, name + ".png")
     bpy.ops.render.render(write_still=True)

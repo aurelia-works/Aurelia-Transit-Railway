@@ -254,6 +254,7 @@
 		"aurelia_transit_architecture:hologram_clock",
 		"aurelia_transit_architecture:wall_digital_clock",
 		"aurelia_transit_architecture:station_analog_clock",
+		"aurelia_transit_architecture:station_tower_clock",
 		"aurelia_transit_architecture:canopy_wave_flat",
 		"aurelia_transit_architecture:canopy_end_cap",
 		"aurelia_transit_architecture:passenger_info_terminal",

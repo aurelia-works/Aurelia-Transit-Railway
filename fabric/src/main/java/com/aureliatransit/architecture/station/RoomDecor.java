@@ -5,8 +5,10 @@ import com.aureliatransit.architecture.station.RoomModel.Room;
 import com.aureliatransit.architecture.station.RoomModel.Side;
 import com.aureliatransit.architecture.station.RoomModel.Use;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Deque;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
@@ -216,9 +218,14 @@ final class RoomDecor {
 		if (Math.min(i1 - i0, k1 - k0) < 5) {
 			return;
 		}
-		final int r = room.use() == Use.HALL ? Math.min(MEDALLION, Math.min(i1 - i0, k1 - k0) / 2 - 3) : 0;
+		// a nave has the way from the doors to the gates laid in its floor: a star across that hides both
 		final double mi = (i0 + i1) / 2.0;
 		final double mk = (k0 + k1) / 2.0;
+		final int widest = room.use() == Use.HALL && !m.isNave(room) ? Math.min(MEDALLION, Math.min(i1 - i0, k1 - k0) / 2 - 3) : 0;
+		// nor is there one where a pillar or a wall would cut into it
+		final int r = floor.stream().filter(c -> Math.hypot(c[0] - mi, c[2] - mk) <= widest + .5).count() >= FIGURE * Math.PI * widest * widest ? widest : 0;
+		// the border follows the walls and passes by what stands free of them
+		pillars(cells, i0, i1, k0, k1);
 		for (final int[] c : floor) {
 			final Piece laid = m.piece(c[0], room.floor(), c[2]);
 			if (laid == null || laid.role() != Role.FLOOR || !laid.block().equals(room.skin().floor()) && !laid.block().equals(room.skin().inlay())) {
@@ -240,6 +247,31 @@ final class RoomDecor {
 				continue;
 			}
 			m.lay(c[0], room.floor(), c[2], tile);
+		}
+	}
+
+	/** The part of a floor's figure that has to be there for it to read as one. */
+	private static final double FIGURE = .95;
+
+	/** Counts what stands in the middle of a floor as part of it: every cell the outside cannot be reached from without crossing the floor. */
+	private void pillars(Set<Integer> cells, int i0, int i1, int k0, int k1) {
+		final Set<Integer> outside = new HashSet<>();
+		final Deque<int[]> next = new ArrayDeque<>(List.of(new int[]{i0 - 1, k0 - 1}));
+		while (!next.isEmpty()) {
+			final int[] c = next.pop();
+			final int at = c[0] * m.width + c[1];
+			if (c[0] >= i0 - 1 && c[0] <= i1 + 1 && c[1] >= k0 - 1 && c[1] <= k1 + 1 && !cells.contains(at) && outside.add(at)) {
+				for (final Side side : Side.values()) {
+					next.push(new int[]{c[0] + side.di, c[1] + side.dk});
+				}
+			}
+		}
+		for (int i = i0; i <= i1; i++) {
+			for (int k = k0; k <= k1; k++) {
+				if (!outside.contains(i * m.width + k)) {
+					cells.add(i * m.width + k);
+				}
+			}
 		}
 	}
 

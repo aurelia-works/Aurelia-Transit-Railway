@@ -1826,6 +1826,11 @@ final class RoomModel {
 
 	/** A round dial on a wall that faces the street, in a raised ring of stone, the clock at its middle. */
 	void dial(double a, double d, int high, double r, String ring, String stone, String clock) {
+		if (r >= TOWER_DIAL && r < GREAT_DIAL && clock.equals(ANALOG)) {
+			// a face as wide as its ring, which reads from the square
+			dial(a, d, high, r, ring, ring, TOWER_CLOCK);
+			return;
+		}
 		final int n = (int) Math.ceil(r);
 		final int line = line(a, d);
 		final int x = along(a, d);
@@ -3036,6 +3041,16 @@ final class RoomModel {
 		naves.put(room, new Nave(k(a), k(from), k(to), head, shaft));
 	}
 
+	boolean isNave(Room room) {
+		return naves.containsKey(room.name());
+	}
+
+	private static final String ANALOG = "aurelia_transit_architecture:station_analog_clock";
+	private static final String TOWER_CLOCK = "aurelia_transit_architecture:station_tower_clock";
+	/** From this radius a dial has room for the tower clock's three blocks, up to the one it would be lost on. */
+	private static final double TOWER_DIAL = 2;
+	private static final double GREAT_DIAL = 3.5;
+
 	/** Bays of a nave along its length, and how wide it is between its columns at least and at most. */
 	private static final int NAVE_BAY = 6;
 	private static final int NARROW = 6;
@@ -3086,7 +3101,7 @@ final class RoomModel {
 			// a truss from wall to wall
 			for (int k = k0; k <= k1; k++) {
 				final int top = ceiling(room, i, k);
-				for (int y = top - 1; y >= top - (high >= 12 ? 2 : 1) && top - room.floor() > 5 && piece(i, y, k) == null; y--) {
+				for (int y = top - 1; y >= top - (top - room.floor() >= 12 ? 2 : 1) && top - room.floor() > 5 && piece(i, y, k) == null; y--) {
 					solid(i, y, k, Role.WALL, beam, Side.TRACKS);
 				}
 			}
@@ -3191,7 +3206,9 @@ final class RoomModel {
 					}
 					continue;
 				}
-				for (int y = top - 1; y >= top - deep && top - room.floor() > 5 && piece(i, y, k) == null; y--) {
+				// under a gallery, as under any low ceiling, a beam of a tall room's depth would hang like a box
+				final int depth = top - room.floor() < COURSED ? 1 : deep;
+				for (int y = top - 1; y >= top - depth && top - room.floor() > 5 && piece(i, y, k) == null; y--) {
 					solid(i, y, k, Role.WALL, beam, Side.TRACKS);
 				}
 			}

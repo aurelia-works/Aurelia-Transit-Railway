@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
-"""Station fittings and wall tiles: textures from headless Blender, and the ticket machine's models.
+"""Station fittings and wall tiles: textures from headless Blender, and the models of the ticket machine and the tower clock.
 
 Run from anywhere: `python3 tools/blocks/station_textures.py [texture...]`; Blender is $BLENDER, else `blender` on the path.
-It rewrites the textures `station_textures_blender.py` models and the ticket machine's two block models and item, nothing else.
+It rewrites the textures `station_textures_blender.py` models and the block and item models of those two, nothing else.
 """
 import os
 import subprocess
 import sys
 import tempfile
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from bb import ASSETS, Box, Model, texture, write_json  # noqa: E402
 
 NS = "aurelia_transit_architecture"
-TEXELS = 64
+SHRINK = 4
 images = {}
 
 
@@ -24,8 +24,18 @@ def render(names):
     script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "station_textures_blender.py")
     subprocess.run([os.environ.get("BLENDER", "blender"), "-b", "--factory-startup", "--python-exit-code", "1", "-P", script, "--", out, *names], check=True, stdout=subprocess.DEVNULL)
     for file in sorted(os.listdir(out)):
-        image = Image.open(os.path.join(out, file)).convert("RGB").resize((TEXELS, TEXELS), Image.BOX)
+        image = Image.open(os.path.join(out, file)).convert("RGB")
+        image = image.resize((image.width // SHRINK, image.height // SHRINK), Image.BOX)
+        if file == "tower_clock_dial.png":
+            image = round_off(image)
         texture(file[:-4], image, NS)
+
+
+def round_off(image):
+    mask = Image.new("L", image.size, 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, image.width - 1, image.height - 1), fill=255)
+    image.putalpha(mask)
+    return image
 
 
 FULL = [0, 0, 16, 16]
@@ -71,6 +81,27 @@ def machine():
     write_json(os.path.join(ASSETS, NS, "models/item/ticket_vending_machine.json"), whole)
 
 
+def tower_clock():
+    """A round face three blocks wide on the wall behind its block, over a case stepped to the circle."""
+    textures = {"dial": "tower_clock_dial", "case": "steel_dark"}
+    for name in textures.values():
+        images[name] = Image.open(os.path.join(ASSETS, NS, "textures/block", name + ".png"))
+    boxes = [Box("dial", [-15, -15, 13], [31, 31, 13], "dial", faces={f: None for f in ("east", "south", "west", "up", "down")}, uv={"north": FULL})]
+    for n, (x, y) in enumerate(((22.4, 4), (21, 9), (18.4, 13.4), (15, 17), (10.5, 19.8), (6, 21.8))):
+        z = 13.1 + n * .02
+        boxes.append(Box(f"case {n + 1}", [8 - x, 8 - y, z], [8 + x, 8 + y, 16], "case", faces={"south": None}))
+    model = Model("station_tower_clock", textures, boxes, NS, particle="steel_dark", ambient=False)
+    model.write(images)
+    whole = Model("station_tower_clock", textures, boxes, NS, particle="steel_dark", display={
+        "gui": {"rotation": [0, 180, 0], "translation": [0, 0, 0], "scale": [.33, .33, .33]},
+        "ground": {"rotation": [0, 0, 0], "translation": [0, 3, 0], "scale": [.2, .2, .2]},
+        "fixed": {"rotation": [0, 0, 0], "translation": [0, 0, 0], "scale": [.33, .33, .33]},
+        "thirdperson_righthand": {"rotation": [75, 45, 0], "translation": [0, 1, 0], "scale": [.2, .2, .2]},
+        "firstperson_righthand": {"rotation": [0, 225, 0], "translation": [0, 0, 0], "scale": [.2, .2, .2]}}).json()
+    write_json(os.path.join(ASSETS, NS, "models/item/station_tower_clock.json"), whole)
+
+
 if __name__ == "__main__":
     render(sys.argv[1:])
     machine()
+    tower_clock()
