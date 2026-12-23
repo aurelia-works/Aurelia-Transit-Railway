@@ -61,7 +61,7 @@ final class StationLook {
 
 	/** What the look draws a front on: the building's sizes in blocks from the middle of its front, and its outlines. */
 	record Front(StationScale scale, StationScheme scheme, int hall, int deep, int hallTop, int wingTop, boolean[] outline, List<boolean[]> wings, int stairHall, int stand,
-			int[] sides, List<boolean[]> towers, boolean gallery) {
+			int[] sides, List<boolean[]> towers, boolean gallery, double[] feet) {
 
 		int from(int s) {
 			return hall + (s > 0 ? stairHall : 0);
@@ -314,7 +314,7 @@ final class StationLook {
 		if (hall < 12 || manner != Manner.TOWERED && manner != Manner.MODERNE && !slab) {
 			return new int[0];
 		}
-		if (scheme.kind().low()) {
+		if (scheme.kind().low() || scheme.kind() == StationScheme.Kind.SCREEN) {
 			return new int[0];
 		}
 		if (scheme.tower() != 0) {
@@ -363,6 +363,20 @@ final class StationLook {
 			case MODERNE -> flat(1);
 			case GLAZED -> flat(0);
 		};
+	}
+
+	/** The arches of a train shed over the hall before it, with the same feet. */
+	Roof vaults(double[] feet, int top) {
+		final RoomModel.Form[] forms = new RoomModel.Form[feet.length - 1];
+		for (int n = 0; n + 1 < feet.length; n++) {
+			forms[n] = RoomModel.barrel(feet[n], feet[n + 1], vaultRise(feet[n + 1] - feet[n], top));
+		}
+		return pitched(false, forms);
+	}
+
+	/** Blocks an arch rises over its springing, in the proportion of the train shed's. */
+	private static int vaultRise(double wide, int top) {
+		return (int) Math.min(HIGHEST - top - 6, wide * StationGeometry.BLOCKS_PER_METRE * .38);
 	}
 
 	/** The roof a low station's hall shares with the rooms beside it: a ridge from the house to the far gable, or one great hip with its eaves well out. */
@@ -479,6 +493,10 @@ final class StationLook {
 		m.pylon(name, m(f.hall()), m(-f.stand()));
 		if (f.scheme().kind().low()) {
 			low(m, name, f);
+			return;
+		}
+		if (f.scheme().kind() == StationScheme.Kind.SCREEN) {
+			screen(m, name, f);
 			return;
 		}
 		switch (manner) {
@@ -649,6 +667,8 @@ final class StationLook {
 					// two storeys of windows, the room behind them one under an open roof
 					m.cut(m(middle), m(wing.front()), window(5, 2, 3, head()).lights(2));
 					m.cut(m(middle), m(wing.front()), window(3, f.wingTop() + 1, 3, head()));
+				} else if (f.scheme().kind() == StationScheme.Kind.SCREEN) {
+					m.cut(m(middle), 0, manner == Manner.GLAZED ? window(9, 1, f.wingTop() - 3).plain() : window(5, 2, f.wingTop() - 4, head()).lights(2));
 				} else {
 					m.cut(m(middle), m(wing.front()), manner == Manner.GLAZED ? window(9, 1, 9).plain() : portal(5, 1, high, head()).lights(2));
 				}
@@ -694,6 +714,36 @@ final class StationLook {
 				m.dial(middle, m(wing.front()), f.wingTop() + 6, 1.4, skin.trim(), "minecraft:white_concrete", CLOCK);
 			}
 		}
+	}
+
+	/** The ends of the train shed's arches on the street: a great window in each under a ring of stone, doors along the whole foot, a clock where two arches meet. */
+	private void screen(RoomModel m, String name, Front f) {
+		final int half = f.hall();
+		final int top = f.hallTop();
+		final boolean modern = manner == Manner.GLAZED || manner == Manner.MODERNE;
+		trims(m, f.outline());
+		m.row(m(-half + 3), m(half - 3), 0, m(8), portal(5, 1, 5, modern || manner == Manner.CLASSICAL ? Head.FLAT : head()));
+		final double[] feet = f.feet();
+		for (int n = 0; n + 1 < feet.length; n++) {
+			final double middle = (feet[n] + feet[n + 1]) / 2;
+			final int span = (int) ((feet[n + 1] - feet[n]) * StationGeometry.BLOCKS_PER_METRE);
+			final int wide = (int) (span * .7) / 2 * 2 + 1;
+			final int high = top + vaultRise(feet[n + 1] - feet[n], top) - 9 - (modern ? 2 : 4);
+			m.greatWindow(middle, 0, 9, wide, high, modern ? 5 : 4);
+			if (!modern) {
+				m.archivolt(middle, 0, 9, wide / 2.0 + 1, wide / 2.0 + 2.6, high + 1, 1, skin.trim());
+			}
+		}
+		for (int n = 1; n + 1 < feet.length; n++) {
+			if (!modern) {
+				m.dial(feet[n], 0, top - 2, 2.2, skin.trim(), "minecraft:white_concrete", CLOCK);
+			}
+		}
+		final String sheet = modern ? ATA + "uk_concrete_canopy" : manner == Manner.GABLED ? ATA + "uk_timber_canopy" : GLASS;
+		final String edge = modern ? skin.trim() : manner == Manner.GABLED ? ATA + "uk_canopy_valance" : ATA + "steel_panel_dark";
+		m.porch(m(-half - 1), m(half + 1), m(-5), 0, 7, sheet, edge);
+		m.colonnade(m(-half), m(half), m(-4), m(8), 7, 1, post(), post());
+		named(m, name, 0, m(-5), 7);
 	}
 
 	/** What a verandah stands on. */

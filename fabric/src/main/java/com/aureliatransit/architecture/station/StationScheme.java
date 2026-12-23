@@ -28,7 +28,11 @@ record StationScheme(Kind kind, Wing left, Wing right, int shift, int stand, int
 		/** The stationmaster's house, its gable to the street, and a low range with the hall in it beside it: the English country station. */
 		HOUSE,
 		/** Everything under one long roof behind a verandah: Japan, Siam and Malaya. */
-		LONG;
+		LONG,
+		/** The arches of the train shed come forward over the hall and end on the street behind one screen, the rooms in a range on either side: King's Cross. */
+		SCREEN,
+		/** A hall on the street with moving stairs straight up to a concourse as wide as a square over the tracks, the gates at its head: Japan's and most rebuilt stations. */
+		OVER;
 
 		/** Whether the hall is a part of the range beside it, under the same roof. */
 		boolean low() {
@@ -87,7 +91,9 @@ record StationScheme(Kind kind, Wing left, Wing right, int shift, int stand, int
 		}
 		final List<Kind> usual = new ArrayList<>(scale == StationScale.COMPACT ? country(building) : town(building));
 		usual.removeIf(kind -> kind.low() && high || kind == Kind.COURT && room < (scale == StationScale.GRAND ? 126 : 98) || kind == Kind.LONG && scale == StationScale.GRAND
-				|| kind == Kind.END && scale == StationScale.COMPACT && !open);
+				|| kind == Kind.END && scale == StationScale.COMPACT && !open
+				|| kind == Kind.OVER && !(high && spec.trackCount() >= 3 && spec.roof() != RoofType.HALL && !spec.mezzanine() && room >= 90)
+				|| kind == Kind.SCREEN && !(spec.terminus() && spec.roof() == RoofType.HALL && spec.shed().arched() && spec.trackCount() >= 4));
 		return usual.get(Math.floorMod(pick(spec), usual.size()));
 	}
 
@@ -112,14 +118,15 @@ record StationScheme(Kind kind, Wing left, Wing right, int shift, int stand, int
 
 	private static List<Kind> town(BuildingStyle building) {
 		return switch (building) {
-			case VICTORIAN -> List.of(Kind.END, Kind.FORWARD, Kind.COURT);
-			case GOTHIC_BRICK, CLINKER, AMSTERDAM -> List.of(Kind.END, Kind.CENTRED, Kind.FORWARD);
+			case VICTORIAN -> List.of(Kind.END, Kind.FORWARD, Kind.SCREEN, Kind.COURT);
+			case GOTHIC_BRICK, CLINKER, AMSTERDAM -> List.of(Kind.END, Kind.CENTRED, Kind.SCREEN, Kind.FORWARD);
 			case SANDSTONE, ZURICH -> List.of(Kind.FORWARD, Kind.COURT, Kind.END);
-			case TOKYO -> List.of(Kind.LONG, Kind.CENTRED, Kind.END);
-			case BANGKOK, KUALA_LUMPUR -> List.of(Kind.COURT, Kind.LONG, Kind.CENTRED);
-			case MUMBAI, PARIS, BEAUX_ARTS, ANTWERP -> List.of(Kind.COURT, Kind.CENTRED);
+			case TOKYO -> List.of(Kind.OVER, Kind.LONG, Kind.END);
+			case BANGKOK, KUALA_LUMPUR -> List.of(Kind.COURT, Kind.LONG, Kind.OVER, Kind.CENTRED);
+			case MUMBAI -> List.of(Kind.COURT, Kind.CENTRED);
+			case PARIS, BEAUX_ARTS, ANTWERP -> List.of(Kind.COURT, Kind.SCREEN, Kind.CENTRED);
 			case MILAN -> List.of(Kind.CENTRED, Kind.COURT);
-			default -> List.of(Kind.END, Kind.FORWARD);
+			default -> List.of(Kind.END, Kind.SCREEN, Kind.OVER, Kind.FORWARD);
 		};
 	}
 
@@ -170,6 +177,21 @@ record StationScheme(Kind kind, Wing left, Wing right, int shift, int stand, int
 	/** A hall behind a court, {@code out} deep between the pavilions. */
 	static StationScheme court(int bays, int end, int out) {
 		return new StationScheme(Kind.COURT, Wing.of(tickets(bays)).with(end, -out, "restaurant", Use.CAFE), Wing.of(waiting(bays)).with(end, -out, "bookshop", Use.SHOP), 0, 0, 0);
+	}
+
+	/** A hall whose passengers go up before the gates: tickets, and what one buys on the way, lie on the street. */
+	static StationScheme over(int bays) {
+		return new StationScheme(Kind.OVER, Wing.of(tickets(bays)), Wing.of(row(Zone.FULL, 0, room("newsagent", Use.SHOP, Math.max(1, bays - 3)), room("toilets", Use.TOILETS, 1), room("coffee shop", Use.CAFE, Math.min(2, bays - 1)))), 0, 0, 0);
+	}
+
+	/** A hall as wide as the railway between two ranges {@code wide} across; their rooms lie one behind the other, as {@link #range} has them. */
+	static StationScheme screen(int wide, int shift) {
+		return new StationScheme(Kind.SCREEN, Wing.of(List.of()).with(wide, 0, "", Use.TICKETS), Wing.of(List.of()).with(wide, 0, "", Use.WAITING), shift, 0, 0);
+	}
+
+	/** The rooms of one range beside a hall that ends on the street, from there to the platforms. */
+	static List<Lot> range(int s, int bays) {
+		return s < 0 ? tickets(bays) : waiting(bays);
 	}
 
 	/** The house on {@code side}, tickets sold in it, and the rooms to wait in on the other. */
