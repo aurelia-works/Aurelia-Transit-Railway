@@ -80,6 +80,8 @@ record StationScheme(Kind kind, Wing left, Wing right, int shift, int stand, int
 	/**
 	 * The plan a station gets: the ones its country and period built, less those this site or these trains have no room for. What is
 	 * left is chosen between by the seed, or without one by the railway itself, so a line's stations differ and each stays as it is.
+	 * The greater a station, the more formal its plan: a hall at one end belongs to a town that grew up beside its line, not to a
+	 * capital, and a hall under a low roof to a village.
 	 *
 	 * @param high whether stairs go up to a footbridge in the hall, which then cannot lie under a low roof
 	 * @param open whether a room away from the hall can have a door to the platforms
@@ -90,7 +92,7 @@ record StationScheme(Kind kind, Wing left, Wing right, int shift, int stand, int
 			return Kind.CENTRED; // between the two tracks that run past it there is only room for one
 		}
 		final List<Kind> usual = new ArrayList<>(scale == StationScale.COMPACT ? country(building) : town(building));
-		usual.removeIf(kind -> kind.low() && high || kind == Kind.COURT && room < (scale == StationScale.GRAND ? 126 : 98) || kind == Kind.LONG && scale == StationScale.GRAND
+		usual.removeIf(kind -> kind.low() && high || kind == Kind.COURT && room < (scale == StationScale.GRAND ? 126 : 98) || kind == Kind.LONG && scale != StationScale.COMPACT || kind == Kind.END && scale == StationScale.GRAND
 				|| kind == Kind.END && scale == StationScale.COMPACT && !open
 				|| kind == Kind.OVER && !(high && spec.trackCount() >= 3 && spec.roof() != RoofType.HALL && !spec.mezzanine() && room >= 90)
 				|| kind == Kind.SCREEN && !(spec.terminus() && spec.roof() == RoofType.HALL && spec.shed().arched() && spec.trackCount() >= 4));
@@ -126,20 +128,24 @@ record StationScheme(Kind kind, Wing left, Wing right, int shift, int stand, int
 			case VICTORIAN -> List.of(Kind.END, Kind.FORWARD, Kind.SCREEN, Kind.COURT);
 			case GOTHIC_BRICK, CLINKER, AMSTERDAM -> List.of(Kind.END, Kind.CENTRED, Kind.SCREEN, Kind.FORWARD);
 			case SANDSTONE, ZURICH -> List.of(Kind.FORWARD, Kind.COURT, Kind.END);
-			case TOKYO -> List.of(Kind.OVER, Kind.LONG, Kind.END);
-			case BANGKOK, KUALA_LUMPUR -> List.of(Kind.COURT, Kind.LONG, Kind.OVER, Kind.CENTRED);
+			case TOKYO -> List.of(Kind.OVER, Kind.CENTRED, Kind.END, Kind.FORWARD);
+			case BANGKOK, KUALA_LUMPUR -> List.of(Kind.COURT, Kind.OVER, Kind.CENTRED);
 			case MUMBAI -> List.of(Kind.COURT, Kind.CENTRED);
 			case PARIS, BEAUX_ARTS, ANTWERP -> List.of(Kind.COURT, Kind.SCREEN, Kind.CENTRED);
-			case MILAN -> List.of(Kind.CENTRED, Kind.COURT);
-			default -> List.of(Kind.END, Kind.SCREEN, Kind.OVER, Kind.FORWARD);
+			case MILAN -> List.of(Kind.CENTRED, Kind.COURT, Kind.FORWARD);
+			default -> List.of(Kind.END, Kind.SCREEN, Kind.FORWARD, Kind.OVER);
 		};
 	}
 
 	/** Lots beyond these many bays are let one by one. */
 	private static final String[] SHOPS = {"food shop", "bookshop", "chemist", "flower shop"};
 
-	/** A hall at an end: the range goes to {@code side}. Its rooms by the platforms need a way from there where they are far from the hall. */
-	static StationScheme end(int side, int bays, StationScale scale, int shift) {
+	/**
+	 * A hall at an end: the range goes to {@code side}. Its rooms by the platforms need a way from there where they are far from the hall.
+	 *
+	 * @param close how wide the pavilion is that ends a long range, 0 for none
+	 */
+	static StationScheme end(int side, int bays, StationScale scale, int close, int shift) {
 		final List<Lot> lots = new ArrayList<>();
 		if (scale == StationScale.COMPACT) {
 			// tickets and somewhere to wait before anything else
@@ -158,26 +164,27 @@ record StationScheme(Kind kind, Wing left, Wing right, int shift, int stand, int
 				lots.addAll(row(Zone.FULL, at, staff ? room("staff room", Use.OFFICE, 1) : room(SHOPS[n % SHOPS.length], Use.SHOP, 2)));
 			}
 		}
-		final Wing range = Wing.of(lots);
+		final Wing range = close == 0 ? Wing.of(lots) : Wing.of(lots).with(close, -2, "restaurant", Use.CAFE);
 		final Wing none = Wing.of(List.of());
 		return new StationScheme(Kind.END, side < 0 ? range : none, side < 0 ? none : range, shift, 0, -side);
 	}
 
-	/** A hall far out before its ranges, the longer one on {@code side}. */
-	static StationScheme forward(int side, int longer, int shorter, int stand, int shift) {
+	/** A hall far out before its ranges, the longer one on {@code side}; each ends in a pavilion {@code close} wide, 0 for none. */
+	static StationScheme forward(int side, int longer, int shorter, int close, int stand, int shift) {
 		final List<Lot> lots = new ArrayList<>();
 		if (longer >= 4) {
 			lots.addAll(row(Zone.STREET, 0, room("newsagent", Use.SHOP, 2), room("coffee shop", Use.CAFE, 2)));
 			lots.addAll(row(Zone.PLATFORM, 0, room("waiting room", Use.WAITING, 3), room("toilets", Use.TOILETS, 1)));
-			lots.addAll(row(Zone.FULL, 4, longer % 2 == 1 ? room("staff room", Use.OFFICE, 1) : room("food shop", Use.SHOP, longer - 4)));
-			if (longer > 5 && longer % 2 == 1) {
-				lots.addAll(row(Zone.FULL, 5, room("food shop", Use.SHOP, longer - 5)));
+			final int staff = longer % 2;
+			lots.addAll(row(Zone.FULL, 4, room("staff room", Use.OFFICE, staff)));
+			for (int at = 4 + staff, n = 1; at < longer; at += 2, n++) {
+				lots.addAll(row(Zone.FULL, at, room(SHOPS[n % SHOPS.length], Use.SHOP, 2)));
 			}
 		} else {
 			lots.addAll(waiting(longer));
 		}
-		final Wing much = Wing.of(lots);
-		final Wing little = Wing.of(tickets(shorter));
+		final Wing much = close == 0 ? Wing.of(lots) : Wing.of(lots).with(close, -1, "restaurant", Use.CAFE);
+		final Wing little = close == 0 ? Wing.of(tickets(shorter)) : Wing.of(tickets(shorter)).with(close, -1, "bookshop", Use.SHOP);
 		return new StationScheme(Kind.FORWARD, side < 0 ? much : little, side < 0 ? little : much, shift, stand, 0);
 	}
 
@@ -186,9 +193,9 @@ record StationScheme(Kind kind, Wing left, Wing right, int shift, int stand, int
 		return new StationScheme(Kind.COURT, Wing.of(tickets(bays)).with(end, -out, "restaurant", Use.CAFE), Wing.of(waiting(bays)).with(end, -out, "bookshop", Use.SHOP), 0, 0, 0);
 	}
 
-	/** A hall whose passengers go up before the gates: tickets, and what one buys on the way, lie on the street. */
+	/** A hall whose passengers go up before the gates: tickets, a waiting room and what one buys on the way lie on the street. */
 	static StationScheme over(int bays) {
-		return new StationScheme(Kind.OVER, Wing.of(tickets(bays)), Wing.of(row(Zone.FULL, 0, room("newsagent", Use.SHOP, Math.max(1, bays - 3)), room("toilets", Use.TOILETS, 1), room("coffee shop", Use.CAFE, Math.min(2, bays - 1)))), 0, 0, 0);
+		return new StationScheme(Kind.OVER, Wing.of(tickets(bays)), Wing.of(row(Zone.FULL, 0, room("waiting room", Use.WAITING, Math.max(1, bays - 3)), room("toilets", Use.TOILETS, 1), room("coffee shop", Use.CAFE, Math.min(2, bays - 1)))), 0, 0, 0);
 	}
 
 	/** A hall as wide as the railway between two ranges {@code wide} across; their rooms lie one behind the other, as {@link #range} has them. */

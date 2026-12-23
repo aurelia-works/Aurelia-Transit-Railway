@@ -221,6 +221,8 @@ abstract class PlanFurniture extends PlanRoofs {
 		if (!spec.furniture() || !spec.features().doorMarkers()) {
 			return;
 		}
+		// nor before it, where two flights leave no other way out; a measured station keeps the markers it was built with
+		final boolean designed = StationSite.covers(spec) && StationSite.of(spec) instanceof DesignedSite;
 		for (final TrackLayout.Track track : layout.tracks()) {
 			final TrackLayout.PlatformBand band = layout.platformOf(track);
 			if (band == null) {
@@ -249,7 +251,7 @@ abstract class PlanFurniture extends PlanRoofs {
 				final String state = "marker=" + (v == accessible ? "accessible" : "door");
 				for (int w = v - DOOR_MARKER_WIDTH / 2; w < v - DOOR_MARKER_WIDTH / 2 + DOOR_MARKER_WIDTH; w++) {
 					final PlannedBlock floor = at(u, StationGeometry.PLATFORM_Y, w);
-					if (band.runs(w) && floor != null && floor.role().platformFloor() && !taken(u, StationGeometry.WALK_Y, w) && !inDoorway(u, w)) {
+					if (band.runs(w) && floor != null && floor.role().platformFloor() && !taken(u, StationGeometry.WALK_Y, w) && !inDoorway(u, w) && !(designed && (inDoorway(u - 1, w) || inDoorway(u + 1, w)))) {
 						put(Role.FIXTURE, u, StationGeometry.WALK_Y, w, toTrack, BOARDING_MARKER, state);
 					}
 				}
@@ -257,7 +259,7 @@ abstract class PlanFurniture extends PlanRoofs {
 		}
 	}
 
-	/** Whether a cell lies in a way two or three cells wide through a wall along the platform, as from a lift between its screens. */
+	/** Whether a cell lies in a way two or three cells wide through a wall along the platform, as from a lift between its screens; no marker lies in it. */
 	private boolean inDoorway(int u, int v) {
 		final int walk = StationGeometry.WALK_Y;
 		return (wallAt(u, walk, v - 1) || wallAt(u, walk, v - 2)) && (wallAt(u, walk, v + 1) || wallAt(u, walk, v + 2));

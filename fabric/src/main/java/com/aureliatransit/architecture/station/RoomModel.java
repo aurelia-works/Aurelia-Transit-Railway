@@ -2192,6 +2192,15 @@ final class RoomModel {
 		}
 	}
 
+	/** Leaves a part of a floor free for people to walk on: nothing is stood there later. */
+	void keepClear(boolean[] area, int floor) {
+		for (int c = 0; c < area.length; c++) {
+			for (int h = 1; h <= 2 && area[c]; h++) {
+				kept.set(at(c / width, floor + h, c % width));
+			}
+		}
+	}
+
 	private void keep(int i, int floor, int k, Side up, Side right, int wide, int from, int to) {
 		for (int n = from; n <= to; n++) {
 			for (int w = -1; w <= wide; w++) {

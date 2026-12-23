@@ -202,13 +202,15 @@ final class DesignedSite extends StationSite {
 					// the hall in the corner, the range before the other tracks; what is no whole bay goes to the hall
 					final int bays = (2 * half - 2 * hall) / BAY;
 					hall += (2 * half - 2 * hall - bays * BAY + 1) / 2;
-					yield StationScheme.end(StationScheme.side(spec), bays, scale, StationScheme.side(spec) * bays * BAY / 2);
+					yield StationScheme.end(StationScheme.side(spec), bays, scale, 0, StationScheme.side(spec) * bays * BAY / 2);
 				}
 				case FORWARD -> {
-					final int bays = (2 * half - 2 * hall) / BAY;
-					hall += (2 * half - 2 * hall - bays * BAY + 1) / 2;
-					final int shorter = Math.max(2, bays / 3);
-					yield StationScheme.forward(StationScheme.side(spec), bays - shorter, shorter, grand ? 10 : 8, StationScheme.side(spec) * (bays - 2 * shorter) * BAY / 2);
+					final int close = grand && half - hall >= 5 * BAY ? 2 * BAY + 2 : 0;
+					int bays = (2 * half - 2 * hall - 2 * close) / BAY;
+					bays -= grand ? bays % 2 : 0; // as long on one side as on the other
+					hall += (2 * half - 2 * hall - 2 * close - bays * BAY + 1) / 2;
+					final int shorter = grand ? bays / 2 : Math.max(2, bays / 3);
+					yield StationScheme.forward(StationScheme.side(spec), bays - shorter, shorter, close, grand ? 10 : 8, StationScheme.side(spec) * (bays - 2 * shorter) * BAY / 2);
 				}
 				case COURT -> {
 					final int bays = Math.max(1, (half - hall - (grand ? 13 : 10)) / BAY);
@@ -268,13 +270,15 @@ final class DesignedSite extends StationSite {
 		final int slack = Math.max(0, half - bridge - (crossing == Crossing.BESIDE ? hall + 2 * bridge + 28 : crossing == Crossing.STAIR_HALL ? 28 : 22));
 		final StationScheme scheme = switch (kind) {
 			case END -> {
-				final int bays = Math.max(2, Math.min(grand ? 14 : city ? 9 : 5, most / BAY));
-				yield StationScheme.end(side, bays, scale, side * Math.min(slack, bays * BAY / 2));
+				final int close = city && most >= 5 * BAY + 13 ? 13 : 0;
+				final int bays = Math.max(2, Math.min(city ? 8 : 5, (most - close) / BAY));
+				yield StationScheme.end(side, bays, scale, close, side * Math.min(slack, (bays * BAY + close) / 2));
 			}
 			case FORWARD -> {
-				final int bays = Math.max(4, Math.min(grand ? 14 : 9, most / BAY));
-				final int shorter = Math.max(2, bays / 3);
-				yield StationScheme.forward(side, bays - shorter, shorter, grand ? 10 : 8, side * Math.min(slack, (bays - 2 * shorter) * BAY / 2));
+				final int close = grand && most >= 10 * BAY + 28 ? 2 * BAY + 2 : 0;
+				final int bays = Math.max(4, Math.min(grand ? 18 : 9, (most - 2 * close) / BAY));
+				final int shorter = grand ? bays / 2 : Math.max(2, bays / 3);
+				yield StationScheme.forward(side, bays - shorter, shorter, close, grand ? 10 : 8, side * Math.min(slack, (bays - 2 * shorter) * BAY / 2));
 			}
 			case COURT -> StationScheme.court(grand ? 4 : 2, grand ? 16 : 13, grand ? 14 : 10);
 			case HOUSE -> {
@@ -282,8 +286,12 @@ final class DesignedSite extends StationSite {
 				yield StationScheme.house(side, fitting(crossing, bays, hall, bridge, half), 11, 4, 0);
 			}
 			case LONG -> {
-				final int bays = Math.max(2, Math.min(city ? 9 : 5, most / BAY));
+				final int bays = Math.max(2, Math.min(5, most / BAY));
 				final int tickets = Math.max(1, bays * 2 / 5);
+				if (crossing == Crossing.STAIR_HALL) {
+					// the stairs lie behind the gates, and so does what lies past them: that is where one waits
+					yield StationScheme.row(1, fitting(crossing, bays - tickets, hall, bridge, half), tickets, Math.min(slack, (bays - 2 * tickets) * BAY / 2));
+				}
 				yield StationScheme.row(side, bays - tickets, fitting(crossing, tickets, hall, bridge, half), side * Math.min(slack, (bays - 2 * tickets) * BAY / 2));
 			}
 			case SCREEN, OVER, CENTRED -> {
@@ -691,10 +699,10 @@ final class DesignedSite extends StationSite {
 				final Side here = s < 0 ? Side.RIGHT : Side.LEFT;
 				if (at == 0 && !(street && shop)) {
 					// tickets are sold before the gates, trains are waited for behind them
-					final double row = m(waits ? p.deep() - 4 : front + (tower ? 5 : 4));
+					final double row = m(waits && !p.over() ? p.deep() - 4 : front + (tower ? 5 : 4));
 					m.cutAcross(wall, row, door(3, 1, 3));
 					m.over(wall, row, 0, here, 3, sign(lot));
-					if (lot.use() == Use.TICKETS && (!p.grand() || street)) {
+					if (lot.use() == Use.TICKETS && (!p.grand() || street || lot.bays() < 3)) {
 						m.ticketWindows(wall, m(windows(front, street ? middle : p.deep())), 3, 0, s < 0 ? Side.LEFT : Side.RIGHT);
 					}
 				} else if (lot.use() == Use.TOILETS && next && before.use() == Use.WAITING || lot.use() == Use.OFFICE) {
@@ -711,7 +719,7 @@ final class DesignedSite extends StationSite {
 					}
 				}
 				// unless the footbridge's stair comes down against the wall there
-				if (waits && p.beside() && onPlatform(s * (from + (at + 1) * BAY)) && !(s > 0 && p.crossing() == Crossing.BESIDE && p.bridgeAt() - p.bridge() - 12 < from + at * BAY + 5)
+				if (waits && p.beside() && !p.over() && onPlatform(s * (from + (at + 1) * BAY)) && !(s > 0 && p.crossing() == Crossing.BESIDE && p.bridgeAt() - p.bridge() - 12 < from + at * BAY + 5)
 						|| waits && p.head() && at > 0) {
 					m.cut(middle(s, from, at), m(p.deep()), door(3, 1, 4));
 					m.over(middle(s, from, at), m(p.deep()), 0, Side.TRACKS, 3, sign(lot));
@@ -1054,6 +1062,8 @@ final class DesignedSite extends StationSite {
 		m.mass(box(m, -g, g, start, to), skin, -2, flat(0), storey(DOWN, room("subway", Use.PASSAGE, null)));
 		if (p.spec().stepFree()) {
 			m.lift(0, m(start), Side.TRACKS, look.lift(), look.stone(), look.cap(), DOWN, 0);
+			// its doors open behind the heads of the stairs, and the way there is past its sides
+			m.keepClear(box(m, -5, 6, start - 4, start + 1), 0);
 		}
 		for (int n = -1; n < bands.size(); n++) {
 			if (n == 0 && p.beside()) {
@@ -1131,11 +1141,12 @@ final class DesignedSite extends StationSite {
 
 	/** The ways from the hall at a terminus's buffers on to its platforms, each under its number. */
 	private void openings(RoomModel m, int top) {
-		final int left = -p.edge(-1);
-		final int right = p.edge(1);
+		final boolean screen = p.scheme().kind() == StationScheme.Kind.SCREEN;
+		final int left = -(screen ? p.hall() : p.edge(-1));
+		final int right = screen ? p.hall() : p.edge(1);
 		final int rail = p.rails();
 		for (final TrackLayout.PlatformBand band : p.rail().platforms()) {
-			// the part of the platform that is behind the concourse; the last ones of a hub reach out past it
+			// the part of the platform that is behind the concourse; the last ones of a hub reach out past it, and those beside a shed stand against its wall
 			final int from = Math.max(rail - band.uMax() - 1, left + 2);
 			final int to = Math.min(rail - band.uMin(), right - 2);
 			final int wide = Math.min(9, to - from - 2) / 2 * 2 + 1;

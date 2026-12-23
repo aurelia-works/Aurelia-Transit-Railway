@@ -126,6 +126,15 @@ class StationArchitectureTest {
 		assertEquals(RoofType.HALL, StationDescriptionParser.parse("six track hamburg station").spec().roof());
 	}
 
+	/** Seats round the lift of a hall, and door markers before the way out of another, left a platform with stairs only. */
+	@ParameterizedTest
+	@ValueSource(strings = {"6 track modern station, island and side platforms, 155 long, 14 wide platforms, train shed, city station building, with underpass, open fare line, seed s51",
+			"3 track berlin station, island platforms, 96 long, 8 wide platforms, butterfly canopies, city station building, step-free, seed s455"})
+	void nothingStandsInTheWayToALift(String words) {
+		final StationAudit.Result audit = StationAudit.audit(StationPlanner.plan(StationDescriptionParser.parse(words).spec()));
+		assertEquals(List.of(), audit.checks().stream().filter(c -> c.topic() == StationAudit.Topic.ACCESS && c.status() != StationAudit.Status.PASS).toList(), words);
+	}
+
 	/** Bus stations, car parks and travelators were understood, planned as nothing and never mentioned. */
 	@ParameterizedTest
 	@ValueSource(strings = {"four track brick station, two island platforms, 100 long, 12 wide platforms, small station building with footbridge",

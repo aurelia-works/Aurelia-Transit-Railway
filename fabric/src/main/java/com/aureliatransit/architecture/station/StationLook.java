@@ -670,7 +670,7 @@ final class StationLook {
 				} else if (f.scheme().kind() == StationScheme.Kind.SCREEN) {
 					m.cut(m(middle), 0, manner == Manner.GLAZED ? window(9, 1, f.wingTop() - 3).plain() : window(5, 2, f.wingTop() - 4, head()).lights(2));
 				} else {
-					m.cut(m(middle), m(wing.front()), manner == Manner.GLAZED ? window(9, 1, 9).plain() : portal(5, 1, high, head()).lights(2));
+					m.cut(m(middle), m(wing.front()), manner == Manner.GLAZED && f.scale() == StationScale.GRAND ? window(9, 1, 9).plain() : portal(5, 1, high, head()).lights(2));
 				}
 				m.cut(m(middle), m(f.deep()), window(3, 2, 4, head()));
 			}
@@ -980,7 +980,7 @@ final class StationLook {
 			final int n = shells(f.scale());
 			final double wide = 2.0 * half / n;
 			for (int v = 0; v < n; v++) {
-				m.greatWindow(m(-half + (v + .5) * wide), d, top + 1, (int) wide - 4, shellRise(f.scale()) - 2, 3);
+				m.greatWindow(m(-half + (v + .5) * wide), d, top + 1, (int) wide - (wide % 1 == 0 ? 4 : 5), shellRise(f.scale()) - 2, 3);
 			}
 			m.porch(m(-half - 2), m(half + 2), d - m(5), d, 6, ATA + "uk_concrete_canopy", ATA + "shop_fascia_" + accent());
 			m.colonnade(m(-half), m(half), d - m(4), m(6), 6, 1, ATA + "steel_column_round", ATA + "steel_column_round");
