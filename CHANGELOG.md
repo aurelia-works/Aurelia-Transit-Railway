@@ -24,6 +24,7 @@
 ### Fixed
 - The cabin glow comes on at night in the open too. The game told it the time of day only when a world was joined.
 - Undo after a rebuild that was cancelled or cut off also takes away the parts of the old station the rebuild had not reached; they used to stay.
+- Saving a station in Station Studio no longer replaces another one whose name gives the same file name, such as two names in Chinese or Japanese characters. Files you already saved keep their names.
 - The build preview shows stations of any size: the largest ones used to vanish without a word.
 - Chunk building threads no longer corrupt the station and platform lookup added in 1.2.0, which could crash the game or lose station colours.
 - What the server keeps about a player who leaves is cleared on the server thread, so a disconnect no longer changes it in the middle of a tick.

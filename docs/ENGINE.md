@@ -40,56 +40,39 @@ The 2026-11-23 jar was built without the website, so the map page came up empty 
 - A real world (24 stations, 53 platforms, 7 sidings, 13 routes, 20 depots, 18 lifts, 305 rails; 440 objects) gives
   the same JSON and the same save-file bytes with both jars.
 
-## What the bundled jar holds now (ATR 1.2)
+## What the bundled jar holds now (ATR 1.2.1)
 
-Not every PR below is merged on the fork, and not everything merged there is in the jar: see
-[Where each class came from](#where-each-class-came-from).
+The jar is one full `atrJar` of the fork commit `6ba9ff4c0` (branch `integration/atr-1.2.1`), sha256
+`3708e80d11d03103efc100af63bf6c9c2707ba87286d0b07f1e6c06b4bc0cfd9`. No classes are swapped in by hand any more. That commit is `atr` at
+`af59cd4f3` with the heads of these pull requests merged, plus two commits that fix defects found while reviewing #17:
 
-The jar is the 2026-12-12 jar (fork PR #8) with only the classes changed by fork PRs #9 to #18 swapped in. The classes
-to swap are the ones whose bytes differ between a clean `atrJar` of `atr` and one of `atr` with the PRs merged, so
-nothing else changes. Classes swapped: `Simulator`, `Rail`, `Client`, `Data`, `SidingPathFinder`, `FileLoader`,
-`MessagePackReader`, `ServletBase`, `LegacyRailLoader`, their inner classes, and the new `PathFindingBudget` and
-`BulkArraySet`.
+- #11 (`d7f812457`) MessagePack integers stored in decimal fields are read.
+- #13 (`84831651e`) save round trip tests (tests only).
+- #16 (`6a9f10bf3`) the autosave's change check is cheaper.
+- #17 (`0e0c64f2f`) save files are written to a temporary file and moved into place, and failed writes and deletes are retried.
+- `a4cc493`, `083658b` an edit is also saved while a backup or a virus scanner reads the file, which Windows refuses to replace.
+  Temporary files go directly in the data folder, because MTR 4.0.5 loads every file in the id folders: one left there by a
+  crash became a second, cut off object after going back to it.
+- #18 (`f0401b57e`) loading a world adds saved objects in one step (50,000 rails: about 16 s to 1.7 s).
 
-- #9 `Simulator.skipTime`: ATR's `EngineLagMixin` skips a single player pause instead of catching up on it.
-- #10 the clock stepping back never runs a tick with negative time; a step back of over a second moves the simulation
-  clock to now instead of freezing vehicles.
-- #11 MessagePack integers stored in decimal fields are read.
-- #12 web responses are written in one call.
-- #13 save round trip tests (tests only).
-- #14 signal block updates are checked only on rails whose reservations changed.
-- #15 one 5 ms path finding budget per simulator tick, shared by every depot, siding and ATR waypoint route.
-- #16 the autosave's change check is cheaper.
-- #17 save files are written to a temporary file and moved into place, and failed writes and deletes are retried.
-- #18 loading a world adds saved objects in one step (50,000 rails: about 16 s to 1.7 s).
+Compared with the jar of ATR 1.2.0, which was put together from classes of several builds, it also brings what `atr` already had:
 
-`FileLoader` now also carries `atr` commit `9d17202` (threaded loading results kept in a list), which the old jar was
-built before. Saves written by the old and the new jar are byte-identical, and each jar loads the other's saves
-unchanged.
+- #4 depot departures that never end, and heights that were not a number: rails between nodes stacked vertically and curves at
+  the largest vertical radius. ATR's roads have a copy of that rail maths (`road/geom/mtr/RailMath`), which changes with it;
+  `RailMathOracleTest` fails when the two differ.
+- #5, #7 clean-ups, and index -1 for the "previous stop" at the first stop.
+- #6 the speed limit at the start of a path. When a path starts with two or more rails on which trains can't accelerate, the
+  old engine took the limit from the end of the path, so a train could leave a 40 km/h siding at 160 km/h.
 
-To rebuild: merge the PRs above on `atr`, run `atrJar` on that and on plain `atr`, then copy the classes that differ
-into the old jar with `backport.py` (kept with the PR's evidence).
+No class, method or field of the old jar is missing, apart from two lambdas (`DataRequest.lambda$getData$6`,
+`DataResponse.lambda$write$5`) that took another form with #5; no known add-on hooks them. Two real worlds are saved byte-identical by both.
 
-### Where each class came from
+ATR keeps its own limit of 0 to 240 for depot frequencies (`DepotFrequencyLimit`, `ClockFaceTimetableMixin`). The engine now also
+stops at 240 departures an hour, so whether ATR still needs its own can be looked at in a later release.
 
-Worked out on 2026-12-21 by rebuilding the jar (sha256 `bb40a2ff0558688f41620b4bed37cc6c5c99cb88b8e652d8fea65b3a5f454ce1`)
-from the fork and comparing every class. No single commit of the fork produces it.
-
-| Classes | Source | Result |
-|---|---|---|
-| 315 | A full `atrJar` of `89ece6d17` (PR #3, 2026-11-30) | Byte-identical, except `WebserverResources` (the baked-in map website), which was not compared |
-| 17 | `atr` at `af59cd4f3` with #11 (`d7f812457`), #13 (`84831651e`), #16 (`6a9f10bf3`), #17 (`0e0c64f2f`) and #18 (`f0401b57e`) merged on top | Byte-identical |
-
-- In the jar but not merged or reviewed on the fork: #11, #16, #17 and #18 (#13 is tests only).
-- Merged on `atr` but missing from the jar: #4 (depot departures that never end, NaN rail positions), #5 except `FileLoader`,
-  #6 (a path's first speed limit) and #7 (index -1). The classes that differ are `Depot`, `PathData`, `RailMath`, `Siding`,
-  `Vehicle` and `VehicleExtraData` with their inner classes, `DataRequest` and `DataResponse`.
-- ATR covers the endless departures of #4 itself, with the same range of 0 to 240: `DepotFrequencyLimit` for what clients send,
-  and `ClockFaceTimetableMixin` on `Depot.getFrequency`, the only place the engine reads a frequency, for worlds already saved
-  with a bad one. The NaN rail positions of #4 are not covered. Both can go once the jar holds #4.
-
-A full `atrJar` of `atr` would therefore also bring #4 to #7. #6 changes train speeds in existing worlds, so that rebuild
-needs its own review and in-game check.
+Built twice from that commit, in two folders with different line endings, 358 of the 359 entries are byte-identical, all of the
+engine's code included. The other one is `WebserverResources`, the baked-in map website: it has the same size, but its embedded
+web font styles differ. So compare a rebuilt jar entry by entry, not by its hash.
 
 ## Rules
 
