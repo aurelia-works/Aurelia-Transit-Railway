@@ -13,8 +13,13 @@ import org.mtr.mapping.holder.BlockPos;
 import org.mtr.mod.client.MinecraftClientData;
 import org.mtr.mod.data.PersistentVehicleData;
 
+import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -90,6 +95,40 @@ class ClientSyncAndCacheTest {
 		data.syncVehiclesAndLifts(true, false);
 		assertTrue(data.vehicleIdToPersistentVehicleData.isEmpty());
 		assertEquals(1, data.railWrapperList.size());
+	}
+
+	@Test
+	void chunkWorkersCanGrowStationCacheTogether() throws Exception {
+		MinecraftClientData.reset();
+		final MinecraftClientData data = MinecraftClientData.getInstance();
+		final Station station = new Station(data);
+		station.setCorners(new Position(-1, 0, -1), new Position(256, 100, 4));
+		data.stations.add(station);
+		data.sync();
+
+		// Indigo asks for station block colours concurrently while rebuilding nearby chunks.
+		final var workers = Executors.newFixedThreadPool(4);
+		final var start = new CountDownLatch(1);
+		final var results = new ArrayList<Future<?>>();
+		try {
+			for (int z = 0; z < 4; z++) {
+				final int row = z;
+				results.add(workers.submit(() -> {
+					start.await();
+					for (int x = 0; x < 256; x++) {
+						assertSame(station, ClientAreaLookupCache.findStation(new BlockPos(x, 64, row)));
+					}
+					return null;
+				}));
+			}
+			start.countDown();
+			for (final Future<?> result : results) {
+				result.get(10, TimeUnit.SECONDS);
+			}
+			assertEquals(1024, ClientAreaLookupCache.stationCacheSize());
+		} finally {
+			workers.shutdownNow();
+		}
 	}
 
 	@Test

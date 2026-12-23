@@ -37,13 +37,16 @@ public final class DepotOptions {
 	/** What this client was last sent by the server. */
 	private static volatile Map<Long, Flags> client = Map.of();
 
+	/** Everyone who joins gets every depot, 10 bytes each, in one packet, and Minecraft refuses to send more than 1048576 bytes. */
+	private static final int MAX_DEPOTS = 100_000;
+
 	private final Map<Long, Flags> flags = new HashMap<>();
 
 	public Flags get(long depotId) {
 		return flags.getOrDefault(depotId, Flags.NONE);
 	}
 
-	/** @return whether anything changed */
+	/** @return whether anything changed; nothing does when there is no room for another depot */
 	public boolean set(long depotId, Option option, boolean value) {
 		final Flags old = get(depotId);
 		final Flags next = old.with(option, value);
@@ -52,6 +55,8 @@ public final class DepotOptions {
 		}
 		if (next.isNone()) {
 			flags.remove(depotId);
+		} else if (!flags.containsKey(depotId) && flags.size() >= MAX_DEPOTS) {
+			return false;
 		} else {
 			flags.put(depotId, next);
 		}

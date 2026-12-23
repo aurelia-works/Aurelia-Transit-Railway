@@ -6,7 +6,9 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
+import net.minecraft.world.GameMode;
 import org.mtr.core.data.TransportMode;
 import org.mtr.mapping.holder.ServerWorld;
 import org.mtr.mod.packet.PacketOpenDashboardScreen;
@@ -72,6 +74,16 @@ public final class DashboardPackets {
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * Whether the server takes this player's changes to routes and depots: anyone who may open the dashboard, in creative or
+	 * survival, the game modes MTR edits in.
+	 */
+	public static boolean mayEdit(ServerPlayerEntity player) {
+		final GameMode gameMode = player.interactionManager.getGameMode();
+		return (gameMode == GameMode.CREATIVE || gameMode == GameMode.SURVIVAL)
+				&& isAllowed(player.isCreative(), Operators.isOperator(player), hasDashboardItem(player));
 	}
 
 	public static void registerServer() {

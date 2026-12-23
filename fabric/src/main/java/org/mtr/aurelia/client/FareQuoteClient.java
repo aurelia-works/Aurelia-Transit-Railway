@@ -7,7 +7,6 @@ import com.aureliatransit.architecture.terminal.MapStop;
 import com.aureliatransit.architecture.terminal.SystemMap;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.text.Text;
@@ -56,11 +55,11 @@ public final class FareQuoteClient {
 				free = readFree;
 			});
 		});
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> {
+		ServerLeft.register(() -> {
 			rules = null;
 			free = false;
 			goal = "";
-		}));
+		});
 	}
 
 	/** Null until the server says, and when it charges nothing at its barriers. */

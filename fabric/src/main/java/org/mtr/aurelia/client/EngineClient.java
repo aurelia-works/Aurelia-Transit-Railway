@@ -1,6 +1,5 @@
 package org.mtr.aurelia.client;
 
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import org.mtr.mod.engine.EngineFeature;
 import org.mtr.mod.engine.EngineLag;
@@ -39,7 +38,7 @@ public final class EngineClient {
 			final java.util.List<Long> read = EngineSettings.readFirst(buf);
 			client.execute(() -> JunctionPriority.setSignallerRoutes(read));
 		});
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+		ServerLeft.register(() -> {
 			values = new EnumMap<>(EngineFeature.class);
 			lag = EngineLag.Reading.NONE;
 			lagAt = 0;

@@ -33,10 +33,11 @@ public final class StationSystems {
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> ModPackets.sendStationPace(handler.getPlayer()));
 		ServerTickEvents.END_SERVER_TICK.register(StationSessions::tick);
 		AttackBlockCallback.EVENT.register((player, world, hand, pos, direction) -> StationWrenchItem.attack(player, world, hand));
-		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+		// Fires on the connection's network thread; the maps belong to the server thread
+		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> server.execute(() -> {
 			StationSessions.forgetPlayer(handler.getPlayer().getUuid());
 			com.aureliatransit.architecture.earthworks.world.EarthworksCommand.forget(handler.getPlayer().getUuid());
-		});
+		}));
 		// before the worlds save, so a build running when the server stops keeps its undo
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> StationSessions.flushUndo());
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> StationSessions.clear());

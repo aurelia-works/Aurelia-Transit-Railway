@@ -11,7 +11,6 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
@@ -35,6 +34,7 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.ChunkSectionPos;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
+import org.mtr.aurelia.client.ServerLeft;
 import org.mtr.aurelia.road.fabric.StratosMod;
 import org.mtr.aurelia.road.fabric.block.LayeredBlock;
 import org.mtr.aurelia.road.fabric.block.StratosBlocks;
@@ -101,7 +101,7 @@ public final class PaintRenderer {
     /** Called once, from the client initialiser. */
     public static void register() {
         ClientPlayNetworking.registerGlobalReceiver(PaintPacket.TYPE, (packet, player, sender) -> receive(packet));
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(PaintRenderer::clear));
+        ServerLeft.register(PaintRenderer::clear);
         WorldRenderEvents.BEFORE_ENTITIES.register(PaintRenderer::render);
     }
 

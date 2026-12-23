@@ -36,6 +36,7 @@ generated/
 loot_tables/
 **/org/mtr/mixin/
 fabric/logs
+fabric/config/
 **/website/src/app/entity/generated
 **/website/.gitignore
 fabric.mod.json

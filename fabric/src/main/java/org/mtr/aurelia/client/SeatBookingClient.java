@@ -2,7 +2,6 @@ package org.mtr.aurelia.client;
 
 import com.aureliatransit.architecture.block.TicketVendingMachineBlock;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
@@ -87,7 +86,7 @@ public final class SeatBookingClient {
 				booked = Map.copyOf(readBooked);
 			});
 		});
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+		ServerLeft.register(() -> {
 			lines = Set.of();
 			booked = Map.of();
 			boardedVehicle = 0;

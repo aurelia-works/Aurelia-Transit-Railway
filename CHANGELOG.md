@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.2.1 (4.0.5+atr.1.2.1), Minecraft 1.20.1 and 1.20.4, Fabric
+
+### Security
+- The server takes route control, depot options and clock-face timetables only from players who may use the dashboard: operators, creative players, and survival players carrying a dashboard. The world's master switch for route control needs an operator or creative mode, as the panel's other server settings do.
+- The system map's requests through the server can no longer be sent on to other addresses.
+- A depot frequency out of range can no longer freeze the server for good, and a world that was saved with one opens again.
+- Route control and depot options can no longer grow until nobody can join the world.
+
+### Fixed
+- Chunk building threads no longer corrupt the station and platform lookup added in 1.2.0, which could crash the game or lose station colours.
+- What the server keeps about a player who leaves is cleared on the server thread, so a disconnect no longer changes it in the middle of a tick.
+- What the game keeps from a server is cleared on the client thread, so being kicked or losing the connection no longer changes it in the middle of a frame.
+- The depot settings the server takes only from players who may use the dashboard are grey for everyone else, instead of doing nothing when pressed.
+
+### Going back to 1.2.0 or MTR 4.0.5
+- Worlds and saves have no new format, so going back works as before, with one exception.
+- A world that was saved with a depot frequency out of range opens in 1.2.1, but the bad number stays in the save. 1.2.0 and MTR 4.0.5 still run out of memory on it a few seconds after opening. The failed start changes nothing, and 1.2.1 opens the world again.
+- To repair such a world for good, open the depot in the dashboard once in 1.2.1 and save it. Then it also opens in 1.2.0 and MTR 4.0.5. ATR never rewrites it by itself.
+
 ## 1.2.0 (4.0.5+atr.1.2.0), Minecraft 1.20.1 and 1.20.4, Fabric
 
 ### Added

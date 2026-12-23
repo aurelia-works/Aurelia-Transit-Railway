@@ -2,7 +2,6 @@ package org.mtr.aurelia.dashboard;
 
 import org.mtr.aurelia.client.ClientOperators;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
@@ -19,6 +18,7 @@ import net.minecraft.registry.Registries;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import org.mtr.aurelia.client.AureliaClient;
+import org.mtr.aurelia.client.ServerLeft;
 import org.mtr.aurelia.client.ui.AureliaChrome;
 import org.mtr.aurelia.client.ui.AureliaPalette;
 import org.mtr.core.data.TransportMode;
@@ -54,7 +54,7 @@ public final class UnifiedDashboardClient {
 	}
 
 	public static void register() {
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> OPEN_STATE.clear());
+		ServerLeft.register(OPEN_STATE::clear);
 
 		ItemTooltipCallback.EVENT.register((stack, context, lines) -> {
 			if (stack.getItem() instanceof ItemDashboard) {

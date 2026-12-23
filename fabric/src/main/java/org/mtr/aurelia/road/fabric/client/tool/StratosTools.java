@@ -18,7 +18,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.option.KeyBinding;
@@ -29,6 +28,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
 import org.lwjgl.glfw.GLFW;
+import org.mtr.aurelia.client.ServerLeft;
 import org.mtr.aurelia.road.ops.BlockPlan;
 import org.mtr.aurelia.road.ops.WorldLimits;
 import org.mtr.aurelia.road.preview.PreviewChoices;
@@ -324,7 +324,7 @@ public final class StratosTools {
         StratosEditorClient.addListener(session);
         ClientTickEvents.START_CLIENT_TICK.register(StratosTools::tick);
         HudRenderCallback.EVENT.register(ToolHud::render);
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(StratosTools::leave));
+        ServerLeft.register(StratosTools::leave);
     }
 
     /**

@@ -132,15 +132,17 @@ public final class DepotHealthScreen extends Screen {
 		final boolean depotActions = MtrBridge.canEdit() && selected != null;
 		deployButton.active = depotActions;
 		clearButton.active = depotActions;
-		allDoorsButton.active = depotActions;
-		announcementsButton.active = depotActions;
+		// ATR's own depot settings, which the server takes only from players who may use the dashboard
+		final boolean depotSettings = MtrBridge.canEditNetwork() && selected != null;
+		allDoorsButton.active = depotSettings;
+		announcementsButton.active = depotSettings;
 		final DepotSchedulesSync.Summary schedule = selected == null ? null : DepotSchedulesSync.client(selected.id());
 		final boolean weekly = schedule != null && schedule.enabled();
-		weeklyButton.active = depotActions && (weekly || schedule != null && schedule.hasWeekday());
-		saveWeekdayButton.active = depotActions;
-		saveWeekendButton.active = depotActions;
-		cancelRunButton.active = depotActions;
-		restoreRunsButton.active = depotActions && schedule != null && schedule.cancelled() > 0;
+		weeklyButton.active = depotSettings && (weekly || schedule != null && schedule.hasWeekday());
+		saveWeekdayButton.active = depotSettings;
+		saveWeekendButton.active = depotSettings;
+		cancelRunButton.active = depotSettings;
+		restoreRunsButton.active = depotSettings && schedule != null && schedule.cancelled() > 0;
 		weeklyButton.setMessage(Text.translatable(weekly ? "gui.aurelia.depots.weekly_on" : "gui.aurelia.depots.weekly_off"));
 		final DepotOptions.Flags flags = selected == null ? DepotOptions.Flags.NONE : DepotOptions.client(selected.id());
 		allDoorsButton.setMessage(Text.translatable(flags.allDoors() ? "gui.aurelia.depots.all_doors_on" : "gui.aurelia.depots.all_doors_off"));
@@ -164,7 +166,7 @@ public final class DepotHealthScreen extends Screen {
 
 	/** @param toggle ENABLE switches the weekly timetable on or off */
 	private void scheduleAction(DepotSchedulesSync.Action action, boolean toggle) {
-		if (selected == null || !MtrBridge.canEdit()) {
+		if (selected == null || !MtrBridge.canEditNetwork()) {
 			return;
 		}
 		final DepotSchedulesSync.Summary schedule = DepotSchedulesSync.client(selected.id());
@@ -174,7 +176,7 @@ public final class DepotHealthScreen extends Screen {
 	}
 
 	private void toggle(DepotOptions.Option option) {
-		if (selected != null && MtrBridge.canEdit()) {
+		if (selected != null && MtrBridge.canEditNetwork()) {
 			MtrBridge.setDepotOption(selected.id(), option, !DepotOptions.client(selected.id()).get(option));
 		}
 	}

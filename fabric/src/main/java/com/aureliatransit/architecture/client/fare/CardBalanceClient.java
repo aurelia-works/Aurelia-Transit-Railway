@@ -1,7 +1,7 @@
 package com.aureliatransit.architecture.client.fare;
 
 import com.aureliatransit.architecture.fare.CardBalanceSync;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import org.mtr.aurelia.client.ServerLeft;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 
 /** The balance the server last sent when the player looked at their card; unknown until it does, and after leaving. */
@@ -24,7 +24,7 @@ public final class CardBalanceClient {
 				receivedAt = System.currentTimeMillis();
 			});
 		});
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> receivedAt = 0));
+		ServerLeft.register(() -> receivedAt = 0);
 	}
 
 	/** The balance, or null when the server has not said it in the last minute. */

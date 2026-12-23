@@ -13,11 +13,11 @@ import java.util.OptionalInt;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.resource.language.I18n;
 import net.minecraft.text.Text;
+import org.mtr.aurelia.client.ServerLeft;
 import org.mtr.aurelia.road.CoreInfo;
 import org.mtr.aurelia.road.ops.BlockPlan;
 import org.mtr.aurelia.road.ops.WorldLimits;
@@ -79,12 +79,12 @@ public final class StratosEditorClient {
         }, StratosMod.LOGGER::warn);
         core.addListener(new Feedback());
         ClientPlayNetworking.registerGlobalReceiver(StratosPacket.TYPE, (packet, player, sender) -> core.receive(packet.bytes()));
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> {
+        ServerLeft.register(() -> {
             core.disconnected();
             UNDO_REQUESTS.clear();
             TASK_REQUESTS.clear();
             GamePalettes.setClient(org.mtr.aurelia.road.road.palette.Palettes.BUILT_IN); // R-9: the next server sends its own
-        }));
+        });
     }
 
     /** Whether the server's handshake turned editing on. */

@@ -8,13 +8,13 @@ import net.minecraft.network.PacketByteBuf;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
-import net.minecraft.world.GameMode;
 import net.minecraft.world.PersistentState;
 import org.mtr.atr.compat.Compat;
+import org.mtr.aurelia.dashboard.DashboardPackets;
 
 /**
  * Saves {@link DepotOptions} in the overworld's data folder ({@code atr_depot_options.dat}), sends them to every player
- * on join and after each change, and takes changes from players who may edit MTR data (creative or survival, as MTR).
+ * on join and after each change, and takes changes from players who may use the dashboard ({@link DashboardPackets#mayEdit}).
  */
 public final class DepotOptionsSync {
 
@@ -45,8 +45,7 @@ public final class DepotOptionsSync {
 	}
 
 	private static void set(MinecraftServer server, ServerPlayerEntity player, long depotId, int option, boolean value) {
-		final GameMode gameMode = player.interactionManager.getGameMode();
-		if (option < 0 || option >= DepotOptions.Option.values().length || gameMode != GameMode.CREATIVE && gameMode != GameMode.SURVIVAL) {
+		if (option < 0 || option >= DepotOptions.Option.values().length || !DashboardPackets.mayEdit(player)) {
 			return;
 		}
 		final State state = state(server);

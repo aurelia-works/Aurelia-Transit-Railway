@@ -73,6 +73,11 @@ public final class MtrBridge {
 		return MinecraftClientData.hasPermission();
 	}
 
+	/** The server takes route control, depot options and weekly timetables only from players who may use the dashboard. */
+	public static boolean canEditNetwork() {
+		return canEdit() && org.mtr.aurelia.dashboard.UnifiedDashboardClient.canOpenDashboard(net.minecraft.client.MinecraftClient.getInstance());
+	}
+
 	public static MinecraftClientData dashboardData() {
 		return MinecraftClientData.getDashboardInstance();
 	}

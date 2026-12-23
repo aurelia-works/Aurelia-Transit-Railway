@@ -71,13 +71,14 @@ public final class AtrFares {
 			LAST_STOPS.clear();
 		});
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, joined) -> sendRules(handler.getPlayer()));
-		// kept across a relog so an open journey's start still lines up; the first step after is not counted
-		ServerPlayConnectionEvents.DISCONNECT.register((handler, left) -> {
+		// kept across a relog so an open journey's start still lines up; the first step after is not counted.
+		// Fires on the connection's network thread; the map belongs to the server thread
+		ServerPlayConnectionEvents.DISCONNECT.register((handler, left) -> left.execute(() -> {
 			final Odometer odometer = ODOMETERS.get(handler.getPlayer().getUuid());
 			if (odometer != null) {
 				odometer.placed = false;
 			}
-		});
+		}));
 		ServerTickEvents.END_SERVER_TICK.register(AtrFares::tick);
 	}
 

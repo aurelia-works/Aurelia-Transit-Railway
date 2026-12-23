@@ -17,6 +17,7 @@ import java.util.function.Consumer;
  * (PSD tops, PIDS, signs, station names) call every frame. Invalidated immediately on {@link MinecraftClientData#sync()}
  * (any infrastructure edit, including in-place edits that preserve collection sizes) and {@link MinecraftClientData#reset()}
  * (world changes and disconnects). Holds {@link MinecraftClientData} weakly so disconnects never retain stale data.
+ * Indigo chunk workers also query station colours. The class monitor guards both maps and their shared invalidation state.
  */
 public final class ClientAreaLookupCache {
 
@@ -67,7 +68,7 @@ public final class ClientAreaLookupCache {
 	}
 
 	/** Called whenever client infrastructure data is synced or reset (world change, disconnect, station/platform edit). */
-	public static void invalidate() {
+	public static synchronized void invalidate() {
 		generation++;
 		STATION_CACHE.clear();
 		PLATFORM_CACHE.clear();
@@ -91,7 +92,7 @@ public final class ClientAreaLookupCache {
 	}
 
 	@Nullable
-	public static Station findStation(BlockPos blockPos) {
+	public static synchronized Station findStation(BlockPos blockPos) {
 		final MinecraftClientData data = MinecraftClientData.getInstance();
 		validateCache(data);
 		final long posLong = blockPos.asLong();
@@ -117,6 +118,14 @@ public final class ClientAreaLookupCache {
 	}
 
 	public static void findClosePlatform(BlockPos blockPos, int radius, Consumer<Platform> consumer) {
+		final Platform platform = lookupPlatform(blockPos, radius);
+		if (platform != null) {
+			consumer.accept(platform);
+		}
+	}
+
+	@Nullable
+	private static synchronized Platform lookupPlatform(BlockPos blockPos, int radius) {
 		final MinecraftClientData data = MinecraftClientData.getInstance();
 		validateCache(data);
 		final long posLong = blockPos.asLong();
@@ -124,10 +133,7 @@ public final class ClientAreaLookupCache {
 		final long now = System.currentTimeMillis();
 		final PlatformEntry cached = PLATFORM_CACHE.get(key);
 		if (cached != null && now - cached.time < CACHE_MILLIS && cached.posLong == posLong && cached.radius == radius) {
-			if (cached.platform != null) {
-				consumer.accept(cached.platform);
-			}
-			return;
+			return cached.platform;
 		}
 
 		final Position position = Init.blockPosToPosition(blockPos);
@@ -146,20 +152,18 @@ public final class ClientAreaLookupCache {
 			PLATFORM_CACHE.clear();
 		}
 		PLATFORM_CACHE.put(key, new PlatformEntry(now, posLong, radius, best));
-		if (best != null) {
-			consumer.accept(best);
-		}
+		return best;
 	}
 
 	public static void clear() {
 		invalidate();
 	}
 
-	public static int stationCacheSize() {
+	public static synchronized int stationCacheSize() {
 		return STATION_CACHE.size();
 	}
 
-	public static int platformCacheSize() {
+	public static synchronized int platformCacheSize() {
 		return PLATFORM_CACHE.size();
 	}
 }

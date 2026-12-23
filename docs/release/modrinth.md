@@ -1,6 +1,6 @@
 # Aurelia Transit Railway (Modrinth and CurseForge page text)
 
-**Summary (one line):** A maintained fork of Minecraft Transit Railway 4.0.5 for 1.20.1 and 1.20.4 with station/airport/road builders and major FPS upgrades.
+**Summary (one line):** A maintained fork of Minecraft Transit Railway 4.0.5 for 1.20.1 and 1.20.4 with station/airport/road builders, engine fixes and rendering work.
 
 ## Body
 Aurelia Transit Railway (ATR) is an independent, maintained **fork of [Minecraft Transit Railway](https://modrinth.com/mod/minecraft-transit-railway) 4.0.5** for **Minecraft 1.20.1 and 1.20.4 on Fabric**, originally created by **Jonathan Ho (`jonafanho`)** and the MTR contributors under the MIT license. Full credit goes to Jonathan Ho for creating Minecraft Transit Railway. MTR moved on to 1.21; ATR keeps 1.20.1 and 1.20.4 going with new architecture, roads, simulation, and performance work.
@@ -10,6 +10,7 @@ Aurelia Transit Railway (ATR) is an independent, maintained **fork of [Minecraft
 ### Important: Drop-in Replacement for MTR (Delete the Original MTR Jar!)
 - **You MUST delete/remove the original Minecraft Transit Railway (MTR) jar** from your `mods` folder before installing Aurelia Transit Railway. **Do not run both mods at the same time.**
 - The mod id is still `mtr`, so your existing MTR 4.0.5 worlds, saves, and train packs keep working.
+- **Dedicated servers:** set `allow-flight=true` in `server.properties`, as with MTR. Otherwise Minecraft kicks survival players a few seconds into a ride ("Flying is not enabled on this server").
 - Back up your world before switching. MAGIC 1.5.1, MTR Rail Works 0.2.3 and MTR France Addon 2.0.1 were checked against ATR's code; tell us on GitHub if an add-on does not work.
 
 ### What you get
@@ -32,4 +33,4 @@ Aurelia Transit Railway (ATR) is an independent, maintained **fork of [Minecraft
 
 Source and issues: https://github.com/aurelia-works/Aurelia-Transit-Railway
 
-**Version:** 1.2.0 (`4.0.5+atr.1.2.0`), Minecraft 1.20.1 and 1.20.4, Fabric.
+**Version:** 1.2.1 (`4.0.5+atr.1.2.1`), Minecraft 1.20.1 and 1.20.4, Fabric.

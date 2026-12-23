@@ -40,3 +40,12 @@ A change that needs one of these to move (for example excusing an MTR member) is
 ## Release candidate gate
 
 A candidate is ready when, on its exact commit: `ci-ok` is green; every merged PR has an independent PASS on its head; the engine jar in `libs/` matches the integrated engine branch's CI-green head; benchmark tables show no regression against the baseline beyond run-to-run noise; and Jah's in-game agent has run the open in-game checks with two players. Cloud builds alone never certify gameplay.
+
+`release.yml` enforces this: a `v*` tag builds nothing until `tools/ci/release_gate.py` finds a green CI run on `master` for the tag's exact commit, with every job run and passed, and the other four gates recorded on that commit as statuses. Anything missing, unfinished or skipped stops it. Whoever checked a gate records it, with a link to the evidence:
+
+```sh
+gh api repos/aurelia-works/Aurelia-Transit-Railway/statuses/<commit> -f state=success \
+  -f context=release-gate/reviews -f description='<who checked, and what>' -f target_url='<evidence>'
+```
+
+The contexts are `release-gate/reviews`, `release-gate/engine-jar`, `release-gate/benchmarks` and `release-gate/in-game`. A gate Jah decides to waive is recorded the same way, with the reason in the description. To see what a commit still lacks: `python3 tools/ci/release_gate.py <commit>`. Publishing by hand on GitHub goes around the workflow, so don't.

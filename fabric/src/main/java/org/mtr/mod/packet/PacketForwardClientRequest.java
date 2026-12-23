@@ -53,6 +53,10 @@ public final class PacketForwardClientRequest extends PacketHandler {
 
 	@Override
 	public void runServer(MinecraftServer minecraftServer, ServerPlayerEntity serverPlayerEntity) {
+		// Text before the first slash would become part of the address: "@other-host/page" fetches from other-host
+		if (!endpoint.startsWith("/")) {
+			return;
+		}
 		Init.REQUEST_HELPER.sendRequest(
 				String.format("http://localhost:%s%s", Init.getServerPort(), endpoint),
 				content.isEmpty() ? null : content,

@@ -16,13 +16,13 @@ import com.aureliatransit.architecture.live.announce.VoicePack;
 import com.aureliatransit.architecture.registry.LiveBlocks;
 import com.aureliatransit.architecture.transit.StationData;
 import org.mtr.aurelia.announce.Announcement;
+import org.mtr.aurelia.client.ServerLeft;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientBlockEntityEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.block.entity.BlockEntityRendererFactories;
@@ -99,7 +99,7 @@ public final class LiveClient {
 		ClientTickEvents.END_CLIENT_TICK.register(PlatformApproaches::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(ENGINE::onTick);
 		ClientTickEvents.END_CLIENT_TICK.register(client -> ONBOARD.tick(client, System.currentTimeMillis()));
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+		ServerLeft.register(() -> {
 			SPEAKERS.clear();
 			ENGINE.reset();
 			PlatformApproaches.clear();

@@ -9,9 +9,9 @@ import net.minecraft.network.PacketByteBuf;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
-import net.minecraft.world.GameMode;
 import net.minecraft.world.PersistentState;
 import org.mtr.atr.compat.Compat;
+import org.mtr.aurelia.dashboard.DashboardPackets;
 import org.mtr.core.data.Depot;
 import org.mtr.core.data.Platform;
 import org.mtr.core.data.Route;
@@ -149,8 +149,7 @@ public final class DepotSchedulesSync {
 	}
 
 	private static void act(MinecraftServer server, ServerPlayerEntity player, long depotId, int actionIndex) {
-		final GameMode gameMode = player.interactionManager.getGameMode();
-		if (actionIndex < 0 || actionIndex >= Action.values().length || gameMode != GameMode.CREATIVE && gameMode != GameMode.SURVIVAL) {
+		if (actionIndex < 0 || actionIndex >= Action.values().length || !DashboardPackets.mayEdit(player)) {
 			return;
 		}
 		final Action action = Action.values()[actionIndex];

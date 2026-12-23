@@ -12,7 +12,7 @@ import com.aureliatransit.architecture.wayfinding.ServiceMessages;
 import com.aureliatransit.architecture.wayfinding.StationSuffixSync;
 import com.aureliatransit.architecture.wayfinding.StationSuffixes;
 import com.aureliatransit.architecture.wayfinding.Wayfinding;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import org.mtr.aurelia.client.ServerLeft;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
 
@@ -59,9 +59,9 @@ public final class WayfindingLogicClient {
 			}
 			client.execute(() -> ClientStationSuffixes.set(suffixes));
 		});
-		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> {
+		ServerLeft.register(() -> {
 			ClientServiceMessages.clear();
 			ClientStationSuffixes.clear();
-		}));
+		});
 	}
 }
