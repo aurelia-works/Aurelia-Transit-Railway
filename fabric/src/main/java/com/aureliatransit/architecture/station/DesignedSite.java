@@ -267,7 +267,9 @@ final class DesignedSite extends StationSite {
 		// the footbridge comes down past the right end of a small building, so what is long goes to the left there
 		final int side = crossing == Crossing.BESIDE || crossing == Crossing.STAIR_HALL ? -1 : StationScheme.side(spec);
 		// how far the platforms may lie to one side before a flight from the hall no longer comes down on them
-		final int slack = Math.max(0, half - bridge - (crossing == Crossing.BESIDE ? hall + 2 * bridge + 28 : crossing == Crossing.STAIR_HALL ? 28 : 22));
+		// and a second way under their far ends, where the words ask for both, keeps the room it needs
+		final int ends = crossing == Crossing.GALLERY && spec.footbridge() && spec.underpass() ? 6 + PASSAGE + 14 : 22;
+		final int slack = Math.max(0, half - bridge - (crossing == Crossing.BESIDE ? hall + 2 * bridge + 28 : crossing == Crossing.STAIR_HALL ? 28 : ends));
 		final StationScheme scheme = switch (kind) {
 			case END -> {
 				final int close = city && most >= 5 * BAY + 13 ? 13 : 0;
