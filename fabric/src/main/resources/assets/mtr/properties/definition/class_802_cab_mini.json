@@ -1,0 +1,20 @@
+{
+	"positionDefinitions": [
+		{
+			"name": "cab_1",
+			"positions": [
+				{
+					"z": 45
+				}
+			]
+		},
+		{
+			"name": "cab_2",
+			"positionsFlipped": [
+				{
+					"z": 45
+				}
+			]
+		}
+	]
+}
