@@ -148,7 +148,7 @@
 					"positionDefinitionsResource": "mtr:properties/definition/class_802@definition@.json"
 				},
 				{
-					"modelResource": "mtr:models/vehicle/class_802_cab.obj",
+					"modelResource": "mtr:models/class_802/class_802_cab.obj",
 					"textureResource": "mtr:textures/vehicle/class_802_cab_@id@.png",
 					"modelPropertiesResource": "mtr:properties/vehicle/class_802_cab_1.json",
 					"positionDefinitionsResource": "mtr:properties/definition/class_802_cab@definition@.json"
@@ -229,7 +229,7 @@
 					"positionDefinitionsResource": "mtr:properties/definition/class_802@definition@.json"
 				},
 				{
-					"modelResource": "mtr:models/vehicle/class_802_cab.obj",
+					"modelResource": "mtr:models/class_802/class_802_cab.obj",
 					"textureResource": "mtr:textures/vehicle/class_802_cab_@id@.png",
 					"modelPropertiesResource": "mtr:properties/vehicle/class_802_cab_2.json",
 					"positionDefinitionsResource": "mtr:properties/definition/class_802_cab@definition@.json"
@@ -292,7 +292,7 @@
 					"positionDefinitionsResource": "mtr:properties/definition/class_802@definition@.json"
 				},
 				{
-					"modelResource": "mtr:models/vehicle/class_802_cab.obj",
+					"modelResource": "mtr:models/class_802/class_802_cab.obj",
 					"textureResource": "mtr:textures/vehicle/class_802_cab_@id@.png",
 					"modelPropertiesResource": "mtr:properties/vehicle/class_802_cab_1.json",
 					"positionDefinitionsResource": "mtr:properties/definition/class_802_cab@definition@.json"
@@ -304,7 +304,7 @@
 					"positionDefinitionsResource": "mtr:properties/definition/class_802@definition@.json"
 				},
 				{
-					"modelResource": "mtr:models/vehicle/class_802_cab.obj",
+					"modelResource": "mtr:models/class_802/class_802_cab.obj",
 					"textureResource": "mtr:textures/vehicle/class_802_cab_@id@.png",
 					"modelPropertiesResource": "mtr:properties/vehicle/class_802_cab_2.json",
 					"positionDefinitionsResource": "mtr:properties/definition/class_802_cab@definition@.json"
@@ -436,7 +436,7 @@
 					"positionDefinitionsResource": "mtr:properties/definition/class_802@definition@.json"
 				},
 				{
-					"modelResource": "mtr:models/vehicle/class_802_cab.obj",
+					"modelResource": "mtr:models/class_802/class_802_cab.obj",
 					"textureResource": "mtr:textures/vehicle/class_802_cab_@id@.png",
 					"modelPropertiesResource": "mtr:properties/vehicle/class_802_cab_1.json",
 					"positionDefinitionsResource": "mtr:properties/definition/class_802_cab@definition@.json"
@@ -517,7 +517,7 @@
 					"positionDefinitionsResource": "mtr:properties/definition/class_802@definition@.json"
 				},
 				{
-					"modelResource": "mtr:models/vehicle/class_802_cab.obj",
+					"modelResource": "mtr:models/class_802/class_802_cab.obj",
 					"textureResource": "mtr:textures/vehicle/class_802_cab_@id@.png",
 					"modelPropertiesResource": "mtr:properties/vehicle/class_802_cab_2.json",
 					"positionDefinitionsResource": "mtr:properties/definition/class_802_cab@definition@.json"
@@ -580,7 +580,7 @@
 					"positionDefinitionsResource": "mtr:properties/definition/class_802@definition@.json"
 				},
 				{
-					"modelResource": "mtr:models/vehicle/class_802_cab.obj",
+					"modelResource": "mtr:models/class_802/class_802_cab.obj",
 					"textureResource": "mtr:textures/vehicle/class_802_cab_@id@.png",
 					"modelPropertiesResource": "mtr:properties/vehicle/class_802_cab_1.json",
 					"positionDefinitionsResource": "mtr:properties/definition/class_802_cab@definition@.json"
@@ -592,7 +592,7 @@
 					"positionDefinitionsResource": "mtr:properties/definition/class_802@definition@.json"
 				},
 				{
-					"modelResource": "mtr:models/vehicle/class_802_cab.obj",
+					"modelResource": "mtr:models/class_802/class_802_cab.obj",
 					"textureResource": "mtr:textures/vehicle/class_802_cab_@id@.png",
 					"modelPropertiesResource": "mtr:properties/vehicle/class_802_cab_2.json",
 					"positionDefinitionsResource": "mtr:properties/definition/class_802_cab@definition@.json"
