@@ -6,6 +6,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import static com.aureliatransit.architecture.station.StationPlanner.*;
 
@@ -1357,7 +1358,7 @@ final class Planning extends PlanLineSigns {
 		supports.addAll(extraSupport);
 		headroom.addAll(extraHeadroom);
 		envelopes.addAll(extraEnvelopes);
-		return new StationPlan(spec, layout, swapped(blocks), envelopes, headroom, holes.isEmpty() ? supports : without(supports, holes),
+		return new StationPlan(spec, layout, mounted(swapped(blocks)), envelopes, headroom, holes.isEmpty() ? supports : without(supports, holes),
 				spec.options().swapped(palette.blockId(Role.FOUNDATION)), skipped, skippedByBlock);
 	}
 
@@ -1379,7 +1380,7 @@ final class Planning extends PlanLineSigns {
 		// under and over the shapes drawn in the editor
 		supports.addAll(extraSupport);
 		headroom.addAll(extraHeadroom);
-		return new StationPlan(spec, layout, swapped(blocks), railEnvelopes, headroom, supports, spec.options().swapped("minecraft:stone_bricks"),
+		return new StationPlan(spec, layout, mounted(swapped(blocks)), railEnvelopes, headroom, supports, spec.options().swapped("minecraft:stone_bricks"),
 				skipped, skippedByBlock);
 	}
 
@@ -1389,6 +1390,22 @@ final class Planning extends PlanLineSigns {
 		final int v0 = rail.dv() - AirportStation.END;
 		final int v1 = rail.dv() + rail.layout().platformLength() - 1 + AirportStation.END;
 		return box.yMin() <= -1 && box.yMax() >= -1 && box.uMax() >= u0 && box.uMin() < u0 + AirportStation.WIDTH && box.vMax() >= v0 && box.vMin() <= v1;
+	}
+
+	/** Blocks that leave a gap behind a screen: posts, columns and fences, not whole blocks. */
+	private static final Pattern SLIM = Pattern.compile("_(column|pole|fence|wall|bars|girder|truss)(_|$)|lamp");
+
+	/** Screens, speakers and help points keep the bracket that reaches a slim post only where one is behind them: the game folds it away against a whole block. */
+	private static List<PlannedBlock> mounted(List<PlannedBlock> planned) {
+		final Map<Cell, String> behind = new HashMap<>();
+		planned.forEach(block -> behind.put(new Cell(block.u(), block.y(), block.v()), block.blockId()));
+		return planned.stream().map(block -> {
+			final String state = block.state().replace(PlanFurniture.ON_ARM, "").replace("post=true", "");
+			final LocalDir back = block.front().opposite();
+			final String post = behind.getOrDefault(new Cell(block.u() + ConcourseFit.du(back), block.y(), block.v() + ConcourseFit.dv(back)), "");
+			return state.equals(block.state()) || SLIM.matcher(post).find() ? block
+					: new PlannedBlock(block.u(), block.y(), block.v(), block.role(), block.blockId(), block.front(), block.text(), state);
+		}).toList();
 	}
 
 	/** The plan's blocks with the player's block swaps made (Enviro, 10-20: "a way to replace blocks he doesn't like"). */
