@@ -87,7 +87,7 @@ public class SidingScreen extends SavedRailScreenBase<Siding, Depot> implements 
 		final int right = SQUARE_SIZE + textWidth + controlWidth;
 		final int inputX = SQUARE_SIZE + textWidth;
 		final int limitX = Math.max(SQUARE_SIZE + GraphicsHolder.getTextWidth(MAX_TRAINS_TEXT) + TEXT_PADDING,
-				Math.min(inputX, right - MAX_TRAINS_WIDTH / 2 - SQUARE_SIZE - TEXT_PADDING * 2 - GraphicsHolder.getTextWidth(buttonUnlimitedTrains.getMessage2())));
+				Math.min(inputX, right - MAX_TRAINS_WIDTH / 2 - SQUARE_SIZE - TEXT_PADDING * 2 - GraphicsHolder.getTextWidth(buttonUnlimitedTrains.getMessage2().getString())));
 		final int unlimitedX = limitX + MAX_TRAINS_WIDTH / 2 + TEXT_FIELD_PADDING * 3 / 2;
 		IDrawing.setPositionAndWidth(buttonUnlimitedTrains, unlimitedX, SQUARE_SIZE * 3 + TEXT_FIELD_PADDING * 3 / 2, right - unlimitedX);
 
