@@ -49,6 +49,7 @@ public final class DynamicVehicleModel extends EntityModelExtension<EntityAbstra
 					final ModelDisplayPart modelDisplayPart = new ModelDisplayPart();
 					modelDisplayParts.add(modelDisplayPart);
 					mutableBox.add(blockbenchElement.setModelPart(parentModelPart.createAndGet().addChild(), groupTransformations, modelDisplayPart, (float) modelProperties.getModelYOffset()));
+					mutableBox.aureliaAddTurned(blockbenchElement.aureliaTurnedBox(groupTransformations, (float) modelProperties.getModelYOffset()));
 				}
 			});
 

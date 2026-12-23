@@ -1,5 +1,6 @@
 package org.mtr.mod;
 
+import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArraySet;
 import org.mtr.mapping.holder.Box;
 
@@ -8,6 +9,8 @@ public final class MutableBox {
 	private final double[] min = {Double.MAX_VALUE, Double.MAX_VALUE, Double.MAX_VALUE};
 	private final double[] max = {-Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE};
 	private final ObjectArraySet<Box> boxes = new ObjectArraySet<>();
+	/** The same boxes where they are drawn, with the turns of every group round them. MTR's own boxes leave those out. */
+	private final ObjectArrayList<Box> aureliaTurnedBoxes = new ObjectArrayList<>();
 
 	public void add(Box box) {
 		min[0] = Math.min(box.getMinXMapped(), min[0]);
@@ -27,6 +30,7 @@ public final class MutableBox {
 		max[1] = Math.max(mutableBox.max[1], max[1]);
 		max[2] = Math.max(mutableBox.max[2], max[2]);
 		boxes.addAll(mutableBox.boxes);
+		aureliaTurnedBoxes.addAll(mutableBox.aureliaTurnedBoxes);
 	}
 
 	public Box get() {
@@ -35,5 +39,13 @@ public final class MutableBox {
 
 	public ObjectArraySet<Box> getAll() {
 		return boxes;
+	}
+
+	public void aureliaAddTurned(Box box) {
+		aureliaTurnedBoxes.add(box);
+	}
+
+	public ObjectArrayList<Box> aureliaGetTurned() {
+		return aureliaTurnedBoxes;
 	}
 }

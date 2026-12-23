@@ -22,12 +22,14 @@ import org.mtr.core.tool.Vector;
 import org.mtr.libraries.com.google.gson.JsonObject;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectObjectImmutablePair;
+import org.mtr.mapping.holder.Box;
 import org.mtr.mod.client.CustomResourceLoader;
 import org.mtr.mod.client.MinecraftClientData;
 import org.mtr.mod.data.VehicleExtension;
 import org.mtr.mod.render.PositionAndRotation;
 import org.mtr.mod.resource.PartCondition;
 import org.mtr.mod.resource.VehicleResource;
+import org.mtr.mod.resource.VehicleResourceCache;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -65,11 +67,17 @@ public final class TrainLamps {
 	private static final int TAIL_RGB = 0xFF2010;
 	private static final Identifier GLOW_TEXTURE = new Identifier("aurelia", "textures/effect/lamp_glow.png");
 	private static final int MAX_CACHED_CARS = 512;
+	/** How often a car without lamps is read again. */
+	private static final long SPOTLESS_REFRESH_MILLIS = 2000;
 
 	/** The ceiling strip: this high above the rail, this wide, stopping this short of each end of the car. */
 	private static final double CABIN_HEIGHT = 3.0;
 	private static final double CABIN_HALF_WIDTH = 0.22;
 	private static final double CABIN_END_GAP = 0.8;
+	/** At the front and the back of the train the strip ends this far past the last doorway, so it stays out of the driver's windscreen. */
+	private static final double CABIN_PAST_DOOR = 1;
+	/** The same end when the doorways are not known: this far from the end of the car. */
+	private static final double CABIN_CAB_GAP = 5;
 	private static final int CABIN_RGB = 0xFFF0D0;
 	private static final int CABIN_ALPHA = 0xF0;
 
@@ -82,6 +90,8 @@ public final class TrainLamps {
 	private final Map<Long, Dark> dark = new HashMap<>();
 
 	private final Map<String, List<LampSpots.Spot>> spots = new HashMap<>();
+	/** When cars without lamps were last read: their models may still be loading, or have no lamps at all. */
+	private final Map<String, Long> spotless = new HashMap<>();
 
 	/** A lit lamp in the world: where it is and which way its end of the train faces, and how strong its glow is (0 to 1). */
 	private record Glow(Vector position, Vector outward, LampSpots.Spot spot, double strength) {
@@ -173,8 +183,13 @@ public final class TrainLamps {
 				final VehicleCar vehicleCar = cars.get(car).left();
 				final double halfLength = vehicleCar.getLength() / 2;
 				if (glowInside) {
-					final double halfStrip = Math.max(0.5, halfLength - CABIN_END_GAP);
-					quad(quads, view, camera, pose, 0, CABIN_HEIGHT, 0, 0, 1, 0, 1, 0, 0, CABIN_HALF_WIDTH, halfStrip, CABIN_RGB, CABIN_ALPHA);
+					final double[] ends = {CABIN_END_GAP - halfLength, halfLength - CABIN_END_GAP};
+					if (first || last) {
+						keepOutOfCab(ends, vehicle, vehicleCar, car, cars.size(), halfLength);
+					}
+					if (ends[1] > ends[0]) {
+						quad(quads, view, camera, pose, 0, CABIN_HEIGHT, (ends[0] + ends[1]) / 2, 0, 1, 0, 1, 0, 0, CABIN_HALF_WIDTH, (ends[1] - ends[0]) / 2, CABIN_RGB, CABIN_ALPHA);
+					}
 				}
 				if (lampStrength > 0) {
 					for (final LampSpots.Spot spot : spots(vehicle, vehicleCar, car, cars.size())) {
@@ -225,7 +240,30 @@ public final class TrainLamps {
 		}
 	}
 
-	/** The car's own lamps. Not kept while the car's models are still loading, so they are read again once they are in. */
+	/** Cuts the ceiling strip off behind the driver's cab: the front (-z) of the first car and the back of the last one. */
+	private static void keepOutOfCab(double[] ends, VehicleExtension vehicle, VehicleCar vehicleCar, int car, int totalCars, double halfLength) {
+		final VehicleResource[] resource = {null};
+		CustomResourceLoader.getVehicleById(vehicle.getTransportMode(), vehicleCar.getVehicleId(), details -> resource[0] = details.left());
+		final VehicleResourceCache cache = resource[0] == null ? null : resource[0].getCachedVehicleResource(car, totalCars, false);
+		double front = CABIN_CAB_GAP - halfLength;
+		double back = halfLength - CABIN_CAB_GAP;
+		if (cache != null && !cache.doorways.isEmpty()) {
+			front = halfLength;
+			back = -halfLength;
+			for (final Box doorway : cache.doorways) {
+				front = Math.min(front, doorway.getMinZMapped() - CABIN_PAST_DOOR);
+				back = Math.max(back, doorway.getMaxZMapped() + CABIN_PAST_DOOR);
+			}
+		}
+		if (car == 0) {
+			ends[0] = Math.max(ends[0], front);
+		}
+		if (car == totalCars - 1) {
+			ends[1] = Math.min(ends[1], back);
+		}
+	}
+
+	/** The car's own lamps. Not kept while the car's models are still loading, so they are read again a little later. */
 	private List<LampSpots.Spot> spots(VehicleExtension vehicle, VehicleCar vehicleCar, int car, int totalCars) {
 		final VehicleResource[] resource = {null};
 		CustomResourceLoader.getVehicleById(vehicle.getTransportMode(), vehicleCar.getVehicleId(), details -> resource[0] = details.left());
@@ -237,6 +275,10 @@ public final class TrainLamps {
 		if (cached != null) {
 			return cached;
 		}
+		final long now = System.currentTimeMillis();
+		if (now - spotless.getOrDefault(key, 0L) < SPOTLESS_REFRESH_MILLIS) {
+			return List.of();
+		}
 		final LampSpots.Builder builder = new LampSpots.Builder();
 		resource[0].iterateModels(car, totalCars, (index, model) -> model.modelProperties.iterateParts(part -> part.aureliaLampPlacements(builder)));
 		final List<LampSpots.Spot> read = builder.build();
@@ -245,6 +287,12 @@ public final class TrainLamps {
 				spots.clear();
 			}
 			spots.put(key, read);
+			spotless.remove(key);
+		} else {
+			if (spotless.size() >= MAX_CACHED_CARS) {
+				spotless.clear();
+			}
+			spotless.put(key, now);
 		}
 		return read;
 	}

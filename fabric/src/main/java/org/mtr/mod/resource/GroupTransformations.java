@@ -1,5 +1,6 @@
 package org.mtr.mod.resource;
 
+import org.joml.Matrix4f;
 import org.mtr.core.tool.Utilities;
 import org.mtr.libraries.it.unimi.dsi.fastutil.doubles.DoubleArrayList;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
@@ -63,6 +64,24 @@ public final class GroupTransformations {
 			combinedPivotZ += groupTransformation.pivotZ;
 			offset = 0;
 		}
+	}
+
+	/** The same moves and turns as {@link #create(ModelPartExtension, float)}, as one matrix in Blockbench units. */
+	Matrix4f aureliaMatrix(float modelYOffset) {
+		final Matrix4f matrix = new Matrix4f();
+		float combinedPivotX = 0;
+		float combinedPivotY = 0;
+		float combinedPivotZ = 0;
+		float offset = modelYOffset * 16;
+		for (final GroupTransformation groupTransformation : groupTransformationList) {
+			matrix.translate(groupTransformation.pivotX - combinedPivotX, groupTransformation.pivotY - combinedPivotY - offset, groupTransformation.pivotZ - combinedPivotZ);
+			matrix.rotateZ(groupTransformation.rotateZ).rotateY(groupTransformation.rotateY).rotateX(groupTransformation.rotateX);
+			combinedPivotX += groupTransformation.pivotX;
+			combinedPivotY += groupTransformation.pivotY;
+			combinedPivotZ += groupTransformation.pivotZ;
+			offset = 0;
+		}
+		return matrix;
 	}
 
 	private static class GroupTransformation {
