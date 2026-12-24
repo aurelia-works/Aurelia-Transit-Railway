@@ -319,7 +319,7 @@
 	"gui.aurelia.home.new.skip": "Full menu",
 	"gui.aurelia.home.alert.one": "1 depot needs attention",
 	"gui.aurelia.home.alert.many": "%s depots need attention",
-	"gui.aurelia.home.alert.sub": "See what is stopping its trains.",
+	"gui.aurelia.home.alert.sub": "See what is stopping the trains.",
 	"gui.aurelia.home.fix_now": "Fix now ->",
 	"gui.aurelia.home.section.railway": "Your railway",
 	"gui.aurelia.home.section.passenger": "Get around",
