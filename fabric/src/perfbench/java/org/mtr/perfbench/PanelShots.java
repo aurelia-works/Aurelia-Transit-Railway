@@ -203,9 +203,6 @@ public final class PanelShots implements ClientModInitializer {
 			if (ticks == START_TICKS - 15 * 20 && shots.stream().anyMatch(shot -> shot.name().startsWith("13b"))) {
 				breakTrack(client);
 			}
-			if (ticks == START_TICKS - 10 * 20 && shots.stream().anyMatch(shot -> shot.name().startsWith("13b"))) {
-				MtrBridge.regenerateDepots(new ArrayList<>(MtrBridge.dashboardData().depots));
-			}
 			if (ticks >= START_TICKS) {
 				index = 0;
 				open(client);
@@ -270,6 +267,7 @@ public final class PanelShots implements ClientModInitializer {
 					final Rail rail = path.get(path.size() / 2).getRail();
 					simulator.rails.remove(rail);
 					simulator.sync();
+					Depot.generateDepots(simulator, ObjectArrayList.of(depot));
 					return depot.getName() + ": " + path.get(path.size() / 2).getOrderedPosition1();
 				}
 			}
@@ -277,15 +275,22 @@ public final class PanelShots implements ClientModInitializer {
 		}, broken -> LOGGER.info("Took out a rail of {}", broken));
 	}
 
-	/** The Depot health screen with its worst depot picked and the break looked for. */
+	/** The Depot health screen with the broken depot picked and the break looked for. */
 	private static Screen brokenDepot(Screen parent) {
 		final MinecraftClient client = MinecraftClient.getInstance();
 		final DepotHealthScreen screen = new DepotHealthScreen(parent);
 		client.setScreen(screen);
-		screen.mouseClicked(30, 40, 0);
-		screen.mouseReleased(30, 40, 0);
-		screen.children().stream().filter(ButtonWidget.class::isInstance).map(ButtonWidget.class::cast)
-				.filter(button -> button.active && button.getMessage().getString().equals(Text.translatable("gui.aurelia.depots.gap.find").getString())).forEach(ButtonWidget::onPress);
+		// down the list to the depot that offers the search; the test world has others with nothing to search
+		for (int row = 0; row < 8; row++) {
+			screen.mouseClicked(30, 40 + row * 12, 0);
+			screen.mouseReleased(30, 40 + row * 12, 0);
+			final ButtonWidget find = screen.children().stream().filter(ButtonWidget.class::isInstance).map(ButtonWidget.class::cast)
+					.filter(button -> button.active && button.getMessage().getString().equals(Text.translatable("gui.aurelia.depots.gap.find").getString())).findFirst().orElse(null);
+			if (find != null) {
+				find.onPress();
+				break;
+			}
+		}
 		return screen;
 	}
 
