@@ -13,12 +13,28 @@ public final class PanelSettings {
 
 	private static final String REAL_CLOCK = "real_clock";
 	private static final String POP_IN = "pop_in";
+	private static final String HOME_SKIPPED = "home_skipped";
 
 	private static boolean loaded;
 	private static boolean realClock;
 	private static boolean popIn = true;
+	private static boolean homeSkipped;
 
 	private PanelSettings() {
+	}
+
+	/** True when the player skipped the new-player welcome card to view the full Home screen. */
+	public static boolean homeSkipped() {
+		load();
+		return homeSkipped;
+	}
+
+	public static void setHomeSkipped(boolean skipped) {
+		load();
+		if (homeSkipped != skipped) {
+			homeSkipped = skipped;
+			save();
+		}
 	}
 
 	/** True: the greeting follows the computer's clock. False (default): Minecraft's time of day. */
@@ -49,6 +65,7 @@ public final class PanelSettings {
 		final JsonObject json = AureliaSettings.section(AureliaSettings.PANEL);
 		json.addProperty(REAL_CLOCK, realClock);
 		json.addProperty(POP_IN, popIn);
+		json.addProperty(HOME_SKIPPED, homeSkipped);
 		AureliaSettings.put(AureliaSettings.PANEL, json);
 	}
 
@@ -60,6 +77,7 @@ public final class PanelSettings {
 		final JsonObject json = AureliaSettings.section(AureliaSettings.PANEL);
 		realClock = bool(json.get(REAL_CLOCK), false);
 		popIn = bool(json.get(POP_IN), true);
+		homeSkipped = bool(json.get(HOME_SKIPPED), false);
 	}
 
 	private static boolean bool(JsonElement element, boolean fallback) {

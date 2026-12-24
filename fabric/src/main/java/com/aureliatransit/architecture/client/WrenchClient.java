@@ -40,7 +40,7 @@ public final class WrenchClient {
 		}
 		while (menuKey != null && menuKey.wasPressed()) {
 			if (client.currentScreen == null) {
-				client.setScreen(new AureliaPanelScreen(null, AureliaPanelScreen.Tab.ARCHITECTURE));
+				client.setScreen(new AureliaPanelScreen(null));
 			}
 		}
 	}

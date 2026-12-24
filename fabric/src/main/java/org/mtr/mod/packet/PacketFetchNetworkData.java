@@ -1,5 +1,7 @@
 package org.mtr.mod.packet;
 
+import com.aureliatransit.architecture.network.ModPackets;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import org.mtr.core.operation.ListDataResponse;
 import org.mtr.core.serializer.JsonReader;
 import org.mtr.core.serializer.ReaderBase;
@@ -8,6 +10,7 @@ import org.mtr.core.serializer.WriterBase;
 import org.mtr.core.servlet.OperationProcessor;
 import org.mtr.libraries.com.google.gson.JsonObject;
 import org.mtr.mapping.tool.PacketBufferReceiver;
+import org.mtr.mod.InitClient;
 import org.mtr.mod.client.MinecraftClientData;
 
 import javax.annotation.Nonnull;
@@ -18,6 +21,10 @@ import javax.annotation.Nonnull;
  * Same server call and same data as {@link PacketOpenDashboardScreen}.
  */
 public final class PacketFetchNetworkData extends PacketRequestResponseBase {
+
+	/** The Dashboard's client copy that was asked for, and the one the answer is in. Joining a world or changing dimension makes a new copy. */
+	private static MinecraftClientData asked;
+	private static MinecraftClientData loaded;
 
 	public PacketFetchNetworkData(PacketBufferReceiver packetBufferReceiver) {
 		super(packetBufferReceiver);
@@ -32,9 +39,28 @@ public final class PacketFetchNetworkData extends PacketRequestResponseBase {
 		return new PacketFetchNetworkData(new JsonObject().toString());
 	}
 
+	/**
+	 * Asks for the network once per joined world and dimension.
+	 *
+	 * @return whether it is here, or won't come because the server has no ATR
+	 */
+	public static boolean ensureLoaded() {
+		final MinecraftClientData data = MinecraftClientData.getDashboardInstance();
+		if (loaded == data || !ClientPlayNetworking.canSend(ModPackets.STATION_WRENCH)) {
+			return true;
+		}
+		if (asked != data) {
+			asked = data;
+			InitClient.REGISTRY_CLIENT.sendPacketToServer(create());
+		}
+		return false;
+	}
+
 	@Override
 	protected void runClientInbound(JsonReader jsonReader) {
-		new ListDataResponse(jsonReader, MinecraftClientData.getDashboardInstance()).write();
+		final MinecraftClientData data = MinecraftClientData.getDashboardInstance();
+		new ListDataResponse(jsonReader, data).write();
+		loaded = data;
 	}
 
 	@Override
