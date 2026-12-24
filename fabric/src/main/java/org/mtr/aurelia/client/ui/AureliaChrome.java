@@ -26,7 +26,7 @@ public final class AureliaChrome {
 
 	/**
 	 * A button face. Each state reads on its own: hover lifts the face and lightens the edge, keyboard focus draws a
-	 * two-pixel blue ring inside the edge (inside, because MTR packs buttons edge to edge), and a disabled button sinks
+	 * two-pixel mint ring inside the edge (inside, because MTR packs buttons edge to edge), and a disabled button sinks
 	 * into the panel with no edge to speak of.
 	 */
 	public static void button(DrawContext context, int x, int y, int w, int h, boolean hovered, boolean active, boolean focused) {
@@ -34,7 +34,7 @@ public final class AureliaChrome {
 			return;
 		}
 		final boolean hot = hovered && active;
-		final int edge = !active ? AureliaPalette.LINE : hot ? AureliaPalette.CONTROL_BORDER : AureliaPalette.OUTLINE;
+		final int edge = !active ? AureliaPalette.LINE : hot ? AureliaPalette.ACCENT_LIGHT : AureliaPalette.OUTLINE;
 		final int face = !active ? AureliaPalette.SURFACE : hot ? AureliaPalette.RAISED_HOVER : AureliaPalette.RAISED;
 		rounded(context, x, y, w, h, AureliaPalette.RADIUS_SMALL, edge);
 		rounded(context, x + 1, y + 1, w - 2, h - 2, AureliaPalette.RADIUS_SMALL - 1, face);
@@ -64,7 +64,7 @@ public final class AureliaChrome {
 		context.fill(x + w - 1, y, x + w, y + h, color);
 	}
 
-	/** A box with a white tick on the brand blue when checked. The outline alone shows where an empty box is. */
+	/** A box with a white tick on the accent fill when checked. The outline alone shows where an empty box is. */
 	public static void checkbox(DrawContext context, int x, int y, int h, boolean checked, boolean hovered, boolean focused) {
 		final int box = 12;
 		final int left = x + 3;
@@ -82,7 +82,7 @@ public final class AureliaChrome {
 			}
 		}
 		if (focused) {
-			// Outside the box with a pixel of gap, so it reads on a ticked box whose own edge is already blue
+			// Outside the box with a pixel of gap, so it reads on a ticked box whose own edge is already accented
 			roundedFrame(context, left - 2, top - 2, box + 4, box + 4, AureliaPalette.RADIUS_SMALL + 2, AureliaPalette.FOCUS);
 		}
 	}
@@ -111,12 +111,17 @@ public final class AureliaChrome {
 	 * {@code message} is the widget's existing text.
 	 */
 	public static void shortSlider(DrawContext context, TextRenderer textRenderer, int x, int y, int w, int h, int value, int max, int markerFrequency, int markerDisplayedRatio, boolean hovered, boolean active, boolean focused, Text message) {
-		context.fill(x, y, x + w, y + h, AureliaPalette.FIELD);
-		frame(context, x, y, w, h, focused ? AureliaPalette.FOCUS : active ? AureliaPalette.CONTROL_BORDER : AureliaPalette.LINE);
 		final int maxSafe = Math.max(1, max);
 		final int span = Math.max(1, w - HANDLE);
 		final int handleX = x + (int) ((long) span * value / maxSafe);
-		context.fill(handleX, y, handleX + HANDLE, y + h, !active ? AureliaPalette.TEXT_DISABLED : hovered || focused ? AureliaPalette.ACCENT_LIGHT : AureliaPalette.TEXT);
+		final int mid = y + h / 2;
+		context.fill(x, mid - 1, x + w, mid + 1, AureliaPalette.CONTROL_BORDER);
+		context.fill(x, mid - 1, handleX, mid + 1, active ? AureliaPalette.ACCENT_LIGHT : AureliaPalette.TEXT_DISABLED);
+		final int half = Math.min(h / 2, hovered || focused ? 6 : 4);
+		context.fill(handleX, mid - half, handleX + HANDLE, mid + half, !active ? AureliaPalette.TEXT_DISABLED : hovered || focused ? AureliaPalette.ACCENT_LIGHT : AureliaPalette.TEXT);
+		if (focused) {
+			frame(context, x, y, w, h, AureliaPalette.FOCUS);
+		}
 		if (message != null) {
 			context.drawText(textRenderer, message, x + w + 6, y + (h - 8) / 2, labelColor(active), false);
 		}

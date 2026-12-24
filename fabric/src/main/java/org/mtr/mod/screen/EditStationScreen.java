@@ -1,5 +1,7 @@
 package org.mtr.mod.screen;
 
+import org.mtr.aurelia.client.ui.AureliaPalette;
+import org.mtr.aurelia.client.ui.AureliaUi;
 import org.mtr.core.data.Station;
 import org.mtr.core.data.StationExit;
 import org.mtr.core.operation.UpdateDataRequest;
@@ -27,6 +29,10 @@ public class EditStationScreen extends EditNameColorScreenBase<Station> {
 	private StationExit editingExit;
 	private int editingDestinationIndex;
 	private int clickDelay;
+	private int bottom;
+	private int paneWidth;
+	private final MutableText selectExit = TextHelper.translatable("gui.aurelia.editor.select_exit");
+	private final MutableText noExits = TextHelper.translatable("gui.aurelia.editor.no_exits");
 	private long fareZone;
 
 	private final MutableText stationZoneText = TranslationProvider.GUI_MTR_ZONE.getMutableText();
@@ -68,19 +74,26 @@ public class EditStationScreen extends EditNameColorScreenBase<Station> {
 
 	@Override
 	protected void init2() {
-		setPositionsAndInit(0, width / 2, width / 4 * 3);
+		final boolean styled = AureliaUi.active();
+		final int inset = styled ? Math.max(0, (width - 500) / 2) : 0;
+		headerY = styled ? Math.max(0, (height - 316) / 2) : 0;
+		bottom = height - headerY;
+		paneWidth = width / 2 - inset;
+		final int middle = width / 2;
+		final int zone = styled ? middle + paneWidth / 2 : width / 4 * 3;
+		setPositionsAndInit(inset, middle, zone);
 
-		IDrawing.setPositionAndWidth(textFieldZone, width / 4 * 3 + TEXT_FIELD_PADDING / 2, SQUARE_SIZE + TEXT_FIELD_PADDING / 2, width / 4 - TEXT_FIELD_PADDING);
+		IDrawing.setPositionAndWidth(textFieldZone, zone + TEXT_FIELD_PADDING / 2, headerY + SQUARE_SIZE + TEXT_FIELD_PADDING / 2, paneWidth / 2 - TEXT_FIELD_PADDING);
 
-		final int yExitText = height - SQUARE_SIZE * 2 - TEXT_FIELD_PADDING / 2;
-		IDrawing.setPositionAndWidth(textFieldExitParentLetter, TEXT_FIELD_PADDING / 2, yExitText, width / 4 - TEXT_FIELD_PADDING);
-		IDrawing.setPositionAndWidth(textFieldExitParentNumber, TEXT_FIELD_PADDING / 2 + width / 4, yExitText, width / 4 - TEXT_FIELD_PADDING);
-		IDrawing.setPositionAndWidth(textFieldExitDestination, width / 2 + TEXT_FIELD_PADDING / 2, yExitText, width / 2 - TEXT_FIELD_PADDING);
+		final int yExitText = bottom - SQUARE_SIZE * 2 - TEXT_FIELD_PADDING / 2;
+		IDrawing.setPositionAndWidth(textFieldExitParentLetter, inset + TEXT_FIELD_PADDING / 2, yExitText, paneWidth / 2 - TEXT_FIELD_PADDING);
+		IDrawing.setPositionAndWidth(textFieldExitParentNumber, inset + paneWidth / 2 + TEXT_FIELD_PADDING / 2, yExitText, paneWidth / 2 - TEXT_FIELD_PADDING);
+		IDrawing.setPositionAndWidth(textFieldExitDestination, middle + TEXT_FIELD_PADDING / 2, yExitText, paneWidth - TEXT_FIELD_PADDING);
 
-		IDrawing.setPositionAndWidth(buttonAddExitParent, 0, height - SQUARE_SIZE, width / 2);
-		IDrawing.setPositionAndWidth(buttonDoneExitParent, 0, height - SQUARE_SIZE, width / 2);
-		IDrawing.setPositionAndWidth(buttonAddExitDestination, width / 2, height - SQUARE_SIZE, width / 2);
-		IDrawing.setPositionAndWidth(buttonDoneExitDestination, width / 2, height - SQUARE_SIZE, width / 2);
+		IDrawing.setPositionAndWidth(buttonAddExitParent, inset, bottom - SQUARE_SIZE, paneWidth);
+		IDrawing.setPositionAndWidth(buttonDoneExitParent, inset, bottom - SQUARE_SIZE, paneWidth);
+		IDrawing.setPositionAndWidth(buttonAddExitDestination, middle, bottom - SQUARE_SIZE, paneWidth);
+		IDrawing.setPositionAndWidth(buttonDoneExitDestination, middle, bottom - SQUARE_SIZE, paneWidth);
 
 		textFieldZone.setText2(String.valueOf(fareZone));
 		textFieldZone.setChangedListener2(fareZoneString -> {
@@ -91,15 +104,15 @@ public class EditStationScreen extends EditNameColorScreenBase<Station> {
 			}
 		});
 
-		exitParentList.x = 0;
-		exitParentList.y = EXIT_PANELS_START;
-		exitParentList.height = height - EXIT_PANELS_START - SQUARE_SIZE;
-		exitParentList.width = width / 2;
+		exitParentList.x = inset;
+		exitParentList.y = headerY + EXIT_PANELS_START;
+		exitParentList.height = bottom - headerY - EXIT_PANELS_START - SQUARE_SIZE;
+		exitParentList.width = paneWidth;
 
 		exitDestinationList.x = width / 2;
-		exitDestinationList.y = EXIT_PANELS_START;
-		exitDestinationList.height = height - EXIT_PANELS_START - SQUARE_SIZE;
-		exitDestinationList.width = width / 2;
+		exitDestinationList.y = headerY + EXIT_PANELS_START;
+		exitDestinationList.height = bottom - headerY - EXIT_PANELS_START - SQUARE_SIZE;
+		exitDestinationList.width = paneWidth;
 
 		exitParentList.init(this::addChild);
 		exitDestinationList.init(this::addChild);
@@ -141,20 +154,35 @@ public class EditStationScreen extends EditNameColorScreenBase<Station> {
 	public void render(GraphicsHolder graphicsHolder, int mouseX, int mouseY, float delta) {
 		try {
 			renderBackground(graphicsHolder);
-			renderTextFields(graphicsHolder);
-
+			final boolean styled = AureliaUi.active();
+			final int middle = width / 2;
+			final int heading = exitParentList.y - SQUARE_SIZE;
+			final int right = middle + paneWidth;
 			final GuiDrawing guiDrawing = new GuiDrawing(graphicsHolder);
 			guiDrawing.beginDrawingRectangle();
-			guiDrawing.drawRectangle(width / 2F, EXIT_PANELS_START - SQUARE_SIZE, width / 2F + 1, height, ARGB_WHITE_TRANSLUCENT);
+			if (styled) {
+				guiDrawing.drawRectangle(exitParentList.x, headerY, right, bottom, AureliaPalette.FIELD);
+				guiDrawing.drawRectangle(middle + paneWidth / 2, headerY, right, headerY + SQUARE_SIZE, AureliaPalette.RAISED);
+				guiDrawing.drawRectangle(exitParentList.x, heading, right, heading + SQUARE_SIZE, AureliaPalette.RAISED);
+			}
+			guiDrawing.drawRectangle(middle, heading, middle + 1, bottom, styled ? AureliaPalette.LINE : ARGB_WHITE_TRANSLUCENT);
 			guiDrawing.finishDrawingRectangle();
-
+			renderTextFields(graphicsHolder);
 			exitParentList.render(graphicsHolder);
-			exitDestinationList.render(graphicsHolder);
-
-			graphicsHolder.drawCenteredText(stationZoneText, width / 8 * 7, TEXT_PADDING, ARGB_WHITE);
-			graphicsHolder.drawCenteredText(exitParentsText, width / 4, EXIT_PANELS_START - SQUARE_SIZE + TEXT_PADDING, ARGB_WHITE);
-			if (parentExists()) {
-				graphicsHolder.drawCenteredText(exitDestinationsText, 3 * width / 4, EXIT_PANELS_START - SQUARE_SIZE + TEXT_PADDING, ARGB_WHITE);
+			if (parentExists() || !styled) {
+				exitDestinationList.render(graphicsHolder);
+			}
+			graphicsHolder.drawCenteredText(stationZoneText, styled ? right - paneWidth / 4 : width / 8 * 7, headerY + TEXT_PADDING, ARGB_WHITE);
+			graphicsHolder.drawCenteredText(exitParentsText, exitParentList.x + paneWidth / 2, heading + TEXT_PADDING, ARGB_WHITE);
+			if (parentExists() || styled) {
+				graphicsHolder.drawCenteredText(exitDestinationsText, middle + paneWidth / 2, heading + TEXT_PADDING, parentExists() ? ARGB_WHITE : AureliaPalette.TEXT_DIM);
+			}
+			if (styled && !parentExists()) {
+				final int hintY = (exitParentList.y + bottom) / 2;
+				graphicsHolder.drawCenteredText(selectExit, middle + paneWidth / 2, hintY, AureliaPalette.TEXT_DIM);
+				if (data.getExits().isEmpty()) {
+					graphicsHolder.drawCenteredText(noExits, exitParentList.x + paneWidth / 2, hintY, AureliaPalette.TEXT_DIM);
+				}
 			}
 
 			super.render(graphicsHolder, mouseX, mouseY, delta);
@@ -217,8 +245,9 @@ public class EditStationScreen extends EditNameColorScreenBase<Station> {
 		buttonAddExitDestination.visible = parentExists() && editingDestinationIndex < 0;
 		buttonDoneExitDestination.visible = editingDestinationIndex >= 0;
 		exitDestinationList.x = parentExists() ? width / 2 : width;
-		exitParentList.height = height - EXIT_PANELS_START - (editingExit == null ? SQUARE_SIZE : SQUARE_SIZE * 2 + TEXT_FIELD_PADDING);
-		exitDestinationList.height = height - EXIT_PANELS_START - (editingDestinationIndex >= 0 ? SQUARE_SIZE * 2 + TEXT_FIELD_PADDING : SQUARE_SIZE);
+		exitDestinationList.setChromeHidden(AureliaUi.active() && !parentExists());
+		exitParentList.height = bottom - headerY - EXIT_PANELS_START - (editingExit == null ? SQUARE_SIZE : SQUARE_SIZE * 2 + TEXT_FIELD_PADDING);
+		exitDestinationList.height = bottom - headerY - EXIT_PANELS_START - (editingDestinationIndex >= 0 ? SQUARE_SIZE * 2 + TEXT_FIELD_PADDING : SQUARE_SIZE);
 	}
 
 	private void onDoneExitParent() {

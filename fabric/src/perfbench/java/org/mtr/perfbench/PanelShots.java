@@ -120,7 +120,8 @@ public final class PanelShots implements ClientModInitializer {
 		}));
 		shots.add(new Shot("24-route-editor", parent -> {
 			final Route route = MinecraftClientData.getInstance().routes.stream().findFirst().orElse(null);
-			return route == null ? null : new EditRouteScreen(route, null);
+			// Show the same new-route editor as DashboardScreen when no route is loaded.
+			return new EditRouteScreen(route == null ? new Route(TransportMode.TRAIN, new MinecraftClientData()) : route, null);
 		}));
 		shots.add(new Shot("25-depot-editor", parent -> {
 			final Depot depot = MinecraftClientData.getInstance().depots.stream().findFirst().orElse(null);
