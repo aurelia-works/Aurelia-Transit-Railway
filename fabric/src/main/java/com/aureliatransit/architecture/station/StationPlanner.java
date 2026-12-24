@@ -48,8 +48,13 @@ public final class StationPlanner {
 			"aurelia_transit_architecture:metro_tile_green", "aurelia_transit_architecture:metro_tile_orange",
 			"aurelia_transit_architecture:metro_tile_yellow");
 
-	static final Comparator<PlannedBlock> BUILD_ORDER = Comparator.comparingInt((PlannedBlock b) -> b.role().ordinal())
-			.thenComparingInt(PlannedBlock::y).thenComparingInt(PlannedBlock::v).thenComparingInt(PlannedBlock::u);
+	/** By role, then y, v and u. One comparison instead of a chain of them: a big station sorts half a million blocks. */
+	static final Comparator<PlannedBlock> BUILD_ORDER = (a, b) -> {
+		int order = Integer.compare(a.role().ordinal(), b.role().ordinal());
+		order = order != 0 ? order : Integer.compare(a.y(), b.y());
+		order = order != 0 ? order : Integer.compare(a.v(), b.v());
+		return order != 0 ? order : Integer.compare(a.u(), b.u());
+	};
 
 	/** How far a grand station's clock tower rises above the building block's roof, to its cornice. */
 	static final int TOWER_HEIGHT = 11;
