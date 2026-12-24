@@ -15,6 +15,7 @@
 ### Changed
 - The Class 802 (GWR and TPE) has a new smooth nose, made in Blender from photos of the real train. The rest of the train, its sounds and its ids are as they were.
 - Head and tail lights have a soft glow after dark round the lamps of each train's own model. It replaces the two white rectangles that stood in front of every train.
+- The Aurelia panel has a sidebar with its groups instead of a page of tiles. The depot window, station editor, siding and platform screens share its look and fit small windows.
 - Escalators have glass balustrades above a thin steel skirt (#341).
 - Station streets are paved in Stratos asphalt with painted lines; undo puts back the paint that was there (#342).
 - After a teleport the game asks for less train data at a time, one request after another (#339).

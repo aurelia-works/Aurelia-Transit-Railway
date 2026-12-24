@@ -12,6 +12,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.SliderWidget;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.OrderedText;
@@ -24,14 +25,14 @@ import org.mtr.atr.compat.ClientCompat;
 import org.mtr.atr.compat.CompatScreen;
 import org.mtr.aurelia.client.Announcer;
 import org.mtr.aurelia.client.AureliaExamplePack;
-import org.mtr.aurelia.client.screen.panel.PanelHome;
-import org.mtr.aurelia.client.screen.panel.PanelIcons;
+import org.mtr.aurelia.client.screen.panel.GraphicsPresets;
 import org.mtr.aurelia.client.screen.panel.PanelSettings;
 import org.mtr.aurelia.client.screen.panel.PanelWindow;
-import org.mtr.aurelia.client.ui.AureliaMotion;
+import org.mtr.aurelia.client.ui.AureliaChrome;
 import org.mtr.aurelia.client.ui.AureliaPalette;
-import org.mtr.aurelia.client.ui.AureliaSwitch;
 import org.mtr.aurelia.client.ui.AureliaUiSettings;
+import org.mtr.aurelia.depot.DepotHealth;
+import org.mtr.aurelia.road.fabric.client.hub.HubScreen;
 import org.mtr.aurelia.dashboard.DashboardParentAccess;
 import org.mtr.aurelia.dashboard.UnifiedDashboardClient;
 import org.mtr.aurelia.client.ClientOperators;
@@ -86,30 +87,24 @@ import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 
 /**
- * The Aurelia panel: one screen for ATR's own switches and tools. It opens on a home page: a greeting and one tile per
- * {@link Group}, each with its on/off switch (when the group has one) and a cog. The cog opens that group's settings
- * window over the tiles, with a picture at the top and the group's sections (the {@link Tab}s) as chips under it. Rendering rows read and write ATR's client config
- * ({@code config/mtr.json}); Tools are ATU's hub; Sound holds the Announcer switches; Riding holds sitting while riding;
- * Builder sets the Rail Builder in the player's hand. Nothing saves the open tab, so groups and order can change freely.
+ * Signal-Box main menu: four top-level tabs ({@link Group#HOME}, {@link Group#BUILD}, {@link Group#WORLD},
+ * {@link Group#SETTINGS}) with single-row sub-section chips where needed. Home adapts to new builders, experienced
+ * builders, and survival passengers while keeping every existing section reachable.
  */
 public final class AureliaPanelScreen extends CompatScreen implements DashboardParentAccess {
 
-	/** The tiles on the home page, in reading order. */
-	public enum Group {TRAINS, SOUND, LOOK, BUILD, PASSENGERS, MAP, TOOLS, TIMETABLE}
+	/** Four top-level navigation tabs in the header bar. */
+	public enum Group {HOME, BUILD, WORLD, SETTINGS}
 
 	/**
-	 * One section of a group. Each names its group, so no section can be left out of the list. Within a group, sections
-	 * show in this order. Callers open the panel by these names ({@code PanelShots}, {@code VisualShots}), so keep them.
+	 * One section of a group. Every existing tab constant stays under its original name so {@code PanelShots},
+	 * {@code VisualShots}, and add-on/internal callers keep compiling.
 	 */
 	public enum Tab {
-		ENGINE(Group.TRAINS), ROUTES(Group.TRAINS), DRIVING(Group.TRAINS),
-		SOUND(Group.SOUND), TRAIN_SOUND(Group.SOUND),
-		RENDERING(Group.LOOK), LOOK(Group.LOOK), PANTOGRAPH(Group.LOOK), RIDING(Group.LOOK), PACKS(Group.LOOK),
-		ARCHITECTURE(Group.BUILD), BUILDER(Group.BUILD),
-		PASSENGERS(Group.PASSENGERS), VEHICLES(Group.PASSENGERS), ZIP(Group.PASSENGERS),
-		MAP(Group.MAP),
-		TOOLS(Group.TOOLS),
-		TIMETABLE(Group.TIMETABLE);
+		HOME(Group.HOME),
+		ARCHITECTURE(Group.BUILD), BUILDER(Group.BUILD), ROUTES(Group.BUILD), TIMETABLE(Group.BUILD), TOOLS(Group.BUILD),
+		MAP(Group.WORLD), PASSENGERS(Group.WORLD), VEHICLES(Group.WORLD), ZIP(Group.WORLD), ENGINE(Group.WORLD), DRIVING(Group.WORLD),
+		RENDERING(Group.SETTINGS), SOUND(Group.SETTINGS), TRAIN_SOUND(Group.SETTINGS), RIDING(Group.SETTINGS), PANTOGRAPH(Group.SETTINGS), LOOK(Group.SETTINGS), PACKS(Group.SETTINGS);
 
 		public final Group group;
 
@@ -135,25 +130,20 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 	private static final int VEHICLE_SWATCH = 20;
 	/** The Tools grid packs its rows closer, so two columns of tools fit on a 240 high screen. */
 	private static final int TOOL_ROW = 22;
-	/** The Back button and the scroll line sit in this strip at the bottom of the window. */
-	private static final int FOOTER = 28;
-	private static final int ROW_STRIPE = 0x14FFFFFF;
-	/** How long the settings window takes to grow out of its tile. */
-	private static final long WINDOW_MILLIS = 200;
-	private static final float WINDOW_START_SCALE = 0.9F;
+	/** The Done button and the scroll line sit in this strip at the bottom of the window. */
+	private static final int FOOTER = PanelWindow.FOOTER + 4;
+	private static final int ROW_STRIPE = AureliaPalette.RAISED;
 	/** First row of a tab's controls, its sides, and the bottom of the window; set by {@link #init}. */
 	private int top;
 	private int contentLeft;
 	private int contentRight;
 	private int windowBottom;
-	/** True on the home page, false while a group's window is open. */
-	private boolean home;
-	@Nullable
 	private PanelWindow.Frame window;
-	/** When the window started growing and the tile it grows out of; 0 for a window that just appears. */
-	private long windowOpenedAt;
-	private int windowFromX;
-	private int windowFromY;
+	private int homeBrokenDepots;
+	private int homeCardsY;
+	private int homeBottomY;
+	private boolean homeNewPlayer;
+	private boolean homePassengerOnly;
 
 	private sealed interface Row permits Toggle, Distance, Readout {
 		String key();
@@ -176,7 +166,7 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 	private record Tool(String key, boolean needsEdit, Function<Screen, Screen> open) {
 	}
 
-	/** The tools that set when trains run and stop; they sit under the Timetable tile, the rest under Tools. */
+	/** The tools that set when trains run and stop; they sit under the Timetable group, the rest under Tools. */
 	private static final List<String> TIMETABLE_TOOLS = List.of("departures", "dwell", "stops", "return");
 
 	private static final List<Tool> TOOLS = List.of(
@@ -204,6 +194,11 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 	private final Screen parent;
 	private final Client config = Config.getClient();
 	private final List<Row> renderingRows = List.of(
+			new Toggle("options.mtr.train_lamps", org.mtr.aurelia.client.TrainLamps::lamps, org.mtr.aurelia.client.TrainLamps::toggleLamps),
+			new Toggle("options.mtr.cabin_glow", org.mtr.aurelia.client.TrainLamps::cabin, org.mtr.aurelia.client.TrainLamps::toggleCabin),
+			new Distance("options.mtr.rail_view_chunks", Client.RAIL_VIEW_CHUNKS_MAX, config::getRailViewChunks, config::setRailViewChunks),
+			new Distance("options.mtr.train_view_chunks", Client.TRAIN_VIEW_CHUNKS_MAX, config::getTrainViewChunks, config::setTrainViewChunks),
+			new Toggle("options.mtr.cull_off_screen", config::getCullOffScreen, config::toggleCullOffScreen),
 			new Toggle("options.mtr.hide_rain_inside_vehicles", config::getHideRainInsideVehicles, config::toggleHideRainInsideVehicles),
 			new Toggle("options.mtr.faster_door_checks", config::getFasterDoorChecks, config::toggleFasterDoorChecks),
 			new Toggle("options.mtr.cheap_shadows", config::getCheapShadows, config::toggleCheapShadows),
@@ -224,21 +219,20 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 			new Toggle("options.mtr.faster_model_loading", config::getFasterModelLoading, config::toggleFasterModelLoading),
 			new Toggle("options.mtr.background_model_loading", config::getBackgroundModelLoading, config::toggleBackgroundModelLoading),
 			new Toggle("options.mtr.free_unused_models", config::getFreeUnusedModels, config::toggleFreeUnusedModels),
-			new Distance("options.mtr.rail_view_chunks", Client.RAIL_VIEW_CHUNKS_MAX, config::getRailViewChunks, config::setRailViewChunks),
-			new Distance("options.mtr.train_view_chunks", Client.TRAIN_VIEW_CHUNKS_MAX, config::getTrainViewChunks, config::setTrainViewChunks),
 			new Toggle("options.mtr.far_detail", config::getFarDetail, config::toggleFarDetail),
-			new Toggle("options.mtr.cull_off_screen", config::getCullOffScreen, config::toggleCullOffScreen),
 			new Toggle("options.mtr.cull_hidden_trains", config::getCullHiddenTrains, config::toggleCullHiddenTrains),
 			new Toggle("options.mtr.far_tracks_auto", config::getFarTracksAuto, config::toggleFarTracksAuto),
 			new Readout("options.mtr.far_view_detected", () -> org.mtr.aurelia.render.FarView.detectedBlocks() > 0 ? Text.translatable("options.mtr.far_view_detected.blocks", org.mtr.aurelia.render.FarView.detectedBlocks()) : Text.translatable("options.mtr.far_view_detected.none")),
+			new Readout("gui.aurelia.panel.block_entities", this::blocksDrawn),
 			new Distance("options.mtr.block_entity_warn", Client.BLOCK_ENTITY_WARN_MAX, config::getBlockEntityWarn, config::setBlockEntityWarn),
-			new Toggle("options.mtr.aurelia_block_look", org.mtr.aurelia.client.AureliaLookPack::enabled, org.mtr.aurelia.client.AureliaLookPack::toggle),
-			new Toggle("options.mtr.train_lamps", org.mtr.aurelia.client.TrainLamps::lamps, org.mtr.aurelia.client.TrainLamps::toggleLamps),
-			new Toggle("options.mtr.cabin_glow", org.mtr.aurelia.client.TrainLamps::cabin, org.mtr.aurelia.client.TrainLamps::toggleCabin)
+			new Toggle("options.mtr.aurelia_block_look", org.mtr.aurelia.client.AureliaLookPack::enabled, org.mtr.aurelia.client.AureliaLookPack::toggle)
 	);
 
 	private Tab tab;
 	private int firstRow;
+	/** First row shown, and how many there are, in the tabs {@link #scrollColumn} scrolls. */
+	private int columnFirst;
+	private int columnRows;
 	private int passengerFirst;
 	private int lookFirst;
 	private int packsFirst;
@@ -266,13 +260,10 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 	/** Server caps, then this client's drawing switches. The tab scrolls when the window is short. */
 	private static final int PASSENGER_ROWS = 17;
 
-	/** Opens on the home page. */
 	public AureliaPanelScreen(@Nullable Screen parent) {
-		this(parent, Tab.ENGINE);
-		home = true;
+		this(parent, Tab.HOME);
 	}
 
-	/** Opens straight into {@code tab}'s window; Back and Escape go to the home page. */
 	public AureliaPanelScreen(@Nullable Screen parent, Tab tab) {
 		super(Text.translatable("gui.aurelia.panel.title"));
 		this.parent = parent;
@@ -281,30 +272,27 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 
 	@Override
 	protected void init() {
-		if (home) {
-			window = null;
-			initHome();
-			return;
-		}
-		window = PanelWindow.frame(width, height, Tab.of(tab.group).size() > 1);
+		final List<Tab> sections = Tab.of(tab.group);
+		window = PanelWindow.frame(width, height, sections.size() > 1);
+		initTopTabs();
 		contentLeft = window.x() + PanelWindow.PAD;
 		contentRight = window.x() + window.w() - PanelWindow.PAD;
 		top = window.contentTop();
 		windowBottom = window.y() + window.h();
-		final List<Tab> sections = Tab.of(tab.group);
 		if (sections.size() > 1) {
-			final PanelHome.Rect[] chips = PanelWindow.chips(textRenderer, window, sections.stream().map(AureliaPanelScreen::tabName).toList());
+			final PanelWindow.Rect[] chips = PanelWindow.chips(textRenderer, window, sections.stream().map(AureliaPanelScreen::tabName).toList());
 			for (int i = 0; i < sections.size(); i++) {
 				addDrawableChild(new Chip(chips[i], sections.get(i)));
 			}
 		}
 		switch (tab) {
+			case HOME -> initHome();
 			case RENDERING -> initRendering();
 			case TOOLS -> initTools();
 			case ROUTES -> initRoutes();
-			case SOUND -> initSound();
+			case SOUND -> scrollColumn(this::initSound);
 			case ARCHITECTURE -> initArchitecture();
-			case RIDING -> initRiding();
+			case RIDING -> scrollColumn(this::initRiding);
 			case BUILDER -> initBuilder();
 			case PANTOGRAPH -> initPantograph();
 			case TRAIN_SOUND -> initTrainSound();
@@ -318,62 +306,155 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 			case ENGINE -> initEngine();
 			case TIMETABLE -> initTools();
 		}
-		addDrawableChild(ButtonWidget.builder(ScreenTexts.BACK, button -> showHome()).dimensions(contentRight - 80, windowBottom - 24, 80, 20).build());
+		addDrawableChild(ButtonWidget.builder(ScreenTexts.DONE, button -> close()).dimensions(contentRight - 64, windowBottom - 20, 64, 16).build());
 	}
 
-	/** The home page: one tile per group, then Done. */
-	private void initHome() {
+	/** Places the four top-level tabs cleanly inside the header bar between the brand and the clock pill. */
+	private void initTopTabs() {
 		final Group[] groups = Group.values();
-		final PanelHome.Rect[] rects = PanelHome.layout(width, height, groups.length);
+		final int[] widths = new int[groups.length];
+		int total = (groups.length - 1) * 3;
 		for (int i = 0; i < groups.length; i++) {
-			addDrawableChild(new TileWidget(tile(groups[i]), rects[i]));
+			final Text label = Text.translatable("gui.aurelia.panel.group." + groups[i].name().toLowerCase(java.util.Locale.ROOT));
+			widths[i] = textRenderer.getWidth(label) + 12;
+			total += widths[i];
 		}
-		addDrawableChild(ButtonWidget.builder(ScreenTexts.DONE, button -> close()).dimensions(width / 2 - 50, height - 24, 100, 20).build());
+		final int brandRight = window.x() + PanelWindow.PAD + 14 + textRenderer.getWidth(Text.translatable("gui.aurelia.panel.title"));
+		final int clockLeft = window.x() + window.w() - PanelWindow.PAD - 46;
+		int x = Math.max(brandRight + 8, (brandRight + clockLeft - total) / 2);
+		for (int i = 0; i < groups.length; i++) {
+			addDrawableChild(new TopTabButton(groups[i], x, window.y() + 4, widths[i], 14));
+			x += widths[i] + 3;
+		}
 	}
 
-	/** What each group's tile shows. Only groups with one master switch get a switch on their tile. */
-	private PanelHome.Tile tile(Group group) {
-		final String id = group.name().toLowerCase(java.util.Locale.ROOT);
-		return switch (group) {
-			case TRAINS -> new PanelHome.Tile(id, PanelIcons.TRAIN, 0xFF1D6FE0, null, null);
-			case SOUND -> new PanelHome.Tile(id, PanelIcons.SOUND, 0xFFE0632C,
-					new PanelHome.Master(Announcer::enabled, () -> Announcer.setEnabled(!Announcer.enabled()), () -> true), null);
-			case LOOK -> new PanelHome.Tile(id, PanelIcons.LOOK, 0xFF8A4FD8, null, null);
-			case BUILD -> new PanelHome.Tile(id, PanelIcons.BUILD, 0xFFD9A21B, null, null);
-			case PASSENGERS -> new PanelHome.Tile(id, PanelIcons.PASSENGERS, 0xFF2AA35A, new PanelHome.Master(() -> PassengerClient.settings().enabled(), () -> {
-				final PassengerNetwork.Settings now = PassengerClient.settings();
-				PassengerClient.request(new PassengerNetwork.Settings(!now.enabled(), now.perPlatformPerMinute(), now.maxWaitingPerPlatform(), now.maxTotal(), now.seatsPerCar()));
-			}, () -> ClientOperators.isOperatorOrCreative(client)), null);
-			case MAP -> new PanelHome.Tile(id, PanelIcons.MAP, 0xFF14A3A3, null, null);
-			case TOOLS -> new PanelHome.Tile(id, PanelIcons.TOOLS, 0xFF5B6575, null, toolCount(false));
-			case TIMETABLE -> new PanelHome.Tile(id, PanelIcons.TIMETABLE, 0xFFC43A5A, null, toolCount(true));
-		};
+	/** Adaptive Home: minimal 5-target welcome for new builders, passenger home for survival non-builders, full home otherwise. */
+	private void initHome() {
+		final boolean canBuild = operator();
+		final boolean canDashboard = UnifiedDashboardClient.canOpenDashboard(client);
+		final boolean hasStations = !org.mtr.mod.client.MinecraftClientData.getInstance().stations.isEmpty()
+				|| !MtrBridge.dashboardData().stations.isEmpty();
+		homePassengerOnly = !canBuild && !canDashboard;
+		homeNewPlayer = canBuild && !hasStations && !PanelSettings.homeSkipped();
+		homeBrokenDepots = countBrokenDepots();
+		if (homeNewPlayer) {
+			initHomeNewPlayer();
+			return;
+		}
+		final int w = contentRight - contentLeft;
+		int y = top + 2;
+		if (homeBrokenDepots > 0 && canBuild) {
+			addDrawableChild(new PrimaryButton(contentRight - 76, y + 3, 76, 18, Text.translatable("gui.aurelia.home.fix_now"),
+					b -> client.setScreen(new DepotHealthScreen(this))));
+			y += 28;
+		}
+		homeCardsY = y;
+		final int cardY = y + 11;
+		final int gap = 6;
+		final int cardW = (w - gap * 2) / 3;
+		if (homePassengerOnly) {
+			addDrawableChild(new CardButton(contentLeft, cardY, cardW, 34, Text.translatable("gui.aurelia.home.card.map"),
+					Text.translatable("gui.aurelia.home.card.map.sub"), b -> {
+				close();
+				MapClient.open(client);
+			})).active = MapClient.map() != null;
+			addDrawableChild(new CardButton(contentLeft + cardW + gap, cardY, cardW, 34, Text.translatable("gui.aurelia.panel.tab.sound"),
+					Text.translatable("gui.aurelia.home.card.sound.sub"), b -> selectTab(Tab.SOUND)));
+			addDrawableChild(new CardButton(contentLeft + (cardW + gap) * 2, cardY, w - (cardW + gap) * 2, 34, Text.translatable("gui.aurelia.panel.tab.riding"),
+					Text.translatable("gui.aurelia.home.card.riding.sub"), b -> selectTab(Tab.RIDING)));
+		} else {
+			addDrawableChild(new CardButton(contentLeft, cardY, cardW, 34, Text.translatable("gui.aurelia.home.card.dashboard"),
+					Text.translatable("gui.aurelia.home.card.dashboard.sub"), b -> UnifiedDashboardClient.requestOpen(null))).active = canDashboard;
+			addDrawableChild(new CardButton(contentLeft + cardW + gap, cardY, cardW, 34, Text.translatable("gui.aurelia.home.card.build"),
+					Text.translatable("gui.aurelia.home.card.build.sub"), b -> openStationBuilder())).active = canBuild;
+			addDrawableChild(new CardButton(contentLeft + (cardW + gap) * 2, cardY, w - (cardW + gap) * 2, 34, Text.translatable("gui.aurelia.home.card.map"),
+					Text.translatable("gui.aurelia.home.card.map.sub"), b -> {
+				close();
+				MapClient.open(client);
+			})).active = MapClient.map() != null;
+		}
+		homeBottomY = cardY + 42;
+		final int leftW = (w - gap) * 58 / 100;
+		final int rightX = contentLeft + leftW + gap;
+		final int rightW = contentRight - rightX;
+		final GraphicsPresets.Preset currentPreset = GraphicsPresets.detect(config);
+		final GraphicsPresets.Preset[] presets = GraphicsPresets.Preset.values();
+		final int segGap = 3;
+		final int segW = (leftW - segGap * (presets.length - 1)) / presets.length;
+		for (int i = 0; i < presets.length; i++) {
+			final GraphicsPresets.Preset preset = presets[i];
+			final int px = contentLeft + i * (segW + segGap);
+			final int pw = i == presets.length - 1 ? leftW - i * (segW + segGap) : segW;
+			final Text label = Text.translatable("gui.aurelia.home.preset." + preset.key);
+			addDrawableChild(new PresetButton(px, homeBottomY + 12, pw, 18, label, preset == currentPreset, b -> {
+				if (preset == GraphicsPresets.Preset.CUSTOM) {
+					selectTab(Tab.RENDERING);
+				} else {
+					GraphicsPresets.apply(preset, config);
+					clearAndInit();
+				}
+			}));
+		}
+		addDrawableChild(ButtonWidget.builder(announcerLabel(), b -> {
+			Announcer.setEnabled(!Announcer.enabled());
+			b.setMessage(announcerLabel());
+		}).dimensions(rightX, homeBottomY + 12, rightW, 18).build());
+		addDrawableChild(ButtonWidget.builder(sitLabel(), b -> {
+			RideClient.setSitWhenBoarding(!RideClient.sitWhenBoarding());
+			b.setMessage(sitLabel());
+		}).dimensions(rightX, homeBottomY + 34, rightW, 18).build())
+				.setTooltip(Tooltip.of(Text.translatable("gui.aurelia.riding.sit.tooltip")));
+		if (canBuild) {
+			addDrawableChild(ButtonWidget.builder(Text.translatable(PanelSettings.homeSkipped() && !hasStations ? "gui.aurelia.home.show_welcome" : "gui.aurelia.home.roads"), b -> {
+				if (PanelSettings.homeSkipped() && !hasStations) {
+					PanelSettings.setHomeSkipped(false);
+					clearAndInit();
+				} else {
+					client.setScreen(new HubScreen());
+				}
+			}).dimensions(contentLeft, windowBottom - 20, 86, 16).build());
+		}
 	}
 
-	private static Supplier<Text> toolCount(boolean timetable) {
-		final long count = TOOLS.stream().filter(tool -> TIMETABLE_TOOLS.contains(tool.key()) == timetable).count();
-		return () -> Text.translatable("gui.aurelia.panel.tool_count", count);
+	/** Minimal 5-target Home for a new builder with no stations yet. */
+	private void initHomeNewPlayer() {
+		final Hand wrench = heldHand();
+		final Text cta = Text.translatable(wrench != null ? "gui.aurelia.home.new.open_wrench" : "gui.aurelia.home.new.get_wrench");
+		addDrawableChild(new PrimaryButton(centerX() - 84, top + 74, 168, 22, cta, b -> openStationBuilder()));
+		addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.home.new.myself"), b -> UnifiedDashboardClient.requestOpen(null))
+				.dimensions(centerX() - 104, top + 102, 126, 18).build()).active = UnifiedDashboardClient.canOpenDashboard(client);
+		addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.panel.group.settings"), b -> selectTab(Tab.RENDERING))
+				.dimensions(centerX() + 26, top + 102, 78, 18).build());
+		addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.home.new.skip"), b -> {
+			PanelSettings.setHomeSkipped(true);
+			clearAndInit();
+		}).dimensions(contentLeft, windowBottom - 20, 82, 16).build());
+	}
+
+	private void openStationBuilder() {
+		final Hand hand = heldHand();
+		if (hand != null) {
+			StationWrenchScreen.open(hand);
+		} else if (operator() && client != null && client.player != null) {
+			client.player.networkHandler.sendChatCommand("atr_wrench");
+			close();
+		} else {
+			selectTab(Tab.ARCHITECTURE);
+		}
+	}
+
+	private static int countBrokenDepots() {
+		int broken = 0;
+		for (final org.mtr.core.data.Depot depot : MtrBridge.dashboardData().depots) {
+			if (!DepotHealth.check(MtrBridge.depotInfo(depot)).isEmpty()) {
+				broken++;
+			}
+		}
+		return broken;
 	}
 
 	private static Text tabName(Tab tab) {
 		return Text.translatable("gui.aurelia.panel.tab." + tab.name().toLowerCase(java.util.Locale.ROOT));
-	}
-
-	/** Opens a group's window, growing out of its tile when the panel's pop-in switch is on. */
-	private void openGroup(Group group, PanelHome.Rect from) {
-		home = false;
-		resetScroll();
-		tab = Tab.of(group).get(0);
-		windowOpenedAt = PanelSettings.popIn() ? AureliaMotion.now() : 0;
-		windowFromX = from.centerX();
-		windowFromY = from.centerY();
-		clearAndInit();
-	}
-
-	private void showHome() {
-		home = true;
-		windowOpenedAt = 0;
-		clearAndInit();
 	}
 
 	private void resetScroll() {
@@ -383,6 +464,7 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 		trainSoundFirst = 0;
 		packsFirst = 0;
 		mapFirst = 0;
+		columnFirst = 0;
 	}
 
 	private void selectTab(Tab target) {
@@ -406,6 +488,20 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 
 	private int visibleRows() {
 		return Math.max(1, (windowBottom - FOOTER - top) / ROW);
+	}
+
+	/** Lets a tab place all its rows from {@link #top} down, then moves them up by the scroll and hides those that do not fit. */
+	private void scrollColumn(Runnable addRows) {
+		final int before = children().size();
+		addRows.run();
+		final List<ClickableWidget> rows = children().stream().skip(before).filter(ClickableWidget.class::isInstance).map(ClickableWidget.class::cast).toList();
+		columnRows = rows.stream().mapToInt(row -> (row.getY() - top) / ROW + 1).max().orElse(0);
+		columnFirst = Math.max(0, Math.min(columnFirst, columnRows - visibleRows()));
+		rows.forEach(row -> {
+			final int shown = (row.getY() - top) / ROW - columnFirst;
+			row.setY(top + shown * ROW);
+			row.visible = shown >= 0 && shown < visibleRows();
+		});
 	}
 
 	private void initRendering() {
@@ -898,7 +994,7 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 		context.fill(x, top, x + VEHICLE_SWATCH, top + 20, 0xFFFFFFFF);
 		context.fill(x + 1, top + 1, x + VEHICLE_SWATCH - 1, top + 19, 0xFF000000 | colour);
 		final Text status = RoadVehicleClient.mayEdit(client) ? Text.translatable("gui.aurelia.vehicles.bike_colour", String.format("#%06X", colour)) : Text.translatable("gui.aurelia.vehicles.operators");
-		context.drawCenteredTextWithShadow(textRenderer, status, centerX(), top - 12, RoadVehicleClient.mayEdit(client) ? 0xAAAAAA : 0xFF5555);
+		context.drawCenteredTextWithShadow(textRenderer, status, centerX(), top - 12, RoadVehicleClient.mayEdit(client) ? AureliaPalette.TEXT_DIM : AureliaPalette.DANGER);
 	}
 
 	/** One switch per restyled screen. Off returns that screen to MTR's widgets. */
@@ -982,16 +1078,16 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 					}
 				}
 			}
-			lines.add(new PackLine(Text.translatable("gui.aurelia.panel.pack.entry", pack.name(), errors, warnings).getString(), errors > 0 ? 0xFF5555 : 0xFFFFFF));
-			lines.add(new PackLine("  " + pack.file() + "  ·  " + Text.translatable("gui.aurelia.panel.pack.counts", pack.operators().size(), pack.liveries().size(), pack.sounds().size(), pack.stationPresets().size(), pack.timetables().size()).getString(), 0xAAAAAA));
+			lines.add(new PackLine(Text.translatable("gui.aurelia.panel.pack.entry", pack.name(), errors, warnings).getString(), errors > 0 ? AureliaPalette.DANGER : AureliaPalette.TEXT));
+			lines.add(new PackLine("  " + pack.file() + "  ·  " + Text.translatable("gui.aurelia.panel.pack.counts", pack.operators().size(), pack.liveries().size(), pack.sounds().size(), pack.stationPresets().size(), pack.timetables().size()).getString(), AureliaPalette.TEXT_DIM));
 		}
 		if (lines.isEmpty()) {
-			lines.add(new PackLine(Text.translatable("gui.aurelia.panel.pack.none").getString(), 0xAAAAAA));
+			lines.add(new PackLine(Text.translatable("gui.aurelia.panel.pack.none").getString(), AureliaPalette.TEXT_DIM));
 		}
 		if (!diagnostics.isEmpty()) {
-			lines.add(new PackLine("", 0xAAAAAA));
+			lines.add(new PackLine("", AureliaPalette.TEXT_DIM));
 			for (final PackDiagnostic diagnostic : diagnostics) {
-				lines.add(new PackLine(diagnostic.text(), diagnostic.severity() == PackDiagnostic.Severity.ERROR ? 0xFF5555 : 0xFFAA00));
+				lines.add(new PackLine(diagnostic.text(), diagnostic.severity() == PackDiagnostic.Severity.ERROR ? AureliaPalette.DANGER : AureliaPalette.CAUTION));
 			}
 		}
 		return lines;
@@ -1377,6 +1473,14 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 			}
 			return true;
 		}
+		if (tab == Tab.SOUND || tab == Tab.RIDING) {
+			final int newFirst = Math.max(0, Math.min(columnRows - visibleRows(), columnFirst - (int) Math.signum(amount)));
+			if (newFirst != columnFirst) {
+				columnFirst = newFirst;
+				clearAndInit();
+			}
+			return true;
+		}
 		if (tab == Tab.LOOK) {
 			final int newFirst = Math.max(0, Math.min(LOOK_ROWS - visibleRows(), lookFirst - (int) Math.signum(amount)));
 			if (newFirst != lookFirst) {
@@ -1457,78 +1561,61 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 			}
 		}
 		ClientCompat.renderBackground(this, context, mouseX, mouseY, delta);
-		if (home || window == null) {
-			PanelHome.drawGreeting(context, textRenderer, client, width);
-			super.render(context, mouseX, mouseY, delta);
-			return;
-		}
-		final float grow = windowOpenedAt == 0 ? 1 : AureliaMotion.easeOutStrong(AureliaMotion.progress(windowOpenedAt, WINDOW_MILLIS));
-		context.fill(0, 0, width, height, AureliaPalette.SCRIM & 0x00FFFFFF | Math.round((AureliaPalette.SCRIM >>> 24) * grow) << 24);
-		final boolean growing = grow < 1;
-		if (growing) {
-			// grows out of the tile it was opened from, so it is clear where it came from
-			final float scale = WINDOW_START_SCALE + (1 - WINDOW_START_SCALE) * grow;
-			final float originX = windowFromX + (window.x() + window.w() / 2F - windowFromX) * grow;
-			final float originY = windowFromY + (window.y() + window.h() / 2F - windowFromY) * grow;
-			context.getMatrices().push();
-			context.getMatrices().translate(originX, originY, 0);
-			context.getMatrices().scale(scale, scale, 1);
-			context.getMatrices().translate(-(window.x() + window.w() / 2F), -(window.y() + window.h() / 2F), 0);
-		}
-		PanelWindow.draw(context, textRenderer, window, tab.group.name(), Text.translatable("gui.aurelia.panel.group." + tab.group.name().toLowerCase(java.util.Locale.ROOT)));
+		PanelWindow.draw(context, textRenderer, client, window);
 		renderTab(context);
 		super.render(context, mouseX, mouseY, delta);
-		if (growing) {
-			context.getMatrices().pop();
-		}
 	}
 
-	/** What a tab draws besides its widgets: status lines, lists and scroll lines. */
+	/** What a tab draws besides its widgets: home cards, status lines, lists and scroll lines. */
 	private void renderTab(DrawContext context) {
+		if (tab == Tab.HOME) {
+			renderHome(context);
+			return;
+		}
 		if (tab == Tab.RENDERING) {
-			renderBlockEntityCounter(context);
 			final int labelRoom = contentRight - VALUE_WIDTH - contentLeft - 14;
 			for (int i = firstRow; i < Math.min(renderingRows.size(), firstRow + visibleRows()); i++) {
 				final int y = top + (i - firstRow) * ROW;
 				if ((i & 1) == 0) {
 					context.fill(contentLeft, y - 2, contentRight, y + 22, ROW_STRIPE);
 				}
-				context.drawTextWithShadow(textRenderer, fitted(Text.translatable(renderingRows.get(i).key()), labelRoom), contentLeft + 6, y + 6, 0xFFFFFF);
+				context.drawTextWithShadow(textRenderer, fitted(Text.translatable(renderingRows.get(i).key()), labelRoom), contentLeft + 6, y + 6, AureliaPalette.TEXT);
 				if (renderingRows.get(i) instanceof Readout readout) {
-					context.drawTextWithShadow(textRenderer, fitted(readout.value().get(), VALUE_WIDTH), contentRight - VALUE_WIDTH, y + 6, 0xAAAAAA);
+					context.drawTextWithShadow(textRenderer, fitted(readout.value().get(), VALUE_WIDTH), contentRight - VALUE_WIDTH, y + 6, AureliaPalette.TEXT_DIM);
 				}
 			}
 			scrollLine(context, firstRow, visibleRows(), renderingRows.size());
 		} else if (tab == Tab.PASSENGERS) {
 			final PassengerService.Stats stats = PassengerClient.stats();
 			final int statsY = top + passengerVisible() * ROW;
-			context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.passengers.stats", stats.waiting(), stats.riding(), stats.boarded(), stats.alighted()), centerX(), statsY + 6, 0xFFFFFF);
-			context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.passengers.cost", String.format("%.2f", stats.costMicros() / 1000D)), centerX(), statsY + 18, 0xAAAAAA);
+			context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.passengers.stats", stats.waiting(), stats.riding(), stats.boarded(), stats.alighted()), centerX(), statsY + 6, AureliaPalette.TEXT);
+			context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.passengers.cost", String.format("%.2f", stats.costMicros() / 1000D)), centerX(), statsY + 18, AureliaPalette.TEXT_DIM);
 			final Text drawCost = PassengerDrawSettings.get().draw()
 					? Text.translatable("gui.aurelia.passengers.draw_cost", String.format("%.2f", PassengerRenderer.renderMicros / 1000D), PassengerRenderer.lastWalkers, PassengerRenderer.lastFigures)
 					: Text.translatable("gui.aurelia.passengers.draw_cost.off");
-			context.drawCenteredTextWithShadow(textRenderer, drawCost, centerX(), statsY + 30, 0xAAAAAA);
+			context.drawCenteredTextWithShadow(textRenderer, drawCost, centerX(), statsY + 30, AureliaPalette.TEXT_DIM);
 			if (!ClientOperators.isOperatorOrCreative(client)) {
-				context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.passengers.operators"), centerX(), top - 12, 0xFF5555);
+				context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.passengers.operators"), centerX(), top - 12, AureliaPalette.DANGER);
 			}
 		} else if (tab == Tab.VEHICLES) {
 			renderVehicles(context);
 		} else if (tab == Tab.ZIP && !ClientOperators.isOperatorOrCreative(client)) {
-			context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.zip.operators"), centerX(), top - 12, 0xFF5555);
+			context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.zip.operators"), centerX(), top - 12, AureliaPalette.DANGER);
 		} else if (tab == Tab.TRAIN_SOUND) {
 			scrollLine(context, trainSoundFirst, visibleRows(), TRAIN_SOUND_ROWS);
 		} else if ((tab == Tab.TOOLS || tab == Tab.TIMETABLE) && !ClientOperators.isOperator(client)) {
 			context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.tools.operators"), centerX(), top - 12, AureliaPalette.DANGER);
 		} else if ((tab == Tab.TOOLS || tab == Tab.TIMETABLE) && !MtrBridge.canEdit()) {
-			context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.no_permission"), centerX(), top - 12, 0xFF5555);
+			context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.no_permission"), centerX(), top - 12, AureliaPalette.DANGER);
 		} else if (tab == Tab.DRIVING) {
 			scrollLine(context, drivingFirst, visibleRows(), DRIVING_ROWS);
 		} else if (tab == Tab.BUILDER && !isRailBuilder(client.player.getMainHandStack()) && !isRailBuilder(client.player.getOffHandStack())) {
-			context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.builder.hold"), centerX(), top + ROW + 6, 0xAAAAAA);
+			context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.builder.hold"), centerX(), top + ROW + 6, AureliaPalette.TEXT_DIM);
 		} else if (tab == Tab.PACKS) {
 			renderPacks(context);
 		}
 		switch (tab) {
+			case SOUND, RIDING -> scrollLine(context, columnFirst, visibleRows(), columnRows);
 			case LOOK -> scrollLine(context, lookFirst, visibleRows(), LOOK_ROWS);
 			case ARCHITECTURE -> scrollLine(context, architectureFirst, visibleRows(), architectureRows());
 			case PASSENGERS -> scrollLine(context, passengerFirst, passengerVisible(), PASSENGER_ROWS);
@@ -1545,9 +1632,9 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 	/** Packs header, then the list. A bad file and its line sit under the pack rows in red. */
 	private void renderPacks(DrawContext context) {
 		final int errors = AureliaPacks.errorCount();
-		context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.panel.pack.summary", AureliaPacks.packs().size(), AureliaPacks.entryCount(), errors, AureliaPacks.warningCount()), centerX(), top - 12, errors > 0 ? 0xFF5555 : 0xAAAAAA);
+		context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.panel.pack.summary", AureliaPacks.packs().size(), AureliaPacks.entryCount(), errors, AureliaPacks.warningCount()), centerX(), top - 12, errors > 0 ? AureliaPalette.DANGER : AureliaPalette.TEXT_DIM);
 		if (!PackSettings.enabled()) {
-			context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.panel.pack.off"), centerX(), top + ROW * 2 + 8, 0xAAAAAA);
+			context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.panel.pack.off"), centerX(), top + ROW * 2 + 8, AureliaPalette.TEXT_DIM);
 			return;
 		}
 		final List<PackLine> lines = wrappedPackLines();
@@ -1565,20 +1652,16 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 		return Math.max(1, (windowBottom - FOOTER - (top + ROW * 2 + 4)) / 10);
 	}
 
-	/** The block entities drawn in the last frame, red past the player's warning threshold. */
-	private void renderBlockEntityCounter(DrawContext context) {
+	/** The blocks drawn in the last frame, red past the player's warning threshold. */
+	private Text blocksDrawn() {
 		final int count = BlockEntityCounter.lastFrame();
 		final int warn = config.getBlockEntityWarn();
-		final String limit = warn > 0 ? String.valueOf(warn) : "-";
-		context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.panel.block_entities", count, limit), centerX(), top - 12, warn > 0 && count > warn ? 0xFF5555 : 0xAAAAAA);
+		final var text = Text.literal(String.valueOf(count));
+		return warn > 0 && count > warn ? text.styled(style -> style.withColor(AureliaPalette.DANGER & 0xFFFFFF)) : text;
 	}
 
 	@Override
 	public void close() {
-		if (!home) {
-			showHome();
-			return;
-		}
 		Config.save();
 		SoundProfileStore.save();
 		client.setScreen(parent);
@@ -1704,18 +1787,18 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 	private void renderEngineLag(DrawContext context) {
 		final int y = top + Math.min(engineRows(), engineVisible()) * ROW + 4;
 		if (!ClientOperators.isOperatorOrCreative(client)) {
-			context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.engine.operators"), centerX(), y + 2, 0xAAAAAA);
+			context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.engine.operators"), centerX(), y + 2, AureliaPalette.TEXT_DIM);
 			return;
 		}
 		final org.mtr.mod.engine.EngineLag.Reading lag = org.mtr.aurelia.client.EngineClient.lag();
 		if (lag == null) {
 			final boolean on = org.mtr.aurelia.client.EngineClient.enabled(org.mtr.mod.engine.EngineFeature.LAG_READOUT);
-			context.drawCenteredTextWithShadow(textRenderer, Text.translatable(on ? "gui.aurelia.engine.lag.waiting" : "gui.aurelia.engine.lag.off"), centerX(), y + 2, 0xAAAAAA);
+			context.drawCenteredTextWithShadow(textRenderer, Text.translatable(on ? "gui.aurelia.engine.lag.waiting" : "gui.aurelia.engine.lag.off"), centerX(), y + 2, AureliaPalette.TEXT_DIM);
 			return;
 		}
 		final int busy = lag.busyPercent();
-		final int color = busy >= 80 ? 0xFF5555 : busy >= 40 ? 0xFFC857 : 0x55FF88;
-		context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.engine.lag", String.format("%.2f", lag.averageMicros() / 1000D), String.format("%.2f", lag.worstMicros() / 1000D)), centerX(), y + 2, 0xFFFFFF);
+		final int color = busy >= 80 ? AureliaPalette.DANGER : busy >= 40 ? 0xFFC857 : 0x55FF88;
+		context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.engine.lag", String.format("%.2f", lag.averageMicros() / 1000D), String.format("%.2f", lag.worstMicros() / 1000D)), centerX(), y + 2, AureliaPalette.TEXT);
 		context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.engine.lag.busy", busy), centerX(), y + 14, color);
 	}
 
@@ -1873,96 +1956,158 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 		return Language.getInstance().reorder(StringVisitable.concat(cut, Text.literal("…")));
 	}
 
-	/** A click outside the open window closes it, like Escape. */
-	@Override
-	public boolean mouseClicked(double mouseX, double mouseY, int button) {
-		if (!home && window != null && !new PanelHome.Rect(window.x(), window.y(), window.w(), window.h()).contains(mouseX, mouseY)) {
-			showHome();
-			return true;
+	private void renderHome(DrawContext context) {
+		final int w = contentRight - contentLeft;
+		if (homeNewPlayer) {
+			context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.home.new.title"), centerX(), top + 10, AureliaPalette.TEXT);
+			AureliaChrome.wrapped(context, textRenderer, Text.translatable("gui.aurelia.home.new.body"), centerX(), top + 24, w - 24, true, AureliaPalette.TEXT_DIM);
+			final int gap = 4;
+			final int stepCount = 5;
+			final int sw = (w - gap * (stepCount - 1)) / stepCount;
+			for (int i = 0; i < stepCount; i++) {
+				final int sx = contentLeft + i * (sw + gap);
+				final int sy = top + 50;
+				final boolean first = i == 0;
+				final Text label = Text.translatable("gui.aurelia.home.step." + (i + 1));
+				context.fill(sx, sy, sx + sw, sy + 15, first ? AureliaPalette.ACCENT : AureliaPalette.LINE);
+				context.fill(sx + 1, sy + 1, sx + sw - 1, sy + 14, first ? 0xFF122752 : AureliaPalette.RAISED);
+				context.drawCenteredTextWithShadow(textRenderer, fitted(label, sw - 4), sx + sw / 2, sy + 4, first ? AureliaPalette.TEXT : AureliaPalette.TEXT_DIM);
+			}
+			return;
 		}
-		return super.mouseClicked(mouseX, mouseY, button);
+		if (homeBrokenDepots > 0 && operator()) {
+			final int y = top + 2;
+			context.fill(contentLeft, y, contentRight, y + 24, 0xFF926008);
+			context.fill(contentLeft + 1, y + 1, contentRight - 1, y + 23, 0xFF211808);
+			context.drawTextWithShadow(textRenderer, Text.translatable(homeBrokenDepots == 1 ? "gui.aurelia.home.alert.one" : "gui.aurelia.home.alert.many", homeBrokenDepots), contentLeft + 6, y + 4, AureliaPalette.CAUTION);
+			context.drawTextWithShadow(textRenderer, fitted(Text.translatable("gui.aurelia.home.alert.sub"), w - 92), contentLeft + 6, y + 13, AureliaPalette.TEXT_DIM);
+		}
+		AureliaChrome.sectionHeader(context, textRenderer, contentLeft, homeCardsY, Text.translatable(homePassengerOnly ? "gui.aurelia.home.section.passenger" : "gui.aurelia.home.section.railway"));
+		if (homePassengerOnly) {
+			context.drawText(textRenderer, fitted(Text.translatable("gui.aurelia.home.passenger.note"), w), contentLeft, homeBottomY - 8, AureliaPalette.TEXT_DIM, false);
+		}
+		final int gap = 6;
+		final int leftW = (w - gap) * 58 / 100;
+		final int rightX = contentLeft + leftW + gap;
+		AureliaChrome.sectionHeader(context, textRenderer, contentLeft, homeBottomY, Text.translatable("gui.aurelia.home.section.speed"));
+		context.drawText(textRenderer, fitted(Text.translatable("gui.aurelia.home.preset.hint"), leftW), contentLeft, homeBottomY + 35, AureliaPalette.TEXT_DIM, false);
+		AureliaChrome.sectionHeader(context, textRenderer, rightX, homeBottomY, Text.translatable("gui.aurelia.home.section.quick"));
 	}
 
-	/** One section of the open group, as a chip under the picture. The open one is lit. */
+	/** One section of the open group, as a chip under the top bar. The open one is lit. */
 	private final class Chip extends ButtonWidget {
 
 		private final Tab target;
 
-		private Chip(PanelHome.Rect r, Tab target) {
+		private Chip(PanelWindow.Rect r, Tab target) {
 			super(r.x(), r.y(), r.w(), r.h(), tabName(target), b -> selectTab(target), DEFAULT_NARRATION_SUPPLIER);
+			if (textRenderer.getWidth(getMessage()) > r.w() - 4) {
+				setTooltip(Tooltip.of(getMessage()));
+			}
 			this.target = target;
 		}
 
-		/** Minecraft 1.20.4's name for {@link #renderButton}; nothing calls it on 1.20.1. */
 		protected void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
 			renderButton(context, mouseX, mouseY, delta);
 		}
 
 		protected void renderButton(DrawContext context, int mouseX, int mouseY, float delta) {
-			PanelWindow.drawChip(context, textRenderer, getMessage(), new PanelHome.Rect(getX(), getY(), getWidth(), getHeight()), target == tab, isHovered() || isFocused());
+			PanelWindow.drawChip(context, textRenderer, getMessage(), new PanelWindow.Rect(getX(), getY(), getWidth(), getHeight()), target == tab, isHovered() || isFocused());
 		}
 	}
 
-	/**
-	 * One home tile. Clicking its switch flips the group's master switch; clicking anywhere else, or Enter, opens the
-	 * group's window. Still a button, so Tab and Enter reach it and it is read out by name.
-	 */
-	private final class TileWidget extends ButtonWidget {
+	/** One of the four top-level tabs inside the header bar. */
+	private final class TopTabButton extends ButtonWidget {
 
-		private final PanelHome.Tile tile;
-		private final PanelHome.Rect rect;
-		private float knob = -1;
-		private long knobAt;
+		private final Group group;
 
-		private TileWidget(PanelHome.Tile tile, PanelHome.Rect rect) {
-			super(rect.x(), rect.y(), rect.w(), rect.h(), Text.translatable("gui.aurelia.panel.group." + tile.id()), b -> {
-			}, DEFAULT_NARRATION_SUPPLIER);
-			this.tile = tile;
-			this.rect = rect;
-			setTooltip(Tooltip.of(Text.translatable("gui.aurelia.panel.tile." + tile.id())));
+		private TopTabButton(Group group, int x, int y, int w, int h) {
+			super(x, y, w, h, Text.translatable("gui.aurelia.panel.group." + group.name().toLowerCase(java.util.Locale.ROOT)),
+					button -> {
+						if (group != tab.group) {
+							selectTab(Tab.of(group).get(0));
+						}
+					}, DEFAULT_NARRATION_SUPPLIER);
+			this.group = group;
 		}
 
-		@Override
-		public void onPress() {
-			openGroup(Group.valueOf(tile.id().toUpperCase(java.util.Locale.ROOT)), rect);
-		}
-
-		@Override
-		public void onClick(double mouseX, double mouseY) {
-			final PanelHome.Master master = tile.master();
-			if (master != null && PanelHome.switchRect(rect).contains(mouseX, mouseY)) {
-				if (master.canSwitch().getAsBoolean()) {
-					master.flip().run();
-				}
-				return;
-			}
-			onPress();
-		}
-
-		/** Minecraft 1.20.4's name for {@link #renderButton}; nothing calls it on 1.20.1. */
 		protected void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
 			renderButton(context, mouseX, mouseY, delta);
 		}
 
 		protected void renderButton(DrawContext context, int mouseX, int mouseY, float delta) {
-			PanelHome.drawTile(context, textRenderer, tile, rect, isHovered(), isFocused(), knob());
+			final boolean selected = tab.group == group;
+			if (selected) {
+				AureliaChrome.accentButton(context, getX(), getY(), getWidth(), getHeight(), isHovered(), true, isFocused());
+			} else {
+				AureliaChrome.button(context, getX(), getY(), getWidth(), getHeight(), isHovered(), true, isFocused());
+			}
+			context.drawCenteredTextWithShadow(textRenderer, getMessage(), getX() + getWidth() / 2, getY() + (getHeight() - 8) / 2,
+					selected || isHovered() ? AureliaPalette.TEXT : AureliaPalette.TEXT_DIM);
+		}
+	}
+
+	/** Single green primary CTA button per screen (Minecraft menu green). */
+	private final class PrimaryButton extends ButtonWidget {
+
+		private PrimaryButton(int x, int y, int w, int h, Text message, PressAction onPress) {
+			super(x, y, w, h, message, onPress, DEFAULT_NARRATION_SUPPLIER);
 		}
 
-		/** Slides the switch knob toward the master's state, like the On/Off buttons do. */
-		private float knob() {
-			if (tile.master() == null) {
-				return 0;
+		protected void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
+			renderButton(context, mouseX, mouseY, delta);
+		}
+
+		protected void renderButton(DrawContext context, int mouseX, int mouseY, float delta) {
+			AureliaChrome.primaryButton(context, getX(), getY(), getWidth(), getHeight(), isHovered(), active, isFocused());
+			context.drawCenteredTextWithShadow(textRenderer, fitted(getMessage(), getWidth() - 8), getX() + getWidth() / 2, getY() + (getHeight() - 8) / 2, AureliaChrome.labelColor(active));
+		}
+	}
+
+	/** Selected-state button for Fast / Balanced / Fancy / Custom graphics presets. */
+	private final class PresetButton extends ButtonWidget {
+
+		private final boolean selected;
+
+		private PresetButton(int x, int y, int w, int h, Text message, boolean selected, PressAction onPress) {
+			super(x, y, w, h, message, onPress, DEFAULT_NARRATION_SUPPLIER);
+			this.selected = selected;
+		}
+
+		protected void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
+			renderButton(context, mouseX, mouseY, delta);
+		}
+
+		protected void renderButton(DrawContext context, int mouseX, int mouseY, float delta) {
+			if (selected) {
+				AureliaChrome.accentButton(context, getX(), getY(), getWidth(), getHeight(), isHovered(), true, isFocused());
+			} else {
+				AureliaChrome.button(context, getX(), getY(), getWidth(), getHeight(), isHovered(), true, isFocused());
 			}
-			final float target = tile.master().get().getAsBoolean() ? 1 : 0;
-			final long now = AureliaMotion.now();
-			if (knob < 0) {
-				knob = target;
-			} else if (knob != target) {
-				final float step = Math.max(0, now - knobAt) / (float) AureliaSwitch.SLIDE_MILLIS;
-				knob = target > knob ? Math.min(target, knob + step) : Math.max(target, knob - step);
-			}
-			knobAt = now;
-			return target > 0 ? AureliaMotion.easeOutStrong(knob) : 1 - AureliaMotion.easeOutStrong(1 - knob);
+			context.drawCenteredTextWithShadow(textRenderer, fitted(getMessage(), getWidth() - 4), getX() + getWidth() / 2, getY() + (getHeight() - 8) / 2,
+					selected || isHovered() ? AureliaPalette.TEXT : AureliaPalette.TEXT_DIM);
+		}
+	}
+
+	/** Two-line action card on Home (title + plain-English description). */
+	private final class CardButton extends ButtonWidget {
+
+		private final Text subtitle;
+
+		private CardButton(int x, int y, int w, int h, Text title, Text subtitle, PressAction onPress) {
+			super(x, y, w, h, title, onPress, DEFAULT_NARRATION_SUPPLIER);
+			this.subtitle = subtitle;
+		}
+
+		protected void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
+			renderButton(context, mouseX, mouseY, delta);
+		}
+
+		protected void renderButton(DrawContext context, int mouseX, int mouseY, float delta) {
+			AureliaChrome.button(context, getX(), getY(), getWidth(), getHeight(), isHovered(), active, isFocused());
+			final int room = getWidth() - 10;
+			context.drawTextWithShadow(textRenderer, fitted(getMessage(), room), getX() + 5, getY() + 6, AureliaChrome.labelColor(active));
+			context.drawText(textRenderer, fitted(subtitle, room), getX() + 5, getY() + 19, active ? AureliaPalette.TEXT_DIM : AureliaPalette.TEXT_DISABLED, false);
 		}
 	}
 }

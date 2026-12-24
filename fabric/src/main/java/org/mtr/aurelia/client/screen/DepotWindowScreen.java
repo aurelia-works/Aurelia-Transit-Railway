@@ -81,6 +81,7 @@ public final class DepotWindowScreen extends Screen {
 	private int hourFirst;
 	private int left;
 	private int top;
+	private int sidebar;
 	private int windowWidth;
 	private int windowHeight;
 	private int statusTop;
@@ -109,22 +110,23 @@ public final class DepotWindowScreen extends Screen {
 
 	@Override
 	protected void init() {
-		windowWidth = Math.min(MAX_WIDTH, width - 16);
-		windowHeight = Math.min(MAX_HEIGHT, height - 16);
-		left = (width - windowWidth) / 2;
+		sidebar = width >= 430 ? 88 : 0;
+		windowWidth = Math.min(MAX_WIDTH, width - 16 - sidebar);
+		windowHeight = Math.min(MAX_HEIGHT, height - (sidebar > 0 ? 16 : TAB_HEIGHT + 8));
+		left = (width - windowWidth + sidebar) / 2;
 		top = (height - windowHeight) / 2 + TAB_HEIGHT / 2;
 		tabWidgets.clear();
 		for (final Tab each : Tab.values()) {
 			tabWidgets.put(each, new ArrayList<>());
 		}
 
-		int tabX = left;
+		final int tabWidth = sidebar > 0 ? sidebar - 8 : (windowWidth - 4) / Tab.values().length;
 		for (final Tab each : Tab.values()) {
-			final int tabWidth = textRenderer.getWidth(Text.translatable(each.key)) + 16;
+			final int x = sidebar > 0 ? left - sidebar + 3 : left + each.ordinal() * (tabWidth + 2);
+			final int y = sidebar > 0 ? top + PAD + each.ordinal() * ROW : top - TAB_HEIGHT;
 			final ButtonWidget button = addDrawableChild(ButtonWidget.builder(Text.translatable(each.key), b -> showTab(each))
-					.dimensions(tabX, top - TAB_HEIGHT, tabWidth, TAB_HEIGHT).build());
+					.dimensions(x, y, tabWidth, TAB_HEIGHT).build());
 			button.active = each != Tab.TIMETABLE || scheduleControls;
-			tabX += tabWidth + 2;
 		}
 
 		initEdit();
@@ -330,7 +332,10 @@ public final class DepotWindowScreen extends Screen {
 	@Override
 	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
 		ClientCompat.renderBackground(this, context, mouseX, mouseY, delta);
-		AureliaChrome.shadow(context, left, top, windowWidth, windowHeight - TAB_HEIGHT / 2, 6);
+		AureliaChrome.shadow(context, left - sidebar, top, windowWidth + sidebar, windowHeight - TAB_HEIGHT / 2, 6);
+		if (sidebar > 0) {
+			AureliaChrome.rounded(context, left - sidebar, top, sidebar, windowHeight - TAB_HEIGHT / 2, 4, AureliaPalette.FIELD);
+		}
 		AureliaChrome.rounded(context, left, top, windowWidth, windowHeight - TAB_HEIGHT / 2, 4, AureliaPalette.SURFACE);
 		AureliaChrome.roundedFrame(context, left, top, windowWidth, windowHeight - TAB_HEIGHT / 2, 4, AureliaPalette.LINE);
 		final int x = left + PAD;
@@ -341,25 +346,27 @@ public final class DepotWindowScreen extends Screen {
 			case TIMETABLE -> renderTimetable(context, x, w);
 		}
 		super.render(context, mouseX, mouseY, delta);
-		// the open tab sits on the window's edge, underlined in the depot colour
-		int tabX = left;
-		for (final Tab each : Tab.values()) {
-			final int tabWidth = textRenderer.getWidth(Text.translatable(each.key)) + 16;
-			if (each == tab) {
-				context.fill(tabX + 2, top - 2, tabX + tabWidth - 2, top, 0xFF000000 | colour);
-			}
-			tabX += tabWidth + 2;
+		if (sidebar > 0) {
+			final int y = top + PAD + tab.ordinal() * ROW;
+			context.fill(left - sidebar + 3, y + 1, left - sidebar + 5, y + TAB_HEIGHT - 1, AureliaPalette.ACCENT_LIGHT);
+		} else {
+			final int tabWidth = (windowWidth - 4) / 3;
+			final int tabX = left + tab.ordinal() * (tabWidth + 2);
+			context.fill(tabX + 1, top - 2, tabX + tabWidth - 1, top, AureliaPalette.ACCENT_LIGHT);
 		}
 	}
 
 	private void renderEdit(DrawContext context, int x, int w) {
-		context.drawText(textRenderer, Text.translatable("gui.aurelia.depot_window.title", nameField.getText()), x, top + PAD, AureliaPalette.TEXT, false);
+		context.fill(x, top + PAD, x + 8, top + PAD + 8, 0xFF000000 | colour);
+		final Text title = Text.translatable("gui.aurelia.depot_window.title", nameField.getText());
+		context.drawText(textRenderer, textRenderer.trimToWidth(title.getString(), w - 12), x + 12, top + PAD, AureliaPalette.TEXT, false);
 		context.drawText(textRenderer, Text.translatable("gui.aurelia.depot_window.name"), x, top + PAD + 12, AureliaPalette.TEXT_DIM, false);
 		context.drawText(textRenderer, Text.translatable("gui.aurelia.depot_window.instructions", depot.getRouteIds().size()), x, top + PAD + 22 + ROW + 2, AureliaPalette.TEXT_DIM, false);
 		if (cruisingAltitude && altitudeField != null) {
 			context.drawText(textRenderer, Text.translatable("gui.aurelia.depot_window.altitude"), x, altitudeField.getY() + 5, AureliaPalette.TEXT, false);
 		}
 		int y = statusTop;
+		context.fill(x, y - 3, x + w, y - 2, AureliaPalette.LINE);
 		context.drawText(textRenderer, Text.translatable("gui.aurelia.depot_window.sidings", depot.savedRails.size()), x, y, AureliaPalette.TEXT_DIM, false);
 		y += 14;
 		final Depot latest = MinecraftClientData.getDashboardInstance().depotIdMap.get(depot.getId());

@@ -1,5 +1,7 @@
 package org.mtr.mod.screen;
 
+import org.mtr.aurelia.client.ui.AureliaPalette;
+import org.mtr.aurelia.client.ui.AureliaUi;
 import org.mtr.core.data.Route;
 import org.mtr.core.data.RouteType;
 import org.mtr.core.data.Station;
@@ -22,6 +24,7 @@ import org.mtr.mod.packet.PacketUpdateData;
 
 public class EditRouteScreen extends EditNameColorScreenBase<Route> implements IGui {
 
+	private int formRight;
 	private final MutableText lightRailRouteNumberText = TranslationProvider.GUI_MTR_LIGHT_RAIL_ROUTE_NUMBER.getMutableText();
 
 	private final TextFieldWidgetExtension textFieldLightRailRouteNumber;
@@ -60,7 +63,10 @@ public class EditRouteScreen extends EditNameColorScreenBase<Route> implements I
 
 	@Override
 	protected void init2() {
-		setPositionsAndInit(SQUARE_SIZE, width / 4 * 3 - SQUARE_SIZE, width - SQUARE_SIZE);
+		// Add-ons place actions beside the route type. Keep the original control origins.
+		final boolean styled = AureliaUi.active();
+		formRight = styled ? Math.min(width - SQUARE_SIZE, SQUARE_SIZE + 416) : width - SQUARE_SIZE;
+		setPositionsAndInit(SQUARE_SIZE, styled ? formRight - (formRight - SQUARE_SIZE) / 4 : width / 4 * 3 - SQUARE_SIZE, formRight);
 
 		IDrawing.setPositionAndWidth(buttonRouteType, SQUARE_SIZE, SQUARE_SIZE * 3, CHECKBOX_WIDTH);
 		setRouteType(data, data.getRouteType());
@@ -94,6 +100,12 @@ public class EditRouteScreen extends EditNameColorScreenBase<Route> implements I
 	public void render(GraphicsHolder graphicsHolder, int mouseX, int mouseY, float delta) {
 		try {
 			renderBackground(graphicsHolder);
+			if (AureliaUi.active()) {
+				final GuiDrawing body = new GuiDrawing(graphicsHolder);
+				body.beginDrawingRectangle();
+				body.drawRectangle(SQUARE_SIZE, SQUARE_SIZE * 4, formRight, SQUARE_SIZE * 6, AureliaPalette.RAISED);
+				body.finishDrawingRectangle();
+			}
 			renderTextFields(graphicsHolder);
 
 			if (textFieldLightRailRouteNumber.visible) {

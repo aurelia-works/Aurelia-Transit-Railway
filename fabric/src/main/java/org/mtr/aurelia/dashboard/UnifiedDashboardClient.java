@@ -41,11 +41,6 @@ import java.util.List;
  */
 public final class UnifiedDashboardClient {
 
-	private static final int TAB_ACTIVE_BG = 0xFF1C2A40;
-	private static final int TAB_HOVER_BG = 0xF0282E38;
-	private static final int TAB_IDLE_BG = 0xE816181C;
-	private static final int TAB_DISABLED_BG = 0xCC121417;
-	private static final int TAB_ACTIVE_BAR = 0xFF4A90E2;
 	private static final int MAX_PARENT_DEPTH = 16;
 
 	private static final DashboardOpenState OPEN_STATE = new DashboardOpenState();
@@ -365,22 +360,19 @@ public final class UnifiedDashboardClient {
 			final boolean open = mode == activeMode;
 			final boolean interactive = this.active;
 			final boolean hoverOrFocus = interactive && (isHovered() || isFocused());
-			final int bg = open ? TAB_ACTIVE_BG : (!interactive ? TAB_DISABLED_BG : (hoverOrFocus ? TAB_HOVER_BG : TAB_IDLE_BG));
-			final int border = open || hoverOrFocus ? TAB_ACTIVE_BAR : AureliaPalette.BORDER;
+			final int bg = open ? AureliaPalette.ACCENT : !interactive ? AureliaPalette.FIELD : hoverOrFocus ? AureliaPalette.RAISED_HOVER : AureliaPalette.RAISED;
 			context.fill(getX(), getY(), getX() + width, getY() + height, bg);
-			AureliaChrome.frame(context, getX(), getY(), width, height, border);
 			if (open) {
-				context.fill(getX() + 1, getY() + height - 2, getX() + width - 1, getY() + height, TAB_ACTIVE_BAR);
-			} else if (interactive && isHovered()) {
-				context.fill(getX(), getY(), getX() + 2, getY() + height, AureliaPalette.ACCENT);
+				context.fill(getX(), getY() + height - 2, getX() + width, getY() + height, AureliaPalette.ACCENT_LIGHT);
+			}
+			if (hoverOrFocus) {
+				AureliaChrome.frame(context, getX(), getY(), width, height, AureliaPalette.FOCUS);
 			}
 			final TextRenderer textRenderer = MinecraftClient.getInstance().textRenderer;
 			final String shown = textRenderer.trimToWidth(getMessage(), Math.max(4, width - 4)).getString();
 			final int textX = getX() + (width - textRenderer.getWidth(shown)) / 2;
 			final int textY = getY() + (height - 8) / 2;
-			final int fg = open
-					? (interactive ? AureliaPalette.FG : AureliaPalette.FG_LIGHT)
-					: (!interactive ? 0xFF6E737B : (isHovered() ? 0xFFE6ECF5 : AureliaPalette.FG_LIGHT));
+			final int fg = open || hoverOrFocus ? AureliaPalette.TEXT : interactive ? AureliaPalette.TEXT_DIM : AureliaPalette.TEXT_DISABLED;
 			context.drawTextWithShadow(textRenderer, shown, textX, textY, fg);
 		}
 	}
