@@ -422,8 +422,12 @@ public class VehicleRidingMovement {
 	 * riders, pulls a respawned player back on board.
 	 */
 	private static void leaveIfNewPlayer() {
+		if (ridingVehicleId == 0) {
+			rider = null; // it holds the whole world it was in
+			return;
+		}
 		final ClientPlayerEntity clientPlayerEntity = MinecraftClient.getInstance().getPlayerMapped();
-		if (ridingVehicleId != 0 && clientPlayerEntity != null && clientPlayerEntity.data != rider) {
+		if (clientPlayerEntity != null && clientPlayerEntity.data != rider) {
 			stopRiding();
 		}
 	}
