@@ -4,12 +4,12 @@ runs:
   using: composite
   steps:
     # The built page, kept under a hash of everything it is built from: website/, the resource schema its types come from,
-    # their generator, and this file (the Node version). Any change to one of them builds the page again.
+    # their generator and its Gradle task, and this file (the Node version). Any change to one of them builds the page again.
     - id: page
       uses: actions/cache@v4
       with:
         path: website/dist
-        key: creator-page-${{ hashFiles('website/**', 'buildSrc/src/**', 'buildSrc/build.gradle', 'libs/Transport-Simulation-Core-Build-Tools.jar', '.github/actions/creator-page/action.yml') }}
+        key: creator-page-${{ hashFiles('website/**', 'buildSrc/src/**', 'buildSrc/build.gradle', 'fabric/build.gradle', 'libs/Transport-Simulation-Core-Build-Tools.jar', '.github/actions/creator-page/action.yml') }}
     - if: steps.page.outputs.cache-hit != 'true'
       uses: actions/setup-node@v4
       with:
