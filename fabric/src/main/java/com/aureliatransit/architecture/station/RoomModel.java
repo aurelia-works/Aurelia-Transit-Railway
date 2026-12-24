@@ -24,6 +24,9 @@ final class RoomModel {
 	enum Side {
 		STREET(-1, 0), TRACKS(1, 0), LEFT(0, -1), RIGHT(0, 1);
 
+		/** The four sides, for loops over every cell: {@code values()} makes a new array each time. Not to be written to. */
+		static final Side[] ALL = values();
+
 		final int di;
 		final int dk;
 
@@ -301,7 +304,9 @@ final class RoomModel {
 		final int base = storeys[0].y();
 		for (int y = base; y <= y0 + height - 1; y++) {
 			for (int c = 0; c < outline.length; c++) {
-				mine.set((y - y0) * depth * width + c, outline[c] && space[(y - y0) * depth * width + c] == OPEN);
+				if (outline[c] && space[(y - y0) * depth * width + c] == OPEN) {
+					mine.set((y - y0) * depth * width + c);
+				}
 			}
 		}
 		if (base == groundOf(base)) {
@@ -449,7 +454,7 @@ final class RoomModel {
 				int low = h;
 				Side down = null;
 				int falls = 0;
-				for (final Side side : Side.values()) {
+				for (final Side side : Side.ALL) {
 					final int n = c + side.di * width + side.dk;
 					final int there = outline[n] ? half[n] : 0;
 					low = Math.min(low, there);
@@ -1199,7 +1204,7 @@ final class RoomModel {
 				if (outline[i * width + k] || space(i, y, k) != OPEN || piece(i, y, k) != null) {
 					continue;
 				}
-				for (final Side side : Side.values()) {
+				for (final Side side : Side.ALL) {
 					if (outline[(i + side.di) * width + k + side.dk] && space(i + side.di, y, k + side.dk) == SOLID) {
 						final Side other = side.right();
 						final Side opposite = other.opposite();
@@ -1210,7 +1215,7 @@ final class RoomModel {
 				}
 				if (piece(i, y, k) == null) {
 					// round an outer corner
-					for (final Side side : Side.values()) {
+					for (final Side side : Side.ALL) {
 						final Side turn = side.right();
 						if (outline[(i + side.di + turn.di) * width + k + side.dk + turn.dk] && space(i + side.di + turn.di, y, k + side.dk + turn.dk) == SOLID) {
 							set(i, y, k, Role.WALL, stairs, side, slab ? "type=top" : "half=top,shape=outer_right");
@@ -1672,7 +1677,7 @@ final class RoomModel {
 	void quoins(boolean[] outline, int from, int to, String block) {
 		for (int i = 1; i < depth - 1; i++) {
 			for (int k = 1; k < width - 1; k++) {
-				for (final Side side : Side.values()) {
+				for (final Side side : Side.ALL) {
 					final Side turn = side.right();
 					if (!outline[i * width + k] || outline[(i + side.di) * width + k + side.dk] || outline[(i + turn.di) * width + k + turn.dk]) {
 						continue;
@@ -3043,7 +3048,7 @@ final class RoomModel {
 						}
 					}
 					if (opening && indoors && skin == null) { // the middle of a wall, in sight beside a doorway
-						for (final Side side : Side.values()) {
+						for (final Side side : Side.ALL) {
 							final int near = space(i + 2 * side.di, y, k + 2 * side.dk);
 							skin = near > 0 ? rooms.get(near).skin() : skin;
 						}
@@ -3200,7 +3205,7 @@ final class RoomModel {
 					final int top = ceiling(room, i, k);
 					final Piece over = piece(i, top, k);
 					// short of the moulding along the walls
-					if (over != null && !over.block().isEmpty() && top - room.floor() >= MOULDED && free(i, top - 1, k) && Arrays.stream(Side.values()).noneMatch(side -> beside(i, top - 1, k, side))) {
+					if (over != null && !over.block().isEmpty() && top - room.floor() >= MOULDED && free(i, top - 1, k) && Arrays.stream(Side.ALL).noneMatch(side -> beside(i, top - 1, k, side))) {
 						set(i, top - 1, k, Role.WALL, slab, Side.TRACKS, "type=top");
 					}
 				}
@@ -3224,7 +3229,7 @@ final class RoomModel {
 		for (final int[] c : floor) {
 			final int top = ceilingOver(c[0], c[1], c[2]) - 1;
 			final int high = top - c[1];
-			for (final Side side : Side.values()) {
+			for (final Side side : Side.ALL) {
 				for (final int y : high >= TIERED ? new int[]{c[1], c[1] + tier, top} : high >= COURSED ? new int[]{c[1], c[1] + high * 2 / 3, top} : new int[]{c[1], top}) {
 					final Piece wall = piece(c[0] + side.di, y, c[2] + side.dk);
 					if (wall != null && wall.role() == Role.WALL && wall.block().equals(plaster) && high >= 3) {
@@ -3257,10 +3262,10 @@ final class RoomModel {
 			if (ceilingOver(c[0], y0, c[2]) - room.floor() <= TIERED) {
 				continue;
 			}
-			if (slab != null && free(c[0], y0, c[2]) && Arrays.stream(Side.values()).anyMatch(side -> stretch(c[0] + side.di, y0, c[2] + side.dk, side.right()))) {
+			if (slab != null && free(c[0], y0, c[2]) && Arrays.stream(Side.ALL).anyMatch(side -> stretch(c[0] + side.di, y0, c[2] + side.dk, side.right()))) {
 				set(c[0], y0, c[2], Role.WALL, slab, Side.TRACKS, "type=top");
 			}
-			for (final Side side : Side.values()) {
+			for (final Side side : Side.ALL) {
 				final Side on = side.right();
 				if (!bare(cells, c[0], y0 + 1, c[2], side) || bare(cells, c[0] - on.di, y0 + 1, c[2] - on.dk, side)) {
 					continue;
@@ -3299,7 +3304,7 @@ final class RoomModel {
 		int most = 0;
 		for (int t = TIER; t <= TIER + 4; t++) {
 			final int y = room.floor() + 1 + t;
-			final int whole = (int) floor.stream().filter(c -> ceilingOver(c[0], room.floor() + 1, c[2]) > y + 4 && Arrays.stream(Side.values()).anyMatch(side -> plain(c[0] + side.di, y, c[2] + side.dk))).count();
+			final int whole = (int) floor.stream().filter(c -> ceilingOver(c[0], room.floor() + 1, c[2]) > y + 4 && Arrays.stream(Side.ALL).anyMatch(side -> plain(c[0] + side.di, y, c[2] + side.dk))).count();
 			if (whole > most * 1.1) {
 				most = whole;
 				best = t;
@@ -3347,7 +3352,7 @@ final class RoomModel {
 		for (final int[] c : floor) {
 			cells.add(c[0] * width + c[2]);
 		}
-		for (final Side side : Side.values()) {
+		for (final Side side : Side.ALL) {
 			final Side on = side.right();
 			for (final int[] c : floor) {
 				if (!blank(cells, room, c[0], c[2], side) || blank(cells, room, c[0] - on.di, c[2] - on.dk, side)) {
@@ -3387,7 +3392,7 @@ final class RoomModel {
 
 	/** A length of moulding against the wall beside a cell, or round a corner of it; {@link #mitre} turns its ends. */
 	private void moulding(int i, int y, int k, String stairs) {
-		for (final Side side : Side.values()) {
+		for (final Side side : Side.ALL) {
 			if (plain(i + side.di, y, k + side.dk)) {
 				set(i, y, k, Role.WALL, stairs, side, "half=top,shape=straight");
 				return;
@@ -3397,7 +3402,7 @@ final class RoomModel {
 		if (over != null && over.block().endsWith("_slab")) {
 			return; // a corner piece hangs from the ceiling alone, and a rib of slabs does not reach down to it
 		}
-		for (final Side side : Side.values()) {
+		for (final Side side : Side.ALL) {
 			final Side turn = side.right();
 			if (plain(i + side.di + turn.di, y, k + side.dk + turn.dk)) {
 				set(i, y, k, Role.WALL, stairs, side, "half=top,shape=straight");
@@ -3542,7 +3547,7 @@ final class RoomModel {
 	}
 
 	Side wallBehind(int i, int y, int k) {
-		for (final Side side : Side.values()) {
+		for (final Side side : Side.ALL) {
 			if (space(i + side.di, y, k + side.dk) == SOLID && piece(i + side.di, y, k + side.dk) != null && piece(i + side.di, y, k + side.dk).role() == Role.WALL) {
 				return side;
 			}
@@ -3658,7 +3663,7 @@ final class RoomModel {
 			return; // a measured station keeps to what hangs in it
 		}
 		final int y = room.floor() + 2;
-		for (final Side wall : Side.values()) {
+		for (final Side wall : Side.ALL) {
 			final List<int[]> along = floor.stream().filter(c -> wallBehind(c[0], y, c[2]) == wall).toList();
 			final Stretch s = along.isEmpty() ? null : stretch(along, POSTERS, (i, k, on) -> on == wall && piece(i, y, k) == null && space(i, y, k) == room.id() && !kept.get(at(i, y, k))
 					&& broad(i, y, k, on) && plain(i + on.di, y, k + on.dk));
@@ -4064,7 +4069,7 @@ final class RoomModel {
 		for (int y = 0; y < 3; y++) {
 			set(c[0], c[1] + y, c[2], Role.FIXTURE, room.skin().trim(), Side.STREET, "");
 		}
-		for (final Side side : Side.values()) {
+		for (final Side side : Side.ALL) {
 			set(c[0] + side.di, c[1] + 2, c[2] + side.dk, Role.FIXTURE, "aurelia_transit_architecture:station_analog_clock", side, "");
 		}
 	}
@@ -4298,7 +4303,7 @@ final class RoomModel {
 				}
 			}
 		}
-		for (final Side side : palm ? Side.values() : new Side[0]) { // the fronds hang at their ends
+		for (final Side side : palm ? Side.ALL : new Side[0]) { // the fronds hang at their ends
 			if (piece(i + 3 * side.di, y + stem + 1, k + 3 * side.dk) == null) {
 				continue;
 			}
@@ -4543,7 +4548,9 @@ final class RoomModel {
 	private void light(Room room, List<int[]> floor, Kit kit) {
 		blockBench = kit.bench();
 		if (lines.containsKey(room.id())) {
-			brighten(room, new ArrayList<>(lines.get(room.id())));
+			final LampIndex laid = new LampIndex();
+			lines.get(room.id()).forEach(l -> laid.add(l[0], l[1], l[2]));
+			brighten(room, laid);
 			return;
 		}
 		int i0 = depth, k0 = width, i1 = 0, k1 = 0;
@@ -4558,7 +4565,7 @@ final class RoomModel {
 		final boolean way = room.use() == Use.PASSAGE && Math.min(i1 - i0, k1 - k0) < 2 * pitch;
 		final int ni = Math.max(1, (i1 - i0 + 4) / (way && i1 - i0 > k1 - k0 ? STRIP : pitch));
 		final int nk = Math.max(1, (k1 - k0 + 4) / (way && k1 - k0 > i1 - i0 ? STRIP : pitch));
-		final List<int[]> lamps = new ArrayList<>();
+		final LampIndex lamps = new LampIndex();
 		for (int p = 0; p < ni; p++) {
 			for (int q = 0; q < nk; q++) {
 				int i = i0 + (2 * p + 1) * (i1 - i0) / (2 * ni);
@@ -4573,13 +4580,13 @@ final class RoomModel {
 		}
 		// the corners an even grid misses in a room that is not a plain rectangle, and the floor of a hall whose chandeliers hang high
 		for (final int[] c : floorsOf(room)) {
-			if (lamps.stream().noneMatch(l -> Math.abs(l[0] - c[0]) + Math.abs(l[1] - c[1]) + Math.abs(l[2] - c[2]) <= LIT)) {
+			if (!lamps.within(c[0], c[1], c[2], LIT)) {
 				final int y = c[1] + 4;
 				if (ceilingOver(c[0], c[1], c[2]) - c[1] < TALL) {
 					lamp(room, c[0], c[1] - 1, c[2], kit, lamps);
 				} else if (piece(c[0], y, c[2]) == null) {
 					set(c[0], y, c[2], Role.FIXTURE, PlanRoofs.CANOPY_LIGHT, Side.TRACKS, PlanRoofs.CANOPY_LIGHT_STATE);
-					lamps.add(new int[]{c[0], y, c[2]});
+					lamps.add(c[0], y, c[2]);
 				}
 			}
 		}
@@ -4593,13 +4600,12 @@ final class RoomModel {
 	private static final int BRIGHT = 7;
 
 	/** Unseen light between the lamps, wherever they leave a room's floor or a tall hall's walls dim. */
-	private void brighten(Room room, List<int[]> lamps) {
+	private void brighten(Room room, LampIndex lamps) {
 		for (final int[] c : floorsOf(room)) {
 			final int y = c[1] + 3;
-			if (piece(c[0], y, c[2]) == null && space(c[0], y, c[2]) == room.id()
-					&& lamps.stream().noneMatch(l -> Math.abs(l[0] - c[0]) + Math.abs(l[1] - c[1]) + Math.abs(l[2] - c[2]) <= BRIGHT)) {
+			if (piece(c[0], y, c[2]) == null && space(c[0], y, c[2]) == room.id() && !lamps.within(c[0], c[1], c[2], BRIGHT)) {
 				set(c[0], y, c[2], Role.FIXTURE, PlanRoofs.CANOPY_LIGHT, Side.TRACKS, PlanRoofs.CANOPY_LIGHT_STATE);
-				lamps.add(new int[]{c[0], y, c[2]});
+				lamps.add(c[0], y, c[2]);
 			}
 		}
 		// the walls of a hall too tall for its lamps, up to its ceiling
@@ -4607,11 +4613,9 @@ final class RoomModel {
 		for (int y = room.floor() + TALL / 2; y <= box[0] && box[0] - room.floor() >= TALL; y++) {
 			for (int i = box[1]; i <= box[2]; i++) {
 				for (int k = box[3]; k <= box[4]; k++) {
-					final int[] c = {i, y, k};
-					if (space(i, y, k) == room.id() && piece(i, y, k) == null && washes(room, i, y, k)
-							&& lamps.stream().noneMatch(l -> Math.abs(l[0] - c[0]) + Math.abs(l[1] - c[1]) + Math.abs(l[2] - c[2]) <= WASH)) {
+					if (space(i, y, k) == room.id() && piece(i, y, k) == null && washes(room, i, y, k) && !lamps.within(i, y, k, WASH)) {
 						set(i, y, k, Role.FIXTURE, PlanRoofs.CANOPY_LIGHT, Side.TRACKS, PlanRoofs.CANOPY_LIGHT_STATE);
-						lamps.add(c);
+						lamps.add(i, y, k);
 					}
 				}
 			}
@@ -4627,7 +4631,7 @@ final class RoomModel {
 			// over a stair or a gallery it would stand in the way
 			return false;
 		}
-		for (final Side side : Side.values()) {
+		for (final Side side : Side.ALL) {
 			int n = 1;
 			while (n < OFF_WALL && space(i + side.di * n, y, k + side.dk * n) == room.id()) {
 				n++;
@@ -4662,7 +4666,7 @@ final class RoomModel {
 	private final List<int[]> chandeliers = new ArrayList<>();
 
 	/** A lamp over a floor cell, on a rod where the ceiling is high; none where the sky is above. */
-	private void lamp(Room room, int i, int floor, int k, Kit kit, List<int[]> lamps) {
+	private void lamp(Room room, int i, int floor, int k, Kit kit, LampIndex lamps) {
 		if (space(i, floor + 1, k) != room.id() || chandeliers.stream().anyMatch(l -> l[3] == room.id() && Math.abs(l[0] - i) + Math.abs(l[2] - k) < 12)) {
 			return;
 		}
@@ -4673,7 +4677,7 @@ final class RoomModel {
 		}
 		if (y - floor <= 7) {
 			set(i, y - 1, k, Role.FIXTURE, kit.lamp(), Side.TRACKS, "");
-			lamps.add(new int[]{i, y - 1, k});
+			lamps.add(i, y - 1, k);
 		} else {
 			final int low = Math.max(floor + 6, y - 12);
 			if (decor != null && y - low > 3 && room.use() == Use.HALL && decor.chandelier(i, low, k, kit.accent() != null)) {
@@ -4686,7 +4690,7 @@ final class RoomModel {
 			for (int h = low + 1; h < y; h++) {
 				set(i, h, k, Role.FIXTURE, PlanState.DROP_ROD, Side.RIGHT, PlanState.PLAIN_ROD);
 			}
-			lamps.add(new int[]{i, low, k});
+			lamps.add(i, low, k);
 		}
 	}
 
@@ -4729,7 +4733,7 @@ final class RoomModel {
 					if (!reach.get(at(i, y, k)) || piece(i, y, k) != null || piece(i, y - 1, k).role() == Role.PLATFORM_SURFACE && !wellBeside(i, y, k)) {
 						continue;
 					}
-					for (final Side side : Side.values()) {
+					for (final Side side : Side.ALL) {
 						final int ni = i + side.di;
 						final int nk = k + side.dk;
 						if (clear(ni, y, nk) && clear(ni, y - 1, nk) && clear(ni, y - 2, nk) && space(ni, y - 1, nk) != OPEN
@@ -4775,7 +4779,7 @@ final class RoomModel {
 
 	/** A stairwell's opening beside a platform cell, as against the platform's own edge over the track. */
 	private boolean wellBeside(int i, int y, int k) {
-		for (final Side side : Side.values()) {
+		for (final Side side : Side.ALL) {
 			if (space(i + side.di, y - 1, k + side.dk) == DOORWAY) {
 				return true;
 			}
@@ -4811,7 +4815,7 @@ final class RoomModel {
 		while (!queue.isEmpty()) {
 			final int[] c = queue.poll();
 			final boolean onStair = climbs(piece(c[0], c[1] - 1, c[2]));
-			for (final Side side : Side.values()) {
+			for (final Side side : Side.ALL) {
 				for (int dy = -1; dy <= 1; dy++) {
 					final int i = c[0] + side.di;
 					final int y = c[1] + dy;
@@ -5033,7 +5037,7 @@ final class RoomModel {
 			}
 		}
 		for (final int[] c : dug) {
-			for (final Side side : Side.values()) {
+			for (final Side side : Side.ALL) {
 				if (earth(c[0] + side.di, c[1], c[2] + side.dk)) {
 					line(c[0] + side.di, c[1], c[2] + side.dk, Role.WALL, lining.at(c[0] + side.di, c[1], c[2] + side.dk, Role.WALL), side.opposite());
 				}
@@ -5333,7 +5337,7 @@ final class RoomModel {
 
 	/** Whether a cell is one of the two in front of a doorway, which a bench on the platform may not take. */
 	private boolean beforeDoor(int i, int y, int k) {
-		for (final Side side : Side.values()) {
+		for (final Side side : Side.ALL) {
 			for (int n = 1; n <= 2; n++) {
 				if (in(i + side.di * n, y, k + side.dk * n) && space(i + side.di * n, y, k + side.dk * n) == DOORWAY) {
 					return true;
