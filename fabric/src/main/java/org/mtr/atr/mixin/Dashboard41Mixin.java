@@ -118,6 +118,7 @@ public abstract class Dashboard41Mixin implements Dashboard41Access {
 		if (!Dashboard41.active()) {
 			atr$pinTab = Dashboard41.PINS_NONE;
 			dashboardList.setChromeHidden(false);
+			Dashboard41.nameBottom(buttonTransportSystemMap, buttonRailActions, buttonResourcePackCreator, buttonOptions);
 			return;
 		}
 		final MinecraftClient client = MinecraftClient.getInstance();
@@ -150,10 +151,9 @@ public abstract class Dashboard41Mixin implements Dashboard41Access {
 		IDrawing.setPositionAndWidth(colorSelector, panel - COLOR_WIDTH + IGui.TEXT_FIELD_PADDING / 2, fieldY, COLOR_WIDTH - IGui.TEXT_FIELD_PADDING);
 
 		// bottom bar, right to left: Options, the resource pack creator, operations, the system map
-		final int[] widths = Dashboard41.fit(width / 2, Dashboard41.labelWidth(buttonTransportSystemMap), Dashboard41.labelWidth(buttonRailActions),
-				Dashboard41.labelWidth(buttonResourcePackCreator), Dashboard41.labelWidth(buttonOptions));
-		int right = width;
 		final ButtonWidgetExtension[] bottom = {buttonTransportSystemMap, buttonRailActions, buttonResourcePackCreator, buttonOptions};
+		final int[] widths = Dashboard41.fitBottom(width / 2, bottom);
+		int right = width;
 		for (int i = bottom.length - 1; i >= 0; i--) {
 			right -= widths[i];
 			IDrawing.setPositionAndWidth(bottom[i], right, height - bar, widths[i]);
@@ -243,7 +243,18 @@ public abstract class Dashboard41Mixin implements Dashboard41Access {
 	@Override
 	public void atr$placeTopTabs(ClickableWidget homes, ClickableWidget landmarks) {
 		final int width = MinecraftClient.getInstance().getWindow().getScaledWidth();
-		atr$tabsEnd = Dashboard41.placeTop(width, buttonTabStations, buttonTabRoutes, buttonTabDepots, homes, landmarks);
+		final int bar = Dashboard41.BAR;
+		final ClickableWidget[] tabs = {buttonTabStations, buttonTabRoutes, buttonTabDepots, homes, landmarks};
+		final boolean roomy = Dashboard41.topFits(width, tabs);
+		if (!roomy) {
+			// a small window: zoom goes to the corner of the map, so every tab keeps its whole name
+			final int mapBottom = MinecraftClient.getInstance().getWindow().getScaledHeight() - bar;
+			IDrawing.setPositionAndWidth(buttonMapCurrentY, width - bar * 2, 0, bar);
+			IDrawing.setPositionAndWidth(buttonMapTopView, width - bar, 0, bar);
+			IDrawing.setPositionAndWidth(buttonZoomIn, width - bar, mapBottom - bar * 2, bar);
+			IDrawing.setPositionAndWidth(buttonZoomOut, width - bar, mapBottom - bar, bar);
+		}
+		atr$tabsEnd = Dashboard41.placeTop(width, roomy ? 4 : 2, tabs);
 	}
 
 	@Override
