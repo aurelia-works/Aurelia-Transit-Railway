@@ -180,6 +180,12 @@ public final class DepotHealthScreen extends Screen {
 		announcementsButton.setMessage(Text.translatable(flags.noAnnouncements() ? "gui.aurelia.depots.announcements_off" : "gui.aurelia.depots.announcements_on"));
 	}
 
+	/** A paused single player world never answers, and this screen asks the server. */
+	@Override
+	public boolean shouldPause() {
+		return false;
+	}
+
 	@Override
 	public void tick() {
 		// The switches show what the server last sent, so a change shows once the server has saved it
