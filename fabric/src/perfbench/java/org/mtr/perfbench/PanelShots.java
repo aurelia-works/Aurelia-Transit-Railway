@@ -231,7 +231,7 @@ public final class PanelShots implements ClientModInitializer {
 		final Shot shot = shots.get(index);
 		final boolean watching = shot.name().startsWith("02l-line-3");
 		if (watching && screenTicks % 100 == 0) {
-			results.add("trains after " + screenTicks / 20 + " s, at x: " + MinecraftClientData.getInstance().vehicles.stream().map(vehicle -> Math.round(vehicle.getHeadPosition().x())).toList());
+			results.add("trains after " + screenTicks / 20 + " s, " + MinecraftClientData.getInstance().rails.size() + " rails known, at x: " + MinecraftClientData.getInstance().vehicles.stream().map(vehicle -> Math.round(vehicle.getHeadPosition().x())).toList());
 		}
 		if (++screenTicks < (watching ? 60 * 20 : SCREEN_TICKS)) {
 			return;
@@ -302,7 +302,10 @@ public final class PanelShots implements ClientModInitializer {
 			request.addRail(Rail.newPlatformRail(nodes[i * 2], Angle.E, nodes[i * 2 + 1], Angle.W, Rail.Shape.QUADRATIC, 0, ObjectArrayList.of("default"), TransportMode.TRAIN));
 		}
 		request.addRail(Rail.newRail(nodes[1], Angle.E, nodes[2], Angle.W, Rail.Shape.QUADRATIC, 0, ObjectArrayList.of("default"), 80, 80, false, false, true, false, true, TransportMode.TRAIN));
-		Init.sendMessageC2S("update_data", new org.mtr.mapping.holder.MinecraftServer(world.getServer()), new org.mtr.mapping.holder.World(world), request, response -> LOGGER.info("Two joined stations laid at {}", here), org.mtr.core.operation.UpdateDataResponse.class);
+		Init.sendMessageC2S("update_data", new org.mtr.mapping.holder.MinecraftServer(world.getServer()), new org.mtr.mapping.holder.World(world), request, response -> {
+			org.mtr.mod.packet.PacketUpdateData.sendDirectlyToClientDepotUpdate(new org.mtr.mapping.holder.ServerWorld(world), response);
+			LOGGER.info("Two joined stations laid at {}", here);
+		}, org.mtr.core.operation.UpdateDataResponse.class);
 	}
 
 	/** No screen: the player looks at the first station from beside the track while the trains start. */

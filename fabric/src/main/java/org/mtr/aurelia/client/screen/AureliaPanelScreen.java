@@ -506,6 +506,12 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 		return java.util.Objects.hash(homeStep(), LineStarterClient.waiting(), LineStarterClient.answer(), MtrBridge.dashboardData().routes.isEmpty(), MtrBridge.dashboardData().depots.size());
 	}
 
+	/** A paused single player world never answers, and this screen asks the server. */
+	@Override
+	public boolean shouldPause() {
+		return false;
+	}
+
 	@Override
 	public void tick() {
 		super.tick();
