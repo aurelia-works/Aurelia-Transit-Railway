@@ -1,6 +1,7 @@
 package org.mtr.mod.packet;
 
 import org.mtr.libraries.it.unimi.dsi.fastutil.longs.Long2ObjectAVLTreeMap;
+import org.mtr.libraries.okhttp3.HttpUrl;
 import org.mtr.mapping.holder.MinecraftServer;
 import org.mtr.mapping.holder.ServerPlayerEntity;
 import org.mtr.mapping.registry.PacketHandler;
@@ -9,8 +10,6 @@ import org.mtr.mapping.tool.PacketBufferSender;
 import org.mtr.mod.Init;
 
 import javax.annotation.Nullable;
-import java.net.URLDecoder;
-import java.nio.charset.StandardCharsets;
 import java.util.Random;
 import java.util.function.BiConsumer;
 
@@ -55,27 +54,27 @@ public final class PacketForwardClientRequest extends PacketHandler {
 
 	@Override
 	public void runServer(MinecraftServer minecraftServer, ServerPlayerEntity serverPlayerEntity) {
-		// Text before the first slash would become part of the address: "@other-host/page" fetches from other-host
-		if (!endpoint.startsWith("/") || isCreator(endpoint)) {
+		final String url = forwardUrl(Init.getServerPort(), endpoint);
+		if (url == null) {
 			return;
 		}
 		Init.REQUEST_HELPER.sendRequest(
-				String.format("http://localhost:%s%s", Init.getServerPort(), endpoint),
+				url,
 				content.isEmpty() ? null : content,
 				(response, path) -> Init.REGISTRY.sendPacketToClient(serverPlayerEntity, new PacketForwardClientRequest(response, path, callbackId))
 		);
 	}
 
 	/**
-	 * Whether the web server would answer {@code endpoint} with the Resource Pack Creator, which is for the player at this
-	 * computer only; a forwarded request looks like theirs. An address that cannot be read counts as one.
+	 * The address a player's request goes to, or null if it is not theirs to ask for. The Resource Pack Creator is for the
+	 * player at this computer only, and a forwarded request looks like theirs. This looks at the address as it will be sent:
+	 * the HTTP client turns a backslash into a slash and leaves out tabs and line breaks.
 	 */
-	private static boolean isCreator(String endpoint) {
-		try {
-			return URLDecoder.decode(endpoint.split("\\?", 2)[0], StandardCharsets.UTF_8).contains("/creator");
-		} catch (IllegalArgumentException e) {
-			return true;
-		}
+	@Nullable
+	private static String forwardUrl(int port, String endpoint) {
+		// Text before the first slash would become part of the address: "@other-host/page" fetches from other-host
+		final HttpUrl url = endpoint.startsWith("/") ? HttpUrl.parse(String.format("http://localhost:%s%s", port, endpoint)) : null;
+		return url == null || String.join("/", url.pathSegments()).contains("creator") ? null : url.toString();
 	}
 
 	@Override

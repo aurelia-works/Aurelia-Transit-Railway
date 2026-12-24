@@ -27,7 +27,8 @@ import org.mtr.mod.screen.ReloadCustomResourcesScreen;
 
 import javax.annotation.Nullable;
 import java.io.IOException;
-import java.net.InetAddress;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -43,14 +44,29 @@ public abstract class AbstractResourcePackCreatorServlet extends HttpServlet {
 
 	/**
 	 * The creator reads and changes this player's own resources, and MTR's web server listens on every network address, so
-	 * it answers this computer only. Others on the network can still open the system map.
+	 * it answers this computer only, and only the creator's own page: another website open in the player's browser could
+	 * send requests here too. Others on the network can still open the system map.
 	 */
 	@Override
 	protected void service(HttpServletRequest httpServletRequest, HttpServletResponse httpServletResponse) throws ServletException, IOException {
-		if (InetAddress.getByName(httpServletRequest.getRemoteAddr()).isLoopbackAddress()) {
+		if (isThisComputer(httpServletRequest.getRemoteAddr()) && isThisComputer(httpServletRequest.getServerName()) && isOwnPage(httpServletRequest.getHeader("Origin"))) {
 			super.service(httpServletRequest, httpServletResponse);
 		} else {
 			httpServletResponse.sendError(HttpServletResponse.SC_FORBIDDEN);
+		}
+	}
+
+	/** Whether this is {@code localhost} or a loopback address. Never looks a name up: any website can point its own here. */
+	static boolean isThisComputer(@Nullable String host) {
+		return host != null && (host.equalsIgnoreCase("localhost") || host.matches("127(\\.\\d{1,3}){3}|\\[?(::1|0:0:0:0:0:0:0:1)(%\\w+)?]?"));
+	}
+
+	/** @param origin the page a browser says the request comes from, or null when it says nothing */
+	static boolean isOwnPage(@Nullable String origin) {
+		try {
+			return origin == null || isThisComputer(new URI(origin).getHost());
+		} catch (URISyntaxException e) {
+			return false;
 		}
 	}
 
