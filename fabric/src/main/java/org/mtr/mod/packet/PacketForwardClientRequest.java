@@ -9,6 +9,8 @@ import org.mtr.mapping.tool.PacketBufferSender;
 import org.mtr.mod.Init;
 
 import javax.annotation.Nullable;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Random;
 import java.util.function.BiConsumer;
 
@@ -54,7 +56,7 @@ public final class PacketForwardClientRequest extends PacketHandler {
 	@Override
 	public void runServer(MinecraftServer minecraftServer, ServerPlayerEntity serverPlayerEntity) {
 		// Text before the first slash would become part of the address: "@other-host/page" fetches from other-host
-		if (!endpoint.startsWith("/")) {
+		if (!endpoint.startsWith("/") || isCreator(endpoint)) {
 			return;
 		}
 		Init.REQUEST_HELPER.sendRequest(
@@ -62,6 +64,18 @@ public final class PacketForwardClientRequest extends PacketHandler {
 				content.isEmpty() ? null : content,
 				(response, path) -> Init.REGISTRY.sendPacketToClient(serverPlayerEntity, new PacketForwardClientRequest(response, path, callbackId))
 		);
+	}
+
+	/**
+	 * Whether the web server would answer {@code endpoint} with the Resource Pack Creator, which is for the player at this
+	 * computer only; a forwarded request looks like theirs. An address that cannot be read counts as one.
+	 */
+	private static boolean isCreator(String endpoint) {
+		try {
+			return URLDecoder.decode(endpoint.split("\\?", 2)[0], StandardCharsets.UTF_8).contains("/creator");
+		} catch (IllegalArgumentException e) {
+			return true;
+		}
 	}
 
 	@Override

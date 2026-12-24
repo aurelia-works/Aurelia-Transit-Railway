@@ -9,6 +9,7 @@ import org.mtr.libraries.com.google.gson.JsonObject;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.Object2ObjectAVLTreeMap;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.mtr.libraries.javax.servlet.AsyncContext;
+import org.mtr.libraries.javax.servlet.ServletException;
 import org.mtr.libraries.javax.servlet.http.HttpServlet;
 import org.mtr.libraries.javax.servlet.http.HttpServletRequest;
 import org.mtr.libraries.javax.servlet.http.HttpServletResponse;
@@ -25,6 +26,8 @@ import org.mtr.mod.resource.ResourceWrapper;
 import org.mtr.mod.screen.ReloadCustomResourcesScreen;
 
 import javax.annotation.Nullable;
+import java.io.IOException;
+import java.net.InetAddress;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -37,6 +40,19 @@ public abstract class AbstractResourcePackCreatorServlet extends HttpServlet {
 
 	@Nullable
 	protected static ResourceWrapper resourceWrapper;
+
+	/**
+	 * The creator reads and changes this player's own resources, and MTR's web server listens on every network address, so
+	 * it answers this computer only. Others on the network can still open the system map.
+	 */
+	@Override
+	protected void service(HttpServletRequest httpServletRequest, HttpServletResponse httpServletResponse) throws ServletException, IOException {
+		if (InetAddress.getByName(httpServletRequest.getRemoteAddr()).isLoopbackAddress()) {
+			super.service(httpServletRequest, httpServletResponse);
+		} else {
+			httpServletResponse.sendError(HttpServletResponse.SC_FORBIDDEN);
+		}
+	}
 
 	protected static void returnStandardResponse(HttpServletResponse httpServletResponse, AsyncContext asyncContext, @Nullable String refreshVehicleId) {
 		if (resourceWrapper == null) {
