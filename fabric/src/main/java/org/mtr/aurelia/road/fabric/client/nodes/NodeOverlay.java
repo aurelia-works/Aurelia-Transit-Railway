@@ -50,14 +50,7 @@ final class NodeOverlay {
     private static final float INFLATE = 0.03F;
     private static final int ALPHA = 255;
 
-    private static long framesDrawn;
-
     private NodeOverlay() {
-    }
-
-    /** How many frames have drawn the overlay (the harness checks it shows). */
-    static long framesDrawn() {
-        return framesDrawn;
     }
 
     static void render(WorldRenderContext context) {
@@ -80,7 +73,6 @@ final class NodeOverlay {
         Matrix4f matrix = context.matrixStack().peek().getPositionMatrix();
         BufferBuilder lines = Tessellator.getInstance().getBuffer();
         lines.begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);
-        int drawn = 0;
         for (PlacedRoads.Road road : roads) {
             Optional<NodeCheck.Report> report = aids.report(road);
             for (int i = 0; i < road.nodes().size(); i++) {
@@ -114,7 +106,6 @@ final class NodeOverlay {
                     result.flatMap(NodeCheck.Result::foundAt).ifPresent(spot -> box(lines, matrix, camera, spot.x(), spot.y(), spot.z(),
                             RoadColours.STATUS_ERROR));
                 }
-                drawn++;
             }
         }
         RenderSystem.enableBlend();
@@ -128,9 +119,6 @@ final class NodeOverlay {
         Tessellator.getInstance().draw();
         RenderSystem.lineWidth(1.0F);
         RenderSystem.disableBlend();
-        if (drawn > 0) {
-            framesDrawn++;
-        }
     }
 
     /** The two-headed arrow along {@code node}'s heading, just above its block's floor. */

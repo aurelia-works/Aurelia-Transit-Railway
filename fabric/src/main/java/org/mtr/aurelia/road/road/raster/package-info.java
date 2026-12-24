@@ -15,7 +15,6 @@
  *
  * <p>Work is done relative to each piece's anchor block, with every comparison snapped to 2⁻²⁰ block, so the same road
  * gives the same blocks wherever it is. The blocks come from a {@link org.mtr.aurelia.road.road.raster.BlockPalette}:
- * from R-9 a palette file ({@code road.palette}). {@link org.mtr.aurelia.road.road.raster.RasterAscii} draws the
- * result for the ASCII snapshot tests.
+ * from R-9 a palette file ({@code road.palette}).
  */
 package org.mtr.aurelia.road.road.raster;

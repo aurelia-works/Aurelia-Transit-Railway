@@ -24,8 +24,6 @@ import com.aureliatransit.architecture.station.StationLook.Front;
  * </ul>
  */
 abstract class StationFamily {
-
-	static final String BRICK_STEP = "minecraft:brick_stairs";
 	private static final String CLOCK = "aurelia_transit_architecture:station_analog_clock";
 	private static final String DIAL = "minecraft:white_concrete";
 	static final int BAY = StationScheme.BAY;

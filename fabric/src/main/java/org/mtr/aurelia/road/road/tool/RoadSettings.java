@@ -167,11 +167,6 @@ public final class RoadSettings {
         return true;
     }
 
-    /** The next palette in the hub's order, wrapping round. */
-    public void cyclePalette() {
-        this.paletteId = this.palettes.get().next(palette().id());
-    }
-
     /**
      * How the HUD names {@code palette}: a built-in one by its lang key ({@code stratos.palette.<id>}), any other by the
      * name its file gives, else its id.

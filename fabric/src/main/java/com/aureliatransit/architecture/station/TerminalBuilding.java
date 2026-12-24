@@ -31,7 +31,7 @@ final class TerminalBuilding {
 	private TerminalBuilding() {
 	}
 
-	/** Deck line of the entrance canopy, shared with the name band in {@link PlanAirport#landsideCanopyY()}. */
+	/** Deck line of the entrance canopy, shared with the name band. */
 	static int canopyLine(int wallTop) {
 		return Math.min(StationGeometry.WALK_Y + 6, wallTop - 1);
 	}

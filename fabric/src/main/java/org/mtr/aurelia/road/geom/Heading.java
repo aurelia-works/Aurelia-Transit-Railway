@@ -125,13 +125,4 @@ public enum Heading {
     public boolean isParallel(Heading other) {
         return other == this || other == opposite();
     }
-
-    /**
-     * Minecraft's yaw for a player facing this heading (spec roads-v1 §1): {@code θ − 90°}, wrapped into
-     * [−180, 180) as Minecraft wraps degrees. E is −90, S is 0, W is 90 and N is −180.
-     */
-    public double minecraftYaw() {
-        double yaw = degrees() - 90;
-        return yaw - 360 * StrictMath.floor((yaw + 180) / 360);
-    }
 }

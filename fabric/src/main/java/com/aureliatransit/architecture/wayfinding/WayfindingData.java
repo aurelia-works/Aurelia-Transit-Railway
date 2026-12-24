@@ -147,11 +147,6 @@ public record WayfindingData(
 				platform, exitLabel, streetLabel, transfers, languageLayout, pictogram, accent, association, view, value);
 	}
 
-	public WayfindingData withView(BoardView value) {
-		return new WayfindingData(autoStation, stationName, secondaryName, stationCode, lines, autoLines, arrow, destination, serviceType, serviceLabel,
-				platform, exitLabel, streetLabel, transfers, languageLayout, pictogram, accent, association, value, exitSettings);
-	}
-
 	// ---- NBT -----------------------------------------------------------------------------------------------------------
 
 	public void writeNbt(NbtCompound nbt) {

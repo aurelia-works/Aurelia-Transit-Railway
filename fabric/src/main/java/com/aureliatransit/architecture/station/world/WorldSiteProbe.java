@@ -126,11 +126,6 @@ public final class WorldSiteProbe implements SiteProbe {
 		return loads;
 	}
 
-	/** Chunks held right now. */
-	public int held() {
-		return held.size();
-	}
-
 	/** Lets go of every chunk held; they unload at the next server tick unless something else keeps them. */
 	public void release() {
 		for (final long chunk : held.clear()) {

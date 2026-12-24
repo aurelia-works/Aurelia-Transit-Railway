@@ -213,17 +213,18 @@ class SchematicExportTest {
 			assertEquals(StudioApi.FRAME.z(origin[0], origin[2]) - minZ, originIndexZ, words);
 
 			final boolean[] planned = new boolean[cells.length];
+			// messages are suppliers from here on: they were put together for every block of every preset, and read for none
 			for (final PlannedBlock block : plan.blocks()) {
 				final int x = StudioApi.FRAME.x(block.u(), block.v()) - minX;
 				final int y = block.y() - minY;
 				final int z = StudioApi.FRAME.z(block.u(), block.v()) - minZ;
-				assertTrue(x >= 0 && x < width && y >= 0 && y < height && z >= 0 && z < length, words + " " + block + " outside the clipboard");
+				assertTrue(x >= 0 && x < width && y >= 0 && y < height && z >= 0 && z < length, () -> words + " " + block + " outside the clipboard");
 				final int cell = (y * length + z) * width + x;
-				assertFalse(planned[cell], words + ": two blocks in one cell");
+				assertFalse(planned[cell], () -> words + ": two blocks in one cell");
 				planned[cell] = true;
 				final int paletteIdx = cells[cell];
 				final String state = states[paletteIdx];
-				assertEquals(block.blockId(), stateIds[paletteIdx], words + " " + block);
+				assertEquals(block.blockId(), stateIds[paletteIdx], () -> words + " " + block);
 				final Map<String, String> props = stateProps[paletteIdx];
 				// the plan's own extras are all there (edge sides as the world names them)
 				final Heading front = StudioApi.FRAME.heading(block.front());
@@ -231,7 +232,7 @@ class SchematicExportTest {
 					for (final String pair : RailEdges.worldState(block.state(), front).split(",")) {
 						final int eq = pair.indexOf('=');
 						if (eq > 0) {
-							assertEquals(pair.substring(eq + 1).trim(), props.get(pair.substring(0, eq).trim()), words + " " + block + " as " + state);
+							assertEquals(pair.substring(eq + 1).trim(), props.get(pair.substring(0, eq).trim()), () -> words + " " + block + " as " + state);
 						}
 					}
 				}
@@ -242,17 +243,18 @@ class SchematicExportTest {
 					final String away = heading.opposite().name().toLowerCase();
 					assertTrue(props.get("facing").equals(want) || props.get("facing").equals(away) && (block.blockId().equals("mtr:ticket_machine")
 							|| block.blockId().equals("mtr:tactile_map") || block.blockId().equals("mtr:route_sign_wall_light")
-							|| block.blockId().equals("mtr:station_name_entrance")), words + " " + block + " as " + state);
+							|| block.blockId().equals("mtr:station_name_entrance")), () -> words + " " + block + " as " + state);
 				}
 				if (props.containsKey("axis") && !block.state().contains("axis=")) {
-					assertEquals(heading.alongX() ? "x" : "z", props.get("axis"), words + " " + block);
+					assertEquals(heading.alongX() ? "x" : "z", props.get("axis"), () -> words + " " + block);
 				}
 			}
 			int nonAir = 0;
 			for (int i = 0; i < cells.length; i++) {
 				if (cells[i] != 0) {
 					nonAir++;
-					assertTrue(planned[i], words + ": a block nobody planned at cell " + i + " " + states[cells[i]]);
+					final int cell = i;
+					assertTrue(planned[i], () -> words + ": a block nobody planned at cell " + cell + " " + states[cells[cell]]);
 				}
 			}
 			assertEquals(plan.blocks().size(), nonAir, words);

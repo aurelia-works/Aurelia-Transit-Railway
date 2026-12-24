@@ -23,8 +23,6 @@ import com.aureliatransit.architecture.station.RoomModel.Use;
  * where the real one is 35. Left out: the glass hall of 2001 beside the front, the low-level station and the platforms past 250 m.
  */
 final class SiteParis extends StationSite {
-
-	private static final String STONE = "aurelia_transit_architecture:antwerp_ornate_limestone";
 	private static final String TRIM = "minecraft:smooth_quartz";
 	private static final String PLINTH = "minecraft:smooth_sandstone";
 	private static final String CORNICE = "minecraft:smooth_quartz_stairs";

@@ -23,6 +23,8 @@ import java.util.Comparator;
 
 public class VehicleRidingMovement {
 
+	/** The player entity that boarded. Respawning, changing dimension or rejoining makes a new one. */
+	private static Object rider;
 	private static long ridingDepotId;
 	private static long ridingSidingId;
 	private static long ridingVehicleId;
@@ -51,8 +53,6 @@ public class VehicleRidingMovement {
 	private static int doorOverrideTicks;
 	/** One-shot requests from the Aurelia driver aids, cleared by the next update. */
 	private static int aureliaBrakeNotches;
-	private static boolean aureliaDoorRequest;
-
 	public static final int SEND_UPDATE_FREQUENCY = 1000;
 	private static final float VEHICLE_WALKING_SPEED_MULTIPLIER = 0.005F;
 	// Allow one 500 ms nearby-data refresh plus 250 ms for delivery. Both cooldown fields use milliseconds.
@@ -62,6 +62,7 @@ public class VehicleRidingMovement {
 
 	public static void tick() {
 		final MinecraftClient minecraftClient = MinecraftClient.getInstance();
+		leaveIfNewPlayer();
 		final ItemDriverKey driverKey = getValidHoldingKey(ridingDepotId);
 
 		if (ridingVehicleCooldown < RIDING_COOLDOWN && shiftHoldingTicks < SHIFT_ACTIVATE_TICKS) {
@@ -90,10 +91,9 @@ public class VehicleRidingMovement {
 		if (ridingVehicleId == 0) {
 			// Do not carry a protection request over to the next train the player boards
 			aureliaBrakeNotches = 0;
-			aureliaDoorRequest = false;
 		}
 
-		if (sendPositionUpdateTime > 0 && sendPositionUpdateTime <= System.currentTimeMillis() || isHoldingDriverKeyNew != isHoldingDriverKey || pressingAccelerateTicks == 1 || pressingBrakeTicks == 1 || pressingDoorsTicks == 1 || pressingAtoTicks == 1 || doorOverrideTicks == 1 || aureliaDoorRequest) {
+		if (sendPositionUpdateTime > 0 && sendPositionUpdateTime <= System.currentTimeMillis() || isHoldingDriverKeyNew != isHoldingDriverKey || pressingAccelerateTicks == 1 || pressingBrakeTicks == 1 || pressingDoorsTicks == 1 || pressingAtoTicks == 1 || doorOverrideTicks == 1) {
 			isHoldingDriverKey = isHoldingDriverKeyNew;
 			sendUpdate(false);
 		}
@@ -138,6 +138,8 @@ public class VehicleRidingMovement {
 		if (canMountOn(vehicleId)) {
 			for (final Box floorOrDoorway : openFloorsAndDoorways) {
 				if (RenderVehicleHelper.boxContains(floorOrDoorway, x, y, z)) {
+					final ClientPlayerEntity clientPlayerEntity = MinecraftClient.getInstance().getPlayerMapped();
+					rider = clientPlayerEntity == null ? null : clientPlayerEntity.data;
 					ridingDepotId = depotId;
 					ridingSidingId = sidingId;
 					ridingVehicleId = vehicleId;
@@ -178,6 +180,7 @@ public class VehicleRidingMovement {
 			@Nullable GangwayMovementPositions thisCarGangwayMovementPositions2,
 			PositionAndRotation positionAndRotation
 	) {
+		leaveIfNewPlayer();
 		final ClientPlayerEntity clientPlayerEntity = MinecraftClient.getInstance().getPlayerMapped();
 		if (clientPlayerEntity == null) {
 			return;
@@ -414,6 +417,21 @@ public class VehicleRidingMovement {
 		}
 	}
 
+	/**
+	 * The ride belongs to the player entity that boarded. Without this the train, which the server keeps sending to its
+	 * riders, pulls a respawned player back on board.
+	 */
+	private static void leaveIfNewPlayer() {
+		if (ridingVehicleId == 0) {
+			rider = null; // it holds the whole world it was in
+			return;
+		}
+		final ClientPlayerEntity clientPlayerEntity = MinecraftClient.getInstance().getPlayerMapped();
+		if (clientPlayerEntity != null && clientPlayerEntity.data != rider) {
+			stopRiding();
+		}
+	}
+
 	private static void sendUpdate(boolean dismount) {
 		sendUpdate(dismount, false);
 	}
@@ -422,9 +440,8 @@ public class VehicleRidingMovement {
 		if (ridingVehicleId != 0) {
 			final boolean brake = pressingBrakeTicks == 1 || protectionBrake;
 			// A protection brake update repeats the key state of this tick, so it must not toggle the doors a second time
-			final boolean doors = !protectionBrake && (pressingDoorsTicks == 1 || aureliaDoorRequest);
+			final boolean doors = !protectionBrake && pressingDoorsTicks == 1;
 			InitClient.REGISTRY_CLIENT.sendPacketToServer(PacketUpdateVehicleRidingEntities.create(ridingSidingId, ridingVehicleId, dismount ? -1 : ridingVehicleCarNumber, ridingVehicleX, ridingVehicleY, ridingVehicleZ, isOnGangway, isHoldingDriverKey, !protectionBrake && pressingAccelerateTicks == 1, brake, doors, !protectionBrake && pressingAtoTicks == 1));
-			aureliaDoorRequest = false;
 			sendPositionUpdateTime = 0;
 		}
 	}
@@ -453,11 +470,6 @@ public class VehicleRidingMovement {
 	/** Three brake notches per tick for a TPWS trip, so the emergency brake goes on quickly. */
 	public static void requestAureliaEmergencyBrake() {
 		aureliaBrakeNotches = Math.max(aureliaBrakeNotches, 3);
-	}
-
-	/** One door toggle from the Aurelia door keys. The update clears it, so one request is one toggle. */
-	public static void requestAureliaDoors() {
-		aureliaDoorRequest = true;
 	}
 
 	/**

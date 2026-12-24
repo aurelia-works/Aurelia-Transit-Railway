@@ -93,14 +93,6 @@ public record PreviewChoices(boolean outlinesOnly, ShaderFaces shaderFaces, bool
         Objects.requireNonNull(paintWear, "paintWear");
     }
 
-    public PreviewChoices withOutlinesOnly(boolean outlinesOnly) {
-        return new PreviewChoices(outlinesOnly, this.shaderFaces, this.rings, this.paintWear);
-    }
-
-    public PreviewChoices withShaderFaces(ShaderFaces shaderFaces) {
-        return new PreviewChoices(this.outlinesOnly, shaderFaces, this.rings, this.paintWear);
-    }
-
 
     /** Adds the choices to the file's JSON {@code object}: {@code "faces": "shown"} or {@code "outlines_only"}, and {@code "shaderFaces"}. */
     public void writeTo(JsonObject object) {

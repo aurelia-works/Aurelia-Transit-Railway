@@ -27,7 +27,6 @@ import net.minecraft.text.Text;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
-import org.lwjgl.glfw.GLFW;
 import org.mtr.aurelia.client.ServerLeft;
 import org.mtr.aurelia.road.ops.BlockPlan;
 import org.mtr.aurelia.road.ops.WorldLimits;
@@ -173,8 +172,8 @@ public final class StratosTools {
     }
 
     /**
-     * Chooses the road tools' palette (R-9; owner, 2026-10-10): what the hub's palette button does (the next one,
-     * {@link #nextPalette}), and what the harness calls. A road half placed is planned again in it. An id the server
+     * Chooses the road tools' palette (R-9; owner, 2026-10-10): what the hub and the harness call. A road half placed is
+     * planned again in it. An id the server
      * hasn't sent changes nothing; returns whether it was chosen.
      */
     public static boolean choosePalette(String paletteId) {
@@ -183,14 +182,6 @@ public final class StratosTools {
             session.settingsChanged();
         }
         return chosen;
-    }
-
-    /** The hub's palette button: the next palette in the server's order, wrapping round. */
-    public static void nextPalette() {
-        ROAD_SETTINGS.cyclePalette();
-        if (session != null) {
-            session.settingsChanged();
-        }
     }
 
     /**
@@ -275,25 +266,6 @@ public final class StratosTools {
                 session.settingsChanged();
             }
         });
-    }
-
-    /** Whether the radius box is open (for tests). */
-    public static boolean radiusBoxOpen() {
-        return MinecraftClient.getInstance().currentScreen instanceof RadiusScreen;
-    }
-
-    /** Types {@code text} into the open radius box, as a player would (the harness). */
-    public static void typeInRadiusBox(String text) {
-        if (MinecraftClient.getInstance().currentScreen instanceof RadiusScreen box) {
-            box.field().setText(text);
-        }
-    }
-
-    /** Presses Enter in the open radius box (the harness). */
-    public static void enterInRadiusBox() {
-        if (MinecraftClient.getInstance().currentScreen instanceof RadiusScreen box) {
-            box.keyPressed(GLFW.GLFW_KEY_ENTER, 0, 0);
-        }
     }
 
     /**
@@ -397,16 +369,6 @@ public final class StratosTools {
         // The tool owns the buttons: the game must not keep mining or using while they are held.
         client.options.useKey.setPressed(false);
         client.options.attackKey.setPressed(false);
-    }
-
-    /** Whether a tool's question box is open (R-7). */
-    public static boolean questionOpen() {
-        return MinecraftClient.getInstance().currentScreen instanceof QuestionScreen;
-    }
-
-    /** The question in the open box, if one is (the harness reads it). */
-    public static Optional<Question> openQuestion() {
-        return MinecraftClient.getInstance().currentScreen instanceof QuestionScreen box ? Optional.of(box.question()) : Optional.empty();
     }
 
     /** Presses the button of {@code choice} in the open question box, as a player would (the harness). */

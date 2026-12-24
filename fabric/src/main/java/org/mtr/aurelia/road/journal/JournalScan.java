@@ -35,8 +35,6 @@ public final class JournalScan {
     private final Map<UUID, RunLog> runs = new LinkedHashMap<>();
     private final SortedMap<Integer, Set<UUID>> segments = new TreeMap<>();
     private final List<String> problems = new ArrayList<>();
-    private int torn;
-
     private JournalScan() {
     }
 
@@ -58,9 +56,7 @@ public final class JournalScan {
         for (Map.Entry<Integer, String> file : files.entrySet()) {
             JournalCodec.Segment segment = JournalCodec.read(storage.read(file.getValue()));
             scan.take(file.getKey(), segment);
-            if (segment.ending() == JournalCodec.Ending.TORN) {
-                scan.torn++;
-            } else if (segment.ending() == JournalCodec.Ending.DAMAGED) {
+            if (segment.ending() == JournalCodec.Ending.DAMAGED) {
                 String where = "journal segment " + file.getValue() + " is damaged after byte " + segment.readUpTo();
                 scan.problems.add(where);
                 for (RunLog run : scan.runs.values()) {
@@ -106,10 +102,5 @@ public final class JournalScan {
     /** What is wrong with the journal itself (damaged segments). */
     public List<String> problems() {
         return List.copyOf(this.problems);
-    }
-
-    /** How many segments ended torn (cut off by a crash). */
-    public int tornSegments() {
-        return this.torn;
     }
 }
