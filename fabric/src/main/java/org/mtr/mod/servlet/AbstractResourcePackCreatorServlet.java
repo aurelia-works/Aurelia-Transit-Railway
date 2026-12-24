@@ -9,6 +9,7 @@ import org.mtr.libraries.com.google.gson.JsonObject;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.Object2ObjectAVLTreeMap;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.mtr.libraries.javax.servlet.AsyncContext;
+import org.mtr.libraries.javax.servlet.ServletException;
 import org.mtr.libraries.javax.servlet.http.HttpServlet;
 import org.mtr.libraries.javax.servlet.http.HttpServletRequest;
 import org.mtr.libraries.javax.servlet.http.HttpServletResponse;
@@ -25,6 +26,9 @@ import org.mtr.mod.resource.ResourceWrapper;
 import org.mtr.mod.screen.ReloadCustomResourcesScreen;
 
 import javax.annotation.Nullable;
+import java.io.IOException;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -37,6 +41,37 @@ public abstract class AbstractResourcePackCreatorServlet extends HttpServlet {
 
 	@Nullable
 	protected static ResourceWrapper resourceWrapper;
+
+	/**
+	 * The creator reads and changes this player's own resources, and MTR's web server listens on every network address, so
+	 * it answers this computer only: not what the server fetches for a guest, and not other websites open in the player's
+	 * browser. Others on the network can still open the system map.
+	 */
+	@Override
+	protected void service(HttpServletRequest httpServletRequest, HttpServletResponse httpServletResponse) throws ServletException, IOException {
+		if (isThisComputer(httpServletRequest.getRemoteAddr()) && isThisComputer(httpServletRequest.getServerName())
+				&& httpServletRequest.getHeader(RequestHelper.FORWARDED_HEADER) == null && isOwnPage(httpServletRequest)) {
+			super.service(httpServletRequest, httpServletResponse);
+		} else {
+			httpServletResponse.sendError(HttpServletResponse.SC_FORBIDDEN);
+		}
+	}
+
+	/** Whether this is {@code localhost} or a loopback address. Never looks a name up: any website can point its own here. */
+	private static boolean isThisComputer(@Nullable String host) {
+		return host != null && (host.equalsIgnoreCase("localhost") || host.matches("127(\\.\\d{1,3}){3}|\\[?(::1|0:0:0:0:0:0:0:1)(%\\w+)?]?"));
+	}
+
+	/** Browsers name the page a request comes from: Sec-Fetch-Site on every request ("none" is an address typed in), Origin on some. */
+	private static boolean isOwnPage(HttpServletRequest httpServletRequest) {
+		final String site = httpServletRequest.getHeader("Sec-Fetch-Site");
+		final String origin = httpServletRequest.getHeader("Origin");
+		try {
+			return (site == null || site.equals("same-origin") || site.equals("none")) && (origin == null || isThisComputer(new URI(origin).getHost()));
+		} catch (URISyntaxException e) {
+			return false;
+		}
+	}
 
 	protected static void returnStandardResponse(HttpServletResponse httpServletResponse, AsyncContext asyncContext, @Nullable String refreshVehicleId) {
 		if (resourceWrapper == null) {

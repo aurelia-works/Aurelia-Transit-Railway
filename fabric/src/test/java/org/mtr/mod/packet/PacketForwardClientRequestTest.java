@@ -58,6 +58,19 @@ class PacketForwardClientRequestTest {
 		}
 	}
 
+	/** The Resource Pack Creator trusts this computer, and the server's own request comes from it. The client turns a backslash into a slash and leaves out tabs and line breaks. */
+	@Test
+	void theResourcePackCreatorIsNeverFetched() throws Exception {
+		final OkHttpClient client = client();
+		for (final String endpoint : new String[]{"/creator/", "/mtr/api/creator/operation/x", "//creator", "/a/../creator/", "/mtr/api/%63reator/operation/x", "/mtr/api%2fcreator/operation/x",
+				"/mtr/api\\creator/operation/x", "/mtr/api/crea\ttor/operation/x", "/mtr/api/crea\ntor/operation/x?a=b", "/mtr/api/crea\rtor/operation/x", "/mtr/api/creator;x=1/operation/x"}) {
+			final long before = client.dispatcher().runningCallsCount();
+			new PacketForwardClientRequest(endpoint, null, (content, path) -> {
+			}).runServer(null, null);
+			assertEquals(before, client.dispatcher().runningCallsCount(), () -> "a request was started for \"" + endpoint + "\"");
+		}
+	}
+
 	@Test
 	void theSystemMapStillLoads() throws Exception {
 		for (final String endpoint : new String[]{"/", "/index.html", "/mtr/api/map/stations-and-routes?dimension=0", "/assets/i18n/en.json"}) {
