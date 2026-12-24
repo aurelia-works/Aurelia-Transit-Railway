@@ -67,8 +67,8 @@ public final class PacketForwardClientRequest extends PacketHandler {
 
 	/**
 	 * The address a player's request goes to, or null if it is not theirs to ask for. The Resource Pack Creator is for the
-	 * player at this computer only, and a forwarded request looks like theirs. This looks at the address as it will be sent:
-	 * the HTTP client turns a backslash into a slash and leaves out tabs and line breaks.
+	 * player at this computer only. It refuses forwarded requests itself, whatever the address looks like; this saves sending
+	 * the plain ones. It looks at the address as it will be sent: the HTTP client turns a backslash into a slash.
 	 */
 	@Nullable
 	private static String forwardUrl(int port, String endpoint) {
