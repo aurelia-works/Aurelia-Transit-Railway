@@ -333,6 +333,16 @@ public final class Init implements Utilities {
 		return RIDING_PLAYERS.containsKey(uuid);
 	}
 
+	/**
+	 * The player respawned or changed dimension: end the ride on the server. Not a dismount at a station, so no fare step.
+	 * On the server thread. A disconnect is covered by the handler in {@link #init}.
+	 */
+	public static void retireRidingEntity(ServerPlayerEntity serverPlayerEntity) {
+		if (RIDING_PLAYERS.remove(serverPlayerEntity.getUuid()) != null) {
+			updatePlayer(serverPlayerEntity, false);
+		}
+	}
+
 	public static String getWorldId(World world) {
 		final Identifier identifier = MinecraftServerHelper.getWorldId(world);
 		return String.format("%s/%s", identifier.getNamespace(), identifier.getPath());
