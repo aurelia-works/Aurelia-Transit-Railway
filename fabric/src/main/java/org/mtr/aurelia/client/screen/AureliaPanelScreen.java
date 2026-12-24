@@ -67,6 +67,7 @@ import org.mtr.mod.Items;
 import org.mtr.mod.config.Client;
 import org.mtr.mod.config.Config;
 import org.mtr.mod.item.ItemRailBuilder;
+import org.mtr.mod.packet.PacketFetchNetworkData;
 import org.mtr.mod.packet.PacketUpdateRailBuilder;
 import org.mtr.mod.passenger.PassengerNetwork;
 import org.mtr.mod.passenger.PassengerService;
@@ -77,6 +78,7 @@ import org.mtr.mod.resource.PantographEnd;
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.BooleanSupplier;
 import java.util.function.DoubleConsumer;
 import java.util.function.DoubleSupplier;
@@ -125,6 +127,8 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 	}
 
 	private static final int BUTTON_WIDTH = 200;
+	/** How long Home waits for the server before it shows what it knows. */
+	private static final int HOME_WAIT_TICKS = 5 * 20;
 	private static final int VALUE_WIDTH = 80;
 	private static final int ROW = 24;
 	private static final int VEHICLE_SWATCH = 20;
@@ -144,6 +148,12 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 	private int homeBottomY;
 	private boolean homeNewPlayer;
 	private boolean homePassengerOnly;
+	/** The server has not said yet whether this world has a railway. */
+	private boolean homeLoading;
+	private int homeWaited;
+	private int homeState;
+	private int homeTicks;
+	private boolean showClock;
 
 	private sealed interface Row permits Toggle, Distance, Readout {
 		String key();
@@ -326,6 +336,7 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 			addDrawableChild(new TopTabButton(groups[i], x, window.y() + 4, widths[i], 14));
 			x += widths[i] + 3;
 		}
+		showClock = x <= clockLeft;
 	}
 
 	/** Adaptive Home: minimal 5-target welcome for new builders, passenger home for survival non-builders, full home otherwise. */
@@ -335,8 +346,13 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 		final boolean hasStations = !org.mtr.mod.client.MinecraftClientData.getInstance().stations.isEmpty()
 				|| !MtrBridge.dashboardData().stations.isEmpty();
 		homePassengerOnly = !canBuild && !canDashboard;
+		homeLoading = canBuild && !PacketFetchNetworkData.ensureLoaded() && !hasStations && !PanelSettings.homeSkipped() && homeWaited < HOME_WAIT_TICKS;
 		homeNewPlayer = canBuild && !hasStations && !PanelSettings.homeSkipped();
 		homeBrokenDepots = countBrokenDepots();
+		homeState = homeState();
+		if (homeLoading) {
+			return;
+		}
 		if (homeNewPlayer) {
 			initHomeNewPlayer();
 			return;
@@ -429,6 +445,29 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 			PanelSettings.setHomeSkipped(true);
 			clearAndInit();
 		}).dimensions(contentLeft, windowBottom - 20, 82, 16).build());
+	}
+
+	/** What Home shows of the railway; when it changes, the page is laid out again. */
+	private static int homeState() {
+		return Objects.hash(org.mtr.mod.client.MinecraftClientData.getInstance().stations.isEmpty(), MtrBridge.dashboardData().stations.isEmpty(), countBrokenDepots());
+	}
+
+	/** A paused single player world never answers, and Home asks the server about the railway. */
+	@Override
+	public boolean shouldPause() {
+		return false;
+	}
+
+	@Override
+	public void tick() {
+		super.tick();
+		if (tab == Tab.HOME) {
+			final boolean arrived = homeLoading && (PacketFetchNetworkData.ensureLoaded() || ++homeWaited >= HOME_WAIT_TICKS);
+			// once a second: the depot check looks at every depot
+			if (arrived || ++homeTicks % 20 == 0 && homeState != homeState()) {
+				clearAndInit();
+			}
+		}
 	}
 
 	private void openStationBuilder() {
@@ -1474,6 +1513,9 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 			return true;
 		}
 		if (tab == Tab.SOUND || tab == Tab.RIDING) {
+			if (isDragging()) {
+				return true; // a new layout would drop the slider in hand before it saves
+			}
 			final int newFirst = Math.max(0, Math.min(columnRows - visibleRows(), columnFirst - (int) Math.signum(amount)));
 			if (newFirst != columnFirst) {
 				columnFirst = newFirst;
@@ -1561,7 +1603,7 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 			}
 		}
 		ClientCompat.renderBackground(this, context, mouseX, mouseY, delta);
-		PanelWindow.draw(context, textRenderer, client, window);
+		PanelWindow.draw(context, textRenderer, client, window, showClock);
 		renderTab(context);
 		super.render(context, mouseX, mouseY, delta);
 	}
@@ -1958,6 +2000,10 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 
 	private void renderHome(DrawContext context) {
 		final int w = contentRight - contentLeft;
+		if (homeLoading) {
+			context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.home.loading"), centerX(), top + 40, AureliaPalette.TEXT_DIM);
+			return;
+		}
 		if (homeNewPlayer) {
 			context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.home.new.title"), centerX(), top + 10, AureliaPalette.TEXT);
 			AureliaChrome.wrapped(context, textRenderer, Text.translatable("gui.aurelia.home.new.body"), centerX(), top + 24, w - 24, true, AureliaPalette.TEXT_DIM);
