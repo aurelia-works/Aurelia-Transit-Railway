@@ -134,7 +134,7 @@ public class DynamicTextureCache implements IGui {
 	}
 
 	public DynamicResource getExitSignLetter(String exitLetter, String exitNumber, int backgroundColor) {
-		return getResource("exit_sign_letter_" + exitLetter + "_" + exitNumber, () -> RouteMapGenerator.generateExitSignLetter(exitLetter, exitNumber, backgroundColor), DefaultRenderingColor.TRANSPARENT);
+		return getResource("exit_sign_letter_" + exitLetter + "_" + exitNumber + "_" + backgroundColor, () -> RouteMapGenerator.generateExitSignLetter(exitLetter, exitNumber, backgroundColor), DefaultRenderingColor.TRANSPARENT);
 	}
 
 	public DynamicResource getRouteSquare(int color, String routeName, IGui.HorizontalAlignment horizontalAlignment) {

@@ -28,6 +28,7 @@
 - Saving a station in Station Studio no longer replaces another one whose name gives the same file name, such as two names in Chinese or Japanese characters. Files you already saved keep their names.
 - The build preview shows stations of any size: the largest ones used to vanish without a word.
 - Chunk building threads no longer corrupt the station and platform lookup added in 1.2.0, which could crash the game or lose station colours.
+- An exit letter on a railway sign always has that sign's background colour. Two signs for the same exit with different backgrounds used to share the colour of whichever was drawn first.
 - What the server keeps about a player who leaves is cleared on the server thread, so a disconnect no longer changes it in the middle of a tick.
 - What the game keeps from a server is cleared on the client thread, so being kicked or losing the connection no longer changes it in the middle of a frame.
 - The depot settings the server takes only from players who may use the dashboard are grey for everyone else, instead of doing nothing when pressed.
