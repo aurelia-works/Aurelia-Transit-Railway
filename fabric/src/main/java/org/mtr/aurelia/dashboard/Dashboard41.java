@@ -14,6 +14,7 @@ import net.minecraft.text.Text;
 import net.minecraft.text.TranslatableTextContent;
 import org.mtr.aurelia.client.AureliaClient;
 import org.mtr.aurelia.client.map.MapPins;
+import org.mtr.aurelia.client.ui.AureliaPalette;
 import org.mtr.aurelia.client.ui.AureliaUiSettings;
 import org.mtr.mod.screen.DashboardScreen;
 
@@ -38,13 +39,6 @@ public final class Dashboard41 {
 	private static final int PANEL = DashboardLayout.PANEL_WIDTH;
 	private static final int ROW = 20;
 	private static final int PAD = 6;
-	private static final int BAR_BG = 0xF0101216;
-	private static final int BAR_LINE = 0xFF2A2F38;
-	private static final int ROW_HOVER = 0x40FFFFFF;
-	private static final int TEXT = 0xFFFFFFFF;
-	private static final int TEXT_DIM = 0xFF9AA3AE;
-	private static final int CHIP = 0xFF2E6BD8;
-	private static final int CHIP_HOVER = 0xFF4A86F0;
 	private static final Text TELEPORT = Text.translatable("gui.aurelia.dashboard41.teleport");
 	private static final String PANEL_BUTTON_KEY = "gui.aurelia.dashboard_button";
 	private static final String ARCHITECTURE_BUTTON_KEY = "gui.aurelia.panel.tab.architecture";
@@ -282,19 +276,19 @@ public final class Dashboard41 {
 		final TextRenderer font = MinecraftClient.getInstance().textRenderer;
 		final int width = screen.width;
 		final int height = screen.height;
-		context.fill(0, 0, width, BAR, BAR_BG);
-		context.fill(0, BAR - 1, width, BAR, BAR_LINE);
-		context.fill(0, height - BAR, width, height, BAR_BG);
-		context.fill(0, height - BAR, width, height - BAR + 1, BAR_LINE);
-		context.fill(PANEL - 1, BAR, PANEL, height - BAR, BAR_LINE);
+		context.fill(0, 0, width, BAR, AureliaPalette.SURFACE);
+		context.fill(0, BAR - 1, width, BAR, AureliaPalette.LINE);
+		context.fill(0, height - BAR, width, height, AureliaPalette.SURFACE);
+		context.fill(0, height - BAR, width, height - BAR + 1, AureliaPalette.LINE);
+		context.fill(PANEL - 1, BAR, PANEL, height - BAR, AureliaPalette.LINE);
 
 		final Text mode = Text.translatable(UnifiedDashboardClient.modeOfDashboardScreen(screen).labelKey());
-		context.drawTextWithShadow(font, font.trimToWidth(mode, PANEL - PAD * 2).getString(), PAD, (BAR - 8) / 2, TEXT);
+		context.drawTextWithShadow(font, font.trimToWidth(mode, PANEL - PAD * 2).getString(), PAD, (BAR - 8) / 2, AureliaPalette.TEXT);
 
 		final Text version = Text.translatable("gui.aurelia.dashboard41.version", version());
 		final int versionX = width - BAR * 4 - PAD - textWidth(version);
 		if (versionX > tabsEnd + PAD) {
-			context.drawTextWithShadow(font, version, versionX, (BAR - 8) / 2, TEXT_DIM);
+			context.drawTextWithShadow(font, version, versionX, (BAR - 8) / 2, AureliaPalette.TEXT_DIM);
 		}
 	}
 
@@ -308,12 +302,12 @@ public final class Dashboard41 {
 		final List<MapPins.Pin> pins = pins(tab);
 		final Text title = tab == PINS_HOMES ? Text.translatable("gui.aurelia.dashboard41.home")
 				: Text.translatable("gui.aurelia.dashboard41.landmarks_count", pins.size());
-		context.drawTextWithShadow(font, title, PAD, BAR + PAD, TEXT);
+		context.drawTextWithShadow(font, title, PAD, BAR + PAD, AureliaPalette.TEXT);
 
 		final int top = rowsTop();
 		if (pins.isEmpty()) {
 			final Text hint = Text.translatable(tab == PINS_HOMES ? "gui.aurelia.dashboard41.no_home" : "gui.aurelia.dashboard41.no_landmarks");
-			context.drawTextWrapped(font, hint, PAD, top + PAD, PANEL - PAD * 2, TEXT_DIM);
+			context.drawTextWrapped(font, hint, PAD, top + PAD, PANEL - PAD * 2, AureliaPalette.TEXT_DIM);
 			return;
 		}
 		final int shown = shownPins(pins.size(), screenHeight);
@@ -322,26 +316,26 @@ public final class Dashboard41 {
 			final MapPins.Pin pin = pins.get(i);
 			final int y = top + i * ROW;
 			if (pin == hovered) {
-				context.fill(0, y, PANEL - 1, y + ROW, ROW_HOVER);
+				context.fill(0, y, PANEL - 1, y + ROW, AureliaPalette.RAISED_HOVER);
 			}
 			final String coords = pin.x() + ", " + pin.z();
 			final String name = pin.name().isEmpty() ? coords : pin.name();
 			// a hovered landmark trades its coordinates for a Teleport chip; a click there teleports, anywhere else centres the map
 			if (pin == hovered && tab == PINS_LANDMARKS && MapPins.canTeleport()) {
 				final int chipLeft = teleportLeft();
-				context.fill(chipLeft, y + 3, PANEL - PAD, y + ROW - 3, onTeleport(mouseX) ? CHIP_HOVER : CHIP);
-				context.drawTextWithShadow(font, TELEPORT, chipLeft + PAD / 2, y + (ROW - 8) / 2, TEXT);
-				context.drawTextWithShadow(font, font.trimToWidth(name, chipLeft - PAD * 2), PAD, y + (ROW - 8) / 2, TEXT);
+				context.fill(chipLeft, y + 3, PANEL - PAD, y + ROW - 3, onTeleport(mouseX) ? AureliaPalette.ACCENT_LIGHT : AureliaPalette.ACCENT);
+				context.drawTextWithShadow(font, TELEPORT, chipLeft + PAD / 2, y + (ROW - 8) / 2, onTeleport(mouseX) ? AureliaPalette.FIELD : AureliaPalette.TEXT);
+				context.drawTextWithShadow(font, font.trimToWidth(name, chipLeft - PAD * 2), PAD, y + (ROW - 8) / 2, AureliaPalette.TEXT);
 				continue;
 			}
 			final int coordsWidth = font.getWidth(coords);
-			context.drawTextWithShadow(font, font.trimToWidth(name, PANEL - PAD * 3 - coordsWidth), PAD, y + (ROW - 8) / 2, TEXT);
+			context.drawTextWithShadow(font, font.trimToWidth(name, PANEL - PAD * 3 - coordsWidth), PAD, y + (ROW - 8) / 2, AureliaPalette.TEXT);
 			if (!pin.name().isEmpty()) {
-				context.drawTextWithShadow(font, coords, PANEL - PAD - coordsWidth, y + (ROW - 8) / 2, TEXT_DIM);
+				context.drawTextWithShadow(font, coords, PANEL - PAD - coordsWidth, y + (ROW - 8) / 2, AureliaPalette.TEXT_DIM);
 			}
 		}
 		if (shown < pins.size()) {
-			context.drawTextWithShadow(font, Text.translatable("gui.aurelia.dashboard41.more", pins.size() - shown), PAD, top + shown * ROW + (ROW - 8) / 2, TEXT_DIM);
+			context.drawTextWithShadow(font, Text.translatable("gui.aurelia.dashboard41.more", pins.size() - shown), PAD, top + shown * ROW + (ROW - 8) / 2, AureliaPalette.TEXT_DIM);
 		}
 	}
 

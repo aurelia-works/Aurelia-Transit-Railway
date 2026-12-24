@@ -3,6 +3,7 @@
 ## 1.2.1 (4.0.5+atr.1.2.1), Minecraft 1.20.1 and 1.20.4, Fabric
 
 ### Security
+- The Resource Pack Creator answers only the computer the game runs on. Before, anyone on the same network, or a guest in a world opened to it, could read and change its resources. Websites open in your browser can no longer reach it either.
 - The server takes route control, depot options and clock-face timetables only from players who may use the dashboard: operators, creative players, and survival players carrying a dashboard. The world's master switch for route control needs an operator or creative mode, as the panel's other server settings do.
 - The system map's requests through the server can no longer be sent on to other addresses.
 - A depot frequency out of range can no longer freeze the server for good, and a world that was saved with one opens again.
@@ -16,6 +17,7 @@
 ### Changed
 - The Class 802 (GWR and TPE) has a new smooth nose, made in Blender from photos of the real train. The rest of the train, its sounds and its ids are as they were.
 - Head and tail lights have a soft glow after dark round the lamps of each train's own model. It replaces the two white rectangles that stood in front of every train.
+- The Aurelia panel has a sidebar with its groups instead of a page of tiles. The depot window, station editor, siding and platform screens share its look and fit small windows.
 - Escalators have glass balustrades above a thin steel skirt (#341).
 - Station streets are paved in Stratos asphalt with painted lines; undo puts back the paint that was there (#342).
 - After a teleport the game asks for less train data at a time, one request after another (#339).
@@ -23,12 +25,15 @@
 - Platforms under the ground are at least 8 blocks wide; narrower ones are widened, with a warning.
 
 ### Fixed
+- A train that runs very late no longer stands at a platform for up to ten minutes with its doors open. It was taken for a train that is early.
 - Trains no longer vanish when the France Addon 2.1 for MTR is installed. A door sound hook of that add-on missed its place in 1.2.0.
 - The cabin glow comes on at night in the open too. The game told it the time of day only when a world was joined.
 - Undo after a rebuild that was cancelled or cut off also takes away the parts of the old station the rebuild had not reached; they used to stay.
 - Saving a station in Station Studio no longer replaces another one whose name gives the same file name, such as two names in Chinese or Japanese characters. Files you already saved keep their names.
 - The build preview shows stations of any size: the largest ones used to vanish without a word.
 - Chunk building threads no longer corrupt the station and platform lookup added in 1.2.0, which could crash the game or lose station colours.
+- Opening another world in the same session no longer keeps the whole last one in memory, and its departure lists are no longer changed by two threads at once.
+- Leaving the server, respawning or changing dimension ends a train ride everywhere. Other players no longer see someone who left still on the train, and after respawning you are no longer pulled back on board.
 - What the server keeps about a player who leaves is cleared on the server thread, so a disconnect no longer changes it in the middle of a tick.
 - What the game keeps from a server is cleared on the client thread, so being kicked or losing the connection no longer changes it in the middle of a frame.
 - The depot settings the server takes only from players who may use the dashboard are grey for everyone else, instead of doing nothing when pressed.

@@ -85,6 +85,7 @@ public final class AureliaTransitArchitecture implements ModInitializer {
 		org.mtr.aurelia.map.ServerMapTiles.registerServer();
 		org.mtr.mod.passenger.PassengerService.registerServer();
 		org.mtr.mod.engine.EngineSettings.registerServer();
+		org.mtr.mod.engine.ClientSubscriptions.registerServer();
 		org.mtr.mod.zip.ZipContent.register();
 		org.mtr.mod.zip.ZipLines.registerServer();
 		org.mtr.aurelia.track.BrushTools.registerServer();

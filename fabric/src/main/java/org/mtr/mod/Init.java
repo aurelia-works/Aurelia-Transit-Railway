@@ -234,6 +234,7 @@ public final class Init implements Utilities {
 			}
 			serverPort = 0;
 			RIDING_PLAYERS.clear();
+			ArrivalsCacheServer.clear();
 		});
 
 		REGISTRY.eventRegistry.registerStartServerTick(() -> {
@@ -331,6 +332,16 @@ public final class Init implements Utilities {
 	/** True while this player rides a vehicle, as their client last told the server. Read on the server thread. */
 	public static boolean isRiding(UUID uuid) {
 		return RIDING_PLAYERS.containsKey(uuid);
+	}
+
+	/**
+	 * The player respawned or changed dimension: end the ride on the server. Not a dismount at a station, so no fare step.
+	 * On the server thread. A disconnect is covered by the handler in {@link #init}.
+	 */
+	public static void retireRidingEntity(ServerPlayerEntity serverPlayerEntity) {
+		if (RIDING_PLAYERS.remove(serverPlayerEntity.getUuid()) != null) {
+			updatePlayer(serverPlayerEntity, false);
+		}
 	}
 
 	public static String getWorldId(World world) {

@@ -1421,14 +1421,15 @@ final class Planning extends PlanLineSigns {
 	private static final Pattern SLIM = Pattern.compile("_(column|pole|fence|wall|bars|girder|truss)(_|$)|lamp");
 
 	/** Screens, speakers and help points keep the bracket that reaches a slim post only where one is behind them: the game folds it away against a whole block. */
-	private static List<PlannedBlock> mounted(List<PlannedBlock> planned) {
-		final Map<Cell, String> behind = new HashMap<>();
-		planned.forEach(block -> behind.put(new Cell(block.u(), block.y(), block.v()), block.blockId()));
+	private List<PlannedBlock> mounted(List<PlannedBlock> planned) {
 		return planned.stream().map(block -> {
 			final String state = block.state().replace(PlanFurniture.ON_ARM, "").replace("post=true", "");
+			if (state.equals(block.state())) {
+				return block;
+			}
 			final LocalDir back = block.front().opposite();
-			final String post = behind.getOrDefault(new Cell(block.u() + ConcourseFit.du(back), block.y(), block.v() + ConcourseFit.dv(back)), "");
-			return state.equals(block.state()) || SLIM.matcher(post).find() ? block
+			final PlannedBlock behind = at(block.u() + ConcourseFit.du(back), block.y(), block.v() + ConcourseFit.dv(back));
+			return behind != null && SLIM.matcher(spec.options().swapped(behind.blockId())).find() ? block
 					: new PlannedBlock(block.u(), block.y(), block.v(), block.role(), block.blockId(), block.front(), block.text(), state);
 		}).toList();
 	}
@@ -1556,7 +1557,10 @@ final class Planning extends PlanLineSigns {
 		for (final Box box : boxes) {
 			boolean hit = false;
 			for (final Cell hole : holes) {
-				hit |= box.contains(hole.u(), hole.y(), hole.v());
+				if (box.contains(hole.u(), hole.y(), hole.v())) {
+					hit = true;
+					break;
+				}
 			}
 			if (!hit) {
 				out.add(box);
