@@ -16,6 +16,11 @@ public final class DepotHealth {
 	/** MTR's {@code Depot.GeneratedStatus}, by name. */
 	public enum Status {NONE, SUCCESSFUL, NO_SIDINGS, TWO_PLATFORMS_REQUIRED, PATH_NOT_FOUND, UNKNOWN}
 
+	/** The last generation found no way along the track, between two stops or for some sidings. */
+	public static boolean pathProblem(DepotInfo depot) {
+		return depot.status() == Status.PATH_NOT_FOUND || depot.failedSidingCount() > 0;
+	}
+
 	/** Everything the checker needs about one depot, already read from MTR. */
 	public record DepotInfo(
 			long id,
