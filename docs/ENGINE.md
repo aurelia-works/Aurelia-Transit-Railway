@@ -42,8 +42,8 @@ The 2026-11-23 jar was built without the website, so the map page came up empty 
 
 ## What the bundled jar holds now (ATR 1.2.1)
 
-The jar is one full `atrJar` of the fork commit `fc11533` (branch `integration/atr-1.2.1-late-trains`), sha256
-`d58dba0c3dbe3e521e6738a57f42e9e5761eb9ec3444d543087421b25e779caf`. No classes are swapped in by hand any more. That commit is `atr` at
+The jar is one full `atrJar` of the fork commit `ed525d9` (branch `integration/atr-1.2.1-late-trains`), sha256
+`2e6a5abd46761a6155c786bf6539d5b02c3bcba8528ea13cf4c54e19d9bfd5dc`. No classes are swapped in by hand any more. That commit is `atr` at
 `af59cd4f3` with the heads of these pull requests merged, plus two commits that fix defects found while reviewing #17:
 
 - #11 (`d7f812457`) MessagePack integers stored in decimal fields are read.
@@ -54,9 +54,9 @@ The jar is one full `atrJar` of the fork commit `fc11533` (branch `integration/a
   Temporary files go directly in the data folder, because MTR 4.0.5 loads every file in the id folders: one left there by a
   crash became a second, cut off object after going back to it.
 - #18 (`f0401b57e`) loading a world adds saved objects in one step (50,000 rails: about 16 s to 1.7 s).
-- #20 (`127809e`, here as `fc11533`) a train ten minutes or more behind its timetable was taken for one ten minutes early and stood at
-  the platform with its doors open until the clock came round. A train now counts as early by at most two minutes, otherwise as late.
-  Against the jar of `6ba9ff4c0` this changes one entry of the 359, `Vehicle.class`.
+- #20 (`61da02d`, here as `fc11533` and `ed525d9`) a train ten minutes or more behind its timetable was taken for one ten minutes early and
+  stood at the platform with its doors open until the clock came round. A train is now held for being early by at most two minutes; beyond
+  that it runs as if on time. Against the jar of `6ba9ff4c0` this changes one entry of the 359, `Vehicle.class`.
 
 Compared with the jar of ATR 1.2.0, which was put together from classes of several builds, it also brings what `atr` already had:
 
