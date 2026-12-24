@@ -13,14 +13,14 @@ import org.mtr.mod.Init;
 import org.mtr.mod.mixin.OptimizedModelAccessor;
 
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
  * One optimized renderer, render thread only. MTR sorts by material, then draws in insertion order.
- * Replace only adjacent repetitions of the very same uploaded part in that order. No sorting past a
- * different mesh, door or non-vehicle draw, and no batching across LOD filtering or frame boundaries.
+ * Repetitions of the very same uploaded part are drawn where its first one is, so a car's parts keep their order. Only
+ * solid parts that write depth, which look the same in any order; no batching past a non-vehicle draw or a frame.
  */
 public final class VehicleInstances {
 
@@ -32,7 +32,7 @@ public final class VehicleInstances {
 	private final List<List<VertexArray>> models = new ArrayList<>();
 	private final List<VertexAttributeState> poses = new ArrayList<>();
 	private BatchManager pending;
-	private final Map<MaterialProperties, Batch> tails = new HashMap<>();
+	private final Map<VertexArray, Batch> batches = new IdentityHashMap<>();
 	private final VehicleInstanceStream stream = new VehicleInstanceStream();
 	private boolean failed;
 	private boolean checkedShadows;
@@ -76,7 +76,7 @@ public final class VehicleInstances {
 		} finally {
 			models.clear();
 			poses.clear();
-			tails.clear();
+			batches.clear();
 			pending = null;
 		}
 	}
@@ -86,12 +86,11 @@ public final class VehicleInstances {
 			final MaterialProperties material = part.materialProperties;
 			if (material.translucent || !material.writeDepthBuf || material.cutoutHack ||
 					part.mapping != OptimizedModelAccessor.getDefaultMapping() || !((Object) part instanceof Target)) {
-				tails.remove(material);
 				manager.queue(part, state);
 				continue;
 			}
-			final Batch previous = tails.get(material);
-			if (previous != null && previous.part == part && previous.states.size() < VehicleInstanceStream.LIMIT) {
+			final Batch previous = batches.get(part);
+			if (previous != null && previous.states.size() < VehicleInstanceStream.LIMIT) {
 				previous.states.add(state);
 				continue;
 			}
@@ -101,7 +100,7 @@ public final class VehicleInstances {
 			final VertexArray alias = new VertexArray(part, material);
 			final Batch batch = new Batch(part, state);
 			((Target) (Object) alias).atr$setVehicleBatch(batch);
-			tails.put(material, batch);
+			batches.put(part, batch);
 			manager.queue(alias, state);
 		}
 	}
