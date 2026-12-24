@@ -234,6 +234,7 @@ public final class Init implements Utilities {
 			}
 			serverPort = 0;
 			RIDING_PLAYERS.clear();
+			ArrivalsCacheServer.clear();
 		});
 
 		REGISTRY.eventRegistry.registerStartServerTick(() -> {

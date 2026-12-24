@@ -55,4 +55,12 @@ public final class ArrivalsCacheServer extends ArrivalsCache {
 	public static void tickAll() {
 		INSTANCES.forEach((worldId, arrivalsCacheServer) -> arrivalsCacheServer.tick());
 	}
+
+	/**
+	 * Call when the server stops. World ids are the same in every save, so the next one opened would get these: their worlds
+	 * could never be freed, and answers sent through a stopped server run on the simulator's thread instead of the server's.
+	 */
+	public static void clear() {
+		INSTANCES.clear();
+	}
 }
