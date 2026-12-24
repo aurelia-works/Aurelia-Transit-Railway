@@ -283,7 +283,8 @@ public final class PanelShots implements ClientModInitializer {
 
 	/** Two stations, 100 blocks of track between them and nothing else: what a new player has before pressing Start. */
 	private static void layFirstLine(net.minecraft.server.world.ServerWorld world, net.minecraft.util.math.BlockPos here) {
-		final int y = here.getY();
+		// high up, clear of everything already built in the test world
+		final int y = here.getY() + 80;
 		final int z = here.getZ() - 12;
 		final int[] xs = {-130, -86, 14, 58};
 		final Position[] nodes = new Position[xs.length];
