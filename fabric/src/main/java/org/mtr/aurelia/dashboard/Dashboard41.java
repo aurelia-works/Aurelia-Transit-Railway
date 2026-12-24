@@ -8,6 +8,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.text.Text;
@@ -19,6 +20,7 @@ import org.mtr.aurelia.client.ui.AureliaUiSettings;
 import org.mtr.mod.screen.DashboardScreen;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -42,6 +44,9 @@ public final class Dashboard41 {
 	private static final Text TELEPORT = Text.translatable("gui.aurelia.dashboard41.teleport");
 	private static final String PANEL_BUTTON_KEY = "gui.aurelia.dashboard_button";
 	private static final String ARCHITECTURE_BUTTON_KEY = "gui.aurelia.panel.tab.architecture";
+	/** The bottom bar's buttons from left to right: the system map, operations, the resource pack creator, options. */
+	private static final String[] BOTTOM_NAMES = {"gui.mtr.transport_system_map", "gui.mtr.rail_actions_button", "gui.mtr.resource_pack_creator", "menu.options"};
+	private static final String[] BOTTOM_SHORT_NAMES = {"gui.aurelia.dashboard41.map", "gui.aurelia.dashboard41.operations", "gui.aurelia.dashboard41.packs", "gui.aurelia.dashboard41.options"};
 
 	/** Last bottom-bar placement. The next frame skips font measurement when these still match. */
 	private static Screen placedScreen;
@@ -145,18 +150,43 @@ public final class Dashboard41 {
 		placedLanguage = language == null ? "" : language;
 	}
 
-	/** Width left for the top tabs once the panel and the four map controls have taken their columns. */
-	static int topBudget(int screenWidth) {
-		return Math.max(0, screenWidth - BAR * 4 - DashboardLayout.PANEL_WIDTH);
+	/** Gives the bottom bar's buttons, in the order of {@link #BOTTOM_NAMES}, MTR's own names. */
+	public static void nameBottom(ClickableWidget... buttons) {
+		for (int i = 0; i < buttons.length; i++) {
+			buttons[i].setMessage(Text.translatable(BOTTOM_NAMES[i]));
+			buttons[i].setTooltip(null);
+		}
 	}
 
-	/** Places {@code tabs} from the panel edge and returns the right edge. Widths shrink to {@link #topBudget}. */
-	public static int placeTop(int screenWidth, ClickableWidget... tabs) {
+	/** Widths for the bottom bar's buttons. When MTR's names don't fit they get short ones, with the full name on hover. */
+	public static int[] fitBottom(int budget, ClickableWidget... buttons) {
+		nameBottom(buttons);
+		if (Arrays.stream(buttons).mapToInt(Dashboard41::labelWidth).sum() > budget) {
+			for (int i = 0; i < buttons.length; i++) {
+				buttons[i].setTooltip(Tooltip.of(buttons[i].getMessage()));
+				buttons[i].setMessage(Text.translatable(BOTTOM_SHORT_NAMES[i]));
+			}
+		}
+		return fit(budget, Arrays.stream(buttons).mapToInt(Dashboard41::labelWidth).toArray());
+	}
+
+	/** Width left for the top tabs once the panel and the map controls have taken their columns. */
+	private static int topBudget(int screenWidth, int controls) {
+		return Math.max(0, screenWidth - BAR * controls - DashboardLayout.PANEL_WIDTH);
+	}
+
+	/** Whether the tabs' names fit beside all four map controls. */
+	public static boolean topFits(int screenWidth, ClickableWidget... tabs) {
+		return Arrays.stream(tabs).mapToInt(Dashboard41::labelWidth).sum() <= topBudget(screenWidth, 4);
+	}
+
+	/** Places {@code tabs} from the panel edge up to the map controls and returns the right edge. */
+	public static int placeTop(int screenWidth, int controls, ClickableWidget... tabs) {
 		final int[] ideal = new int[tabs.length];
 		for (int i = 0; i < tabs.length; i++) {
 			ideal[i] = labelWidth(tabs[i]);
 		}
-		final int[] widths = fit(topBudget(screenWidth), ideal);
+		final int[] widths = fit(topBudget(screenWidth, controls), ideal);
 		int x = DashboardLayout.PANEL_WIDTH;
 		for (int i = 0; i < tabs.length; i++) {
 			place(tabs[i], x, 0, widths[i]);
