@@ -56,26 +56,6 @@ public final class AureliaUiSettings {
 		save();
 	}
 
-	/** True when any Aurelia screen switch is on (used by the Home master toggle). */
-	public static boolean anyEnabled() {
-		for (final ScreenId id : ScreenId.values()) {
-			if (current.enabled(id)) {
-				return true;
-			}
-		}
-		return false;
-	}
-
-	/** Switches every Aurelia screen look on or off together while keeping per-screen overrides intact when edited later. */
-	public static void setAll(boolean enabled) {
-		Values next = current;
-		for (final ScreenId id : ScreenId.values()) {
-			next = next.with(id, enabled);
-		}
-		current = next;
-		save();
-	}
-
 	public static void load(Path configDir) {
 		AureliaSettings.load(configDir);
 		current = Values.from(AureliaSettings.section(AureliaSettings.UI));

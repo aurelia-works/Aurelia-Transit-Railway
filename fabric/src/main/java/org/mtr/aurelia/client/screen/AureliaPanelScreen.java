@@ -12,6 +12,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.SliderWidget;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.OrderedText;
@@ -222,12 +223,16 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 			new Toggle("options.mtr.cull_hidden_trains", config::getCullHiddenTrains, config::toggleCullHiddenTrains),
 			new Toggle("options.mtr.far_tracks_auto", config::getFarTracksAuto, config::toggleFarTracksAuto),
 			new Readout("options.mtr.far_view_detected", () -> org.mtr.aurelia.render.FarView.detectedBlocks() > 0 ? Text.translatable("options.mtr.far_view_detected.blocks", org.mtr.aurelia.render.FarView.detectedBlocks()) : Text.translatable("options.mtr.far_view_detected.none")),
+			new Readout("gui.aurelia.panel.block_entities", this::blocksDrawn),
 			new Distance("options.mtr.block_entity_warn", Client.BLOCK_ENTITY_WARN_MAX, config::getBlockEntityWarn, config::setBlockEntityWarn),
 			new Toggle("options.mtr.aurelia_block_look", org.mtr.aurelia.client.AureliaLookPack::enabled, org.mtr.aurelia.client.AureliaLookPack::toggle)
 	);
 
 	private Tab tab;
 	private int firstRow;
+	/** First row shown, and how many there are, in the tabs {@link #scrollColumn} scrolls. */
+	private int columnFirst;
+	private int columnRows;
 	private int passengerFirst;
 	private int lookFirst;
 	private int packsFirst;
@@ -285,9 +290,9 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 			case RENDERING -> initRendering();
 			case TOOLS -> initTools();
 			case ROUTES -> initRoutes();
-			case SOUND -> initSound();
+			case SOUND -> scrollColumn(this::initSound);
 			case ARCHITECTURE -> initArchitecture();
-			case RIDING -> initRiding();
+			case RIDING -> scrollColumn(this::initRiding);
 			case BUILDER -> initBuilder();
 			case PANTOGRAPH -> initPantograph();
 			case TRAIN_SOUND -> initTrainSound();
@@ -394,11 +399,11 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 			Announcer.setEnabled(!Announcer.enabled());
 			b.setMessage(announcerLabel());
 		}).dimensions(rightX, homeBottomY + 12, rightW, 18).build());
-		addDrawableChild(ButtonWidget.builder(aureliaLookLabel(), b -> {
-			AureliaUiSettings.setAll(!AureliaUiSettings.anyEnabled());
-			b.setMessage(aureliaLookLabel());
+		addDrawableChild(ButtonWidget.builder(sitLabel(), b -> {
+			RideClient.setSitWhenBoarding(!RideClient.sitWhenBoarding());
+			b.setMessage(sitLabel());
 		}).dimensions(rightX, homeBottomY + 34, rightW, 18).build())
-				.setTooltip(Tooltip.of(Text.translatable("gui.aurelia.home.look.tooltip")));
+				.setTooltip(Tooltip.of(Text.translatable("gui.aurelia.riding.sit.tooltip")));
 		if (canBuild) {
 			addDrawableChild(ButtonWidget.builder(Text.translatable(PanelSettings.homeSkipped() && !hasStations ? "gui.aurelia.home.show_welcome" : "gui.aurelia.home.roads"), b -> {
 				if (PanelSettings.homeSkipped() && !hasStations) {
@@ -448,10 +453,6 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 		return broken;
 	}
 
-	private static Text aureliaLookLabel() {
-		return Text.translatable("gui.aurelia.home.look", ScreenTexts.onOrOff(AureliaUiSettings.anyEnabled()));
-	}
-
 	private static Text tabName(Tab tab) {
 		return Text.translatable("gui.aurelia.panel.tab." + tab.name().toLowerCase(java.util.Locale.ROOT));
 	}
@@ -463,6 +464,7 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 		trainSoundFirst = 0;
 		packsFirst = 0;
 		mapFirst = 0;
+		columnFirst = 0;
 	}
 
 	private void selectTab(Tab target) {
@@ -486,6 +488,20 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 
 	private int visibleRows() {
 		return Math.max(1, (windowBottom - FOOTER - top) / ROW);
+	}
+
+	/** Lets a tab place all its rows from {@link #top} down, then moves them up by the scroll and hides those that do not fit. */
+	private void scrollColumn(Runnable addRows) {
+		final int before = children().size();
+		addRows.run();
+		final List<ClickableWidget> rows = children().stream().skip(before).filter(ClickableWidget.class::isInstance).map(ClickableWidget.class::cast).toList();
+		columnRows = rows.stream().mapToInt(row -> (row.getY() - top) / ROW + 1).max().orElse(0);
+		columnFirst = Math.max(0, Math.min(columnFirst, columnRows - visibleRows()));
+		rows.forEach(row -> {
+			final int shown = (row.getY() - top) / ROW - columnFirst;
+			row.setY(top + shown * ROW);
+			row.visible = shown >= 0 && shown < visibleRows();
+		});
 	}
 
 	private void initRendering() {
@@ -1457,6 +1473,14 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 			}
 			return true;
 		}
+		if (tab == Tab.SOUND || tab == Tab.RIDING) {
+			final int newFirst = Math.max(0, Math.min(columnRows - visibleRows(), columnFirst - (int) Math.signum(amount)));
+			if (newFirst != columnFirst) {
+				columnFirst = newFirst;
+				clearAndInit();
+			}
+			return true;
+		}
 		if (tab == Tab.LOOK) {
 			final int newFirst = Math.max(0, Math.min(LOOK_ROWS - visibleRows(), lookFirst - (int) Math.signum(amount)));
 			if (newFirst != lookFirst) {
@@ -1549,7 +1573,6 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 			return;
 		}
 		if (tab == Tab.RENDERING) {
-			renderBlockEntityCounter(context);
 			final int labelRoom = contentRight - VALUE_WIDTH - contentLeft - 14;
 			for (int i = firstRow; i < Math.min(renderingRows.size(), firstRow + visibleRows()); i++) {
 				final int y = top + (i - firstRow) * ROW;
@@ -1592,6 +1615,7 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 			renderPacks(context);
 		}
 		switch (tab) {
+			case SOUND, RIDING -> scrollLine(context, columnFirst, visibleRows(), columnRows);
 			case LOOK -> scrollLine(context, lookFirst, visibleRows(), LOOK_ROWS);
 			case ARCHITECTURE -> scrollLine(context, architectureFirst, visibleRows(), architectureRows());
 			case PASSENGERS -> scrollLine(context, passengerFirst, passengerVisible(), PASSENGER_ROWS);
@@ -1628,12 +1652,12 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 		return Math.max(1, (windowBottom - FOOTER - (top + ROW * 2 + 4)) / 10);
 	}
 
-	/** The block entities drawn in the last frame, red past the player's warning threshold. */
-	private void renderBlockEntityCounter(DrawContext context) {
+	/** The blocks drawn in the last frame, red past the player's warning threshold. */
+	private Text blocksDrawn() {
 		final int count = BlockEntityCounter.lastFrame();
 		final int warn = config.getBlockEntityWarn();
-		final String limit = warn > 0 ? String.valueOf(warn) : "-";
-		context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.panel.block_entities", count, limit), centerX(), top - 12, warn > 0 && count > warn ? AureliaPalette.DANGER : AureliaPalette.TEXT_DIM);
+		final var text = Text.literal(String.valueOf(count));
+		return warn > 0 && count > warn ? text.styled(style -> style.withColor(AureliaPalette.DANGER & 0xFFFFFF)) : text;
 	}
 
 	@Override
