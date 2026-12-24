@@ -120,6 +120,7 @@
 	"gui.aurelia.depots.announcements_on": "Announcements: on",
 	"gui.aurelia.depots.announcements_off": "Announcements: off",
 	"gui.aurelia.depots.path_refreshed": "Path refreshed %s ago (%s)",
+	"gui.aurelia.depots.path_refreshed_short": "Path refreshed %s ago",
 	"gui.aurelia.depots.path_never": "Path never refreshed",
 	"gui.aurelia.depots.weekly_on": "Weekly: on",
 	"gui.aurelia.depots.weekly_off": "Weekly: off",

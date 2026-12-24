@@ -254,14 +254,15 @@ public final class DepotHealthScreen extends Screen {
 		}
 	}
 
-	/** "Path refreshed 5 min ago (31/10/2026 14:02)", as MTR's depot screen shows it, or nothing before the first generation. */
-	private static Text pathRefreshed(long lastGeneratedMillis) {
+	/** "Path refreshed 5 min ago (31/10/2026 14:02)", without the date where that has no room. */
+	private Text pathRefreshed(long lastGeneratedMillis, int room) {
 		if (lastGeneratedMillis <= 0) {
 			return Text.translatable("gui.aurelia.depots.path_never");
 		}
 		final long minutes = Math.max(0, (System.currentTimeMillis() - lastGeneratedMillis) / 60000);
 		final String ago = minutes < 60 ? minutes + " min" : minutes < 60 * 48 ? minutes / 60 + " h" : minutes / 60 / 24 + " d";
-		return Text.translatable("gui.aurelia.depots.path_refreshed", ago, java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(new java.util.Date(lastGeneratedMillis)));
+		final Text full = Text.translatable("gui.aurelia.depots.path_refreshed", ago, java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(new java.util.Date(lastGeneratedMillis)));
+		return textRenderer.getWidth(full) <= room ? full : Text.translatable("gui.aurelia.depots.path_refreshed_short", ago);
 	}
 
 	/** Same request as the Generate button in MTR's depot screen; only on click. */
@@ -312,9 +313,9 @@ public final class DepotHealthScreen extends Screen {
 			context.drawTextWithShadow(textRenderer, Text.literal(textRenderer.trimToWidth(selected.name(), half - 74)), rightX, TOP + 2, COLOR_TEXT);
 			context.drawTextWithShadow(textRenderer, Text.translatable("gui.aurelia.depots.counts", selected.routeCount(), selected.sidingCount()), rightX, TOP + 14, COLOR_DIM);
 			final Depot depot = MtrBridge.dashboardData().depotIdMap.get(selected.id());
-			context.drawTextWithShadow(textRenderer, pathRefreshed(depot == null ? 0 : depot.getLastGeneratedMillis()), rightX, TOP + 26, COLOR_DIM);
+			context.drawTextWithShadow(textRenderer, pathRefreshed(depot == null ? 0 : depot.getLastGeneratedMillis(), half), rightX, TOP + 26, COLOR_DIM);
 			if (controls) {
-				renderSchedule(context, rightX);
+				renderSchedule(context, rightX, half);
 			} else {
 				renderProblems(context, rightX, half);
 			}
@@ -322,11 +323,11 @@ public final class DepotHealthScreen extends Screen {
 		context.drawCenteredTextWithShadow(textRenderer, status, width / 2, height - 40, statusColor);
 	}
 
-	private void renderSchedule(DrawContext context, int x) {
+	private void renderSchedule(DrawContext context, int x, int room) {
 		final DepotSchedulesSync.Summary schedule = DepotSchedulesSync.client(selected.id());
 		if (schedule != null) {
 			final String today = schedule.today().equals("WEEKEND") ? "gui.aurelia.depots.today_weekend" : "gui.aurelia.depots.today_weekday";
-			context.drawTextWithShadow(textRenderer, Text.translatable("gui.aurelia.depots.schedule_line", Text.translatable(today), Text.translatable(schedule.enabled() ? "gui.aurelia.depots.weekly_on" : "gui.aurelia.depots.weekly_off"), schedule.cancelled()), x, TOP + 38, COLOR_DIM);
+			AureliaChrome.wrapped(context, textRenderer, Text.translatable("gui.aurelia.depots.schedule_line", Text.translatable(today), Text.translatable(schedule.enabled() ? "gui.aurelia.depots.weekly_on" : "gui.aurelia.depots.weekly_off"), schedule.cancelled()), x, TOP + 38, room, false, COLOR_DIM);
 		}
 	}
 
