@@ -32,6 +32,8 @@ A fork of Minecraft Transit Railway 4.0.5 for Fabric 1.20.1 and 1.20.4. The mod 
 - Match the check to the risk. While working, compile and run the affected test classes. Run wider checks once, when the change is done. CI runs the full suites.
 - Evidence stays valid until something it depends on changes. Reuse it instead of repeating an unchanged build, benchmark or review.
 - Anything visible is judged by opening the rendered result, from the same camera before and after. Refine it as often as the pictures show something worth fixing: that loop belongs to the builder and is not a review round. Station Studio (offline) is the quick way to get the pictures.
+- Screens are designed for a first-time player, about ten years old, who has never used MTR: plain words, one obvious next step, advanced settings one step away. The builder and a second agent go back and forth until both agree the design and the code are as simple as they can be, for at most five rounds. What is still open then goes to Jahmeer.
+- Before a release, one agent opens the changed screens and features in the game and says what it saw and what it did not check.
 - Formal review is separate and bounded: see [TEAM.md](TEAM.md#independent-review).
 
 ## Rule 1: tests
