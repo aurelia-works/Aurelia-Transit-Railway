@@ -22,6 +22,7 @@
 - Platforms under the ground are at least 8 blocks wide; narrower ones are widened, with a warning.
 
 ### Fixed
+- A train that runs very late no longer stands at a platform for up to ten minutes with its doors open. It was taken for a train that is early.
 - Trains no longer vanish when the France Addon 2.1 for MTR is installed. A door sound hook of that add-on missed its place in 1.2.0.
 - The cabin glow comes on at night in the open too. The game told it the time of day only when a world was joined.
 - Undo after a rebuild that was cancelled or cut off also takes away the parts of the old station the rebuild had not reached; they used to stay.
