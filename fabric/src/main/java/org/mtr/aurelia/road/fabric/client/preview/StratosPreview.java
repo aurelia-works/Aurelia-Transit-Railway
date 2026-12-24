@@ -165,20 +165,6 @@ public final class StratosPreview {
         return summary == null ? java.util.Optional.empty() : java.util.Optional.of(new double[] {summary.cpuAvg(), summary.gpuAvg()});
     }
 
-    /** Turns the draw-time measurements on (they are off unless {@code -Dstratos.debug.previewTimers=true}). */
-    public static void enableTimers() {
-        RENDERER.timers.enable();
-    }
-
-    public static boolean timersEnabled() {
-        return RENDERER.timers.enabled();
-    }
-
-    /** Starts a new measuring window. */
-    public static void resetTimers() {
-        RENDERER.timers.reset();
-    }
-
     public static Stats stats() {
         PreviewRenderer.Counts counts = RENDERER.counts();
         PreviewTimers.Summary timing = RENDERER.timers.summary();

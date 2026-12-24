@@ -164,11 +164,6 @@ abstract class PlanAirport extends PlanFitOut {
 		this.rail = spec.isAirport() ? AirportStation.of(spec) : null;
 	}
 
-	/** The landside canopy's deck: level with the forecourt canopy, and below the name band on a low terminal. */
-	int landsideCanopyY() {
-		return TerminalBuilding.canopyLine(air.dims().wallTop());
-	}
-
 	/** The airport's rules, in order. Structures first: a cell keeps the first block planned in it, so paint comes before pavement. */
 	void airport() {
 		if (air == null) {

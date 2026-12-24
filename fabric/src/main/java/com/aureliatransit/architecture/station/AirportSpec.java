@@ -96,8 +96,6 @@ public record AirportSpec(int runways, int runwayLength, int runwayWidth, int ga
 	public static final int MIN_RUNWAY_WIDTH = 11;
 	/** 45 m at 1.5 blocks a metre: ICAO code E, the widest runway a saved plan holds. */
 	public static final int MAX_RUNWAY_WIDTH = 68;
-	/** ICAO code E's 45 m runway in blocks. */
-	public static final int CODE_E_WIDTH = 68;
 	/** 15 m at 1.5 blocks a metre: a regional runway's width at game scale. */
 	public static final int DEFAULT_RUNWAY_WIDTH = 23;
 	public static final int MIN_GATES = 1;
@@ -148,20 +146,6 @@ public record AirportSpec(int runways, int runwayLength, int runwayWidth, int ga
 	public AirportSpec withRail(boolean value) {
 		return new AirportSpec(runways, runwayLength, runwayWidth, gates, terminal, value, heading, runwayMarkings, taxiwayLights,
 				apronMarkings, controlTower, forecourt, taxiwaySigns, turnPads, apronLanes, supportBuildings, perimeter, approachLights, landTransit, raisedLights, pairSpacing,
-				centrelineLights, touchdownLights, blueEdgeLights, approachCategory);
-	}
-
-	/** The same airport with its runways numbered {@code value} (1..18) at the low end and {@code value + 18} at the high end. */
-	public AirportSpec withHeading(int value) {
-		return new AirportSpec(runways, runwayLength, runwayWidth, gates, terminal, rail, value, runwayMarkings, taxiwayLights,
-				apronMarkings, controlTower, forecourt, taxiwaySigns, turnPads, apronLanes, supportBuildings, perimeter, approachLights, landTransit, raisedLights, pairSpacing,
-				centrelineLights, touchdownLights, blueEdgeLights, approachCategory);
-	}
-
-	/** The same airport with the runway's painted markings on or off ({@link AirportFeatures}). */
-	public AirportSpec withRunwayMarkings(boolean value) {
-		return new AirportSpec(runways, runwayLength, runwayWidth, gates, terminal, rail, heading, value, taxiwayLights, apronMarkings,
-				controlTower, forecourt, taxiwaySigns, turnPads, apronLanes, supportBuildings, perimeter, approachLights, landTransit, raisedLights, pairSpacing,
 				centrelineLights, touchdownLights, blueEdgeLights, approachCategory);
 	}
 

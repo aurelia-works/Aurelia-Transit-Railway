@@ -75,8 +75,6 @@ public final class StationSessions {
 	private static final Map<UUID, Built> BUILT = new HashMap<>();
 	private static final Map<UUID, StationBuildJob> JOBS = new LinkedHashMap<>();
 	private static final Map<UUID, Task> TASKS = new LinkedHashMap<>();
-	/** Server time the site tasks together may use in a tick; see {@link #taskBudget}. */
-	private static long taskNanos = NANOS_PER_TICK;
 	/** Each player's last build. The builds before it are on disk ({@link UndoStore}) and are read when their turn comes. */
 	private static final Map<UUID, UndoLog> UNDO = new HashMap<>();
 	/** Earlier builds, oldest first, whose journal could not be written, so memory is all there is. */
@@ -178,17 +176,9 @@ public final class StationSessions {
 			old.cancel();
 		}
 		TASKS.put(player, task);
-		if (task.step(System.nanoTime() + taskNanos) && TASKS.get(player) == task) {
+		if (task.step(System.nanoTime() + NANOS_PER_TICK) && TASKS.get(player) == task) {
 			TASKS.remove(player);
 		}
-	}
-
-	/**
-	 * Sets the server time site tasks may use in a tick ({@link #NANOS_PER_TICK} unless set); 0 makes each task read one piece
-	 * a tick, so a game test can follow a small site through several ticks.
-	 */
-	public static void taskBudget(long nanos) {
-		taskNanos = nanos;
 	}
 
 	/** The player's unfinished task, or null. */
@@ -407,7 +397,7 @@ public final class StationSessions {
 	 * started next.
 	 */
 	private static void tickTasks() {
-		final long deadline = System.nanoTime() + taskNanos;
+		final long deadline = System.nanoTime() + NANOS_PER_TICK;
 		boolean first = true;
 		for (final Map.Entry<UUID, Task> entry : new ArrayList<>(TASKS.entrySet())) {
 			if (!first && System.nanoTime() >= deadline) {

@@ -23,11 +23,6 @@ public sealed interface RoadSolution permits RoadSolution.Solved, RoadSolution.R
                 throw new IllegalArgumentException("A road has at least one piece");
             }
         }
-
-        /** Whether the road was split into more than one piece. */
-        public boolean isSplit() {
-            return this.pieces.size() > 1;
-        }
     }
 
     /** Refused with a roads-v1 §12 code and the arguments its message needs, in order. */

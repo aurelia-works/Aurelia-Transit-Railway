@@ -50,7 +50,7 @@ import org.mtr.aurelia.road.fabric.client.tool.StratosTools;
  * the server's {@code Notice}s too ({@code stratos.notice.<code>}: track that wasn't built or removed), after the answer
  * they follow, so they are what the player reads last.
  *
- * <p>Also the small API the road tool and the harness use: {@link #sendPlanned} (R-2), {@link #requestRoad},
+ * <p>Also the small API the road tool and the harness use: {@link #sendPlanned} (R-2),
  * {@link #undo}, {@link #redo}, {@link #addListener}. Client thread only.
  */
 public final class StratosEditorClient {
@@ -63,7 +63,6 @@ public final class StratosEditorClient {
     private static final Map<java.util.UUID, String> EDIT_OPERATIONS = new HashMap<>();
     /** B-3: the world tasks the hub started, by request id (a tool's own, such as baking a road, answer in its HUD). */
     private static final Map<Integer, String> TASK_REQUESTS = new HashMap<>();
-    private static final List<Consumer<Message.TaskResult>> TASK_LISTENERS = new CopyOnWriteArrayList<>();
     private static EditorClient core;
 
     private StratosEditorClient() {
@@ -108,11 +107,6 @@ public final class StratosEditorClient {
     /** Whether the server's {@code Hello} listed {@code capability} (T-2: {@code track}, when it can build track). */
     public static boolean serverHas(String capability) {
         return core != null && core.serverHas(capability);
-    }
-
-    /** Works out a road's plan here and, if it is valid and editing is on, asks the server to place it. */
-    public static EditorClient.Attempt requestRoad(RoadPlanParams params) {
-        return core.request(RoadsModule.INSTANCE, params, limits());
     }
 
     /**
@@ -168,20 +162,6 @@ public final class StratosEditorClient {
         return core.task(task, roadId);
     }
 
-    /** Whether a world task the hub started is still running (B-3: the hub shows it). */
-    public static boolean taskRunning() {
-        return !TASK_REQUESTS.isEmpty();
-    }
-
-    /** Hears how every world task ended (B-3; the harness waits for it). */
-    public static void addTaskListener(Consumer<Message.TaskResult> listener) {
-        TASK_LISTENERS.add(listener);
-    }
-
-    public static void removeTaskListener(Consumer<Message.TaskResult> listener) {
-        TASK_LISTENERS.remove(listener);
-    }
-
     /** Asks the server to undo the player's latest operation; empty while editing is off. */
     public static OptionalInt undo() {
         OptionalInt id = core.undo();
@@ -216,10 +196,6 @@ public final class StratosEditorClient {
     /** Hears the text of every message shown to the player, as the player reads it. */
     public static void addMessageListener(Consumer<String> listener) {
         MESSAGE_LISTENERS.add(listener);
-    }
-
-    public static void removeMessageListener(Consumer<String> listener) {
-        MESSAGE_LISTENERS.remove(listener);
     }
 
     private static WorldLimits limits() {
@@ -367,7 +343,6 @@ public final class StratosEditorClient {
 
         @Override
         public void taskResult(Message.TaskResult result) {
-            TASK_LISTENERS.forEach(listener -> listener.accept(result));
             String task = TASK_REQUESTS.remove(result.requestId());
             if (task == null) {
                 return; // a tool's: its HUD says

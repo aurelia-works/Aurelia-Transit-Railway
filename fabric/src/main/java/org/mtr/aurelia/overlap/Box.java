@@ -3,10 +3,6 @@ package org.mtr.aurelia.overlap;
 /** A station zone as MTR tests it: inclusive on X, Y and Z ({@code Utilities.isBetween} with padding 0). */
 public record Box(long minX, long minY, long minZ, long maxX, long maxY, long maxZ) {
 
-	public static Box ofCorners(long x1, long y1, long z1, long x2, long y2, long z2) {
-		return new Box(Math.min(x1, x2), Math.min(y1, y2), Math.min(z1, z2), Math.max(x1, x2), Math.max(y1, y2), Math.max(z1, z2));
-	}
-
 	public boolean contains(Point point) {
 		return point.x() >= minX && point.x() <= maxX && point.y() >= minY && point.y() <= maxY && point.z() >= minZ && point.z() <= maxZ;
 	}

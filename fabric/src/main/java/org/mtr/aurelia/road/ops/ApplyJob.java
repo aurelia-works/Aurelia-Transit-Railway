@@ -267,11 +267,6 @@ public final class ApplyJob {
         this.sectionTickets = new long[this.sectionEnds.length];
     }
 
-    /** Whether the job is a repair job ({@link #repair}). */
-    public boolean isRepair() {
-        return this.repair;
-    }
-
     /**
      * Does as much as fits in {@code budgetNanos} of {@code clock} time, on the server thread. Returns the status after
      * this slice; call again next tick until it is finished.

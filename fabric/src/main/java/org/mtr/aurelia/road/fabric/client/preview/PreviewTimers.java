@@ -55,10 +55,6 @@ final class PreviewTimers {
         return this.enabled;
     }
 
-    void enable() {
-        this.enabled = true;
-    }
-
     /** Measures the next {@link #WINDOW} frames that draw the preview, then turns the timers off again unless debugging. */
     void measure() {
         this.enabled = true;
