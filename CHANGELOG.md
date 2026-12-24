@@ -10,6 +10,7 @@
 - Route control and depot options can no longer grow until nobody can join the world.
 
 ### Added
+- "Start my trains" on the Home page turns two stations joined by track into a running line. ATR adds the siding, the depot, a train that fits the platforms, the route there and back and the timetable. The page follows the player's progress step by step and says what is missing, such as a break in the track or no room for a train.
 - Eleven real stations are built from their measurements at 1.5 blocks to the metre, building and railway both: Woking, Surbiton, Amsterdam Centraal, Milano Centrale, Frankfurt Hbf, Zürich HB, Paris Gare du Nord, Mumbai CSMT, London St Pancras with its 82 m clock tower, Hamburg Hbf and Utrecht Centraal.
 - Undo goes back more than one build. Each press takes away the last station, airport or earthworks that still stands, up to 20 builds back, also after a restart. Blocks changed since stay as they are and are counted, and so does another player's newer build on the same spot. The oldest builds leave the history first when it takes more than 512 MB for one player or 2 GB for the world.
 - Depot health says why no train can reach a stop: the track is not joined, is one-way the wrong way, or needs a place to turn round. "Find the break" searches the track and "Go there" takes you to the spot. The screen's problem list also shows in a small window, where it used to stay empty.
@@ -17,7 +18,7 @@
 ### Changed
 - The Class 802 (GWR and TPE) has a new smooth nose, made in Blender from photos of the real train. The rest of the train, its sounds and its ids are as they were.
 - Head and tail lights have a soft glow after dark round the lamps of each train's own model. It replaces the two white rectangles that stood in front of every train.
-- The Aurelia panel opens on a new Home page and has four groups: Home, Build, World and Settings. A new player sees the steps to a first train line. In a world with a railway, Home says how many depots need attention, and has the dashboard, the map, a few quick switches and three presets for game speed and detail.
+- The Aurelia panel opens on a new Home page and has four groups: Home, Build, World and Settings. In a world with a railway, Home says how many depots need attention, and has the dashboard, the map, a few quick switches and three presets for game speed and detail.
 - The depot window, station editor, siding and platform screens share the panel's look and fit small windows.
 - Escalators have glass balustrades above a thin steel skirt (#341).
 - Station streets are paved in Stratos asphalt with painted lines; undo puts back the paint that was there (#342).
