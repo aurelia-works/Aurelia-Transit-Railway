@@ -3,6 +3,7 @@ package org.mtr.mod.render;
 import com.logisticscraft.occlusionculling.OcclusionCullingInstance;
 import com.logisticscraft.occlusionculling.util.Vec3d;
 import org.mtr.aurelia.render.FarView;
+import org.mtr.aurelia.render.NodeSections;
 import org.mtr.aurelia.render.ViewCulling;
 import org.mtr.aurelia.render.rail.FarRailDrawCache;
 import org.mtr.aurelia.render.rail.RailCellSkip;
@@ -227,10 +228,17 @@ public class RenderRails implements IGui {
 			});
 
 			// Render nodes with the connected block state but isn't actually connected
+			final BlockPos center = clientPlayerEntity.getBlockPos();
+			final NodeSections nodeSections = new NodeSections(clientWorld.data, center.getX(), center.getY(), center.getZ(), INVALID_NODE_CHECK_RADIUS);
 			for (int x = -INVALID_NODE_CHECK_RADIUS; x <= INVALID_NODE_CHECK_RADIUS; x++) {
 				for (int y = -INVALID_NODE_CHECK_RADIUS; y <= INVALID_NODE_CHECK_RADIUS; y++) {
 					for (int z = -INVALID_NODE_CHECK_RADIUS; z <= INVALID_NODE_CHECK_RADIUS; z++) {
-						final BlockPos blockPos = clientPlayerEntity.getBlockPos().add(x, y, z);
+						final int skip = nodeSections.blocksToSkip(center.getX() + x, center.getY() + y, center.getZ() + z);
+						if (skip >= 0) {
+							z += skip;
+							continue;
+						}
+						final BlockPos blockPos = center.add(x, y, z);
 						final BlockState blockState = clientWorld.getBlockState(blockPos);
 						renderNode(blockState, blockPos, () -> blockState.get(new Property<>(BlockNode.IS_CONNECTED.data)) && !MinecraftClientData.getInstance().positionsToRail.containsKey(Init.blockPosToPosition(blockPos)), MainRenderer.getFlashingLight());
 					}

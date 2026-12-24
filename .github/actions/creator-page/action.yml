@@ -3,15 +3,25 @@ description: Builds website/ (MTR's Resource Pack Creator) so that setupFiles em
 runs:
   using: composite
   steps:
-    - uses: actions/setup-node@v4
+    # The built page, kept under a hash of everything it is built from: website/, the resource schema its types come from,
+    # their generator and its Gradle task, and this file (the Node version). Any change to one of them builds the page again.
+    - id: page
+      uses: actions/cache@v4
+      with:
+        path: website/dist
+        key: creator-page-${{ hashFiles('website/**', 'buildSrc/src/**', 'buildSrc/build.gradle', 'fabric/build.gradle', 'libs/Transport-Simulation-Core-Build-Tools.jar', '.github/actions/creator-page/action.yml') }}
+    - if: steps.page.outputs.cache-hit != 'true'
+      uses: actions/setup-node@v4
       with:
         node-version: 22
         cache: npm
         cache-dependency-path: website/package-lock.json
     # The page's TypeScript types are generated from the resource schema
-    - shell: bash
+    - if: steps.page.outputs.cache-hit != 'true'
+      shell: bash
       run: ./gradlew setupWebsiteFiles
-    - shell: bash
+    - if: steps.page.outputs.cache-hit != 'true'
+      shell: bash
       run: |
         npm --prefix website ci --no-audit --no-fund
         npm --prefix website run build
