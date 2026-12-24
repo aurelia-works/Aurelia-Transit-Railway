@@ -51,8 +51,6 @@ public class VehicleRidingMovement {
 	private static int doorOverrideTicks;
 	/** One-shot requests from the Aurelia driver aids, cleared by the next update. */
 	private static int aureliaBrakeNotches;
-	private static boolean aureliaDoorRequest;
-
 	public static final int SEND_UPDATE_FREQUENCY = 1000;
 	private static final float VEHICLE_WALKING_SPEED_MULTIPLIER = 0.005F;
 	// Allow one 500 ms nearby-data refresh plus 250 ms for delivery. Both cooldown fields use milliseconds.
@@ -90,10 +88,9 @@ public class VehicleRidingMovement {
 		if (ridingVehicleId == 0) {
 			// Do not carry a protection request over to the next train the player boards
 			aureliaBrakeNotches = 0;
-			aureliaDoorRequest = false;
 		}
 
-		if (sendPositionUpdateTime > 0 && sendPositionUpdateTime <= System.currentTimeMillis() || isHoldingDriverKeyNew != isHoldingDriverKey || pressingAccelerateTicks == 1 || pressingBrakeTicks == 1 || pressingDoorsTicks == 1 || pressingAtoTicks == 1 || doorOverrideTicks == 1 || aureliaDoorRequest) {
+		if (sendPositionUpdateTime > 0 && sendPositionUpdateTime <= System.currentTimeMillis() || isHoldingDriverKeyNew != isHoldingDriverKey || pressingAccelerateTicks == 1 || pressingBrakeTicks == 1 || pressingDoorsTicks == 1 || pressingAtoTicks == 1 || doorOverrideTicks == 1) {
 			isHoldingDriverKey = isHoldingDriverKeyNew;
 			sendUpdate(false);
 		}
@@ -422,9 +419,8 @@ public class VehicleRidingMovement {
 		if (ridingVehicleId != 0) {
 			final boolean brake = pressingBrakeTicks == 1 || protectionBrake;
 			// A protection brake update repeats the key state of this tick, so it must not toggle the doors a second time
-			final boolean doors = !protectionBrake && (pressingDoorsTicks == 1 || aureliaDoorRequest);
+			final boolean doors = !protectionBrake && pressingDoorsTicks == 1;
 			InitClient.REGISTRY_CLIENT.sendPacketToServer(PacketUpdateVehicleRidingEntities.create(ridingSidingId, ridingVehicleId, dismount ? -1 : ridingVehicleCarNumber, ridingVehicleX, ridingVehicleY, ridingVehicleZ, isOnGangway, isHoldingDriverKey, !protectionBrake && pressingAccelerateTicks == 1, brake, doors, !protectionBrake && pressingAtoTicks == 1));
-			aureliaDoorRequest = false;
 			sendPositionUpdateTime = 0;
 		}
 	}
@@ -453,11 +449,6 @@ public class VehicleRidingMovement {
 	/** Three brake notches per tick for a TPWS trip, so the emergency brake goes on quickly. */
 	public static void requestAureliaEmergencyBrake() {
 		aureliaBrakeNotches = Math.max(aureliaBrakeNotches, 3);
-	}
-
-	/** One door toggle from the Aurelia door keys. The update clears it, so one request is one toggle. */
-	public static void requestAureliaDoors() {
-		aureliaDoorRequest = true;
 	}
 
 	/**

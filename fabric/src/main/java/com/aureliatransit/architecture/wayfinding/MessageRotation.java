@@ -4,7 +4,7 @@ package com.aureliatransit.architecture.wayfinding;
  * Pure timing model of a rotating message strip. Wall-clock based (never frame based): the same instant always gives
  * the same message and scroll position, so it is safe to evaluate whenever a board is rebuilt.
  *
- * <p>Each message owns a slot of {@link #slotMillis}: the dwell time, extended when the text has to scroll so the whole
+ * <p>Each message owns a slot of {@link #readSlotMillis}: the dwell time, extended when the text has to scroll so the whole
  * text is read. Inside a slot the text holds at its start, scrolls one way to its end, then holds again; the next
  * message starts from its beginning.
  */
@@ -16,14 +16,6 @@ public final class MessageRotation {
 	public static final long STEP_MILLIS = 140;
 
 	private MessageRotation() {
-	}
-
-	/** Slot length for a message whose text overflows its strip by {@code overflowChars} characters (0 = fits). */
-	public static long slotMillis(int overflowChars) {
-		if (overflowChars <= 0) {
-			return DWELL_MILLIS;
-		}
-		return Math.max(DWELL_MILLIS, 2 * HOLD_MILLIS + overflowChars * STEP_MILLIS);
 	}
 
 	/** Index of the message shown at {@code now}: always 0 for zero or one message. */

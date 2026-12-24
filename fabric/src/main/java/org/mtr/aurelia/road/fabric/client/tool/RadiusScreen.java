@@ -109,11 +109,6 @@ public final class RadiusScreen extends Screen {
         close();
     }
 
-    /** The radius field (tests type into it). */
-    public TextFieldWidget field() {
-        return this.field;
-    }
-
     @Override
     public boolean shouldPause() {
         return false;

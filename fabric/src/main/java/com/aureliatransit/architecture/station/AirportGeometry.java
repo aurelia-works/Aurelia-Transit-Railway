@@ -205,20 +205,6 @@ public record AirportGeometry(AirportSpec spec, int width, int length, int roadU
 	static final double EXIT_ROWS_PER_COLUMN = Math.sqrt(3);
 
 	/**
-	 * The first row of each rapid exit, where it leaves the first runway: at a quarter and three quarters of its length, each only where
-	 * it joins the taxiway before the far link and clear of the middle one. None on a runway shorter than {@link #RAPID_EXIT_LENGTH}.
-	 */
-	public List<Integer> rapidExits() {
-		final List<Integer> out = new ArrayList<>();
-		for (final Exit exit : exits()) {
-			if (!exit.back()) {
-				out.add(exit.start());
-			}
-		}
-		return List.copyOf(out);
-	}
-
-	/**
 	 * One rapid exit: the row where it leaves the first runway, and which way it runs. A forward exit serves landings from the
 	 * low end and runs toward +v as it nears the taxiway; a back exit serves landings from the high end and runs toward -v.
 	 */
@@ -497,11 +483,6 @@ public record AirportGeometry(AirportSpec spec, int width, int length, int roadU
 		final int u1 = runwayU1(0) + 8;
 		return high ? new Area(Kind.TAXIWAY, u0, u1, runwayV1 - 14, runwayV1, OPEN_CLEARANCE)
 				: new Area(Kind.TAXIWAY, u0, u1, runwayV0, runwayV0 + 14, OPEN_CLEARANCE);
-	}
-
-	/** True when {@code (u, v)} is inside the terminal building's footprint. */
-	public boolean inTerminal(int u, int v) {
-		return spec.terminal() && u >= terminalU0 && u <= terminalU1 && v >= terminalV0 && v <= terminalV1;
 	}
 
 	/** What a paved or built area is for. */

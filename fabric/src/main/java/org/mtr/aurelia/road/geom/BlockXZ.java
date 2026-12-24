@@ -18,9 +18,4 @@ public record BlockXZ(int x, int z) {
     public BlockXZ plus(BlockStep step) {
         return new BlockXZ(StrictMath.addExact(this.x, step.dx()), StrictMath.addExact(this.z, step.dz()));
     }
-
-    /** The whole-block vector from this block to {@code other}. */
-    public BlockStep stepTo(BlockXZ other) {
-        return new BlockStep(StrictMath.subtractExact(other.x, this.x), StrictMath.subtractExact(other.z, this.z));
-    }
 }

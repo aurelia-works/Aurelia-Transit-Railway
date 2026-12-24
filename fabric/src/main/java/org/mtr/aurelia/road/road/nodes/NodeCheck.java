@@ -85,10 +85,6 @@ public final class NodeCheck {
             return (int) this.results.stream().filter(result -> result.status().wrong()).count();
         }
 
-        public int toPlace() {
-            return count(Status.NOT_PLACED);
-        }
-
         private int count(Status status) {
             return (int) this.results.stream().filter(result -> result.status() == status).count();
         }

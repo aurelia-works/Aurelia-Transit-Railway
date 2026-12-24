@@ -63,10 +63,6 @@ public final class QuestionScreen extends Screen {
         this.question = Objects.requireNonNull(question, "question");
     }
 
-    public Question question() {
-        return this.question;
-    }
-
     @Override
     protected void init() {
         List<Question.Choice> choices = this.question.choices().subList(0, this.question.choices().size() - 1);

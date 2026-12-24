@@ -112,11 +112,6 @@ public final class Recovery {
             return (this.job != null && this.job.changedBlocks() > 0) || this.trackChanged > 0;
         }
 
-        /** Whether it couldn't be fully repaired. */
-        public boolean needsAttention() {
-            return this.attention;
-        }
-
         /** What happened, for the log and the journal's {@code RECOVERED}. */
         public String detail() {
             List<String> parts = new ArrayList<>();

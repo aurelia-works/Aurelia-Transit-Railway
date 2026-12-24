@@ -376,22 +376,6 @@ public final class Client extends ClientSchema {
 		drivingTpws = !drivingTpws;
 	}
 
-	public boolean getDrivingScoreHud() {
-		return drivingScoreHud;
-	}
-
-	public void toggleDrivingScoreHud() {
-		drivingScoreHud = !drivingScoreHud;
-	}
-
-	public boolean getDrivingStopMarker() {
-		return drivingStopMarker;
-	}
-
-	public void toggleDrivingStopMarker() {
-		drivingStopMarker = !drivingStopMarker;
-	}
-
 	public double getDrivingAwsSeconds() {
 		return Utilities.clamp(drivingAwsSeconds, DRIVING_AWS_SECONDS_MIN, DRIVING_AWS_SECONDS_MAX);
 	}

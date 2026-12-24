@@ -13,8 +13,6 @@ package org.mtr.aurelia.driving;
  */
 public final class AwsProtection {
 
-	public static final long DEFAULT_ACK_MILLIS = 3_000;
-
 	private boolean warning;
 	private boolean brakeApplied;
 	private long warningStartedMillis;

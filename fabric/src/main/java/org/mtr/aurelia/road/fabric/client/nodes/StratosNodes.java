@@ -176,11 +176,6 @@ public final class StratosNodes {
         return visible;
     }
 
-    /** How many frames have drawn the overlay (the harness checks it shows). */
-    public static long overlayFrames() {
-        return NodeOverlay.framesDrawn();
-    }
-
     /** How many times the checker has read the blocks (the harness waits for a fresh read). */
     public static long refreshes() {
         return refreshes;

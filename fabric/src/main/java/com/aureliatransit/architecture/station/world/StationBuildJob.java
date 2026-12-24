@@ -476,21 +476,6 @@ public final class StationBuildJob {
 		return log;
 	}
 
-	/** Chunks the job holds loaded right now (at most its window). */
-	public int heldChunks() {
-		return probe.held();
-	}
-
-	/** Holds at most {@code cap} chunks instead of {@link com.aureliatransit.architecture.station.ChunkHold#DEFAULT_CAP}; only before the first step. For the game tests. */
-	public StationBuildJob holdingAtMost(int cap) {
-		if (done > 0 || finishing != null) {
-			throw new IllegalStateException("the job has started");
-		}
-		probe.release();
-		probe = WorldSiteProbe.loading(world, cap);
-		return this;
-	}
-
 	/** Runs at most {@code budget} ops and returns how many it handled. */
 	public int step(int budget) {
 		if (state != State.RUNNING) {

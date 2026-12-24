@@ -163,32 +163,9 @@ public final class VoicePack {
 		}
 
 		/**
-		 * Resolves the whole sentence. Returns null unless EVERY fragment has a sound, so half-spoken sentences never
-		 * play; the caller then falls back to chime + subtitle. {@code missing} (optional) collects the absent keys.
-		 */
-		public List<FragmentSound> resolveAll(List<AnnouncementText.Fragment> fragments, List<String> missing) {
-			final List<FragmentSound> sounds = new ArrayList<>(fragments.size());
-			boolean complete = true;
-			for (final AnnouncementText.Fragment fragment : fragments) {
-				final FragmentSound sound = find(fragment.key());
-				if (sound == null) {
-					complete = false;
-					if (missing != null) {
-						missing.add(fragment.key());
-					} else {
-						return null;
-					}
-				} else {
-					sounds.add(sound);
-				}
-			}
-			return complete ? sounds : null;
-		}
-
-		/**
 		 * Resolves as much of the sentence as the packs allow: fragments that have a sound are returned in order and the
 		 * ones without are skipped, so a sentence is spoken as fully as the packs can. Always returns a list (never null);
-		 * an empty list means nothing at all could be spoken. Unlike {@link #resolveAll}, a half-spoken sentence still
+		 * an empty list means nothing at all could be spoken. A half-spoken sentence still
 		 * plays. {@code missing} (optional) collects the skipped keys.
 		 */
 		public List<FragmentSound> resolvePartial(List<AnnouncementText.Fragment> fragments, List<String> missing) {

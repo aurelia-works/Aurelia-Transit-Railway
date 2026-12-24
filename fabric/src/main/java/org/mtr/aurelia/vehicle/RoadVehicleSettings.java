@@ -41,10 +41,6 @@ public record RoadVehicleSettings(boolean enabled, int colour, int sizePercent, 
 		return new RoadVehicleSettings(value, colour, sizePercent, maxSpeedKmh, bikeShare, bikeColour);
 	}
 
-	public RoadVehicleSettings withColour(int value) {
-		return new RoadVehicleSettings(enabled, value, sizePercent, maxSpeedKmh, bikeShare, bikeColour);
-	}
-
 	public RoadVehicleSettings withSize(int value) {
 		return new RoadVehicleSettings(enabled, colour, value, maxSpeedKmh, bikeShare, bikeColour);
 	}
