@@ -74,6 +74,7 @@ public final class PanelShots implements ClientModInitializer {
 	private int index = -1;
 	private int screenTicks;
 	private Screen panel;
+	private static Position lineAt = new Position(0, 0, 0);
 
 	@Override
 	public void onInitializeClient() {
@@ -88,6 +89,13 @@ public final class PanelShots implements ClientModInitializer {
 		}));
 		shots.add(new Shot("01-mtr-options", parent -> new ConfigScreen(null)));
 		shots.add(new Shot("02a-panel-home", parent -> new AureliaPanelScreen(null)));
+		// For a world without lines (shots.sh with NOMTR=1): two stations joined by track become a running line
+		shots.add(new Shot("02l-line-1-ready", parent -> new AureliaPanelScreen(null)));
+		shots.add(new Shot("02l-line-2-started", parent -> {
+			press("gui.aurelia.home.new.start");
+			return MinecraftClient.getInstance().currentScreen;
+		}));
+		shots.add(new Shot("02l-line-3-trains", PanelShots::watchLine));
 		shots.add(new Shot("02b-panel-timetable", parent -> new AureliaPanelScreen(null, AureliaPanelScreen.Tab.TIMETABLE)));
 		shots.add(new Shot("02c-panel-passengers", parent -> new AureliaPanelScreen(null, AureliaPanelScreen.Tab.PASSENGERS)));
 		shots.add(new Shot("02-panel-rendering", parent -> new AureliaPanelScreen(null, AureliaPanelScreen.Tab.RENDERING)));
@@ -165,6 +173,9 @@ public final class PanelShots implements ClientModInitializer {
 		}));
 		// -Datr.panelshots.only=<text> takes only the shots whose names contain it
 		final String only = System.getProperty("atr.panelshots.only", "");
+		if (!only.startsWith("02l")) {
+			shots.removeIf(shot -> shot.name().startsWith("02l")); // changes the world, so only on request
+		}
 		if (!only.isEmpty()) {
 			shots.removeIf(shot -> !shot.name().contains(only));
 		}
@@ -207,16 +218,24 @@ public final class PanelShots implements ClientModInitializer {
 			if (ticks == START_TICKS - 10 * 20 && shots.stream().anyMatch(shot -> shot.name().startsWith("13b"))) {
 				MtrBridge.regenerateDepots(new ArrayList<>(MtrBridge.dashboardData().depots));
 			}
+			if (ticks == START_TICKS - 3 * 20 && client.getServer() != null && shots.stream().anyMatch(shot -> shot.name().startsWith("02l"))) {
+				final net.minecraft.util.math.BlockPos here = client.player.getBlockPos();
+				client.getServer().execute(() -> layFirstLine(client.getServer().getOverworld(), here));
+			}
 			if (ticks >= START_TICKS) {
 				index = 0;
 				open(client);
 			}
 			return;
 		}
-		if (++screenTicks < SCREEN_TICKS) {
+		final Shot shot = shots.get(index);
+		final boolean watching = shot.name().startsWith("02l-line-3");
+		if (watching && screenTicks % 100 == 0) {
+			results.add("trains after " + screenTicks / 20 + " s, at x: " + MinecraftClientData.getInstance().vehicles.stream().map(vehicle -> Math.round(vehicle.getHeadPosition().x())).toList());
+		}
+		if (++screenTicks < (watching ? 60 * 20 : SCREEN_TICKS)) {
 			return;
 		}
-		final Shot shot = shots.get(index);
 		final String screenName = client.currentScreen == null ? "none" : client.currentScreen.getClass().getSimpleName();
 		ScreenshotRecorder.saveScreenshot(client.runDirectory, "panel-" + shot.name() + ".png", client.getFramebuffer(), message -> {
 		});
@@ -262,6 +281,50 @@ public final class PanelShots implements ClientModInitializer {
 		LOGGER.info("Rail Builder started at {} {} {} along +x", x, y, z);
 	}
 
+	/** Two stations, 100 blocks of track between them and nothing else: what a new player has before pressing Start. */
+	private static void layFirstLine(net.minecraft.server.world.ServerWorld world, net.minecraft.util.math.BlockPos here) {
+		final int y = here.getY();
+		final int z = here.getZ() - 12;
+		final int[] xs = {-130, -86, 14, 58};
+		final Position[] nodes = new Position[xs.length];
+		for (int i = 0; i < xs.length; i++) {
+			nodes[i] = new Position(here.getX() + xs[i], y, z);
+			world.setBlockState(new net.minecraft.util.math.BlockPos(here.getX() + xs[i], y, z), org.mtr.mod.Blocks.RAIL_NODE.get().data.getDefaultState());
+		}
+		lineAt = nodes[1];
+		final MinecraftClientData data = new MinecraftClientData();
+		final org.mtr.core.operation.UpdateDataRequest request = new org.mtr.core.operation.UpdateDataRequest(data);
+		for (int i = 0; i < 2; i++) {
+			final Station station = new Station(data);
+			station.setName(i == 0 ? "Alder" : "Birch");
+			station.setCorners(new Position(here.getX() + xs[i * 2] - 2, y - 10, z - 5), new Position(here.getX() + xs[i * 2 + 1] + 2, y + 10, z + 5));
+			request.addStation(station);
+			request.addRail(Rail.newPlatformRail(nodes[i * 2], Angle.E, nodes[i * 2 + 1], Angle.W, Rail.Shape.QUADRATIC, 0, ObjectArrayList.of("default"), TransportMode.TRAIN));
+		}
+		request.addRail(Rail.newRail(nodes[1], Angle.E, nodes[2], Angle.W, Rail.Shape.QUADRATIC, 0, ObjectArrayList.of("default"), 80, 80, false, false, true, false, true, TransportMode.TRAIN));
+		Init.sendMessageC2S("update_data", new org.mtr.mapping.holder.MinecraftServer(world.getServer()), new org.mtr.mapping.holder.World(world), request, response -> LOGGER.info("Two joined stations laid at {}", here), org.mtr.core.operation.UpdateDataResponse.class);
+	}
+
+	/** No screen: the player looks at the first station from beside the track while the trains start. */
+	private static Screen watchLine(Screen parent) {
+		final MinecraftClient client = MinecraftClient.getInstance();
+		client.getServer().execute(() -> client.getServer().getPlayerManager().getPlayerList().forEach(player -> {
+			player.getAbilities().flying = true;
+			player.sendAbilitiesUpdate();
+			player.teleport(client.getServer().getOverworld(), lineAt.getX() + 14, lineAt.getY() + 9, lineAt.getZ() - 20, 45, 22);
+		}));
+		return null;
+	}
+
+	/** Presses the button with this text on the open screen. */
+	private static void press(String key) {
+		final Screen screen = MinecraftClient.getInstance().currentScreen;
+		if (screen != null) {
+			List.copyOf(screen.children()).stream().filter(ButtonWidget.class::isInstance).map(ButtonWidget.class::cast)
+					.filter(button -> button.active && button.getMessage().getString().equals(Text.translatable(key).getString())).forEach(ButtonWidget::onPress);
+		}
+	}
+
 	/** Takes one rail out of the middle of a depot's path in the world copy, so the depot has a break to find. */
 	private static void breakTrack(MinecraftClient client) {
 		ServerRails.<String>withSimulator(client.getServer(), Init.getWorldId(new org.mtr.mapping.holder.World(client.world)), simulator -> {
@@ -285,8 +348,7 @@ public final class PanelShots implements ClientModInitializer {
 		client.setScreen(screen);
 		screen.mouseClicked(30, 40, 0);
 		screen.mouseReleased(30, 40, 0);
-		screen.children().stream().filter(ButtonWidget.class::isInstance).map(ButtonWidget.class::cast)
-				.filter(button -> button.active && button.getMessage().getString().equals(Text.translatable("gui.aurelia.depots.gap.find").getString())).forEach(ButtonWidget::onPress);
+		press("gui.aurelia.depots.gap.find");
 		return screen;
 	}
 

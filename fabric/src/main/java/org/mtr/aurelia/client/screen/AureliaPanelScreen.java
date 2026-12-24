@@ -37,6 +37,12 @@ import org.mtr.aurelia.dashboard.DashboardParentAccess;
 import org.mtr.aurelia.dashboard.UnifiedDashboardClient;
 import org.mtr.aurelia.client.ClientOperators;
 import org.mtr.aurelia.client.MtrBridge;
+import org.mtr.mod.packet.PacketFetchNetworkData;
+import org.mtr.core.data.Position;
+import org.mtr.aurelia.overlap.Point;
+import org.mtr.aurelia.jump.JumpTarget;
+import org.mtr.aurelia.depot.LineStarter;
+import org.mtr.aurelia.client.LineStarterClient;
 import org.mtr.aurelia.client.PassengerClient;
 import org.mtr.aurelia.client.ZipClient;
 import org.mtr.aurelia.client.PassengerDrawSettings;
@@ -143,6 +149,10 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 	private int homeCardsY;
 	private int homeBottomY;
 	private boolean homeNewPlayer;
+	/** What the Home screen was laid out for; when it changes, it is laid out again. */
+	private int homeState;
+	/** The whole network was asked for: a client holds only the stations near the player until then. */
+	private boolean networkAsked;
 	private boolean homePassengerOnly;
 
 	private sealed interface Row permits Toggle, Distance, Readout {
@@ -332,10 +342,10 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 	private void initHome() {
 		final boolean canBuild = operator();
 		final boolean canDashboard = UnifiedDashboardClient.canOpenDashboard(client);
-		final boolean hasStations = !org.mtr.mod.client.MinecraftClientData.getInstance().stations.isEmpty()
-				|| !MtrBridge.dashboardData().stations.isEmpty();
+		homeState = homeState();
+		final boolean hasLine = !MtrBridge.dashboardData().routes.isEmpty();
 		homePassengerOnly = !canBuild && !canDashboard;
-		homeNewPlayer = canBuild && !hasStations && !PanelSettings.homeSkipped();
+		homeNewPlayer = canBuild && !PanelSettings.homeSkipped() && (!hasLine || LineStarterClient.answer() != null);
 		homeBrokenDepots = countBrokenDepots();
 		if (homeNewPlayer) {
 			initHomeNewPlayer();
@@ -405,8 +415,8 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 		}).dimensions(rightX, homeBottomY + 34, rightW, 18).build())
 				.setTooltip(Tooltip.of(Text.translatable("gui.aurelia.riding.sit.tooltip")));
 		if (canBuild) {
-			addDrawableChild(ButtonWidget.builder(Text.translatable(PanelSettings.homeSkipped() && !hasStations ? "gui.aurelia.home.show_welcome" : "gui.aurelia.home.roads"), b -> {
-				if (PanelSettings.homeSkipped() && !hasStations) {
+			addDrawableChild(ButtonWidget.builder(Text.translatable(PanelSettings.homeSkipped() && !hasLine ? "gui.aurelia.home.show_welcome" : "gui.aurelia.home.roads"), b -> {
+				if (PanelSettings.homeSkipped() && !hasLine) {
 					PanelSettings.setHomeSkipped(false);
 					clearAndInit();
 				} else {
@@ -416,19 +426,98 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 		}
 	}
 
-	/** Minimal 5-target Home for a new builder with no stations yet. */
+	/** The first line, one step at a time: two stations, track between them, start, ride. One button does the step at hand. */
 	private void initHomeNewPlayer() {
-		final Hand wrench = heldHand();
-		final Text cta = Text.translatable(wrench != null ? "gui.aurelia.home.new.open_wrench" : "gui.aurelia.home.new.get_wrench");
-		addDrawableChild(new PrimaryButton(centerX() - 84, top + 74, 168, 22, cta, b -> openStationBuilder()));
-		addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.home.new.myself"), b -> UnifiedDashboardClient.requestOpen(null))
-				.dimensions(centerX() - 104, top + 102, 126, 18).build()).active = UnifiedDashboardClient.canOpenDashboard(client);
+		final int step = homeStep();
+		final Text cta;
+		final Runnable action;
+		if (step < 2) {
+			cta = Text.translatable(heldHand() != null ? "gui.aurelia.home.new.open_wrench" : "gui.aurelia.home.new.get_wrench");
+			action = this::openStationBuilder;
+		} else if (step == 4) {
+			cta = Text.translatable("gui.aurelia.home.new.ride");
+			action = () -> {
+				LineStarterClient.forget();
+				close();
+			};
+		} else {
+			cta = Text.translatable(LineStarterClient.waiting() ? "gui.aurelia.home.new.starting" : "gui.aurelia.home.new.start");
+			action = () -> {
+				LineStarterClient.start();
+				clearAndInit();
+			};
+		}
+		final PrimaryButton main = addDrawableChild(new PrimaryButton(centerX() - 84, top + 90, 168, 22, cta, b -> action.run()));
+		main.active = step < 2 || step == 4 || !LineStarterClient.waiting() && LineStarterClient.available();
+		final Position gap = lineGap();
+		if (gap != null) {
+			addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.depots.gap.go"), b -> {
+				client.player.networkHandler.sendCommand(JumpTarget.command(new Point(gap.getX(), gap.getY() + 1, gap.getZ())));
+				LineStarterClient.forget();
+				close();
+			}).dimensions(centerX() - 104, top + 118, 126, 18).build()).active = ClientOperators.isOperator(client);
+		} else {
+			addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.home.new.myself"), b -> UnifiedDashboardClient.requestOpen(null))
+					.dimensions(centerX() - 104, top + 118, 126, 18).build()).active = UnifiedDashboardClient.canOpenDashboard(client);
+		}
 		addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.panel.group.settings"), b -> selectTab(Tab.RENDERING))
-				.dimensions(centerX() + 26, top + 102, 78, 18).build());
+				.dimensions(centerX() + 26, top + 118, 78, 18).build());
 		addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.home.new.skip"), b -> {
+			LineStarterClient.forget();
 			PanelSettings.setHomeSkipped(true);
 			clearAndInit();
 		}).dimensions(contentLeft, windowBottom - 20, 82, 16).build());
+	}
+
+	/** The step the player is at: 0 and 1 the stations, 2 the track, 3 start, 4 ride. */
+	private static int homeStep() {
+		final LineStarter.Answer answer = LineStarterClient.answer();
+		if (answer != null && answer.outcome() == LineStarter.Outcome.STARTED) {
+			return 4;
+		}
+		final int stations = Math.max((int) MtrBridge.dashboardData().stations.stream().filter(station -> !station.savedRails.isEmpty()).count(),
+				(int) org.mtr.mod.client.MinecraftClientData.getInstance().stations.stream().filter(station -> !station.savedRails.isEmpty()).count());
+		if (stations < 2) {
+			return stations;
+		}
+		return answer != null && answer.outcome() == LineStarter.Outcome.NOT_JOINED ? 2 : 3;
+	}
+
+	/** Where the track between the stations stops, once the server said so. */
+	@Nullable
+	private static Position lineGap() {
+		final LineStarter.Answer answer = LineStarterClient.answer();
+		return answer == null || answer.gap() == null ? null : answer.gap().from();
+	}
+
+	/** What to do now, in one or two short sentences. */
+	private static Text homeStepText(int step) {
+		final LineStarter.Answer answer = LineStarterClient.answer();
+		if (answer != null && answer.gap() != null) {
+			return DepotHealthScreen.describeGap(answer.gap());
+		}
+		if (answer != null) {
+			return Text.translatable("gui.aurelia.home.line." + answer.outcome().name().toLowerCase(java.util.Locale.ROOT), answer.name());
+		}
+		return Text.translatable("gui.aurelia.home.new.body." + (step + 1));
+	}
+
+	private static int homeState() {
+		return java.util.Objects.hash(homeStep(), LineStarterClient.waiting(), LineStarterClient.answer(), MtrBridge.dashboardData().routes.isEmpty(), MtrBridge.dashboardData().depots.size());
+	}
+
+	@Override
+	public void tick() {
+		super.tick();
+		if (tab == Tab.HOME) {
+			if (!networkAsked && operator()) {
+				networkAsked = true;
+				InitClient.REGISTRY_CLIENT.sendPacketToServer(PacketFetchNetworkData.create());
+			}
+			if (homeState != homeState()) {
+				clearAndInit();
+			}
+		}
 	}
 
 	private void openStationBuilder() {
@@ -1960,18 +2049,19 @@ public final class AureliaPanelScreen extends CompatScreen implements DashboardP
 		final int w = contentRight - contentLeft;
 		if (homeNewPlayer) {
 			context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.home.new.title"), centerX(), top + 10, AureliaPalette.TEXT);
-			AureliaChrome.wrapped(context, textRenderer, Text.translatable("gui.aurelia.home.new.body"), centerX(), top + 24, w - 24, true, AureliaPalette.TEXT_DIM);
+			final int step = homeStep();
+			AureliaChrome.wrapped(context, textRenderer, homeStepText(step), centerX(), top + 48, w - 24, true, AureliaPalette.TEXT);
 			final int gap = 4;
 			final int stepCount = 5;
 			final int sw = (w - gap * (stepCount - 1)) / stepCount;
 			for (int i = 0; i < stepCount; i++) {
 				final int sx = contentLeft + i * (sw + gap);
-				final int sy = top + 50;
-				final boolean first = i == 0;
-				final Text label = Text.translatable("gui.aurelia.home.step." + (i + 1));
-				context.fill(sx, sy, sx + sw, sy + 15, first ? AureliaPalette.ACCENT : AureliaPalette.LINE);
-				context.fill(sx + 1, sy + 1, sx + sw - 1, sy + 14, first ? 0xFF122752 : AureliaPalette.RAISED);
-				context.drawCenteredTextWithShadow(textRenderer, fitted(label, sw - 4), sx + sw / 2, sy + 4, first ? AureliaPalette.TEXT : AureliaPalette.TEXT_DIM);
+				final int sy = top + 26;
+				final boolean now = i == step;
+				final Text label = i < step ? Text.translatable("gui.aurelia.home.step.done", Text.translatable("gui.aurelia.home.step." + (i + 1))) : Text.translatable("gui.aurelia.home.step." + (i + 1));
+				context.fill(sx, sy, sx + sw, sy + 15, now ? AureliaPalette.ACCENT : AureliaPalette.LINE);
+				context.fill(sx + 1, sy + 1, sx + sw - 1, sy + 14, now ? 0xFF122752 : AureliaPalette.RAISED);
+				context.drawCenteredTextWithShadow(textRenderer, fitted(label, sw - 4), sx + sw / 2, sy + 4, now ? AureliaPalette.TEXT : i < step ? AureliaPalette.SUCCESS : AureliaPalette.TEXT_DIM);
 			}
 			return;
 		}

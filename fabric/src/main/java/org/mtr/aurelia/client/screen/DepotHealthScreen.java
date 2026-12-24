@@ -212,10 +212,12 @@ public final class DepotHealthScreen extends Screen {
 		if (answer == null) {
 			return Text.translatable(TrackGapClient.state() == TrackGapClient.State.ASKED ? "gui.aurelia.depots.gap.looking" : "gui.aurelia.depots.gap.unknown");
 		}
-		final Position from = answer.gap().from();
-		final Position to = answer.gap().to();
-		final Text found = Text.translatable("gui.aurelia.depots.gap." + answer.gap().kind().name().toLowerCase(java.util.Locale.ROOT), coordinates(from), coordinates(to), from.manhattanDistance(to));
+		final Text found = describeGap(answer.gap());
 		return answer.siding().isEmpty() ? found : Text.translatable("gui.aurelia.depots.gap.siding", answer.siding(), found);
+	}
+
+	static Text describeGap(TrackGap.Result gap) {
+		return Text.translatable("gui.aurelia.depots.gap." + gap.kind().name().toLowerCase(java.util.Locale.ROOT), coordinates(gap.from()), coordinates(gap.to()), gap.from().manhattanDistance(gap.to()));
 	}
 
 	private static String coordinates(Position position) {
