@@ -330,7 +330,7 @@
 	"gui.aurelia.home.line.two_stations": "You need two stations with platforms first.",
 	"gui.aurelia.home.line.no_siding": "The train needs a place to start. Leave 28 free blocks past the end of a track, then press Start again.",
 	"gui.aurelia.home.line.already": "These stations have a line already. Open the Dashboard to change it.",
-	"gui.aurelia.home.line.failed": "That did not work. The server log says why.",
+	"gui.aurelia.home.line.failed": "That did not work. Press Start to try again. If it keeps failing, use Build it myself.",
 	"gui.aurelia.home.step.done": "✔ %s",
 	"gui.aurelia.home.step.1": "Station 1",
 	"gui.aurelia.home.step.2": "Station 2",
