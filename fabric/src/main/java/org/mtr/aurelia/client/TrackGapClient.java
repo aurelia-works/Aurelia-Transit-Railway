@@ -11,6 +11,7 @@ public final class TrackGapClient {
 	public enum State {IDLE, ASKED, ANSWERED}
 
 	private static State state = State.IDLE;
+	private static long askedDepotId;
 	@Nullable
 	private static TrackGapSync.Answer answer;
 
@@ -19,9 +20,10 @@ public final class TrackGapClient {
 
 	public static void register() {
 		ClientPlayNetworking.registerGlobalReceiver(TrackGapSync.ANSWER, (client, handler, buf, response) -> {
-			final TrackGapSync.Answer read = TrackGapSync.read(buf);
+			final long depotId = buf.readLong();
+			final TrackGapSync.Answer read = TrackGapSync.read(buf, depotId);
 			client.execute(() -> {
-				if (state == State.ASKED) {
+				if (state == State.ASKED && depotId == askedDepotId) {
 					answer = read;
 					state = State.ANSWERED;
 				}
@@ -39,6 +41,7 @@ public final class TrackGapClient {
 		if (available()) {
 			answer = null;
 			state = State.ASKED;
+			askedDepotId = depotId;
 			ClientPlayNetworking.send(TrackGapSync.ASK, TrackGapSync.request(depotId));
 		}
 	}
