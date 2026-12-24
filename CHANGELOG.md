@@ -3,6 +3,7 @@
 ## 1.2.1 (4.0.5+atr.1.2.1), Minecraft 1.20.1 and 1.20.4, Fabric
 
 ### Security
+- The Resource Pack Creator answers only the computer the game runs on. Before, anyone on the same network, or a guest in a world opened to it, could read and change its resources. Websites open in your browser can no longer reach it either.
 - The server takes route control, depot options and clock-face timetables only from players who may use the dashboard: operators, creative players, and survival players carrying a dashboard. The world's master switch for route control needs an operator or creative mode, as the panel's other server settings do.
 - The system map's requests through the server can no longer be sent on to other addresses.
 - A depot frequency out of range can no longer freeze the server for good, and a world that was saved with one opens again.

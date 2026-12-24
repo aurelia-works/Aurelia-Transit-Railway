@@ -12,10 +12,13 @@ import java.util.function.BiConsumer;
 
 public final class RequestHelper {
 
+	/** On every request sent for a player, so that a servlet can tell it from one made at this computer. */
+	static final String FORWARDED_HEADER = "X-ATR-Forwarded";
+
 	private final OkHttpClient okHttpClient = new OkHttpClient.Builder().connectTimeout(2, TimeUnit.SECONDS).writeTimeout(2, TimeUnit.SECONDS).readTimeout(2, TimeUnit.SECONDS).build();
 
 	public void sendRequest(String url, @Nullable String content, @Nullable BiConsumer<String, String> callback) {
-		final Request.Builder requestBuilder = new Request.Builder().url(url);
+		final Request.Builder requestBuilder = new Request.Builder().url(url).header(FORWARDED_HEADER, "1");
 		final Request request;
 		if (content == null) {
 			request = requestBuilder.get().build();

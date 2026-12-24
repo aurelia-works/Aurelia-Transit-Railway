@@ -1,6 +1,7 @@
 package org.mtr.mod.packet;
 
 import org.mtr.libraries.it.unimi.dsi.fastutil.longs.Long2ObjectAVLTreeMap;
+import org.mtr.libraries.okhttp3.HttpUrl;
 import org.mtr.mapping.holder.MinecraftServer;
 import org.mtr.mapping.holder.ServerPlayerEntity;
 import org.mtr.mapping.registry.PacketHandler;
@@ -53,15 +54,27 @@ public final class PacketForwardClientRequest extends PacketHandler {
 
 	@Override
 	public void runServer(MinecraftServer minecraftServer, ServerPlayerEntity serverPlayerEntity) {
-		// Text before the first slash would become part of the address: "@other-host/page" fetches from other-host
-		if (!endpoint.startsWith("/")) {
+		final String url = forwardUrl(Init.getServerPort(), endpoint);
+		if (url == null) {
 			return;
 		}
 		Init.REQUEST_HELPER.sendRequest(
-				String.format("http://localhost:%s%s", Init.getServerPort(), endpoint),
+				url,
 				content.isEmpty() ? null : content,
 				(response, path) -> Init.REGISTRY.sendPacketToClient(serverPlayerEntity, new PacketForwardClientRequest(response, path, callbackId))
 		);
+	}
+
+	/**
+	 * The address a player's request goes to, or null if it is not theirs to ask for. The Resource Pack Creator is for the
+	 * player at this computer only. It refuses forwarded requests itself, whatever the address looks like; this saves sending
+	 * the plain ones. It looks at the address as it will be sent: the HTTP client turns a backslash into a slash.
+	 */
+	@Nullable
+	private static String forwardUrl(int port, String endpoint) {
+		// Text before the first slash would become part of the address: "@other-host/page" fetches from other-host
+		final HttpUrl url = endpoint.startsWith("/") ? HttpUrl.parse(String.format("http://localhost:%s%s", port, endpoint)) : null;
+		return url == null || String.join("/", url.pathSegments()).contains("creator") ? null : url.toString();
 	}
 
 	@Override
