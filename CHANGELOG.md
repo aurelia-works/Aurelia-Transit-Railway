@@ -30,7 +30,8 @@
 - Trains no longer vanish when the France Addon 2.1 for MTR is installed. A door sound hook of that add-on missed its place in 1.2.0.
 - The depot window's timetable says how many trains run each hour. In 1.2.0 every slider showed the raw name of a missing text.
 - In a small window the dashboard's buttons keep readable names: the bottom ones get short names, and zoom moves onto the map.
-- The cabin glow comes on at night in the open too. The game told it the time of day only when a world was joined.
+- Passengers in a train in service are lit like the inside of the train; at night they used to be nearly black. Those at a window seat no longer stick out through the side.
+- The cabin glow comes on at night in the open too. The game told it the time of day only when a world was joined. It is no longer drawn in the train you are in, where it hid the ceiling and the lights.
 - Undo after a rebuild that was cancelled or cut off also takes away the parts of the old station the rebuild had not reached; they used to stay.
 - Saving a station in Station Studio no longer replaces another one whose name gives the same file name, such as two names in Chinese or Japanese characters. Files you already saved keep their names.
 - The build preview shows stations of any size: the largest ones used to vanish without a word.
