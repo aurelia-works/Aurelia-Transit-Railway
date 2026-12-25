@@ -27,6 +27,8 @@ final class VehicleInstanceStream {
 	private static final int OVERLAY_OFFSET = COLOR_OFFSET + 4;
 	private static final int LIGHT_OFFSET = OVERLAY_OFFSET + 4;
 	static final int STRIDE = LIGHT_OFFSET + 4;
+	/** The first draw is checked for a driver that refuses without throwing; asking after every one would hold up the frame. */
+	private static boolean checkedDriver;
 	private int checkedProgram;
 	private int array;
 	private int buffer;
@@ -51,6 +53,11 @@ final class VehicleInstanceStream {
 			return false;
 		}
 
+		if (!checkedDriver) {
+			for (int i = 0; i < 16 && glGetError() != GL_NO_ERROR; i++) {
+				// left by someone else
+			}
+		}
 		try {
 			if (array == 0) {
 				array = glGenVertexArrays();
@@ -81,6 +88,13 @@ final class VehicleInstanceStream {
 			vertexAttribute(NORMAL, part.mapping);
 			glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, indices);
 			glDrawElementsInstanced(GL_TRIANGLES, part.indexBuffer.getVertexCount(), part.indexBuffer.indexType, 0L, states.size());
+			if (!checkedDriver) {
+				checkedDriver = true;
+				final int error = glGetError();
+				if (error != GL_NO_ERROR) {
+					throw new IllegalStateException("OpenGL error " + error + " on the first instanced draw");
+				}
+			}
 			return true;
 		} finally {
 			glBindVertexArray(previousArray);

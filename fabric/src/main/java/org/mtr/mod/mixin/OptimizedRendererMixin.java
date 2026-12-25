@@ -1,6 +1,5 @@
 package org.mtr.mod.mixin;
 
-import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -17,6 +16,8 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.List;
 import java.util.Map;
@@ -53,13 +54,13 @@ public abstract class OptimizedRendererMixin {
 	}
 
 	// The shader may not be ready, in which case render never calls BatchManager.drawAll.
-	@WrapMethod(method = "render", require = 1)
-	private void atr$releaseInstanceStream(boolean translucent, Operation<Void> original) {
-		try {
-			atr$instances.flush();
-			original.call(translucent);
-		} finally {
-			atr$instances.endPass();
-		}
+	@Inject(method = "render", at = @At("HEAD"), require = 1)
+	private void atr$flushInstances(boolean translucent, CallbackInfo ci) {
+		atr$instances.flush();
+	}
+
+	@Inject(method = "render", at = @At("RETURN"), require = 1)
+	private void atr$releaseInstanceStream(boolean translucent, CallbackInfo ci) {
+		atr$instances.endPass();
 	}
 }
