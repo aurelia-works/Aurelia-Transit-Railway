@@ -48,7 +48,11 @@ final class TrainsBench {
 	private static final int SETTLE_TICKS = 6 * SECONDS;
 	/** A shader pack switch recompiles the pack; give it longer before measuring. */
 	private static final int SHADER_SETTLE_TICKS = 15 * SECONDS;
-	private static final int SAMPLE_TICKS = 10 * SECONDS;
+	/** {@code -Datr.perfbench.hands=true} compares holding a rail connector with empty hands instead of a shader pack with none. */
+	private static final boolean HANDS = Boolean.getBoolean("atr.perfbench.hands");
+	/** {@code -Datr.perfbench.pictures=true} saves a picture at the end of each view, to compare how two builds look. */
+	private static final boolean PICTURES = Boolean.getBoolean("atr.perfbench.pictures");
+	private static final int SAMPLE_TICKS = (HANDS ? 6 : 10) * SECONDS;
 	private static final String MARKER = "atr_bench_scene.txt";
 
 	/** A camera stop: eye and the point it looks at, relative to the scene anchor. */
@@ -68,6 +72,21 @@ final class TrainsBench {
 			new Stop("east", 0, 6, -24, 300, 2, -24),
 			new Stop("high", 0, 80, -60, 60, 0, 20)
 	);
+	/** Bare track close by, only for pictures: a bend that climbs, from above, from below and along it. */
+	private static final List<Stop> TRACK_STOPS = List.of(
+			new Stop("track-above", 8, 16, -84, 24, 3, -98),
+			new Stop("track-below", 20, -8, -84, 24, 3, -100),
+			new Stop("track-along", -6, 3, -90, 20, 2, -92),
+			new Stop("track-far", -20, 30, -50, 24, 3, -100)
+	);
+	/** Eyes above the first node of the one-way rail, looking at it with its other node picked: the flashing preview lies over that rail. Three pictures, for three moments of the flash. */
+	private static final List<Stop> PREVIEW_STOPS = List.of(
+			new Stop("preview-1", -2, 0.88, -83.5, 0.5, -1.57, -83.5),
+			new Stop("preview-2", -2, 0.88, -83.5, 0.5, -1.57, -83.5),
+			new Stop("preview-3", -2, 0.88, -83.5, 0.5, -1.57, -83.5)
+	);
+	/** {@code -Datr.perfbench.stops=preview} keeps only the stops whose name starts so. */
+	private static final String ONLY_STOPS = System.getProperty("atr.perfbench.stops", "");
 
 	private enum Phase {START, WALL, BUILD, PARK, STEPS, DONE}
 
@@ -99,7 +118,18 @@ final class TrainsBench {
 			for (final Stop stop : STOPS) {
 				steps.add(new Step(shaders, stop));
 			}
+			if (PICTURES) {
+				for (final Stop stop : TRACK_STOPS) {
+					steps.add(new Step(shaders, stop));
+				}
+				if (HANDS && shaders) {
+					for (final Stop stop : PREVIEW_STOPS) {
+						steps.add(new Step(true, stop));
+					}
+				}
+			}
 		}
+		steps.removeIf(step -> !step.stop().name().startsWith(ONLY_STOPS));
 		WorldRenderEvents.END.register(context -> {
 			final long now = System.nanoTime();
 			if (sampling && lastFrame != 0) {
@@ -163,6 +193,8 @@ final class TrainsBench {
 			anchorZ = client.world.getLevelProperties().getSpawnZ() + 4000L;
 		}
 		command(client, "gamemode spectator");
+		command(client, "clear @s"); // a rail item in the saved player's hand draws every rail in colour
+		client.player.getInventory().selectedSlot = 0;
 		command(client, "weather clear 1000000");
 		command(client, "time set 6000");
 		command(client, String.format(Locale.ROOT, "forceload add %d %d %d %d", anchorX + BenchScene.WALL_X1, anchorZ + BenchScene.WALL_Z1, anchorX + BenchScene.WALL_X2, anchorZ + BenchScene.WALL_Z2));
@@ -285,9 +317,19 @@ final class TrainsBench {
 		final Step step = steps.get(stepIndex);
 		final boolean switching = stepIndex == 0 || steps.get(stepIndex - 1).shaders() != step.shaders();
 		if (switching) {
-			PerfBench.shaders(step.shaders());
+			if (HANDS) {
+				command(client, step.shaders() ? "item replace entity @s hotbar.0 with mtr:rail_connector_80" : "clear @s");
+			} else {
+				PerfBench.shaders(step.shaders());
+			}
 		}
-		settleTicks = switching ? SHADER_SETTLE_TICKS : SETTLE_TICKS;
+		if (step.stop().name().startsWith("preview")) {
+			for (final long x : new long[]{anchorX, anchorX + 40}) {
+				command(client, String.format(Locale.ROOT, "setblock %d %d %d mtr:rail[facing=false,is_connected=true]", x, BenchScene.TRACK_Y, anchorZ - 84));
+			}
+			command(client, String.format(Locale.ROOT, "item replace entity @s hotbar.0 with mtr:rail_connector_160{pos:%dL,transport_mode:\"TRAIN\"}", net.minecraft.util.math.BlockPos.asLong((int) anchorX + 40, BenchScene.TRACK_Y, (int) anchorZ - 84)));
+		}
+		settleTicks = switching && !HANDS ? SHADER_SETTLE_TICKS : SETTLE_TICKS;
 		stepTicks = 0;
 		command(client, "time set 6000");
 		teleport(client, step.stop());
@@ -314,6 +356,11 @@ final class TrainsBench {
 			if (stepTicks >= settleTicks + SAMPLE_TICKS) {
 				sampling = false;
 				results.add(line(steps.get(stepIndex)));
+				if (PICTURES) {
+					final Step done = steps.get(stepIndex);
+					net.minecraft.client.util.ScreenshotRecorder.saveScreenshot(client.runDirectory, "bench-" + (done.shaders() ? "on-" : "off-") + done.stop().name().strip() + ".png", client.getFramebuffer(), message -> {
+					});
+				}
 				stepIndex++;
 				if (stepIndex >= steps.size()) {
 					finish(client);
@@ -340,8 +387,8 @@ final class TrainsBench {
 		}
 		final double worstMillis = nanos.length == 0 ? 0 : worstTotal / Math.min(worst, nanos.length) / 1e6;
 		final int stats = Math.max(1, statCount);
-		return String.format(Locale.ROOT, "shaders %-3s %-5s: %6.2f ms/frame (%6.1f fps), 1%% low %6.2f ms (%6.1f fps), MTR %5.2f ms/frame, %5.0f cars/frame, %6.0f rail pieces/frame, %5.0f MTR draws/frame, %d frames",
-				step.shaders() ? "on" : "off", step.stop().name(), meanMillis, meanMillis == 0 ? 0 : 1000 / meanMillis, worstMillis, worstMillis == 0 ? 0 : 1000 / worstMillis,
+		return String.format(Locale.ROOT, "%-11s %-5s: %6.2f ms/frame (%6.1f fps), 1%% low %6.2f ms (%6.1f fps), MTR %5.2f ms/frame, %5.0f cars/frame, %6.0f rail pieces/frame, %5.0f MTR draws/frame, %d frames",
+				HANDS ? step.shaders() ? "holding" : "empty hands" : step.shaders() ? "shaders on" : "shaders off", step.stop().name(), meanMillis, meanMillis == 0 ? 0 : 1000 / meanMillis, worstMillis, worstMillis == 0 ? 0 : 1000 / worstMillis,
 				mtrSum / stats, carSum / stats, pieceSum / stats, drawSum / stats, nanos.length);
 	}
 

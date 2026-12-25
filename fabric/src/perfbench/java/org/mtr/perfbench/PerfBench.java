@@ -71,6 +71,10 @@ public final class PerfBench implements ClientModInitializer {
 		if (PanelShots.ACTIVE || PassengerShots.ACTIVE || PassengerDemoClient.ACTIVE || VisualShots.ACTIVE || DevScreenshots.ACTIVE) {
 			return;
 		}
+		if (VehicleShots.ACTIVE) {
+			new VehicleShots().register();
+			return;
+		}
 		if ("trains".equals(System.getProperty("atr.perfbench.scene"))) {
 			new TrainsBench().register();
 			return;

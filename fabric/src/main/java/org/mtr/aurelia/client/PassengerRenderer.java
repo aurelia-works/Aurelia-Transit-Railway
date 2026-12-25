@@ -8,6 +8,7 @@ import net.minecraft.block.SlabBlock;
 import net.minecraft.block.StairsBlock;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
+import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumer;
@@ -572,6 +573,8 @@ public final class PassengerRenderer {
 	 */
 	private void drawInCars(ObjectArrayList<ObjectObjectImmutablePair<org.mtr.core.data.VehicleCar, ObjectArrayList<ObjectObjectImmutablePair<Vector, Vector>>>> cars, int figures, PassengerFigures.Detail detail, PassengerDrawSettings.Values settings, Vec3d camera, MatrixStack matrices, VehicleExtension vehicle, double[] heldSeats, PassengerSeats.Timing timing) {
 		final long vehicleId = vehicle.getId();
+		// A train in service draws its inside fully lit, so the people in it are too
+		final boolean lit = vehicle.getIsOnRoute();
 		int remaining = figures;
 		for (int car = 0; car < cars.size() && remaining > 0 && drawn < FRAME_CAP; car++) {
 			final int share = (int) Math.ceil(remaining / (double) (cars.size() - car));
@@ -606,7 +609,7 @@ public final class PassengerRenderer {
 				final float startYaw;
 				if (inSeat) {
 					final SeatSpots.Spot spot = seats.spots().get(seatOf[i]);
-					seats.toWorld(spot.x(), spot.z(), point);
+					seats.toWorld(seats.sittingX(spot), spot.z(), point);
 					x = point[0];
 					y = seats.y() + CAR_FLOOR;
 					z = point[1];
@@ -623,7 +626,7 @@ public final class PassengerRenderer {
 					startYaw = carYaw + (i % 2) * 180;
 				}
 				if (seats == null || !PassengerMotion.leaving(seed, i)) {
-					figure(matrices, camera, settings, x, inSeat ? y - RideClient.sitDrop() : y, z, i, settings.ridingHue(), vehicleId + car, startYaw, detail, -1, 0, inSeat ? 1 : 0);
+					figure(matrices, camera, settings, x, inSeat ? y - RideClient.sitDrop() : y, z, i, settings.ridingHue(), vehicleId + car, startYaw, detail, -1, 0, inSeat ? 1 : 0, lit);
 					continue;
 				}
 
@@ -637,7 +640,7 @@ public final class PassengerRenderer {
 				final float walkYaw = PassengerLook.yawToward(door[0] - x, door[1] - z);
 				final float travel = timing.sinceLeaving() ? PassengerMotion.lerpYaw(walkYaw, walkYaw + 180, PassengerMotion.smooth((1 - along) / 0.25)) : walkYaw;
 				figure(matrices, camera, settings, x + (door[0] - x) * along, y - RideClient.sitDrop() * sit, z + (door[1] - z) * along, i, settings.ridingHue(), vehicleId + car,
-						PassengerMotion.lerpYaw(startYaw, travel, PassengerMotion.smooth(along / 0.25)), detail, (float) leave[2], (float) leave[3], sit);
+						PassengerMotion.lerpYaw(startYaw, travel, PassengerMotion.smooth(along / 0.25)), detail, (float) leave[2], (float) leave[3], sit, lit);
 			}
 		}
 	}
@@ -1080,7 +1083,7 @@ public final class PassengerRenderer {
 					final float stride = t <= 0 ? -1 : (float) (walk.durationMillis() * t / 1000 * WALK_STRIDES);
 					// Steps start and stop gently, and corners are turned rather than snapped
 					PassengerMotion.heading(walk.points(), walk.length(), t, heading);
-					person(matrices, settings, x - camera.x, y - camera.y, z - camera.z, new BlockPos(MathHelper.floor(x), MathHelper.floor(y + 1), MathHelper.floor(z)),
+					person(matrices, settings, x - camera.x, y - camera.y, z - camera.z, lightAt(x, y, z),
 							look, PassengerLook.yawToward(heading[0], heading[1]), stride, stride < 0 ? 0 : PassengerMotion.swing(t, walk.length()), 0, fade);
 					drawn++;
 				}
@@ -1090,14 +1093,14 @@ public final class PassengerRenderer {
 
 	/** One person: a real player model with one of the game's own skins, or the plain boxes when the panel asks for them. */
 	private void figure(MatrixStack matrices, Vec3d camera, PassengerDrawSettings.Values settings, double x, double y, double z, int index, int hue, long place, float yaw, PassengerFigures.Detail detail) {
-		figure(matrices, camera, settings, x, y, z, index, hue, place, yaw, detail, -1, 0, 0);
+		figure(matrices, camera, settings, x, y, z, index, hue, place, yaw, detail, -1, 0, 0, false);
 	}
 
 	/**
 	 * One person, walking ({@code stride} 0 or more, with {@code swing} of a full step) or seated ({@code sit}, with {@code y}
-	 * already lowered to the seat).
+	 * already lowered to the seat). {@code litCar} is for people inside a lit train, whatever the light outside it.
 	 */
-	private void figure(MatrixStack matrices, Vec3d camera, PassengerDrawSettings.Values settings, double x, double y, double z, int index, int hue, long place, float yaw, PassengerFigures.Detail detail, float stride, float swing, float sit) {
+	private void figure(MatrixStack matrices, Vec3d camera, PassengerDrawSettings.Values settings, double x, double y, double z, int index, int hue, long place, float yaw, PassengerFigures.Detail detail, float stride, float swing, float sit, boolean litCar) {
 		final double cx = x - camera.x;
 		final double cy = y - camera.y;
 		final double cz = z - camera.z;
@@ -1107,7 +1110,7 @@ public final class PassengerRenderer {
 			if (simple) {
 				simplePerson(matrices, settings, cx, cy, cz, look, 1);
 			} else {
-				person(matrices, settings, cx, cy, cz, new BlockPos(MathHelper.floor(x), MathHelper.floor(y + 1), MathHelper.floor(z)), look, yaw, stride, swing, sit, 1);
+				person(matrices, settings, cx, cy, cz, litCar ? LightmapTextureManager.MAX_LIGHT_COORDINATE : lightAt(x, y, z), look, yaw, stride, swing, sit, 1);
 			}
 			drawn++;
 			return;
@@ -1136,6 +1139,10 @@ public final class PassengerRenderer {
 		drawn++;
 	}
 
+	private int lightAt(double x, double y, double z) {
+		return WorldRenderer.getLightmapCoordinates(world, new BlockPos(MathHelper.floor(x), MathHelper.floor(y + 1), MathHelper.floor(z)));
+	}
+
 	/** The middle distance: three boxes with the same silhouette, a fraction of a player model's cost. */
 	private void simplePerson(MatrixStack matrices, PassengerDrawSettings.Values settings, double cx, double cy, double cz, PassengerLook look, float alpha) {
 		final double size = settings.figureSize() / 100D * look.height();
@@ -1150,8 +1157,8 @@ public final class PassengerRenderer {
 		WorldRenderer.renderFilledBox(matrices, consumer, cx - 0.12 * size, cy + 1.42 * size, cz - 0.12 * size, cx + 0.12 * size, cy + 1.7 * size, cz + 0.12 * size, 0.86F, 0.68F, 0.55F, alpha);
 	}
 
-	private void person(MatrixStack matrices, PassengerDrawSettings.Values settings, double cx, double cy, double cz, BlockPos lightAt, PassengerLook look, float yaw, float stride, float alpha) {
-		person(matrices, settings, cx, cy, cz, lightAt, look, yaw, stride, stride < 0 ? 0 : 1, 0, alpha);
+	private void person(MatrixStack matrices, PassengerDrawSettings.Values settings, double cx, double cy, double cz, int light, PassengerLook look, float yaw, float stride, float alpha) {
+		person(matrices, settings, cx, cy, cz, light, look, yaw, stride, stride < 0 ? 0 : 1, 0, alpha);
 	}
 
 	/**
@@ -1159,7 +1166,7 @@ public final class PassengerRenderer {
 	 *              gently
 	 * @param sit   0 standing to 1 seated; the caller lowers {@code cy} to the seat
 	 */
-	private void person(MatrixStack matrices, PassengerDrawSettings.Values settings, double cx, double cy, double cz, BlockPos lightAt, PassengerLook look, float yaw, float stride, float swing, float sit, float alpha) {
+	private void person(MatrixStack matrices, PassengerDrawSettings.Values settings, double cx, double cy, double cz, int light, PassengerLook look, float yaw, float stride, float swing, float sit, float alpha) {
 		if (wide == null) {
 			final MinecraftClient client = MinecraftClient.getInstance();
 			wide = new PlayerEntityModel<>(client.getEntityModelLoader().getModelPart(EntityModelLayers.PLAYER), false);
@@ -1168,7 +1175,6 @@ public final class PassengerRenderer {
 		final PlayerEntityModel<AbstractClientPlayerEntity> model = look.skin() % 2 == 1 ? slim : wide;
 		final float time = (System.currentTimeMillis() % 628_318L) / 1000F + look.phase();
 		pose(model, look, time, stride, swing, sit);
-		final int light = WorldRenderer.getLightmapCoordinates(world, lightAt);
 		final float scale = settings.figureSize() / 100F * look.height() * 0.9375F;
 
 		matrices.push();

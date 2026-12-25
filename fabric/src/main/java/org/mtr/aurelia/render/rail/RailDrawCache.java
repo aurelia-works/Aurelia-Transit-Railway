@@ -53,9 +53,11 @@ import java.util.Map;
  *   <li>A cell is drawn from its buffer only when every piece in it gets the same detail level and the whole cell is
  *       inside the render distance; other cells stay on the per-frame path in {@code RenderRails}, which skips the cells
  *       drawn here ({@link RailCellSkip}).</li>
- *   <li>Left per frame: the flat 2D rails, coloured and flashing rails, rails being built, signals and arrows, cable car
- *       lines, the far pass, Blockbench rail models, models still loading, sparse far tall models, and the flat strips
- *       while a shader pack is on (they would move from Minecraft's entity drawing to MTR's).</li>
+ *   <li>The flat 2D rails (the default style) are kept the same way ({@link #drawFlat}), at every distance the same.</li>
+ *   <li>So is the coloured line over each rail while the player holds a rail item, in the rail's colour and fully lit.</li>
+ *   <li>Left per frame: flashing rails, rails being built, signals and arrows, cable car lines, the far pass,
+ *       Blockbench rail models, models still loading, sparse far tall models, and the flat rails and strips while a shader
+ *       pack is on (they would move from Minecraft's entity drawing to MTR's).</li>
  *   <li>Light is read again for a few pieces of each style every frame; a changed light rebuilds that cell.</li>
  * </ul>
  * Render thread only. {@link RailDrawSettings} turns it off.
@@ -65,7 +67,9 @@ public final class RailDrawCache {
 	private static final int MODEL = 0;
 	private static final int STRIP = 1;
 	private static final int FAR_STRIP = 2;
-	private static final int VARIANTS = 3;
+	/** The flat 2D rail, the only variant of a {@link FlatLook} layer. */
+	private static final int FLAT = 3;
+	private static final int VARIANTS = 4;
 
 	/** A style not drawn for this long has its buffers freed. */
 	private static final long EVICT_MILLIS = 20_000;
@@ -89,8 +93,7 @@ public final class RailDrawCache {
 
 	private static final Map<String, Entry> ENTRIES = new HashMap<>();
 	private static final List<RailMeshBuilder.Uploaded> TO_CLOSE = new ArrayList<>();
-	@Nullable
-	private static MaterialProperties stripMaterial;
+	private static final Map<FlatPaint, MaterialProperties> FLAT_MATERIALS = new HashMap<>();
 	@Nullable
 	private static Object world;
 	private static List<Draw> draws = new ArrayList<>();
@@ -101,7 +104,7 @@ public final class RailDrawCache {
 	private static long lastEvictMillis;
 	private static int buildBudget;
 	private static boolean mainPass;
-	private static boolean cacheStrips;
+	private static boolean cacheFlat;
 	private static Vector3d cameraPosition = new Vector3d(0, 0, 0);
 	private static float cameraYaw;
 	private static float cameraPitch;
@@ -180,7 +183,7 @@ public final class RailDrawCache {
 		cameraPosition = camera.getPos();
 		cameraYaw = camera.getYaw();
 		cameraPitch = camera.getPitch();
-		cacheStrips = !shadowPass && !IrisCompat.shaderPackInUse();
+		cacheFlat = !shadowPass && !IrisCompat.shaderPackInUse();
 		buildBudget = BUILD_VERTEX_BUDGET;
 
 		final List<Draw> passDraws = new ArrayList<>();
@@ -203,13 +206,52 @@ public final class RailDrawCache {
 		try {
 			return drawModelUnchecked(clientWorld, rail, style, flip);
 		} catch (RuntimeException e) {
-			failed = true;
-			enabled = false;
-			drewModel = false;
-			while (draws.size() > drawCount) {
-				draws.remove(draws.size() - 1);
+			fail(e, drawCount);
+			return null;
+		}
+	}
+
+	private static void fail(RuntimeException e, int drawCount) {
+		failed = true;
+		enabled = false;
+		drewModel = false;
+		while (draws.size() > drawCount) {
+			draws.remove(draws.size() - 1);
+		}
+		AureliaClient.LOGGER.error("[ATR] Building rails into vertex buffers failed; rails are drawn every frame for the rest of this session", e);
+	}
+
+	/**
+	 * Draws the cells of one flat 2D rail that can be drawn from buffers, with the look the per-frame path gives it. Returns
+	 * what {@link #drawModel} does.
+	 *
+	 * @param color      ARGB
+	 * @param fullBright lit as {@code GraphicsHolder.getDefaultLight()} instead of by the world
+	 */
+	@Nullable
+	public static RailCellSkip drawFlat(ClientWorld clientWorld, Rail rail, Identifier texture, double yOffset, float halfWidth, double interval, int color, boolean fullBright) {
+		if (!enabled || !cacheFlat) {
+			return null;
+		}
+		final int drawCount = draws.size();
+		try {
+			final Entry entry = entry(rail);
+			Layer layer = entry.flat;
+			if (layer == null || layer.interval != interval || !layer.flat.is(texture, yOffset, halfWidth, color, fullBright)) {
+				if (layer != null) {
+					layer.close();
+				}
+				layer = new Layer(clientWorld, rail, null, null, false, interval, false, new FlatLook(texture, yOffset, halfWidth, color, fullBright));
+				entry.flat = layer;
 			}
-			AureliaClient.LOGGER.error("[ATR] Building rails into vertex buffers failed; rails are drawn every frame for the rest of this session", e);
+			layer.lastUsed = passMillis;
+			final RailCellSkip railCellSkip = layer.select(clientWorld);
+			if (!fullBright) {
+				layer.refreshLight(clientWorld);
+			}
+			return railCellSkip;
+		} catch (RuntimeException e) {
+			fail(e, drawCount);
 			return null;
 		}
 	}
@@ -241,7 +283,7 @@ public final class RailDrawCache {
 			if (layer != null) {
 				layer.close();
 			}
-			layer = new Layer(clientWorld, rail, railResource, optimizedModel, flip, interval, RailLod.isTall(height));
+			layer = new Layer(clientWorld, rail, railResource, optimizedModel, flip, interval, RailLod.isTall(height), null);
 			entry.layers.put(style, layer);
 		}
 		layer.lastUsed = passMillis;
@@ -313,7 +355,15 @@ public final class RailDrawCache {
 					layer.evictCells();
 				}
 			}
-			if (entry.layers.isEmpty() && passMillis - entry.lastUsed > EVICT_MILLIS) {
+			if (entry.flat != null) {
+				if (passMillis - entry.flat.lastUsed > EVICT_MILLIS) {
+					entry.flat.close();
+					entry.flat = null;
+				} else {
+					entry.flat.evictCells();
+				}
+			}
+			if (entry.layers.isEmpty() && entry.flat == null && passMillis - entry.lastUsed > EVICT_MILLIS) {
 				iterator.remove();
 			}
 		}
@@ -335,12 +385,10 @@ public final class RailDrawCache {
 		}
 	}
 
-	private static MaterialProperties stripMaterial() {
-		if (stripMaterial == null) {
-			// The same render state as RenderLayer.getEntityCutout, which the per-frame strips use (MoreRenderLayers.getExterior)
-			stripMaterial = new MaterialProperties(OptimizedModel.ShaderType.CUTOUT, RAIL_TEXTURE, null);
-		}
-		return stripMaterial;
+	private static MaterialProperties flatMaterial(Identifier texture, int color) {
+		// The same render state as RenderLayer.getEntityCutout, which the per-frame quads use (MoreRenderLayers.getExterior)
+		// A material's colour is RGBA
+		return FLAT_MATERIALS.computeIfAbsent(new FlatPaint(texture, color), paint -> new MaterialProperties(OptimizedModel.ShaderType.CUTOUT, paint.texture, paint.color == IGui.ARGB_WHITE ? null : Integer.rotateLeft(paint.color, 8)));
 	}
 
 	private static int light(ClientWorld clientWorld, BlockPos blockPos) {
@@ -348,6 +396,17 @@ public final class RailDrawCache {
 	}
 
 	private record Draw(double x, double y, double z, OptimizedModel model) {
+	}
+
+	private record FlatPaint(Identifier texture, int color) {
+	}
+
+	/** How {@code RenderRails.renderRailStandard} draws a flat 2D rail. */
+	private record FlatLook(Identifier texture, double yOffset, float halfWidth, int color, boolean fullBright) {
+
+		private boolean is(Identifier otherTexture, double otherYOffset, float otherHalfWidth, int otherColor, boolean otherFullBright) {
+			return yOffset == otherYOffset && halfWidth == otherHalfWidth && color == otherColor && fullBright == otherFullBright && (texture == otherTexture || texture.data.equals(otherTexture.data));
+		}
 	}
 
 	/** One rail, by hex id. */
@@ -358,6 +417,8 @@ public final class RailDrawCache {
 		private long lastUsed;
 		/** By style as drawn (with its direction suffix). */
 		private final Map<String, Layer> layers = new HashMap<>();
+		@Nullable
+		private Layer flat;
 
 		private Entry(Rail rail, long signature) {
 			this.rail = rail;
@@ -369,14 +430,23 @@ public final class RailDrawCache {
 				layer.close();
 			}
 			layers.clear();
+			if (flat != null) {
+				flat.close();
+				flat = null;
+			}
 		}
 	}
 
 	/** One style of one rail: its pieces, as {@code RailMath.render} gives them to the per-frame path, grouped by cell. */
 	private static final class Layer {
 
+		/** Null in a flat rail's layer, as is the next. */
+		@Nullable
 		private final RailResource railResource;
+		@Nullable
 		private final OptimizedModelWrapper optimizedModel;
+		@Nullable
+		private final FlatLook flat;
 		private final boolean flip;
 		private final double interval;
 		private final boolean tall;
@@ -385,6 +455,8 @@ public final class RailDrawCache {
 		private final int modelVertexCount;
 		/** x1, z1, x3, z3, y1, y2 of each piece. */
 		private final double[] pieces;
+		/** x2, z2, x4, z4 of each piece of a flat rail; empty in a model's layer. */
+		private final double[] otherSides;
 		private final long[] lightPositions;
 		private final int[] lights;
 		/** Drawn in the far tier (every few pieces of a low model, {@link RailLod#drawsFarPiece}). */
@@ -399,18 +471,21 @@ public final class RailDrawCache {
 		private int lightCursor;
 		private long lastUsed;
 
-		private Layer(ClientWorld clientWorld, Rail rail, RailResource railResource, OptimizedModelWrapper optimizedModel, boolean flip, double interval, boolean tall) {
+		private Layer(ClientWorld clientWorld, Rail rail, RailResource railResource, OptimizedModelWrapper optimizedModel, boolean flip, double interval, boolean tall, @Nullable FlatLook flat) {
 			this.railResource = railResource;
 			this.optimizedModel = optimizedModel;
 			this.flip = flip;
 			this.interval = interval;
 			this.tall = tall;
-			modelYOffset = railResource.getModelYOffset();
-			sourceMeshes = RailMeshBuilder.sourceMeshes(optimizedModel);
+			this.flat = flat;
+			modelYOffset = railResource == null ? 0 : railResource.getModelYOffset();
+			sourceMeshes = optimizedModel == null ? List.of() : RailMeshBuilder.sourceMeshes(optimizedModel);
 			modelVertexCount = RailMeshBuilder.vertexCount(sourceMeshes);
 
 			final DoubleArrayList collected = new DoubleArrayList();
-			// The same call as RenderRails.renderWithinRenderDistance makes for a rail model, so the pieces are the same
+			final DoubleArrayList collectedOtherSides = new DoubleArrayList();
+			final float halfWidth = flat == null ? 0 : flat.halfWidth();
+			// The same call as RenderRails.renderWithinRenderDistance makes, so the pieces are the same
 			rail.railMath.render((x1, z1, x2, z2, x3, z3, x4, z4, y1, y2) -> {
 				collected.add(x1);
 				collected.add(z1);
@@ -418,8 +493,15 @@ public final class RailDrawCache {
 				collected.add(z3);
 				collected.add(y1);
 				collected.add(y2);
-			}, interval, 0, 0);
+				if (flat != null) {
+					collectedOtherSides.add(x2);
+					collectedOtherSides.add(z2);
+					collectedOtherSides.add(x4);
+					collectedOtherSides.add(z4);
+				}
+			}, interval, -halfWidth, halfWidth);
 			pieces = collected.toDoubleArray();
+			otherSides = collectedOtherSides.toDoubleArray();
 			final int count = pieces.length / 6;
 			lightPositions = new long[count];
 			lights = new int[count];
@@ -469,8 +551,7 @@ public final class RailDrawCache {
 				if (range == RailCells.OUTSIDE) {
 					continue;
 				}
-				final RailLod.Tier tier = range == RailCells.INSIDE ? RailCells.uniformTier(nearest, farthest, simpleChunks, farChunks, cheapShadowPass) : null;
-				final int variant = tier == null ? -1 : variant(tier);
+				final int variant = range == RailCells.INSIDE ? variant(nearest, farthest) : -1;
 				if (variant < 0) {
 					all = false;
 					continue;
@@ -499,18 +580,25 @@ public final class RailDrawCache {
 		}
 
 		/** What {@code RenderRails.renderRailLodPiece} draws for every piece of a cell at this tier; -1 when it is left per frame. */
-		private int variant(RailLod.Tier tier) {
+		private int variant(double nearest, double farthest) {
+			if (flat != null) {
+				return FLAT;
+			}
+			final RailLod.Tier tier = RailCells.uniformTier(nearest, farthest, simpleChunks, farChunks, cheapShadowPass);
+			if (tier == null) {
+				return -1;
+			}
 			switch (tier) {
 				case FULL:
 					return MODEL;
 				case SIMPLE:
-					return tall ? MODEL : cacheStrips ? STRIP : -1;
+					return tall ? MODEL : cacheFlat ? STRIP : -1;
 				default:
 					if (tall) {
 						// A tall model stretched over several pieces is left per frame
 						return RailLod.farStep(interval, true) == 1 ? MODEL : -1;
 					}
-					return cacheStrips ? FAR_STRIP : -1;
+					return cacheFlat ? FAR_STRIP : -1;
 			}
 		}
 
@@ -535,6 +623,9 @@ public final class RailDrawCache {
 					case MODEL:
 						modelMatrix(matrix, cell, x1, z1, x3, z3, y1, y2);
 						builder.addModel(sourceMeshes, matrix, lights[i]);
+						break;
+					case FLAT:
+						flat(builder, cell, i, x1, z1, x3, z3, y1, y2, flat.fullBright() ? GraphicsHolder.getDefaultLight() : lights[i]);
 						break;
 					case STRIP:
 						strip(builder, cell, x1, z1, x3, z3, y1, y2, lights[i]);
@@ -563,6 +654,24 @@ public final class RailDrawCache {
 					.rotateZ(roll * ((float) Math.PI / 180F));
 		}
 
+		/** The two quads {@code RenderRails.renderRailStandard} draws for each piece of a flat rail, relative to the cell's origin. */
+		private void flat(RailMeshBuilder builder, Cell cell, int piece, double x1, double z1, double x3, double z3, double y1, double y2, int light) {
+			final float ax = (float) (x1 - cell.originX), az = (float) (z1 - cell.originZ);
+			final float bx = (float) (otherSides[piece * 4] - cell.originX), bz = (float) (otherSides[piece * 4 + 1] - cell.originZ);
+			final float cx = (float) (x3 - cell.originX), cz = (float) (z3 - cell.originZ);
+			final float dx = (float) (otherSides[piece * 4 + 2] - cell.originX), dz = (float) (otherSides[piece * 4 + 3] - cell.originZ);
+			final float yStart = (float) (y1 + flat.yOffset() - cell.originY);
+			final float yStartUp = (float) (y1 + flat.yOffset() + IGui.SMALL_OFFSET - cell.originY);
+			final float yEnd = (float) (y2 + flat.yOffset() - cell.originY);
+			final float yEndUp = (float) (y2 + flat.yOffset() + IGui.SMALL_OFFSET - cell.originY);
+			final float textureOffset = (((int) (x1 + z1)) % 4) * 0.25F;
+			final float v1 = 0.1875F + textureOffset;
+			final float v2 = 0.3125F + textureOffset;
+			final MaterialProperties material = flatMaterial(flat.texture(), flat.color());
+			builder.addQuad(material, new float[]{ax, yStart, az, bx, yStartUp, bz, cx, yEnd, cz, dx, yEndUp, dz}, 0, v1, 1, v2, light);
+			builder.addQuad(material, new float[]{bx, yStartUp, bz, ax, yStart, az, dx, yEndUp, dz, cx, yEnd, cz}, 0, v1, 1, v2, light);
+		}
+
 		/** The two quads of {@code RenderRails.renderRailLodStrip}, relative to the cell's origin. */
 		private static void strip(RailMeshBuilder builder, Cell cell, double x1, double z1, double x3, double z3, double y1, double y2, int light) {
 			final double differenceX = x3 - x1;
@@ -584,8 +693,9 @@ public final class RailDrawCache {
 			final float textureOffset = (((int) (x1 + z1)) % 4) * 0.25F;
 			final float v1 = 0.1875F + textureOffset;
 			final float v2 = 0.3125F + textureOffset;
-			builder.addQuad(stripMaterial(), new float[]{ax, yStart, az, bx, yStartUp, bz, cx, yEnd, cz, dx, yEndUp, dz}, 0, v1, 1, v2, light);
-			builder.addQuad(stripMaterial(), new float[]{bx, yStartUp, bz, ax, yStart, az, dx, yEndUp, dz, cx, yEnd, cz}, 0, v1, 1, v2, light);
+			final MaterialProperties material = flatMaterial(RAIL_TEXTURE, IGui.ARGB_WHITE);
+			builder.addQuad(material, new float[]{ax, yStart, az, bx, yStartUp, bz, cx, yEnd, cz, dx, yEndUp, dz}, 0, v1, 1, v2, light);
+			builder.addQuad(material, new float[]{bx, yStartUp, bz, ax, yStart, az, dx, yEndUp, dz, cx, yEnd, cz}, 0, v1, 1, v2, light);
 		}
 
 		/**
