@@ -110,4 +110,9 @@ public class DriverKeyDispenserScreen extends MTRScreenBase implements IGui {
 	public boolean isPauseScreen2() {
 		return false;
 	}
+
+	/** For ATR's screen in this one's place. */
+	public BlockPos atr$pos() {
+		return blockPos;
+	}
 }

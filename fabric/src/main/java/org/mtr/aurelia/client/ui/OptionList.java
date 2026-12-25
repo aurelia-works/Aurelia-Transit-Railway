@@ -215,7 +215,7 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 		final Option option = row.option;
 		return switch (option.kind) {
 			case HEADING -> HEADING;
-			case INFO -> Math.max(1, textRenderer.wrapLines(Text.literal(row.text), width() - 2 * PAD).size()) * LINE + 4;
+			case INFO -> Math.max(1, textRenderer.wrapLines(option.text.get(), width() - 2 * PAD).size()) * LINE + 4;
 			case ACTION -> Math.max(option.detail == null ? ROW : ROW + 8, option.picture == null ? 0 : option.pictureHeight + 6);
 			case TOGGLE -> option.detail == null ? ROW : ROW + 8;
 			case WIDGET -> option.wide || stacked(row) ? option.widget.getHeight() + underLabel(row) + 2 : Math.max(ROW, option.widget.getHeight() + 2);
@@ -481,7 +481,7 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 			}
 			if (option.kind == Option.Kind.INFO) {
 				int lineY = y + 2;
-				for (final OrderedText part : textRenderer.wrapLines(Text.literal(line), width - 2 * PAD)) {
+				for (final OrderedText part : textRenderer.wrapLines(text, width - 2 * PAD)) {
 					context.drawText(textRenderer, part, x + PAD, lineY, option.colour.getAsInt(), false);
 					lineY += LINE;
 				}

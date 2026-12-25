@@ -158,4 +158,13 @@ public class EyeCandyScreen extends ScreenExtension implements IGui {
 			return 0;
 		}
 	}
+
+	/** For ATR's screen in this one's place. */
+	public BlockPos atr$pos() {
+		return blockPos;
+	}
+
+	public BlockEyeCandy.BlockEntity atr$blockEntity() {
+		return blockEntity;
+	}
 }

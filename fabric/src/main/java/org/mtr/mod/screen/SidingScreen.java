@@ -1,7 +1,6 @@
 package org.mtr.mod.screen;
 
 import net.minecraft.text.TranslatableTextContent;
-import org.mtr.aurelia.client.ui.AureliaPalette;
 import org.mtr.core.data.Depot;
 import org.mtr.core.data.Siding;
 import org.mtr.core.data.TransportMode;
@@ -167,15 +166,6 @@ public class SidingScreen extends SavedRailScreenBase<Siding, Depot> implements 
 		slider.setY2(y);
 		slider.setHeight(row);
 		slider.setWidth2(MathHelper.clamp(right - x - TEXT_PADDING - readout, 24, MAX_TRAINS_WIDTH * 2));
-	}
-
-	void drawSliderRows(GuiDrawing rows, int right) {
-		drawRow(rows, right, sliderAccelerationConstant);
-		drawRow(rows, right, sliderDelayedVehicleSpeedIncreasePercentage);
-	}
-
-	private static void drawRow(GuiDrawing rows, int right, WidgetShorterSlider slider) {
-		rows.drawRectangle(SQUARE_SIZE - TEXT_PADDING, slider.getY2(), right, slider.getY2() + slider.getHeight2(), AureliaPalette.RAISED);
 	}
 
 	@Override
