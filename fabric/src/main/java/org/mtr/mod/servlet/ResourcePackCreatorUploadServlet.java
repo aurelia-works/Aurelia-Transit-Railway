@@ -23,6 +23,7 @@ import org.mtr.mod.client.CustomResourceLoader;
 import org.mtr.mod.resource.*;
 import org.mtr.mod.screen.ReloadCustomResourcesScreen;
 
+import javax.annotation.Nullable;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
@@ -189,7 +190,7 @@ public final class ResourcePackCreatorUploadServlet extends AbstractResourcePack
 	}
 
 	private static void export(HttpServletRequest httpServletRequest, HttpServletResponse httpServletResponse, AsyncContext asyncContext) {
-		final String name = httpServletRequest.getParameter("name");
+		final String name = toFileName(httpServletRequest.getParameter("name"));
 		final String description = httpServletRequest.getParameter("description");
 
 		if (resourceWrapper != null && name != null && description != null) {
@@ -244,6 +245,12 @@ public final class ResourcePackCreatorUploadServlet extends AbstractResourcePack
 		} else {
 			returnErrorResponse(httpServletResponse, asyncContext);
 		}
+	}
+
+	/** On Windows "GWR: Class 800" made an empty file, and "Class 800/801" makes none anywhere: these characters cannot be in a file name. */
+	@Nullable
+	private static String toFileName(@Nullable String name) {
+		return name == null ? null : name.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_");
 	}
 
 	private static <T> void writeToZipOutputStream(Object2ObjectMap<String, T> dataMap, ZipOutputStream zipOutputStream, DataConsumer<T> writeData) {

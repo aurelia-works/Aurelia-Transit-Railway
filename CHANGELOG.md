@@ -12,6 +12,7 @@
 ### Added
 - Eleven real stations are built from their measurements at 1.5 blocks to the metre, building and railway both: Woking, Surbiton, Amsterdam Centraal, Milano Centrale, Frankfurt Hbf, Zürich HB, Paris Gare du Nord, Mumbai CSMT, London St Pancras with its 82 m clock tower, Hamburg Hbf and Utrecht Centraal.
 - Undo goes back more than one build. Each press takes away the last station, airport or earthworks that still stands, up to 20 builds back, also after a restart. Blocks changed since stay as they are and are counted, and so does another player's newer build on the same spot. The oldest builds leave the history first when it takes more than 512 MB for one player or 2 GB for the world.
+- Depot health says why no train can reach a stop: the track is not joined, is one-way the wrong way, or needs a place to turn round. "Find the break" searches the track and "Go there" takes you to the spot. The screen's problem list also shows in a small window, where it used to stay empty.
 
 ### Changed
 - The Class 802 (GWR and TPE) has a new smooth nose, made in Blender from photos of the real train. The rest of the train, its sounds and its ids are as they were.
@@ -38,6 +39,7 @@
 - Opening another world in the same session no longer keeps the whole last one in memory, and its departure lists are no longer changed by two threads at once.
 - Leaving the server, respawning or changing dimension ends a train ride everywhere. Other players no longer see someone who left still on the train, and after respawning you are no longer pulled back on board.
 - What the server keeps about a player who leaves is cleared on the server thread, so a disconnect no longer changes it in the middle of a tick.
+- The Resource Pack Creator exports packs whose name has a character like `:` or `/` in it. On Windows "GWR: Class 800" gave an empty file, and "Class 800/801" none at all, without a word.
 - What the game keeps from a server is cleared on the client thread, so being kicked or losing the connection no longer changes it in the middle of a frame.
 - The depot settings the server takes only from players who may use the dashboard are grey for everyone else, instead of doing nothing when pressed.
 

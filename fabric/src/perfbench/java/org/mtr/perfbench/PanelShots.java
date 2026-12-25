@@ -38,6 +38,9 @@ import org.mtr.mod.screen.DashboardScreen;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.text.Text;
+import org.mtr.aurelia.track.ServerRails;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -99,6 +102,7 @@ public final class PanelShots implements ClientModInitializer {
 		shots.add(new Shot("11-height", ZoneHeightScreen::new));
 		shots.add(new Shot("12-codes", StationCodesScreen::new));
 		shots.add(new Shot("13-depots", DepotHealthScreen::new));
+		shots.add(new Shot("13b-depots-gap", PanelShots::brokenDepot));
 		shots.add(new Shot("14-speed", SpeedAuditScreen::new));
 		shots.add(new Shot("15-trains", TrainInspectorScreen::new));
 		shots.add(new Shot("16-jump", JumpScreen::new));
@@ -197,6 +201,12 @@ public final class PanelShots implements ClientModInitializer {
 					}
 				});
 			}
+			if (ticks == START_TICKS - 15 * 20 && shots.stream().anyMatch(shot -> shot.name().startsWith("13b"))) {
+				breakTrack(client);
+			}
+			if (ticks == START_TICKS - 10 * 20) {
+				org.mtr.mod.packet.PacketFetchNetworkData.ensureLoaded();
+			}
 			if (ticks >= START_TICKS) {
 				index = 0;
 				open(client);
@@ -250,6 +260,45 @@ public final class PanelShots implements ClientModInitializer {
 		Init.getRailActionModule(serverWorld, module -> module.markRailForBuilder(rail, new org.mtr.mapping.holder.ServerPlayerEntity(player), 2, 5, new org.mtr.mapping.holder.BlockState(Blocks.STONE_BRICKS.getDefaultState()), true, true, true));
 		player.teleport((net.minecraft.server.world.ServerWorld) player.getWorld(), x + 20, y + 14, z - 22, -40, 35);
 		LOGGER.info("Rail Builder started at {} {} {} along +x", x, y, z);
+	}
+
+	/** Takes one rail out of the middle of a depot's path in the world copy, so the depot has a break to find. */
+	private static void breakTrack(MinecraftClient client) {
+		ServerRails.<String>withSimulator(client.getServer(), Init.getWorldId(new org.mtr.mapping.holder.World(client.world)), simulator -> {
+			for (final Depot depot : simulator.depots) {
+				final var path = depot.getPath();
+				for (int i = path.size() / 3; i < path.size(); i++) {
+					final Rail rail = path.get(i).getRail();
+					if (!rail.isPlatform() && !rail.isSiding() && !rail.canTurnBack()) {
+						final String broken = depot.getName() + ": " + path.get(i).getOrderedPosition1();
+						simulator.rails.remove(rail);
+						simulator.sync();
+						Depot.generateDepots(simulator, ObjectArrayList.of(depot));
+						return broken;
+					}
+				}
+			}
+			return "no depot with a path";
+		}, broken -> LOGGER.info("Took out a rail of {}", broken));
+	}
+
+	/** The Depot health screen with the broken depot picked and the break looked for. */
+	private static Screen brokenDepot(Screen parent) {
+		final MinecraftClient client = MinecraftClient.getInstance();
+		final DepotHealthScreen screen = new DepotHealthScreen(parent);
+		client.setScreen(screen);
+		// down the list to the depot that offers the search; the test world has others with nothing to search
+		for (int row = 0; row < 8; row++) {
+			screen.mouseClicked(30, 40 + row * 12, 0);
+			screen.mouseReleased(30, 40 + row * 12, 0);
+			final ButtonWidget find = screen.children().stream().filter(ButtonWidget.class::isInstance).map(ButtonWidget.class::cast)
+					.filter(button -> button.active && button.getMessage().getString().equals(Text.translatable("gui.aurelia.depots.gap.find").getString())).findFirst().orElse(null);
+			if (find != null) {
+				find.onPress();
+				break;
+			}
+		}
+		return screen;
 	}
 
 	private void open(MinecraftClient client) {
