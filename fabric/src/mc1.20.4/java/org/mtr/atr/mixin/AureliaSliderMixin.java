@@ -37,7 +37,8 @@ public abstract class AureliaSliderMixin {
 		final Text message = ((AureliaWidgetText) (Object) this).atr$message();
 		if (message != null) {
 			final int color = AureliaChrome.labelColor(widget.active);
-			context.drawCenteredTextWithShadow(MinecraftClient.getInstance().textRenderer, message, x + w / 2, y + (h - 8) / 2, color);
+			final int textY = h >= 18 ? y + 3 : y + Math.max(1, (h - 11) / 2);
+			context.drawCenteredTextWithShadow(MinecraftClient.getInstance().textRenderer, message, x + w / 2, textY, color);
 		}
 		ci.cancel();
 	}

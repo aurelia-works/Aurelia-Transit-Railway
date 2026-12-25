@@ -16,7 +16,8 @@
 ### Changed
 - The Class 802 (GWR and TPE) has a new smooth nose, made in Blender from photos of the real train. The rest of the train, its sounds and its ids are as they were.
 - Head and tail lights have a soft glow after dark round the lamps of each train's own model. It replaces the two white rectangles that stood in front of every train.
-- The Aurelia panel has a sidebar with its groups instead of a page of tiles. The depot window, station editor, siding and platform screens share its look and fit small windows.
+- The Aurelia panel opens on a new Home page and has four groups: Home, Build, World and Settings. A new player sees the steps to a first train line. In a world with a railway, Home says how many depots need attention, and has the dashboard, the map, a few quick switches and three presets for game speed and detail.
+- The depot window, station editor, siding and platform screens share the panel's look and fit small windows.
 - Escalators have glass balustrades above a thin steel skirt (#341).
 - Station streets are paved in Stratos asphalt with painted lines; undo puts back the paint that was there (#342).
 - After a teleport the game asks for less train data at a time, one request after another (#339).

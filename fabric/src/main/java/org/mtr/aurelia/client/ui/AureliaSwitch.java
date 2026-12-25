@@ -89,15 +89,15 @@ public final class AureliaSwitch {
 		track(context, switchX, switchY, knob, active);
 	}
 
-	/** The switch itself: a pill, mint when on, with a contrasting knob that slides. */
+	/** The switch itself: square-cornered Minecraft finish, green when on, with a crisp sliding square thumb. */
 	public static void track(DrawContext context, int x, int y, float knob, boolean active) {
 		final float t = Math.max(0, Math.min(1, knob));
-		final int offTrack = AureliaPalette.CONTROL_BORDER;
-		final int onTrack = AureliaPalette.ACCENT_LIGHT;
-		final int fill = AureliaChrome.mix(offTrack, onTrack, t);
-		AureliaChrome.rounded(context, x, y, WIDTH, HEIGHT, HEIGHT / 2, active ? fill : AureliaChrome.fade(fill, 0.45F));
+		final int fill = AureliaChrome.mix(AureliaPalette.FIELD, AureliaPalette.GO, t);
+		final int border = AureliaChrome.mix(AureliaPalette.CONTROL_BORDER, AureliaPalette.GO_BORDER, t);
+		context.fill(x, y, x + WIDTH, y + HEIGHT, active ? border : AureliaChrome.fade(border, 0.45F));
+		context.fill(x + 1, y + 1, x + WIDTH - 1, y + HEIGHT - 1, active ? fill : AureliaChrome.fade(fill, 0.45F));
 		final int knobSize = HEIGHT - 4;
 		final int knobX = x + 2 + Math.round((WIDTH - 4 - knobSize) * t);
-		AureliaChrome.rounded(context, knobX, y + 2, knobSize, knobSize, knobSize / 2, active ? AureliaPalette.FIELD : AureliaPalette.TEXT_DISABLED);
+		context.fill(knobX, y + 2, knobX + knobSize, y + 2 + knobSize, active ? AureliaPalette.TEXT : AureliaPalette.TEXT_DISABLED);
 	}
 }
