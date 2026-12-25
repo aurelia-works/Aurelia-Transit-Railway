@@ -139,11 +139,13 @@ public final class FareZonesScreen extends AureliaFrame {
 			final int room = (mapRight - body.x()) / 2 - 6 - textRenderer.getWidth(zone);
 			final String label = (textRenderer.getWidth(spot.name) <= room ? spot.name : textRenderer.trimToWidth(spot.name, room - textRenderer.getWidth("…")) + "…") + zone.getString();
 			final int width = textRenderer.getWidth(label);
-			// right of its station, or else left of it
-			for (final int at : new int[]{x + 6, x - 6 - width}) {
-				final Box box = new Box(at, y - 5, width, 10);
-				if (at >= body.x() && box.right() <= mapRight && taken.stream().noneMatch(other -> box.x() < other.right() && other.x() < box.right() && box.y() < other.bottom() && other.y() < box.bottom())) {
-					context.drawText(textRenderer, label, at, y - 4, AureliaPalette.TEXT, true);
+			// right of its station, or else left of it, or else a line lower or higher
+			for (int place = 0; place < 6; place++) {
+				final int at = place % 2 == 0 ? x + 6 : x - 6 - width;
+				final int middle = y + new int[]{0, 10, -10}[place / 2];
+				final Box box = new Box(at, middle - 5, width, 10);
+				if (box.y() >= body.y() && box.bottom() <= body.bottom() && at >= body.x() && box.right() <= mapRight && taken.stream().noneMatch(other -> box.x() < other.right() && other.x() < box.right() && box.y() < other.bottom() && other.y() < box.bottom())) {
+					context.drawText(textRenderer, label, at, middle - 4, AureliaPalette.TEXT, true);
 					taken.add(box);
 					break;
 				}

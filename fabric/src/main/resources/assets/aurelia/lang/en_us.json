@@ -926,7 +926,7 @@
 	"gui.aurelia.trains.jump.tooltip": "Takes you to this train.",
 	"gui.aurelia.codes.prefix.tooltip": "1 to 4 letters, like JY.",
 	"gui.aurelia.codes.no_stations": "This line stops at no stations.",
-	"gui.aurelia.codes.help": "The names below are what the stations will be called.",
+	"gui.aurelia.codes.help": "The stations get the names shown here.",
 	"gui.aurelia.overlap.also": "Also inside %s",
 	"gui.aurelia.overlap.nothing": "Nothing to fix.",
 	"gui.aurelia.overlap.covers": "Also covers it",
