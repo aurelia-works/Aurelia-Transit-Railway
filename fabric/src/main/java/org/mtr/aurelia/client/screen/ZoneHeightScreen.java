@@ -4,7 +4,6 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.text.Text;
 import org.mtr.aurelia.client.MtrBridge;
-import org.mtr.aurelia.client.ui.AureliaListFrame;
 import org.mtr.aurelia.client.ui.AureliaPalette;
 import org.mtr.aurelia.client.ui.Option;
 import org.mtr.aurelia.client.ui.PickList;
@@ -27,7 +26,7 @@ import java.util.Optional;
  * Edit the height (Y range) of a station or depot zone. MTR stores it but its dashboard always draws zones with no
  * height limit (MTR issue #815). Limiting heights separates stations stacked above each other.
  */
-public final class ZoneHeightScreen extends AureliaListFrame<AreaBase<?, ?>> {
+public final class ZoneHeightScreen extends NetworkListFrame<AreaBase<?, ?>> {
 
 	private final TextFieldWidget bottomField = heightField("gui.aurelia.height.bottom");
 	private final TextFieldWidget topField = heightField("gui.aurelia.height.top");
@@ -65,7 +64,7 @@ public final class ZoneHeightScreen extends AureliaListFrame<AreaBase<?, ?>> {
 			final HeightRange range = HeightRange.of(MtrBridge.box(area));
 			final String height = range.hasBottom() || range.hasTop() ? range.describe() : Text.translatable("gui.aurelia.height.any").getString();
 			rows.add(new PickList.Row<>(area, Text.literal(MtrBridge.displayName(area.getName())),
-					Text.literal((area.getMinX() + area.getMaxX()) / 2 + ", " + (area.getMinZ() + area.getMaxZ()) / 2 + " · " + height), 0xFF000000 | area.getColor(), PickList.State.NONE));
+					Text.literal(height + " · " + (area.getMinX() + area.getMaxX()) / 2 + ", " + (area.getMinZ() + area.getMaxZ()) / 2), 0xFF000000 | area.getColor(), PickList.State.NONE));
 		}
 	}
 

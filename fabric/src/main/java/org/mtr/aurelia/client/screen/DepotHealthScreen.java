@@ -5,7 +5,6 @@ import net.minecraft.text.Text;
 import org.mtr.aurelia.client.ClientOperators;
 import org.mtr.aurelia.client.MtrBridge;
 import org.mtr.aurelia.client.TrackGapClient;
-import org.mtr.aurelia.client.ui.AureliaListFrame;
 import org.mtr.aurelia.client.ui.AureliaPalette;
 import org.mtr.aurelia.client.ui.Option;
 import org.mtr.aurelia.client.ui.PickList;
@@ -34,7 +33,7 @@ import java.util.function.Consumer;
  * depot at a time; here it is the whole network. Reads data only when opened, on Refresh and after Regenerate. A depot
  * shows what is wrong first; its timetable and train controls are under "advanced".
  */
-public final class DepotHealthScreen extends AureliaListFrame<Long> {
+public final class DepotHealthScreen extends NetworkListFrame<Long> {
 
 	private final Map<Long, DepotHealth.DepotInfo> depots = new LinkedHashMap<>();
 	private final Map<Long, List<DepotHealth.Problem>> problems = new LinkedHashMap<>();
@@ -137,7 +136,7 @@ public final class DepotHealthScreen extends AureliaListFrame<Long> {
 			final Text text = describe(problem);
 			options.add(Option.info(() -> text).colour(problem.severity() == DepotHealth.Severity.ERROR ? AureliaPalette.DANGER : AureliaPalette.CAUTION));
 		}
-		final Option regenerate = Option.action("gui.aurelia.depots.regenerate_one", () -> regenerate(false)).tile().enabled(MtrBridge::canEdit);
+		final Option regenerate = Option.action("gui.aurelia.depots.regenerate_one", () -> regenerate(false)).tile().help("gui.aurelia.depots.regenerate.tooltip").enabled(MtrBridge::canEdit);
 		options.add(DepotHealth.rank(found) == 0 ? regenerate.primary() : regenerate);
 		if (DepotHealth.pathProblem(info)) {
 			options.add(Option.action(() -> Text.translatable(gapPosition() != null ? "gui.aurelia.depots.gap.go" : "gui.aurelia.depots.gap.find"), this::findOrGo).tile()

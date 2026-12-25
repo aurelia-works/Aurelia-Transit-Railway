@@ -81,7 +81,7 @@ public final class SignallerScreen extends AureliaFrame {
 							() -> express || JunctionPriority.signallerRoutes().contains(route.getId()),
 							() -> EngineClient.requestFirst(route.getId(), !JunctionPriority.signallerRoutes().contains(route.getId())))
 					.detail(() -> stops)
-					.help(express ? "gui.aurelia.signaller.express.tooltip" : "gui.aurelia.signaller.line.tooltip")
+					.help(express ? "gui.aurelia.signaller.express.tooltip" : ClientOperators.isOperatorOrCreative(client) ? "gui.aurelia.signaller.hint" : "gui.aurelia.signaller.line.tooltip")
 					.enabled(() -> !express && ClientOperators.isOperatorOrCreative(client));
 		}).toList());
 	}

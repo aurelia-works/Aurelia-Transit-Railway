@@ -3,7 +3,6 @@ package org.mtr.aurelia.client.screen;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
 import org.mtr.aurelia.client.MtrBridge;
-import org.mtr.aurelia.client.ui.AureliaListFrame;
 import org.mtr.aurelia.client.ui.AureliaPalette;
 import org.mtr.aurelia.client.ui.Option;
 import org.mtr.aurelia.client.ui.PickList;
@@ -25,7 +24,7 @@ import java.util.StringJoiner;
  * Platforms inside two or more station zones. MTR gives such a platform to the first station in its list; this screen
  * lets the player pick the station instead, by cutting the other zones back so only the chosen one contains it.
  */
-public final class StationOverlapScreen extends AureliaListFrame<StationOverlapScreen.Key> {
+public final class StationOverlapScreen extends NetworkListFrame<StationOverlapScreen.Key> {
 
 	/** A platform in one transport mode's zones. */
 	record Key(TransportMode transportMode, long platformId) {

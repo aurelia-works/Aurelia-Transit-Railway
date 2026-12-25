@@ -4,7 +4,6 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.text.Text;
 import org.mtr.aurelia.client.MtrBridge;
-import org.mtr.aurelia.client.ui.AureliaListFrame;
 import org.mtr.aurelia.client.ui.AureliaPalette;
 import org.mtr.aurelia.client.ui.Option;
 import org.mtr.aurelia.client.ui.PickList;
@@ -23,7 +22,7 @@ import java.util.Locale;
  * Builds the opposite direction of a route in one go: stops reversed, each moved to the other platform of its
  * station (ends keep theirs). Every stop can be switched to another platform of the same station before saving.
  */
-public final class ReturnRouteScreen extends AureliaListFrame<Route> {
+public final class ReturnRouteScreen extends NetworkListFrame<Route> {
 
 	private final TextFieldWidget name = field(Text.translatable("gui.aurelia.return.name"), 256);
 	private List<ReturnRoute.Choice> plan = List.of();
@@ -55,7 +54,7 @@ public final class ReturnRouteScreen extends AureliaListFrame<Route> {
 		final List<ReturnRoute.Choice> next = picked == null ? null : MtrBridge.returnRoutePlan(picked);
 		plan = next == null ? List.of() : next;
 		if (picked != null) {
-			name.setText(picked.getName());
+			put(name, picked.getName());
 		}
 		if (picked != null && next == null) {
 			say(Text.translatable("gui.aurelia.return.deleted_platform"), PickList.State.FAULT);
@@ -89,15 +88,12 @@ public final class ReturnRouteScreen extends AureliaListFrame<Route> {
 			detail.append(' ').append(Text.translatable("gui.aurelia.return.was", original == null ? "?" : original.getName()).getString());
 		}
 		final boolean others = choice.options().size() > 1;
-		if (others) {
-			detail.append("  ").append(choice.options().indexOf(choice.platformId()) + 1).append('/').append(choice.options().size());
-		}
 		return Option.action(() -> Text.literal((index + 1) + ". " + station), () -> {
 			final List<ReturnRoute.Choice> next = new ArrayList<>(plan);
 			next.set(index, choice.cycle());
 			plan = next;
 			refreshDetails();
-		}).detail(() -> Text.literal(detail.toString())).enabled(() -> others)
+		}).detail(() -> Text.literal(ofPlatforms(detail.toString(), choice.options().indexOf(choice.platformId()) + 1, choice.options().size()))).enabled(() -> others)
 				.colour(choice.moved() ? AureliaPalette.SUCCESS : AureliaPalette.TEXT)
 				.help(others ? "gui.aurelia.return.cycle.tooltip" : "gui.aurelia.return.one_platform");
 	}

@@ -4,7 +4,6 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.text.Text;
 import org.mtr.aurelia.client.MtrBridge;
-import org.mtr.aurelia.client.ui.AureliaListFrame;
 import org.mtr.aurelia.client.ui.AureliaPalette;
 import org.mtr.aurelia.client.ui.Option;
 import org.mtr.aurelia.client.ui.PickList;
@@ -25,7 +24,7 @@ import java.util.Set;
  * Number the stations of a route (JR East style "JY17"). Codes are added as the last '|' parts of the station name, so
  * MTR's own signs and maps show them.
  */
-public final class StationCodesScreen extends AureliaListFrame<Route> {
+public final class StationCodesScreen extends NetworkListFrame<Route> {
 
 	private final TextFieldWidget prefixField = field("prefix", "JY", 4);
 	private final TextFieldWidget startField = field("start", "1", 5);

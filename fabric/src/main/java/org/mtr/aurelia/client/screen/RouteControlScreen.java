@@ -4,7 +4,6 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.text.Text;
 import org.mtr.aurelia.client.MtrBridge;
-import org.mtr.aurelia.client.ui.AureliaListFrame;
 import org.mtr.aurelia.client.ui.AureliaPalette;
 import org.mtr.aurelia.client.ui.Option;
 import org.mtr.aurelia.client.ui.PickList;
@@ -26,7 +25,7 @@ import java.util.Set;
  * Route control: per-stop platform choice, ordered waypoints, and the fallback switch. Every change is sent to the
  * server at once (like the depot switches); the cached path rebuilds on next read, never per frame.
  */
-public final class RouteControlScreen extends AureliaListFrame<Route> {
+public final class RouteControlScreen extends NetworkListFrame<Route> {
 
 	private static final double RAIL_SNAP_DISTANCE = 8;
 
@@ -93,8 +92,8 @@ public final class RouteControlScreen extends AureliaListFrame<Route> {
 		final List<Long> platforms = stopOptions(index);
 		final String station = stationName(index);
 		final String detail = platform == null ? Text.translatable("gui.aurelia.stops.missing_platform").getString()
-				: (chosen ? Text.translatable("gui.aurelia.control.instead", platformName(effective), platform.getName()).getString() : platformName(planned))
-				+ (platforms.size() > 1 ? "  " + (Math.max(0, platforms.indexOf(effective)) + 1) + "/" + platforms.size() : "");
+				: ofPlatforms(chosen ? Text.translatable("gui.aurelia.control.instead", platformName(effective), platform.getName()).getString() : platformName(planned),
+				Math.max(0, platforms.indexOf(effective)) + 1, platforms.size());
 		return Option.action(() -> Text.literal((index + 1) + ". " + station), () -> cyclePlatform(index))
 				.detail(() -> Text.literal(detail))
 				.colour(platform == null ? AureliaPalette.DANGER : chosen ? AureliaPalette.ACCENT_LIGHT : AureliaPalette.TEXT)

@@ -4,6 +4,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.text.Text;
 import org.mtr.aurelia.client.FareQuoteClient;
 import org.mtr.aurelia.client.MtrBridge;
+import org.mtr.aurelia.client.ui.AureliaChrome;
 import org.mtr.aurelia.client.ui.AureliaFrame;
 import org.mtr.aurelia.client.ui.AureliaPalette;
 import org.mtr.aurelia.client.ui.Box;
@@ -77,6 +78,7 @@ public final class FareZonesScreen extends AureliaFrame {
 	protected void drawBody(DrawContext context, int mouseX, int mouseY, float delta) {
 		hovered = null;
 		if (spots.isEmpty()) {
+			AureliaChrome.wrapped(context, textRenderer, Text.translatable("gui.aurelia.fare.zones_empty"), body.x() + body.w() / 2, body.y() + body.h() / 3, body.w() - 16, true, AureliaPalette.TEXT_DIM);
 			return;
 		}
 		int legendWidth = 0;

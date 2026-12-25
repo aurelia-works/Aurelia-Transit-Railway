@@ -4,7 +4,6 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.text.Text;
 import org.mtr.aurelia.client.MtrBridge;
-import org.mtr.aurelia.client.ui.AureliaListFrame;
 import org.mtr.aurelia.client.ui.AureliaPalette;
 import org.mtr.aurelia.client.ui.Option;
 import org.mtr.aurelia.client.ui.PickList;
@@ -26,7 +25,7 @@ import java.util.Set;
 import java.util.function.LongUnaryOperator;
 
 /** Set the dwell time of many platforms at once: all platforms, one station's, or every stop of one route. */
-public final class PlatformDwellScreen extends AureliaListFrame<Object> {
+public final class PlatformDwellScreen extends NetworkListFrame<Object> {
 
 	private static final long NUDGE_MILLIS = 5000;
 	/** The first row of the list; the others are MTR's stations and routes. */

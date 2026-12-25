@@ -90,6 +90,13 @@ public abstract class AureliaFrame extends CompatScreen {
 		return field;
 	}
 
+	/** Puts {@code text} in a field and shows its start, where Minecraft shows the end of a long one. */
+	protected static void put(TextFieldWidget field, String text) {
+		field.setText(text);
+		field.setSelectionStart(0);
+		field.setSelectionEnd(0);
+	}
+
 	/** Puts the keyboard in the search field, for a screen that is mostly a search. */
 	protected final void focusSearch() {
 		setInitialFocus(search);
@@ -137,6 +144,11 @@ public abstract class AureliaFrame extends CompatScreen {
 		return Text.empty();
 	}
 
+	/** What the button that leaves says. */
+	protected Text closeText() {
+		return parent == null ? ScreenTexts.DONE : ScreenTexts.BACK;
+	}
+
 	@Override
 	protected final void init() {
 		final int w = Math.min(maxWidth(), width - 8);
@@ -150,7 +162,7 @@ public abstract class AureliaFrame extends CompatScreen {
 		final Box inside = new Box(window.x() + navigation + PAD, window.y() + HEADER + 5, room, h - HEADER - footer - 9);
 		body = sideHelp ? inside.left(room - room / 3) : inside;
 		footerRight = window.right() - PAD;
-		foot(parent == null ? ScreenTexts.DONE : ScreenTexts.BACK, false, this::close);
+		foot(closeText(), false, this::close);
 		addSearch(inside);
 		build();
 		final int helpLeft = room < NARROW ? window.x() + PAD : inside.x();

@@ -2,6 +2,7 @@ package org.mtr.aurelia.client.map;
 
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
 import org.mtr.aurelia.client.ui.AureliaButton;
@@ -33,6 +34,11 @@ public final class PinNameScreen extends AureliaFrame {
 	@Override
 	protected int maxHeight() {
 		return 104;
+	}
+
+	@Override
+	protected Text closeText() {
+		return ScreenTexts.CANCEL;
 	}
 
 	@Override

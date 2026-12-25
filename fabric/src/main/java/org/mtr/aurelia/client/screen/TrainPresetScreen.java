@@ -7,7 +7,6 @@ import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
 import org.mtr.aurelia.client.MtrBridge;
 import org.mtr.aurelia.client.PresetStore;
-import org.mtr.aurelia.client.ui.AureliaListFrame;
 import org.mtr.aurelia.client.ui.AureliaPalette;
 import org.mtr.aurelia.client.ui.Option;
 import org.mtr.aurelia.client.ui.PickList;
@@ -25,7 +24,7 @@ import java.util.Locale;
 import java.util.Set;
 
 /** Save a siding's train as a named preset, or apply a preset to a siding. */
-public final class TrainPresetScreen extends AureliaListFrame<Siding> {
+public final class TrainPresetScreen extends NetworkListFrame<Siding> {
 
 	/** Pre-select the closest siding when the player stands this close to it (blocks). */
 	private static final double NEAR_SIDING_DISTANCE = 32;
@@ -131,7 +130,7 @@ public final class TrainPresetScreen extends AureliaListFrame<Siding> {
 				: each.settings() == null ? length : Text.translatable("gui.aurelia.presets.with_settings", length);
 		options.add(Option.action(() -> Text.literal((selected ? "✔ " : "") + each.name()), () -> {
 			preset = each;
-			presetName.setText(each.name());
+			put(presetName, each.name());
 			refreshDetails();
 		}).detail(() -> detail).colour(selected ? AureliaPalette.SUCCESS : fits ? AureliaPalette.TEXT : AureliaPalette.TEXT_DIM));
 		if (selected) {
