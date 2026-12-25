@@ -201,7 +201,9 @@ public final class ResourcePackCreatorUploadServlet extends AbstractResourcePack
 				new ResourceWrapper(new JsonReader(vehiclesFlattened), new ObjectArrayList<>(), new ObjectArrayList<>()).iterateVehicles(vehicleResourceWrapper -> vehicles.add(vehicleResourceWrapper.toVehicleResource(getResourceProvider(), modelPropertiesMap, positionDefinitionsMap)));
 				final CustomResources customResources = new CustomResources(vehicles, new ObjectArrayList<>());
 				final String resourcePackFolder = String.format("%s/resourcepacks", MinecraftClient.getInstance().getRunDirectoryMapped());
-				final String filePath = String.format("%s/%s-%s.zip", resourcePackFolder, name, DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").format(LocalDateTime.now()));
+				// "GWR: Class 800" made an empty file and "Class 800/801" none: these characters cannot be in a file name
+				final String fileName = name.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_");
+				final String filePath = String.format("%s/%s-%s.zip", resourcePackFolder, fileName, DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").format(LocalDateTime.now()));
 				Init.LOGGER.info("Exporting Resource Pack at {}", filePath);
 
 				try (
