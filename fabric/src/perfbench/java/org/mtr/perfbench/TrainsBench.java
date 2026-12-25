@@ -50,6 +50,8 @@ final class TrainsBench {
 	private static final int SHADER_SETTLE_TICKS = 15 * SECONDS;
 	/** {@code -Datr.perfbench.hands=true} compares holding a rail connector with empty hands instead of a shader pack with none. */
 	private static final boolean HANDS = Boolean.getBoolean("atr.perfbench.hands");
+	/** {@code -Datr.perfbench.pictures=true} saves a picture at the end of each view, to compare how two builds look. */
+	private static final boolean PICTURES = Boolean.getBoolean("atr.perfbench.pictures");
 	private static final int SAMPLE_TICKS = (HANDS ? 6 : 10) * SECONDS;
 	private static final String MARKER = "atr_bench_scene.txt";
 
@@ -322,6 +324,11 @@ final class TrainsBench {
 			if (stepTicks >= settleTicks + SAMPLE_TICKS) {
 				sampling = false;
 				results.add(line(steps.get(stepIndex)));
+				if (PICTURES) {
+					final Step done = steps.get(stepIndex);
+					net.minecraft.client.util.ScreenshotRecorder.saveScreenshot(client.runDirectory, "bench-" + (done.shaders() ? "on-" : "off-") + done.stop().name().strip() + ".png", client.getFramebuffer(), message -> {
+					});
+				}
 				stepIndex++;
 				if (stepIndex >= steps.size()) {
 					finish(client);
