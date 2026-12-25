@@ -726,6 +726,7 @@
   "screen.aurelia_transit_architecture.term_exit": "Exit %s",
   "screen.aurelia_transit_architecture.term_lines": "Lines: %s",
   "screen.aurelia_transit_architecture.term_next": "Next train",
+  "screen.aurelia_transit_architecture.term_no_accessibility": "No accessibility information for this station",
   "screen.aurelia_transit_architecture.term_no_departures": "No departures currently available",
   "screen.aurelia_transit_architecture.term_no_map": "No system map available",
   "screen.aurelia_transit_architecture.term_no_notices": "Good service: no notices for this station",

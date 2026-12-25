@@ -24,6 +24,7 @@ public final class TerminalText {
 	/** Translation keys (under {@link Tr#PREFIX}) of the explicit "not available" lines. */
 	public static final String NO_STATION_KEY = "term_no_station";
 	public static final String NO_NOTICES_KEY = "term_no_notices";
+	public static final String NO_ACCESSIBILITY_KEY = "term_no_accessibility";
 
 	public enum Kind {
 		HEADING, BODY, DIM, GOOD, INFO, WARNING, DISRUPTION
@@ -80,8 +81,8 @@ public final class TerminalText {
 				lines.add(new Line(text, Kind.BODY));
 			}
 		}
-		if (!lines.isEmpty()) {
-			lines.add(0, new Line(Tr.t("term_accessibility"), Kind.HEADING));
+		if (lines.isEmpty()) {
+			lines.add(new Line(Tr.t(NO_ACCESSIBILITY_KEY), Kind.DIM));
 		}
 		return lines;
 	}

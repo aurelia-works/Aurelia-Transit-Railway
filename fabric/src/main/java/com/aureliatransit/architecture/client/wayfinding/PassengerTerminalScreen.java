@@ -78,6 +78,9 @@ public class PassengerTerminalScreen extends AureliaFrame {
 	private final BlockPos pos;
 	private final WayfindingSignBlockEntity terminal;
 
+	/** Notices and accessibility are on the station's page, which is never empty. */
+	private static final List<TerminalPage> TABS = List.of(TerminalPage.HOME, TerminalPage.DEPARTURES, TerminalPage.MAP, TerminalPage.STATION, TerminalPage.PLAN);
+
 	private TerminalPage page = TerminalPage.HOME;
 	private int subPage;
 	private StationSnapshot snapshot = StationSnapshot.EMPTY;
@@ -147,9 +150,8 @@ public class PassengerTerminalScreen extends AureliaFrame {
 		text = null;
 		goals = null;
 		final List<TileGrid.Tile> tabs = new ArrayList<>();
-		final TerminalPage[] pages = TerminalPage.values();
-		final int wide = (body.w() - 8) / pages.length - 2;
-		for (final TerminalPage tab : pages) {
+		final int wide = (body.w() - 8) / TABS.size() - 2;
+		for (final TerminalPage tab : TABS) {
 			final Text name = Text.translatable(KEY + "term_tab." + tab.id());
 			tabs.add(new TileGrid.Tile(name, wide, (context, box) -> drawTab(context, box, tab, name), () -> page == tab, () -> select(tab)));
 		}
@@ -281,7 +283,10 @@ public class PassengerTerminalScreen extends AureliaFrame {
 			case STATION -> {
 				final List<TerminalText.Line> lines = new ArrayList<>(TerminalText.serviceLines(notices));
 				lines.addAll(TerminalText.stationLines(info));
-				lines.addAll(TerminalText.accessibilityLines(info));
+				if (!info.accessibility().isEmpty()) {
+					lines.add(new TerminalText.Line(Tr.t("term_accessibility"), TerminalText.Kind.HEADING));
+					lines.addAll(TerminalText.accessibilityLines(info));
+				}
 				show(lines);
 			}
 			case PLAN -> {
