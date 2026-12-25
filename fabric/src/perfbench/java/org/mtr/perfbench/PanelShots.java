@@ -134,8 +134,8 @@ public final class PanelShots implements ClientModInitializer {
 		shots.add(new Shot("31-panel-advanced", parent -> {
 			final Screen screen = new AureliaPanelScreen(null, AureliaPanelScreen.Tab.PASSENGERS);
 			MinecraftClient.getInstance().setScreen(screen);
-			final String fold = Text.translatable("gui.aurelia.kit.advanced", "").getString();
-			widgets(screen).filter(widget -> widget.getMessage().getString().endsWith(fold)).findFirst().ifPresent(widget -> widget.onClick(widget.getX(), widget.getY()));
+			final String fold = Text.translatable("gui.aurelia.kit.advanced", "").getString().replace("()", "").strip();
+			widgets(screen).filter(widget -> widget.getMessage().getString().startsWith(fold)).findFirst().ifPresent(widget -> widget.onClick(widget.getX(), widget.getY()));
 			return screen;
 		}));
 		shots.add(new Shot("32-panel-search", parent -> {
@@ -154,6 +154,7 @@ public final class PanelShots implements ClientModInitializer {
 			return new EditRouteScreen(route == null ? new Route(TransportMode.TRAIN, new MinecraftClientData()) : route, null);
 		}));
 		shots.add(new Shot("25-depot-editor", parent -> {
+			org.mtr.aurelia.client.screen.DepotWindowScreen.openOnTabForScreenshots("EDIT");
 			final Depot depot = MinecraftClientData.getInstance().depots.stream().findFirst().orElse(null);
 			return depot == null ? null : new EditDepotScreen(depot, TransportMode.TRAIN, null);
 		}));

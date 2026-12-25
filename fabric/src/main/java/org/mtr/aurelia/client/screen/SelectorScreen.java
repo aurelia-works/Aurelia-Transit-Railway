@@ -15,6 +15,8 @@ import org.mtr.libraries.it.unimi.dsi.fastutil.longs.LongCollection;
 import org.mtr.libraries.it.unimi.dsi.fastutil.longs.LongList;
 import org.mtr.mod.screen.DashboardListItem;
 import org.mtr.mod.screen.DashboardListSelectorScreen;
+import org.mtr.mod.screen.LiftStyleSelectorScreen;
+import org.mtr.mod.screen.RailStyleSelectorScreen;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -40,12 +42,19 @@ public final class SelectorScreen extends AureliaFrame {
 	private Integer place;
 
 	public SelectorScreen(DashboardListSelectorScreen mtrScreen, @Nullable Screen parent) {
-		super(Text.translatable("gui.aurelia.edit.selector.title"), parent);
+		super(Text.translatable("gui.aurelia.edit.selector.title" + kind(mtrScreen)), parent);
 		all = mtrScreen.atr$allData();
 		selected = mtrScreen.atr$selectedIds();
 		single = mtrScreen.atr$single();
 		repeat = mtrScreen.atr$repeat();
 		this.mtrScreen = mtrScreen;
+	}
+
+	/** What there is to choose, for the name on the board. */
+	private static String kind(DashboardListSelectorScreen mtrScreen) {
+		final Object first = mtrScreen.atr$allData().isEmpty() ? null : mtrScreen.atr$allData().get(0).data;
+		return mtrScreen instanceof RailStyleSelectorScreen ? ".rail" : mtrScreen instanceof LiftStyleSelectorScreen ? ".lift"
+				: first instanceof Route ? ".lines" : first instanceof Station ? ".stations" : "";
 	}
 
 	@Override

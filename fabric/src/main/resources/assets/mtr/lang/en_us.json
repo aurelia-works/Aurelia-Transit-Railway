@@ -158,7 +158,7 @@
 	"gui.mtr.acceleration": "Vehicle Acceleration",
 	"gui.mtr.accept_redstone": "Accept Redstone",
 	"gui.mtr.add_balance_for_currency": "Add $%s for %s %s",
-	"gui.mtr.add_balance_for_emeralds": "Add $%s for %s emerald(s)",
+	"gui.mtr.add_balance_for_emeralds": "Add $%s (emeralds: %s)",
 	"gui.mtr.add_depot": "Add Depot",
 	"gui.mtr.add_exit": "Add Station Exit",
 	"gui.mtr.add_exit_destination": "Add Exit Destination",

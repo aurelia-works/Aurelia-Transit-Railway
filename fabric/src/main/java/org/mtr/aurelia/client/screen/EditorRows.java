@@ -28,7 +28,7 @@ final class EditorRows {
 		final TextFieldWidget field = new TextFieldWidget(MinecraftClient.getInstance().textRenderer, 0, 0, 100, 16, Text.empty());
 		field.setMaxLength(maxLength);
 		field.setText(value);
-		field.setCursor(0);
+		field.setSelectionStart(0);
 		field.setSelectionEnd(0);
 		field.setTextPredicate(allowed);
 		field.setChangedListener(changed);

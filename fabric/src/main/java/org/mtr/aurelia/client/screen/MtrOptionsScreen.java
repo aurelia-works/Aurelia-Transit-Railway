@@ -49,7 +49,7 @@ public final class MtrOptionsScreen extends AureliaFrame {
 	@Override
 	protected void build() {
 		final List<Option> rows = new ArrayList<>();
-		rows.add(Option.action("gui.aurelia.open_panel", () -> client.setScreen(new AureliaPanelScreen(this))).primary().detail("gui.aurelia.edit.options.panel"));
+		rows.add(Option.action("gui.aurelia.edit.options.open", () -> client.setScreen(new AureliaPanelScreen(this))).primary().detail("gui.aurelia.edit.options.panel"));
 		rows.add(Option.heading("gui.aurelia.edit.options.announcements"));
 		rows.add(Option.toggle("gui.aurelia.edit.options.chat", settings::getChatAnnouncements, settings::toggleChatAnnouncements).help("gui.aurelia.edit.options.chat.help"));
 		rows.add(Option.toggle("gui.aurelia.edit.options.tts", settings::getTextToSpeechAnnouncements, settings::toggleTextToSpeechAnnouncements).help("gui.aurelia.edit.options.tts.help"));

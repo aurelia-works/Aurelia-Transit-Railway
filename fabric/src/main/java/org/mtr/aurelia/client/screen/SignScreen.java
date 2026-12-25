@@ -118,7 +118,7 @@ public final class SignScreen extends AureliaFrame {
 				continue;
 			}
 			final boolean moveRight = sign.hasCustomText && sign.getFlipCustomText();
-			(sign.hasCustomText ? worded : plain).add(new TileGrid.Tile(Text.literal(id.replace('_', ' ')), sign.hasCustomText ? PICTURE * 3 : PICTURE,
+			(sign.hasCustomText ? worded : plain).add(new TileGrid.Tile(Text.literal(org.apache.commons.lang3.StringUtils.capitalize(id.replace('_', ' '))), sign.hasCustomText ? PICTURE * 3 : PICTURE,
 					(context, box) -> draw(context, id, box.x() + 1 + (moveRight ? PICTURE * 2 : 0), box.y() + 1, PICTURE - 2, 2, 2),
 					() -> editing >= 0 && id.equals(signIds[editing]), () -> set(id)));
 		}
