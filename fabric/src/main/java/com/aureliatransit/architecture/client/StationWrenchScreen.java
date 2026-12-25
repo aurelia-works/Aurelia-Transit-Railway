@@ -2,6 +2,7 @@ package com.aureliatransit.architecture.client;
 
 import com.aureliatransit.architecture.block.elevated.StyleCycle;
 import com.aureliatransit.architecture.bridge.span.SpanSettings;
+import com.aureliatransit.architecture.bridge.span.SpanStyle;
 import com.aureliatransit.architecture.bridge.world.RailBridges;
 import com.aureliatransit.architecture.client.interactive.EditorWidgets;
 import com.aureliatransit.architecture.earthworks.EarthJob;
@@ -24,22 +25,31 @@ import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
 import net.minecraft.util.Hand;
 import org.lwjgl.glfw.GLFW;
+import org.mtr.aurelia.client.ui.AureliaButton;
+import org.mtr.aurelia.client.ui.AureliaChrome;
 import org.mtr.aurelia.client.ui.AureliaFrame;
+import org.mtr.aurelia.client.ui.AureliaMotion;
 import org.mtr.aurelia.client.ui.AureliaPalette;
 import org.mtr.aurelia.client.ui.Box;
 import org.mtr.aurelia.client.ui.Option;
 import org.mtr.aurelia.client.ui.OptionList;
+import org.mtr.aurelia.client.ui.TileGrid;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.function.BooleanSupplier;
 
 /**
- * The station wrench screen. The line map has the wrench's four jobs; the station's Build stop makes a station from a few
- * choices (the rest is folded away), with Place and Build it at the bottom. The other stops are the city looks, the real
- * stations to start from and the typed description. Choices only change the screen; each action sends one packet (hand,
- * action, description, choices) and closes the screen so the chat summary and the outline are visible. Closing without an
- * action saves changed choices. The server re-checks the operator level and bounds everything it reads. Where the window has
- * room, a live 3D preview of the station stands beside the choices ({@link StationPreview}).
+ * The station wrench screen. The line map has the wrench's four jobs. Building a station, the live 3D preview
+ * ({@link StationPreview}) leads and the choices stand beside it, or under it in a narrow window; what the pointer is on shows
+ * in the preview before it is picked. City looks and real stations are one gallery of pictures ({@link StationThumbnails}).
+ * Place comes first and Build it! once the outline of this design stands in the world. Choices only change the screen; each
+ * action sends one packet (hand, action, description, choices) and closes the screen so the chat summary and the outline are
+ * visible. Closing without an action saves changed choices. The server re-checks the operator level and bounds everything it
+ * reads.
  */
 public class StationWrenchScreen extends AureliaFrame {
 
@@ -50,13 +60,20 @@ public class StationWrenchScreen extends AureliaFrame {
 	private static final int TERMINUS_LENGTH = 160;
 	/** Platform lengths the length slider steps through. */
 	private static final int[] LENGTHS = {32, 48, 64, 96, 128, 160, 200, 250, 300};
-	private static final int GAP = 8;
-	/** The narrowest the choices get beside the preview, and the narrowest preview worth showing. */
-	private static final int MIN_OPTIONS = 190;
-	private static final int MAX_OPTIONS = 270;
-	private static final int MIN_PREVIEW = 150;
-	/** Typing and sliding wait this long before the preview replans. */
-	private static final long PREVIEW_DELAY_MS = 350;
+	private static final int GAP = 6;
+	/** The narrowest the choices get beside the preview, and the narrowest preview beside them; below that it goes on top. */
+	private static final int MIN_OPTIONS = 148;
+	private static final int MAX_OPTIONS = 240;
+	private static final int MIN_PREVIEW = 120;
+	/** Typing and sliding wait this long before the preview plans again, and pointing at a choice this long. */
+	private static final long EDIT_DELAY_MS = 300;
+	private static final long POINT_DELAY_MS = 120;
+	private static final long FLASH_MS = 450;
+	private static final int THUMBNAIL_WIDTH = 48;
+	private static final int THUMBNAIL_HEIGHT = 30;
+	/** About how wide a picture in the gallery is, and the room for its name. */
+	private static final int TILE = 84;
+	private static final int TILE_NAME = 12;
 	private static final int[] BRIDGE_PIERS = {12, 16, 20, 24, 30, 40};
 	private static final int[] BRIDGE_MASTS = {20, 30, 40, 50};
 	private static final double[] BRIDGE_TOWERS = {0.75, 1, 1.25, 1.5};
@@ -67,8 +84,8 @@ public class StationWrenchScreen extends AureliaFrame {
 	private static int earthHeight;
 	private static EarthLook earthLook = EarthLook.STONE;
 
-	/** A stop of the current job; LOOKS, MIX, ROOFS and PRESETS are lists to pick from. */
-	private enum View {BUILD, LOOKS, MIX, ROOFS, PRESETS, WORDS, FEATURES, PAINT}
+	/** A stop of the current job; GALLERY and MIX are pictures to pick from. */
+	private enum View {BUILD, GALLERY, MIX, WORDS, FEATURES, PAINT}
 
 	private final Hand hand;
 	private final String initial;
@@ -84,9 +101,22 @@ public class StationWrenchScreen extends AureliaFrame {
 	private View view = View.BUILD;
 	private final StationPreview preview = new StationPreview();
 	private Box previewBox = new Box(0, 0, 0, 0);
-	private long editedAt;
+	/** What the preview should show, and since when. */
+	private String wanted = "";
+	private long wantedAt;
+	private long flashed;
+	/** What a press on the choice under the pointer would give, or null. */
+	private String peek;
+	private SpanStyle bridgePeek;
+	private EarthTool earthPeek;
 	private boolean dragging;
+	private boolean overPreview;
+	private AureliaButton place;
+	private AureliaButton buildIt;
 	private OptionList list;
+	private TileGrid gallery;
+	private int galleryTile;
+	private final Map<TileGrid.Tile, String> pictures = new HashMap<>();
 	private TextFieldWidget field;
 
 	public StationWrenchScreen(Hand hand, String description, StationRecipe recipe) {
@@ -157,10 +187,8 @@ public class StationWrenchScreen extends AureliaFrame {
 	protected Text board() {
 		return switch (view) {
 			case BUILD -> mode.label();
-			case LOOKS -> Text.translatable(KEY + "look.pick");
+			case GALLERY -> Text.translatable(KEY + "look.pick");
 			case MIX -> Text.translatable(KEY + "mix.pick");
-			case ROOFS -> Text.translatable(KEY + "roof");
-			case PRESETS -> Text.translatable(KEY + "presets.pick");
 			case WORDS -> Text.translatable(KEY + "stop.words");
 			case FEATURES -> Text.translatable(KEY + "stop.features");
 			case PAINT -> Text.translatable(KEY + "stop.paint");
@@ -174,8 +202,7 @@ public class StationWrenchScreen extends AureliaFrame {
 			final List<Stop> stops = new ArrayList<>();
 			if (target == mode && mode == WrenchMode.STATION) {
 				stops.add(stop("build", View.BUILD));
-				stops.add(stop("looks", View.LOOKS));
-				stops.add(stop("presets", View.PRESETS));
+				stops.add(stop("gallery", View.GALLERY));
 				stops.add(stop("words", View.WORDS));
 			} else if (target == mode && mode == WrenchMode.AIRPORT) {
 				stops.add(stop("build", View.BUILD));
@@ -194,13 +221,13 @@ public class StationWrenchScreen extends AureliaFrame {
 	}
 
 	private Stop stop(String key, View to) {
-		final boolean here = view == to || view == View.MIX && to == View.BUILD || view == View.ROOFS && to == View.BUILD;
+		final boolean here = view == to || view == View.MIX && to == View.BUILD;
 		return new Stop(Text.translatable(KEY + "stop." + key), here, () -> show(to));
 	}
 
 	private void show(View next) {
 		// the buttons' own pages plan the buttons' station; the description page plans the typed one
-		if (next == View.BUILD || next == View.LOOKS) {
+		if (next == View.BUILD) {
 			advanced = false;
 		} else if (next == View.WORDS) {
 			advanced = true;
@@ -210,7 +237,6 @@ public class StationWrenchScreen extends AureliaFrame {
 		}
 		view = next;
 		clearSearch();
-		editedAt = System.currentTimeMillis();
 		clearAndInit();
 	}
 
@@ -242,57 +268,104 @@ public class StationWrenchScreen extends AureliaFrame {
 		}
 	}
 
+	/** From the pictures to the page they were opened from. */
+	private void back() {
+		show(advanced ? View.WORDS : View.BUILD);
+	}
+
 	private boolean picking() {
-		return view == View.LOOKS || view == View.MIX || view == View.ROOFS || view == View.PRESETS;
+		return view == View.GALLERY || view == View.MIX;
 	}
 
 	@Override
 	protected Text searchHint() {
-		return picking() && view != View.ROOFS ? Text.translatable("gui.aurelia.kit.search") : null;
+		return picking() ? Text.translatable("gui.aurelia.kit.search") : null;
 	}
 
 	@Override
 	protected void searched(String text) {
-		list.search(text);
+		fillGallery();
 	}
 
 	@Override
 	protected Text hint() {
+		if (overPreview && !picking() && mode == WrenchMode.STATION) {
+			return Text.translatable(KEY + "preview.hint");
+		}
+		if (picking()) {
+			return Text.translatable(KEY + (view == View.MIX ? "mix.tip" : "look.tip"));
+		}
 		return switch (mode) {
-			case STATION -> view == View.BUILD ? Text.literal(recipe.title()) : view == View.WORDS ? Text.translatable(KEY + "hint") : Text.empty();
-			case AIRPORT -> Text.translatable(AIRPORT + "hint");
-			case BRIDGE, EARTHWORKS -> Text.empty();
+			case STATION, AIRPORT -> step();
+			case BRIDGE -> Text.translatable(KEY + "bridge.hint");
+			case EARTHWORKS -> Text.translatable(KEY + "earthworks.hint").append(" ").append(Text.translatable(KEY + "earthworks.hint2"));
 		};
+	}
+
+	/** Which of Place and Build it! comes now, and why the other one waits. */
+	private Text step() {
+		return Text.translatable(KEY + (placed() ? "step.build" : StationHologramRenderer.showing() ? "step.again" : "step.place"));
+	}
+
+	/** Whether the outline in the world is the design on this screen, so it can be built. */
+	private boolean placed() {
+		return StationHologramRenderer.showing() && description().equals(initial);
 	}
 
 	@Override
 	protected void build() {
-		final boolean wide = mode == WrenchMode.STATION && (view == View.BUILD || view == View.WORDS) && body.w() >= MIN_OPTIONS + GAP + MIN_PREVIEW;
-		final int optionsWidth = wide ? Math.max(MIN_OPTIONS, Math.min(MAX_OPTIONS, body.w() * 11 / 20)) : body.w();
-		previewBox = wide ? body.afterLeft(optionsWidth + GAP) : new Box(0, 0, 0, 0);
 		field = null;
-		list = addDrawableChild(new OptionList(body.left(optionsWidth), accent()));
-		list.set(options());
-		list.search(searchText());
+		gallery = null;
+		list = null;
+		final boolean beside = body.w() >= MIN_OPTIONS + GAP + MIN_PREVIEW;
+		Box controls = body;
+		previewBox = new Box(0, 0, 0, 0);
+		if (picking()) {
+			if (beside) {
+				controls = body.left(body.w() * 4 / 7);
+				previewBox = body.afterLeft(controls.w() + GAP);
+			}
+			addGallery(controls);
+		} else {
+			if (mode == WrenchMode.BRIDGE || mode == WrenchMode.STATION && !beside) {
+				final int high = Math.min(110, body.h() * 2 / 5);
+				previewBox = body.top(high);
+				controls = body.afterTop(high + 4);
+			} else if (mode == WrenchMode.STATION) {
+				controls = body.left(Math.max(MIN_OPTIONS, Math.min(MAX_OPTIONS, body.w() * 2 / 5)));
+				previewBox = body.afterLeft(controls.w() + GAP);
+			}
+			list = addDrawableChild(new OptionList(controls, accent()));
+			list.set(options());
+		}
 		buildFooter();
 		if (mode == WrenchMode.STATION && view == View.WORDS) {
 			setFocused(list);
 			list.setFocused(field);
 		}
-		if (wide) {
-			preview.show(description());
+		if (mode == WrenchMode.STATION && previewBox.w() > 0) {
+			wanted = description();
+			preview.show(wanted);
 		}
 	}
 
+	/** Green goes to the one that comes now; Build it! waits until the outline of this very design stands. */
+	private void showStep() {
+		final boolean placed = placed();
+		place.primary(!placed);
+		buildIt.primary(placed);
+		// with the particle outline the server does not say whether a plan stands, so Build it! stays open and the server answers
+		buildIt.active = placed || HologramSettings.particles();
+	}
+
 	private void buildFooter() {
+		buildIt = null;
 		if (picking()) {
-			foot(ScreenTexts.BACK, false, () -> show(view == View.PRESETS && advanced ? View.WORDS : View.BUILD));
-		} else if (mode == WrenchMode.STATION) {
-			foot(Text.translatable(KEY + "build_it"), false, () -> send(StationWrenchItem.Action.CONFIRM));
-			foot(Text.translatable(KEY + "place_short"), true, () -> send(StationWrenchItem.Action.PLAN));
-		} else if (mode == WrenchMode.AIRPORT) {
-			foot(Text.translatable(AIRPORT + "build"), false, () -> send(StationWrenchItem.Action.CONFIRM));
-			foot(Text.translatable(AIRPORT + "plan_short"), true, () -> send(StationWrenchItem.Action.PLAN));
+			foot(ScreenTexts.BACK, false, this::back);
+		} else if (mode == WrenchMode.STATION || mode == WrenchMode.AIRPORT) {
+			buildIt = foot(Text.translatable(KEY + "build_it"), false, () -> send(StationWrenchItem.Action.CONFIRM));
+			place = foot(Text.translatable(KEY + "place_short"), true, () -> send(StationWrenchItem.Action.PLAN));
+			showStep();
 		} else if (mode == WrenchMode.EARTHWORKS) {
 			foot(Text.translatable(KEY + "earthworks.build"), true,
 					() -> run("atr_earthworks build " + earthTool.id() + " " + earthJob().width() + " " + earthJob().height() + " " + earthLook.id()));
@@ -302,10 +375,6 @@ public class StationWrenchScreen extends AureliaFrame {
 	private List<Option> options() {
 		return switch (mode) {
 			case STATION -> switch (view) {
-				case LOOKS -> lookOptions();
-				case MIX -> mixOptions();
-				case ROOFS -> roofOptions();
-				case PRESETS -> presetOptions();
 				case WORDS -> wordsOptions();
 				default -> stationOptions();
 			};
@@ -323,21 +392,28 @@ public class StationWrenchScreen extends AureliaFrame {
 
 	private List<Option> stationOptions() {
 		final List<Option> options = new ArrayList<>();
-		options.add(Option.info(() -> Text.translatable(KEY + "steps")).colour(AureliaPalette.TEXT_DIM));
-		options.add(Option.action(KEY + "look", () -> show(View.LOOKS)).detail(() -> lookName(recipe.look())).help(KEY + "look.pick.tip"));
+		options.add(Option.action(() -> lookName(recipe.look()), () -> show(View.GALLERY)).detail(KEY + "look.change").help(KEY + "look.pick.tip")
+				.picture(THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT, picture(lookDescription(recipe.look()))));
 		options.add(Option.segments(KEY + "type", List.of(Text.translatable(KEY + "through"), Text.translatable(KEY + "terminus"), Text.translatable(KEY + "hub")),
-				() -> recipe.hub() ? 2 : recipe.terminus() ? 1 : 0, this::setType).help(KEY + "type.tip"));
+				() -> recipe.hub() ? 2 : recipe.terminus() ? 1 : 0, this::setType).help(KEY + "type.tip")
+				.pictures(WrenchPictures.WIDTH, WrenchPictures.HEIGHT, List.of(WrenchPictures.type(0), WrenchPictures.type(1), WrenchPictures.type(2)))
+				.whilePointed(type -> peek = withType(type).description()));
 		final int step = recipe.trackStep();
 		options.add(Option.slider(step, StationRecipe.MAX_TRACKS, step, () -> recipe.tracks(), value -> set(recipe.withTracks((int) value)),
 				value -> Text.translatable(KEY + "tracks_row", (int) value)));
 		options.add(Option.slider(0, LENGTHS.length - 1, 1, () -> lengthStep(recipe.length()), value -> set(recipe.withLength(LENGTHS[(int) value])),
 				value -> Text.translatable(KEY + "length_row", (int) value == lengthStep(recipe.length()) ? recipe.length() : LENGTHS[(int) value])));
 
+		options.add(Option.segments(KEY + "platforms", List.of(StationRecipe.Platforms.values()).stream().map(value -> (Text) Text.literal(value.label())).toList(),
+				() -> recipe.platforms().ordinal(), index -> set(recipe.withPlatforms(StationRecipe.Platforms.values()[index]))).help(KEY + "platforms.tip")
+				.pictures(WrenchPictures.WIDTH, WrenchPictures.HEIGHT, List.of(StationRecipe.Platforms.values()).stream().map(WrenchPictures::platforms).toList())
+				.whilePointed(index -> peek = recipe.withPlatforms(StationRecipe.Platforms.values()[index]).description()));
+		options.add(Option.segments(KEY + "roof", List.of(StationRecipe.Roof.values()).stream().map(value -> (Text) Text.translatable(KEY + "roof." + value.name().toLowerCase(Locale.ROOT))).toList(),
+				() -> recipe.roof().ordinal(), index -> set(recipe.withRoof(StationRecipe.Roof.values()[index]))).help(KEY + "roof.tip")
+				.pictures(WrenchPictures.WIDTH, WrenchPictures.HEIGHT, List.of(StationRecipe.Roof.values()).stream().map(WrenchPictures::roof).toList())
+				.whilePointed(index -> peek = recipe.withRoof(StationRecipe.Roof.values()[index]).description()));
 		options.add(Option.action(KEY + "mix", () -> show(View.MIX))
 				.detail(() -> recipe.mix() == null ? Text.translatable(KEY + "none") : Text.literal(recipe.mix().label())).help(KEY + "mix.tip").advanced());
-		options.add(Option.segments(KEY + "platforms", List.of(StationRecipe.Platforms.values()).stream().map(value -> (Text) Text.literal(value.label())).toList(),
-				() -> recipe.platforms().ordinal(), index -> set(recipe.withPlatforms(StationRecipe.Platforms.values()[index]))).advanced());
-		options.add(Option.action(KEY + "roof", () -> show(View.ROOFS)).detail(() -> Text.literal(recipe.roof().label())).help(KEY + "roof.tip").advanced());
 		options.add(Option.slider(0, StationRecipe.MAX_WIDTH - StationRecipe.MIN_WIDTH + 1, 1,
 				() -> recipe.width() <= 0 ? 0 : recipe.width() - StationRecipe.MIN_WIDTH + 1,
 				value -> set(recipe.withWidth(width((int) value))),
@@ -348,8 +424,8 @@ public class StationWrenchScreen extends AureliaFrame {
 				.help(() -> Text.translatable(KEY + (recipe.terminus() ? "building.terminus" : "building.tip"))).advanced());
 		options.add(Option.widget(() -> Text.translatable(KEY + "name"), nameField()).wide().advanced());
 
-		options.add(action("undo", StationWrenchItem.Action.UNDO).tile());
-		options.add(action("cancel_plan", StationWrenchItem.Action.CANCEL).tile());
+		options.add(quiet("undo", StationWrenchItem.Action.UNDO));
+		options.add(quiet("cancel_plan", StationWrenchItem.Action.CANCEL));
 		return options;
 	}
 
@@ -376,20 +452,23 @@ public class StationWrenchScreen extends AureliaFrame {
 
 	private void set(StationRecipe value) {
 		recipe = value;
-		editedAt = System.currentTimeMillis();
 	}
 
 	/**
 	 * Through, terminus or hub. A terminus (or hub) is a city's main station, so switching a station still at the default size
 	 * makes it {@link #TERMINUS_TRACKS} tracks and {@link #TERMINUS_LENGTH} long; any size the player already chose is kept.
 	 */
-	private void setType(int type) {
+	private StationRecipe withType(int type) {
 		StationRecipe value = type == 2 ? recipe.withHub(true) : recipe.withHub(false).withTerminus(type == 1);
 		final StationRecipe fresh = StationRecipe.defaults();
 		if (value.terminus() && recipe.tracks() == fresh.tracks() && recipe.length() == fresh.length()) {
 			value = value.withTracks(TERMINUS_TRACKS).withLength(TERMINUS_LENGTH);
 		}
-		set(value);
+		return value;
+	}
+
+	private void setType(int type) {
+		set(withType(type));
 		// the track slider's steps depend on the type
 		list.set(options());
 	}
@@ -409,67 +488,73 @@ public class StationWrenchScreen extends AureliaFrame {
 		return recipe.withSize(StyleCycle.next(recipe.size()));
 	}
 
-	// ---- the lists to pick from ---------------------------------------------------------------------------------------
+	// ---- the gallery ----------------------------------------------------------------------------------------------------
 
 	private static Text lookName(StationRecipe.Look look) {
 		return look == StationRecipe.Look.AUTO ? Text.translatable(KEY + "look.auto") : Text.literal(look.label());
 	}
 
-	private List<Option> lookOptions() {
-		final List<Option> options = new ArrayList<>();
-		for (final StationRecipe.Look look : StationRecipe.Look.values()) {
-			options.add(lookRow(look, look == recipe.look(), () -> recipe.withLook(look))
-					.help(KEY + (look == StationRecipe.Look.AUTO ? "look.auto.tip" : "look.tip")));
-		}
-		return options;
+	/** The station a look's picture shows: short, so its building fills the picture. */
+	private static String lookDescription(StationRecipe.Look look) {
+		return StationRecipe.defaults().withLook(look).withLength(48).description();
 	}
 
-	private List<Option> mixOptions() {
-		final List<Option> options = new ArrayList<>();
-		options.add(Option.action(KEY + "none", () -> {
-			set(recipe.withMix(null));
-			show(View.BUILD);
-		}).chosen(() -> recipe.mix() == null).help(KEY + "mix.tip"));
-		for (final StationRecipe.Look look : StationRecipe.Look.values()) {
-			if (look != StationRecipe.Look.AUTO && look != recipe.look()) {
-				options.add(lookRow(look, look == recipe.mix(), () -> recipe.withMix(look)).help(KEY + "mix.tip"));
+	private static Option.Picture picture(String description) {
+		return (context, x, y) -> StationThumbnails.draw(context, description, new Box(x, y, THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT));
+	}
+
+	private void addGallery(Box place) {
+		final int room = place.w() - 12;
+		final int columns = Math.max(2, Math.round(room / (float) TILE));
+		galleryTile = room / columns - 2;
+		gallery = addDrawableChild(new TileGrid(place, accent(), (int) (galleryTile / StationThumbnails.RATIO) + TILE_NAME));
+		fillGallery();
+	}
+
+	private void fillGallery() {
+		pictures.clear();
+		final List<TileGrid.Tile> tiles = new ArrayList<>();
+		if (view == View.MIX) {
+			add(tiles, Text.translatable(KEY + "none"), lookDescription(recipe.look()), recipe.withMix(null).description(), () -> recipe.mix() == null, () -> pick(recipe.withMix(null)));
+			for (final StationRecipe.Look look : StationRecipe.Look.values()) {
+				if (look != StationRecipe.Look.AUTO && look != recipe.look()) {
+					add(tiles, lookName(look), lookDescription(look), recipe.withMix(look).description(), () -> look == recipe.mix(), () -> pick(recipe.withMix(look)));
+				}
+			}
+		} else {
+			tiles.add(TileGrid.Tile.heading(Text.translatable(KEY + "gallery.looks")));
+			for (final StationRecipe.Look look : StationRecipe.Look.values()) {
+				add(tiles, lookName(look), lookDescription(look), recipe.withLook(look).description(), () -> !advanced && look == recipe.look(), () -> pick(recipe.withLook(look)));
+			}
+			tiles.add(TileGrid.Tile.heading(Text.translatable(KEY + "gallery.real")));
+			for (final StationPresets.Preset preset : StationPresets.ALL) {
+				add(tiles, Text.translatable(KEY + "preset." + preset.key()), preset.description(), preset.description(), () -> advanced && typed.equals(preset.description()), () -> {
+					typed = preset.description();
+					custom = true;
+					show(View.WORDS);
+				});
 			}
 		}
-		return options;
+		gallery.set(tiles);
 	}
 
-	private Option lookRow(StationRecipe.Look look, boolean chosen, java.util.function.Supplier<StationRecipe> pick) {
-		final Option option = Option.action(() -> lookName(look), () -> {
-			set(pick.get());
-			show(View.BUILD);
-		}).chosen(() -> chosen).tile();
-		if (look.hasSheet()) {
-			option.detail(KEY + "look.real");
-		}
-		return option;
+	private void pick(StationRecipe value) {
+		set(value);
+		show(View.BUILD);
 	}
 
-	private List<Option> roofOptions() {
-		final List<Option> options = new ArrayList<>();
-		for (final StationRecipe.Roof roof : StationRecipe.Roof.values()) {
-			options.add(Option.action(() -> Text.literal(roof.label()), () -> {
-				set(recipe.withRoof(roof));
-				show(View.BUILD);
-			}).chosen(() -> recipe.roof() == roof).help(KEY + "roof.tip"));
+	/** A picture with its name under it, unless the search leaves it out. */
+	private void add(List<TileGrid.Tile> tiles, Text name, String picture, String description, BooleanSupplier chosen, Runnable press) {
+		if (!name.getString().toLowerCase(Locale.ROOT).contains(searchText().strip().toLowerCase(Locale.ROOT))) {
+			return;
 		}
-		return options;
-	}
-
-	private List<Option> presetOptions() {
-		final List<Option> options = new ArrayList<>();
-		for (final StationPresets.Preset preset : StationPresets.ALL) {
-			options.add(Option.action(KEY + "preset." + preset.key(), () -> {
-				typed = preset.description();
-				custom = true;
-				show(View.WORDS);
-			}).chosen(() -> advanced && typed.equals(preset.description())).help(KEY + "presets.tip"));
-		}
-		return options;
+		final TileGrid.Tile tile = new TileGrid.Tile(name, galleryTile, (context, box) -> {
+			StationThumbnails.draw(context, picture, new Box(box.x() + 1, box.y() + 1, box.w() - 2, box.h() - TILE_NAME));
+			final String text = OptionList.fitted(textRenderer, name.getString(), box.w() - 4);
+			context.drawText(textRenderer, text, box.x() + (box.w() - textRenderer.getWidth(text) + 1) / 2, box.bottom() - 10, chosen.getAsBoolean() ? AureliaPalette.TEXT : AureliaPalette.TEXT_DIM, false);
+		}, chosen, press);
+		tiles.add(tile);
+		pictures.put(tile, description);
 	}
 
 	// ---- in words -----------------------------------------------------------------------------------------------------
@@ -479,10 +564,9 @@ public class StationWrenchScreen extends AureliaFrame {
 		return List.of(
 				Option.widget(() -> Text.translatable(KEY + "description"), field).wide(),
 				Option.info(() -> Text.translatable(KEY + "example")).colour(AureliaPalette.TEXT_DIM),
-				Option.action(KEY + "presets_row", () -> show(View.PRESETS)).help(KEY + "presets.tip"),
-				action("preview", StationWrenchItem.Action.PREVIEW).tile(),
-				action("undo", StationWrenchItem.Action.UNDO).tile(),
-				action("cancel_plan", StationWrenchItem.Action.CANCEL).tile(),
+				action("preview", StationWrenchItem.Action.PREVIEW).help(KEY + "preview.tip"),
+				quiet("undo", StationWrenchItem.Action.UNDO),
+				quiet("cancel_plan", StationWrenchItem.Action.CANCEL),
 				Option.action(KEY + "studio", StationStudioClient::open).help(KEY + "studio.tip"),
 				// forgets everything the wrench remembers (choices, typed description, Studio design) and starts again
 				Option.action(KEY + "clear", () -> {
@@ -500,7 +584,6 @@ public class StationWrenchScreen extends AureliaFrame {
 		text.setChangedListener(value -> {
 			typed = value;
 			changed.accept(value);
-			editedAt = System.currentTimeMillis();
 		});
 		return text;
 	}
@@ -515,8 +598,8 @@ public class StationWrenchScreen extends AureliaFrame {
 					.chosen(() -> typed.equals(preset.description())).help(() -> Text.literal(summary(preset.description()))).tile());
 		}
 		options.add(Option.widget(() -> Text.translatable(AIRPORT + "description"), field).wide());
-		options.add(Option.action(AIRPORT + "cancel", () -> send(StationWrenchItem.Action.CANCEL)).tile());
-		options.add(Option.action(AIRPORT + "undo", () -> send(StationWrenchItem.Action.UNDO)).tile());
+		options.add(quiet("undo", StationWrenchItem.Action.UNDO));
+		options.add(quiet("cancel_plan", StationWrenchItem.Action.CANCEL));
 		return options;
 	}
 
@@ -546,9 +629,10 @@ public class StationWrenchScreen extends AureliaFrame {
 	private List<Option> bridgeOptions() {
 		double[] towers = BRIDGE_TOWERS;
 		return List.of(
-				Option.info(() -> Text.translatable(KEY + "bridge.hint")),
-				Option.choice(() -> Text.translatable(KEY + "bridge.style", span().style().label()), () -> setSpan(span().withStyle(span().style().next())))
-						.help(KEY + "bridge.style.tip"),
+				Option.segments(Text.empty(), List.of(SpanStyle.values()).stream().map(style -> (Text) Text.literal(style.label())).toList(),
+						() -> span().style().ordinal(), index -> setSpan(span().withStyle(SpanStyle.values()[index]))).help(KEY + "bridge.style.tip")
+						.pictures(WrenchPictures.BRIDGE_WIDTH, WrenchPictures.HEIGHT, List.of(SpanStyle.values()).stream().map(WrenchPictures::bridge).toList())
+						.whilePointed(index -> bridgePeek = SpanStyle.values()[index]),
 				Option.slider(1, 6, 1, () -> span().halfWidth(), value -> {
 					final SpanSettings span = span();
 					setSpan(new SpanSettings(span.style(), (int) value, span.pierSpacing(), span.masts(), span.mastSpacing(), span.towerScale(), span.portals()));
@@ -615,14 +699,14 @@ public class StationWrenchScreen extends AureliaFrame {
 
 	private List<Option> earthworksOptions() {
 		final List<Option> options = new ArrayList<>();
-		options.add(Option.info(() -> Text.translatable(KEY + "earthworks.hint").append(" ").append(Text.translatable(KEY + "earthworks.hint2"))));
-		for (final EarthTool tool : EarthTool.values()) {
-			options.add(Option.action(KEY + "earthworks.tool." + tool.id(), () -> {
-				earthTool = tool;
-				earthWidth = 0;
-				earthHeight = 0;
-			}).chosen(() -> earthTool == tool).help(KEY + "earthworks.tool." + tool.id() + ".tip").tile());
-		}
+		final EarthTool[] tools = EarthTool.values();
+		options.add(Option.segments(Text.empty(), List.of(tools).stream().map(tool -> (Text) Text.translatable(KEY + "earthworks.tool." + tool.id())).toList(), () -> earthTool.ordinal(), index -> {
+			earthTool = tools[index];
+			earthWidth = 0;
+			earthHeight = 0;
+		}).pictures(WrenchPictures.WIDTH, WrenchPictures.HEIGHT, List.of(tools).stream().map(WrenchPictures::earth).toList())
+				.whilePointed(index -> earthPeek = tools[index])
+				.help(() -> Text.translatable(KEY + "earthworks.tool." + (earthPeek == null ? earthTool : earthPeek).id() + ".tip")));
 		options.add(Option.slider(1, EarthJob.MAX_WIDTH, 2, () -> earthJob().width(), value -> earthWidth = (int) value,
 				value -> Text.translatable(KEY + "earthworks.width", (int) value)).help(KEY + "earthworks.width.tip").enabled(() -> earthTool.usesWidth()));
 		options.add(Option.slider(EarthJob.MIN_HEIGHT, EarthJob.MAX_HEIGHT, 1, () -> earthJob().height(), value -> earthHeight = (int) value,
@@ -664,6 +748,11 @@ public class StationWrenchScreen extends AureliaFrame {
 		return mode == WrenchMode.STATION && advanced ? typed.strip() : recipe.description();
 	}
 
+	/** An action beside the way forward: dim, and its explanation says what it takes back. */
+	private Option quiet(String key, StationWrenchItem.Action action) {
+		return action(key, action).help(KEY + key + ".tip").colour(AureliaPalette.TEXT_DIM).tile();
+	}
+
 	private Option action(String key, StationWrenchItem.Action action) {
 		return Option.action(KEY + key, () -> send(action));
 	}
@@ -683,24 +772,56 @@ public class StationWrenchScreen extends AureliaFrame {
 	// ---- preview and input --------------------------------------------------------------------------------------------
 
 	@Override
+	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+		StationThumbnails.frame(preview.busy());
+		overPreview = previewBox.contains(mouseX, mouseY);
+		super.render(context, mouseX, mouseY, delta);
+	}
+
+	@Override
 	protected void drawBody(DrawContext context, int mouseX, int mouseY, float delta) {
-		if (previewBox.w() > 0) {
+		if (previewBox.w() > 0 && mode == WrenchMode.BRIDGE) {
+			context.fillGradient(previewBox.x(), previewBox.y(), previewBox.right(), previewBox.bottom(), StationPreview.SKY, AureliaPalette.FIELD);
+			// eighty blocks fill a narrow window; a wide one shows more of the bridge
+			WrenchPictures.bridge(context, previewBox.x(), previewBox.y() + 2, previewBox.w(), previewBox.h() - 2, bridgePeek == null ? span() : span().withStyle(bridgePeek),
+					Math.max(80, previewBox.w() / 3));
+			AureliaChrome.frame(context, previewBox.x(), previewBox.y(), previewBox.w(), previewBox.h(), AureliaPalette.LINE);
+		} else if (previewBox.w() > 0) {
 			preview.render(context, previewBox.x(), previewBox.y(), previewBox.right(), previewBox.bottom());
+			final float left = 1 - AureliaMotion.progress(flashed, FLASH_MS);
+			if (left > 0) {
+				AureliaChrome.frame(context, previewBox.x(), previewBox.y(), previewBox.w(), previewBox.h(), AureliaChrome.fade(accent(), left));
+			}
 		}
+		// the rows and pictures drawn after this say again what the pointer is on
+		peek = gallery == null || gallery.pointed() == null ? null : pictures.get(gallery.pointed());
+		bridgePeek = null;
+		earthPeek = null;
 	}
 
 	@Override
 	public void tick() {
 		super.tick();
-		if (previewBox.w() > 0 && editedAt > 0 && System.currentTimeMillis() - editedAt >= PREVIEW_DELAY_MS) {
-			editedAt = 0;
-			preview.show(description());
+		if (mode == WrenchMode.STATION && previewBox.w() > 0) {
+			final String next = peek == null ? description() : peek;
+			if (!next.equals(wanted)) {
+				wanted = next;
+				wantedAt = AureliaMotion.now();
+			} else if (wantedAt > 0 && AureliaMotion.now() - wantedAt >= (peek == null ? EDIT_DELAY_MS : POINT_DELAY_MS)) {
+				wantedAt = 0;
+				preview.show(next);
+				flashed = AureliaMotion.now();
+			}
+		}
+		// the design was changed, or the outline came or went: the green button moves
+		if (buildIt != null) {
+			showStep();
 		}
 	}
 
 	@Override
 	public boolean mouseClicked(double mouseX, double mouseY, int button) {
-		if (previewBox.contains(mouseX, mouseY)) {
+		if (mode == WrenchMode.STATION && previewBox.contains(mouseX, mouseY)) {
 			dragging = true;
 			return true;
 		}
@@ -752,7 +873,7 @@ public class StationWrenchScreen extends AureliaFrame {
 		}
 		// Esc in a list to pick from goes back instead of closing the wrench
 		if (keyCode == GLFW.GLFW_KEY_ESCAPE && picking()) {
-			show(view == View.PRESETS && advanced ? View.WORDS : View.BUILD);
+			back();
 			return true;
 		}
 		return super.keyPressed(keyCode, scanCode, modifiers);
@@ -766,6 +887,7 @@ public class StationWrenchScreen extends AureliaFrame {
 	@Override
 	public void removed() {
 		preview.close();
+		StationThumbnails.rest();
 		if (mode != WrenchMode.STATION && mode != WrenchMode.AIRPORT) {
 			return;
 		}
