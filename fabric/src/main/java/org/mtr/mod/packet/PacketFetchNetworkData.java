@@ -25,6 +25,8 @@ public final class PacketFetchNetworkData extends PacketRequestResponseBase {
 	/** The Dashboard's client copy that was asked for, and the one the answer is in. Joining a world or changing dimension makes a new copy. */
 	private static MinecraftClientData asked;
 	private static MinecraftClientData loaded;
+	private static long askedMillis;
+	private static final long ASK_AGAIN_MILLIS = 5000;
 
 	public PacketFetchNetworkData(PacketBufferReceiver packetBufferReceiver) {
 		super(packetBufferReceiver);
@@ -40,7 +42,7 @@ public final class PacketFetchNetworkData extends PacketRequestResponseBase {
 	}
 
 	/**
-	 * Asks for the network once per joined world and dimension.
+	 * Asks for the network once per joined world and dimension, and again when no answer comes.
 	 *
 	 * @return whether it is here, or won't come because the server has no ATR
 	 */
@@ -49,8 +51,9 @@ public final class PacketFetchNetworkData extends PacketRequestResponseBase {
 		if (loaded == data || !ClientPlayNetworking.canSend(ModPackets.STATION_WRENCH)) {
 			return true;
 		}
-		if (asked != data) {
+		if (asked != data || System.currentTimeMillis() - askedMillis > ASK_AGAIN_MILLIS) {
 			asked = data;
+			askedMillis = System.currentTimeMillis();
 			InitClient.REGISTRY_CLIENT.sendPacketToServer(create());
 		}
 		return false;
