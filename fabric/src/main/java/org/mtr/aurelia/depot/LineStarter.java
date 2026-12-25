@@ -99,11 +99,11 @@ public final class LineStarter {
 	private record End(Position from, Angle angle, @Nullable Position replaces) {
 	}
 
-	/** @param siding a free siding as JSON, null to lay one at one of {@code ends}; @param depot its depot without routes, if any; @param ends1 both ends of the first platform */
+	/** @param siding a free siding as JSON, null to lay one at one of {@code ends}; @param depot its depot without routes, if any */
 	private record Plan(Answer refusal, long platform1, long platform2, String station1, String station2, int platformLength, int lineNumber,
-						@Nullable JsonObject siding, @Nullable JsonObject depot, List<End> ends, List<Position> ends1) {
+						@Nullable JsonObject siding, @Nullable JsonObject depot, List<End> ends) {
 		private static Plan refuse(Answer answer) {
-			return new Plan(answer, 0, 0, "", "", 0, 0, null, null, List.of(), List.of());
+			return new Plan(answer, 0, 0, "", "", 0, 0, null, null, List.of());
 		}
 	}
 
@@ -234,7 +234,7 @@ public final class LineStarter {
 		final List<End> ends = siding == null ? ends(simulator, stop, platform2.getRandomPosition()) : List.of();
 		final long lines = simulator.routes.stream().map(route -> route.getName().split("\\|\\|")[0]).distinct().count();
 		return new Plan(null, platform1.getId(), platform2.getId(), platform1.area.getName(), platform2.area.getName(), Math.min(length(platform1), length(platform2)), (int) lines + 1,
-				siding == null ? null : Utilities.getJsonObjectFromData(siding), siding == null || siding.area == null ? null : Utilities.getJsonObjectFromData(siding.area), ends, List.of(stop, platform1.getOtherPosition(stop)));
+				siding == null ? null : Utilities.getJsonObjectFromData(siding), siding == null || siding.area == null ? null : Utilities.getJsonObjectFromData(siding.area), ends);
 	}
 
 	/** Every end of the joined track from which a train could set off to {@code stop}, nearest either stop first. */
@@ -393,10 +393,8 @@ public final class LineStarter {
 		} else {
 			depot = new Depot(new JsonReader(plan.depot), new MinecraftClientData());
 		}
-		// MTR finds no path from a siding to a platform joined straight to it, so the train passes that one and starts at the other
-		final boolean passFirst = plan.ends1.stream().anyMatch(siding::containsPos);
-		depot.getRouteIds().add((passFirst ? back : there).getId());
-		depot.getRouteIds().add((passFirst ? there : back).getId());
+		depot.getRouteIds().add(there.getId());
+		depot.getRouteIds().add(back.getId());
 		depot.setUseRealTime(false);
 		// the train goes to and fro for good; without this it would go back to its siding after each round
 		depot.setRepeatInfinitely(true);
