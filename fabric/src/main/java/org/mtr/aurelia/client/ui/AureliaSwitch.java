@@ -89,15 +89,20 @@ public final class AureliaSwitch {
 		track(context, switchX, switchY, knob, active);
 	}
 
-	/** The switch itself: square-cornered Minecraft finish, green when on, with a crisp sliding square thumb. */
+	/** The switch itself: a round track that fills with the accent, and a round knob that slides across. */
 	public static void track(DrawContext context, int x, int y, float knob, boolean active) {
 		final float t = Math.max(0, Math.min(1, knob));
-		final int fill = AureliaChrome.mix(AureliaPalette.FIELD, AureliaPalette.GO, t);
-		final int border = AureliaChrome.mix(AureliaPalette.CONTROL_BORDER, AureliaPalette.GO_BORDER, t);
-		context.fill(x, y, x + WIDTH, y + HEIGHT, active ? border : AureliaChrome.fade(border, 0.45F));
-		context.fill(x + 1, y + 1, x + WIDTH - 1, y + HEIGHT - 1, active ? fill : AureliaChrome.fade(fill, 0.45F));
-		final int knobSize = HEIGHT - 4;
-		final int knobX = x + 2 + Math.round((WIDTH - 4 - knobSize) * t);
-		context.fill(knobX, y + 2, knobX + knobSize, y + 2 + knobSize, active ? AureliaPalette.TEXT : AureliaPalette.TEXT_DISABLED);
+		final int fill = AureliaChrome.mix(AureliaPalette.CONTROL_BORDER, AureliaPalette.ACCENT, t);
+		final int scale = AureliaChrome.pixels();
+		final int size = (HEIGHT - 2) * scale;
+		final int at = scale + Math.round((WIDTH * scale - 2 * scale - size) * t);
+		context.getMatrices().push();
+		context.getMatrices().translate(x, y, 0);
+		context.getMatrices().scale(1F / scale, 1F / scale, 1);
+		context.draw(() -> {
+			AureliaChrome.pixelSmooth(context, 0, 0, WIDTH * scale, HEIGHT * scale, HEIGHT * scale / 2, active ? fill : AureliaChrome.fade(fill, 0.45F));
+			AureliaChrome.pixelSmooth(context, at, scale, size, size, size / 2, active ? AureliaChrome.mix(AureliaPalette.TEXT, AureliaPalette.ON_ACCENT, t) : AureliaPalette.TEXT_DISABLED);
+		});
+		context.getMatrices().pop();
 	}
 }

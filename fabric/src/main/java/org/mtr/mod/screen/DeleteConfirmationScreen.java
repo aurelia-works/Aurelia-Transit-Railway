@@ -14,6 +14,8 @@ public class DeleteConfirmationScreen extends MTRScreenBase implements IGui {
 
 	private final Runnable deleteCallback;
 	private final String name;
+	@javax.annotation.Nullable
+	private org.mtr.core.data.NameColorDataBase about;
 	private final ButtonWidgetExtension buttonYes;
 	private final ButtonWidgetExtension buttonNo;
 
@@ -56,5 +58,25 @@ public class DeleteConfirmationScreen extends MTRScreenBase implements IGui {
 
 	private void onNo() {
 		onClose2();
+	}
+
+	/** Says which station, route or depot this is about, so the question can name what goes with it. */
+	public DeleteConfirmationScreen atr$about(org.mtr.core.data.NameColorDataBase data) {
+		about = data;
+		return this;
+	}
+
+	@javax.annotation.Nullable
+	public org.mtr.core.data.NameColorDataBase atr$about() {
+		return about;
+	}
+
+	/** For ATR's screen in this one's place. */
+	public Runnable atr$deleteCallback() {
+		return deleteCallback;
+	}
+
+	public String atr$name() {
+		return name;
 	}
 }

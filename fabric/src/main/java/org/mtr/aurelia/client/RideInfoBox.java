@@ -1,5 +1,6 @@
 package org.mtr.aurelia.client;
 
+import org.mtr.aurelia.client.ui.AureliaFont;
 import org.mtr.libraries.com.google.gson.JsonObject;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
@@ -166,7 +167,7 @@ public final class RideInfoBox {
 		if (alpha <= 0.02F) {
 			return;
 		}
-		final TextRenderer font = client.textRenderer;
+		final TextRenderer font = AureliaFont.ui();
 		final Card card = card(ride, font, shownAt != 0 && now - shownAt < HINT_MILLIS);
 		// whole screen pixels per font pixel, so the text stays crisp and the size doesn't follow the GUI scale
 		final double guiScale = client.getWindow().getScaleFactor();
@@ -304,7 +305,6 @@ public final class RideInfoBox {
 		final int fill = Math.round(opacityPercent * 2.55F * alpha) << 24 | 0x101317;
 		AureliaChrome.shadow(context, 0, 0, card.width, card.height, RADIUS);
 		AureliaChrome.rounded(context, 0, 0, card.width, card.height, RADIUS, fill);
-		AureliaChrome.roundedFrame(context, 0, 0, card.width, card.height, RADIUS, AureliaChrome.fade(0x33FFFFFF, alpha));
 		final int routeColor = 0xFF000000 | (ride.onRoute() ? ride.routeColor() : AureliaPalette.ACCENT_LIGHT);
 		int y = PAD;
 		// top row: the route as a pill in its own colour, the speed on the right
@@ -431,7 +431,7 @@ public final class RideInfoBox {
 
 	/** Screen pixels per font pixel: the setting, or on Auto one less than the GUI scale. */
 	private static int screenPixels(double guiScale) {
-		return pixelScale == SCALE_AUTO ? Math.max(1, (int) Math.round(guiScale) - 1) : pixelScale;
+		return pixelScale == SCALE_AUTO ? Math.max(Math.min(2, (int) Math.round(guiScale)), (int) Math.round(guiScale) - 1) : pixelScale;
 	}
 
 	public static void setPixelScale(int value) {

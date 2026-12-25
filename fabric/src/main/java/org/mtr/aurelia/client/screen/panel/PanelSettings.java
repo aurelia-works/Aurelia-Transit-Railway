@@ -1,8 +1,11 @@
 package org.mtr.aurelia.client.screen.panel;
 
+import net.minecraft.client.MinecraftClient;
 import org.mtr.aurelia.config.AureliaSettings;
 import org.mtr.libraries.com.google.gson.JsonElement;
 import org.mtr.libraries.com.google.gson.JsonObject;
+
+import java.time.LocalTime;
 
 /**
  * The Aurelia panel's own switches, in the {@code panel} section of {@code config/aurelia/settings.json}: which clock the
@@ -82,5 +85,15 @@ public final class PanelSettings {
 
 	private static boolean bool(JsonElement element, boolean fallback) {
 		return element != null && element.isJsonPrimitive() && element.getAsJsonPrimitive().isBoolean() ? element.getAsBoolean() : fallback;
+	}
+
+	/** Minutes since midnight: the world's time of day (tick 0 is 06:00), or the computer's clock. */
+	public static int minutesOfDay(MinecraftClient client) {
+		if (realClock() || client == null || client.world == null) {
+			final LocalTime now = LocalTime.now();
+			return now.getHour() * 60 + now.getMinute();
+		}
+		final long ticks = Math.floorMod(client.world.getTimeOfDay(), 24000L);
+		return (int) ((ticks * 60 / 1000 + 6 * 60) % (24 * 60));
 	}
 }

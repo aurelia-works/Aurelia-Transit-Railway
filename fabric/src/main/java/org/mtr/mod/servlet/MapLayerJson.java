@@ -78,6 +78,9 @@ public final class MapLayerJson {
 			final boolean circular = route.getCircularState() != Route.CircularState.NONE;
 			boolean railShape = true;
 			final JsonArray straightRanges = new JsonArray();
+			// where in the shape each platform is
+			final JsonArray calls = new JsonArray();
+			calls.add(0);
 			for (int i = 0; i < platforms.size() - (circular ? 0 : 1); i++) {
 				final Platform from = platforms.get(i);
 				final Platform to = platforms.get((i + 1) % platforms.size());
@@ -95,6 +98,7 @@ public final class MapLayerJson {
 				for (int j = shape.size() == 0 ? 0 : 1; j < segment.size(); j++) {
 					shape.add(point(segment.get(j)));
 				}
+				calls.add(shape.size() - 1);
 				if (shapeCache.straight.contains(key)) {
 					railShape = false;
 					final JsonArray range = new JsonArray();
@@ -117,6 +121,7 @@ public final class MapLayerJson {
 			routeObject.add("shape", shape);
 			routeObject.addProperty("railShape", railShape);
 			routeObject.add("straight", straightRanges);
+			routeObject.add("calls", calls);
 			routesArray.add(routeObject);
 		});
 

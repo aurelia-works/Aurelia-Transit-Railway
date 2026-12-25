@@ -1,169 +1,199 @@
 package org.mtr.aurelia.client.screen;
 
-import org.mtr.atr.compat.ClientCompat;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.text.Text;
 import org.mtr.aurelia.client.MtrBridge;
+import org.mtr.aurelia.client.map.PlacePicture;
 import org.mtr.aurelia.client.ui.AureliaPalette;
+import org.mtr.aurelia.client.ui.Option;
+import org.mtr.aurelia.client.ui.PickList;
 import org.mtr.aurelia.overlap.Box;
 import org.mtr.aurelia.overlap.OverlapResolver;
 import org.mtr.aurelia.overlap.Zones;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.text.Text;
 import org.mtr.core.data.Platform;
 import org.mtr.core.data.Station;
 import org.mtr.core.data.TransportMode;
 
+import javax.annotation.Nullable;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.StringJoiner;
 
 /**
  * Platforms inside two or more station zones. MTR gives such a platform to the first station in its list; this screen
  * lets the player pick the station instead, by cutting the other zones back so only the chosen one contains it.
  */
-public final class StationOverlapScreen extends Screen {
+public final class StationOverlapScreen extends NetworkListFrame<StationOverlapScreen.Key> {
 
-	private static final int MARGIN = 8;
-	private static final int TOP = 32;
-	private static final int COLOR_TEXT = AureliaPalette.TEXT;
-	private static final int COLOR_DIM = AureliaPalette.TEXT_DIM;
-	private static final int COLOR_OK = AureliaPalette.SUCCESS;
-	private static final int COLOR_WARN = AureliaPalette.CAUTION;
-	private static final int COLOR_ERROR = AureliaPalette.DANGER;
-
-	/** A conflict with the transport mode it was found in. */
-	private record Entry(TransportMode transportMode, Zones zones, Zones.Conflict conflict) {
+	/** A platform in one transport mode's zones. */
+	record Key(TransportMode transportMode, long platformId) {
 	}
 
-	private final Screen parent;
-	private SimpleListWidget<Entry> conflictList;
-	private SimpleListWidget<Long> stationList;
-	private ButtonWidget applyButton;
+	/** A conflict with the zones it was found in. */
+	private record Entry(Zones zones, Zones.Conflict conflict) {
+	}
 
-	private final List<Entry> entries = new ArrayList<>();
-	private Entry selectedEntry;
-	private Long selectedStationId;
+	private static final int[] ZONES = {0xFF5C9DFF, 0xFFF2A81D, 0xFFB25AD9, 0xFF14A38B};
+
+	private final Map<Key, Entry> entries = new LinkedHashMap<>();
+	private Long stationId;
+	@Nullable
 	private OverlapResolver.Plan plan;
-	private final List<Text> planLines = new ArrayList<>();
-	private final List<Integer> planColors = new ArrayList<>();
 	private int mismatches;
-	private Text status = Text.empty();
-	private int statusColor = COLOR_DIM;
+	private PlacePicture picture;
 
 	public StationOverlapScreen(Screen parent) {
-		super(Text.translatable("gui.aurelia.overlap.title"));
-		this.parent = parent;
+		super(Text.translatable("gui.aurelia.overlap.title"), parent);
+		load();
 	}
 
-	@Override
-	protected void init() {
-		final int half = (width - MARGIN * 3) / 2;
-		final int rightX = MARGIN * 2 + half;
-		final int listBottom = height - 58;
-		conflictList = addDrawableChild(new SimpleListWidget<>(client, MARGIN, TOP, half, listBottom - TOP, this::selectEntry));
-		stationList = addDrawableChild(new SimpleListWidget<>(client, rightX, TOP + 14, half, 12 * 5 + 4, this::selectStation));
-		applyButton = addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.overlap.apply"), button -> apply()).dimensions(rightX, listBottom - 20, half, 20).build());
-		addDrawableChild(ButtonWidget.builder(Text.translatable("gui.done"), button -> close()).dimensions(width / 2 - 75, height - 26, 150, 20).build());
-		final Entry keep = selectedEntry;
-		final Long keepStation = selectedStationId;
-		rebuild();
-		if (keep != null) {
-			reselect(keep.conflict().platformId(), keepStation);
-		}
-		updateButtons();
-	}
-
-	/** Re-reads zones from MTR's dashboard data. Only on open, resize and after Apply; never per frame. */
-	private void rebuild() {
+	/** Re-reads zones from MTR's dashboard data. Only on open and after Apply; never per frame. */
+	private void load() {
 		entries.clear();
 		mismatches = 0;
 		for (final TransportMode transportMode : TransportMode.values()) {
 			final Zones zones = MtrBridge.zones(transportMode);
-			zones.conflicts().forEach(conflict -> entries.add(new Entry(transportMode, zones, conflict)));
+			zones.conflicts().forEach(conflict -> entries.put(new Key(transportMode, conflict.platformId()), new Entry(zones, conflict)));
 			// Honesty check: ATU's copy of MTR's rule must agree with what MTR itself assigned.
-			zones.assignment().forEach((platformId, stationId) -> {
+			zones.assignment().forEach((platformId, station) -> {
 				final Platform platform = MtrBridge.dashboardData().platformIdMap.get(platformId);
-				if (platform != null && (platform.area == null || platform.area.getId() != stationId)) {
+				if (platform != null && (platform.area == null || platform.area.getId() != station)) {
 					mismatches++;
 				}
 			});
 		}
-		final List<SimpleListWidget.Item<Entry>> items = new ArrayList<>();
-		for (final Entry entry : entries) {
-			items.add(new SimpleListWidget.Item<>(Text.literal(conflictLabel(entry)), COLOR_TEXT, entry));
-		}
-		conflictList.setItems(items, null);
-		selectedEntry = null;
-		selectedStationId = null;
+	}
+
+	@Override
+	protected List<PickList.Row<Key>> rows() {
+		return entries.entrySet().stream().map(entry -> {
+			final List<Long> ids = entry.getValue().conflict().stationIds();
+			final StringJoiner others = new StringJoiner(", ");
+			ids.stream().skip(1).forEach(id -> others.add(stationName(id)));
+			return new PickList.Row<>(entry.getKey(), Text.literal(platformName(entry.getKey().platformId()) + " · " + stationName(ids.get(0))),
+					Text.translatable("gui.aurelia.overlap.also", others.toString()), 0, PickList.State.WARNING);
+		}).toList();
+	}
+
+	@Override
+	protected Text emptyText() {
+		return Text.translatable("gui.aurelia.overlap.none");
+	}
+
+	@Override
+	protected Text pickText() {
+		return Text.translatable(entries.isEmpty() ? "gui.aurelia.overlap.nothing" : "gui.aurelia.overlap.pick");
+	}
+
+	@Nullable
+	@Override
+	protected Key pickAtStart() {
+		return entries.isEmpty() ? null : entries.keySet().iterator().next();
+	}
+
+	@Override
+	protected void pickedAnother(@Nullable Key before) {
+		stationId = null;
 		plan = null;
-		stationList.setItems(List.of(), null);
-		planLines.clear();
-		planColors.clear();
 	}
 
-	private void reselect(long platformId, Long stationId) {
-		for (final SimpleListWidget.Row<Entry> row : conflictList.children()) {
-			if (row.value().conflict().platformId() == platformId) {
-				conflictList.setSelected(row);
-				if (stationId != null) {
-					selectStationForTest(stationId);
-				}
-				return;
-			}
+	@Override
+	protected List<Option> options(Key key) {
+		final Entry entry = entries.get(key);
+		if (entry == null) {
+			return List.of();
 		}
-	}
-
-	private void selectEntry(Entry entry) {
-		selectedEntry = entry;
-		selectedStationId = null;
-		plan = null;
-		planLines.clear();
-		planColors.clear();
-		final List<SimpleListWidget.Item<Long>> items = new ArrayList<>();
-		if (entry != null) {
-			final List<Long> stationIds = entry.conflict().stationIds();
-			for (int i = 0; i < stationIds.size(); i++) {
-				final String name = stationName(stationIds.get(i));
-				items.add(new SimpleListWidget.Item<>(i == 0 ? Text.translatable("gui.aurelia.overlap.current", name) : Text.literal(name), i == 0 ? COLOR_OK : COLOR_TEXT, stationIds.get(i)));
-			}
+		final List<Option> options = new ArrayList<>();
+		options.add(Option.heading("gui.aurelia.overlap.choose"));
+		for (final long id : entry.conflict().stationIds()) {
+			final boolean chosen = stationId != null && stationId == id;
+			options.add(Option.action(() -> Text.literal((chosen ? "✔ " : "") + stationName(id)), () -> {
+				stationId = id;
+				plan = OverlapResolver.plan(entry.zones(), entry.conflict(), id);
+				refreshDetails();
+			}).detail(id == entry.conflict().stationIds().get(0) ? "gui.aurelia.overlap.current" : "gui.aurelia.overlap.covers")
+					.colour(chosen ? AureliaPalette.SUCCESS : AureliaPalette.TEXT));
 		}
-		stationList.setItems(items, null);
-		updateButtons();
-	}
-
-	private void selectStation(Long stationId) {
-		selectedStationId = stationId;
-		plan = null;
-		planLines.clear();
-		planColors.clear();
-		if (selectedEntry != null && stationId != null) {
-			plan = OverlapResolver.plan(selectedEntry.zones(), selectedEntry.conflict(), stationId);
-			describePlan();
+		if (stationId != null) {
+			// Picking the station MTR already uses is valid too: it removes the overlap so the choice stays stable.
+			options.add(Option.action(() -> Text.translatable("gui.aurelia.overlap.apply", stationName(stationId)), this::apply).primary().enabled(this::canApply));
+			describePlan(options);
 		}
-		updateButtons();
+		return options;
 	}
 
-	private void describePlan() {
-		if (plan == null) {
-			addLine(Text.translatable("gui.aurelia.overlap.impossible"), COLOR_ERROR);
+	@Override
+	protected int detailTop(org.mtr.aurelia.client.ui.Box detail) {
+		return PlacePicture.room(detail);
+	}
+
+	@Override
+	protected void buildDetail(org.mtr.aurelia.client.ui.Box top) {
+		picture = new PlacePicture(top);
+	}
+
+	/** The platform and every station zone it is in, from above; with a station chosen, the zones as they will be cut. */
+	@Override
+	protected void drawBody(DrawContext context, int mouseX, int mouseY, float delta) {
+		final Entry entry = picked == null ? null : entries.get(picked);
+		if (entry == null) {
+			picture.drawHere(context);
 			return;
 		}
-		addLine(Text.translatable("gui.aurelia.overlap.will_change"), COLOR_DIM);
-		for (final OverlapResolver.Cut cut : plan.cuts()) {
-			addLine(Text.literal("  " + stationName(cut.stationId()) + ": " + describeCut(cut)), COLOR_TEXT);
+		final double x = entry.conflict().midpoint().x() + 0.5;
+		final double z = entry.conflict().midpoint().z() + 0.5;
+		final List<Long> ids = entry.conflict().stationIds();
+		double reach = 24;
+		for (final long id : ids) {
+			final Box box = entry.zones().box(id);
+			// the nearest edge of each zone has to be in the picture
+			reach = Math.max(reach, Math.min(Math.min(x - box.minX(), box.maxX() - x), Math.min(z - box.minZ(), box.maxZ() - z)) + 6);
 		}
-		if (plan.sideEffects().isEmpty()) {
-			addLine(Text.translatable("gui.aurelia.overlap.no_side_effects"), COLOR_OK);
-		} else {
-			addLine(Text.translatable("gui.aurelia.overlap.side_effects", plan.sideEffects().size()), COLOR_WARN);
-			for (final Map.Entry<Long, Long[]> change : plan.sideEffects().entrySet()) {
-				addLine(Text.literal("  " + platformName(change.getKey()) + ": " + stationName(change.getValue()[0]) + " → " + stationName(change.getValue()[1])), COLOR_WARN);
+		picture.draw(context, x, z, 2 * Math.min(reach, 200), false);
+		for (int i = 0; i < ids.size(); i++) {
+			final long id = ids.get(i);
+			Box box = entry.zones().box(id);
+			if (plan != null) {
+				for (final OverlapResolver.Cut cut : plan.cuts()) {
+					if (cut.stationId() == id) {
+						box = cut.after();
+					}
+				}
 			}
+			picture.area(context, box.minX(), box.minZ(), box.maxX() + 1, box.maxZ() + 1, stationId == null ? ZONES[i % ZONES.length] : stationId == id ? AureliaPalette.SUCCESS : AureliaPalette.TEXT_DISABLED, stationName(id), i);
+		}
+		final Platform platform = MtrBridge.dashboardData().platformIdMap.get(picked.platformId());
+		final String number = platform == null ? "?" : platform.getName();
+		picture.sign(context, x, z, number, AureliaPalette.LINE_HOME);
+		picture.value(context, Text.literal(Integer.toString(ids.size())), stationId == null ? AureliaPalette.CAUTION : AureliaPalette.SUCCESS, Text.translatable("gui.aurelia.overlap.zones", number),
+				Text.translatable(stationId == null ? "gui.aurelia.overlap.today" : "gui.aurelia.overlap.after", stationName(stationId == null ? ids.get(0) : stationId)));
+	}
+
+	private void describePlan(List<Option> options) {
+		if (plan == null) {
+			options.add(info(Text.translatable("gui.aurelia.overlap.impossible"), AureliaPalette.DANGER));
+			return;
 		}
 		if (!plan.reachesGoal()) {
-			addLine(Text.translatable("gui.aurelia.overlap.not_reached"), COLOR_ERROR);
+			options.add(info(Text.translatable("gui.aurelia.overlap.not_reached"), AureliaPalette.DANGER));
 		}
+		final StringBuilder cuts = new StringBuilder(Text.translatable("gui.aurelia.overlap.will_change").getString());
+		plan.cuts().forEach(cut -> cuts.append('\n').append(stationName(cut.stationId())).append(": ").append(describeCut(cut)));
+		options.add(info(Text.literal(cuts.toString()), AureliaPalette.TEXT));
+		if (plan.sideEffects().isEmpty()) {
+			options.add(info(Text.translatable("gui.aurelia.overlap.no_side_effects"), AureliaPalette.SUCCESS));
+		} else {
+			final StringBuilder effects = new StringBuilder(Text.translatable("gui.aurelia.overlap.side_effects", plan.sideEffects().size()).getString());
+			plan.sideEffects().forEach((platformId, change) -> effects.append('\n').append(platformName(platformId)).append(": ").append(stationName(change[0])).append(" → ").append(stationName(change[1])));
+			options.add(info(Text.literal(effects.toString()), AureliaPalette.CAUTION));
+		}
+	}
+
+	private static Option info(Text text, int colour) {
+		return Option.info(() -> text).colour(colour);
 	}
 
 	private static String describeCut(OverlapResolver.Cut cut) {
@@ -179,33 +209,26 @@ public final class StationOverlapScreen extends Screen {
 		};
 	}
 
-	private void addLine(Text text, int color) {
-		planLines.add(text);
-		planColors.add(color);
-	}
-
-	private void updateButtons() {
-		// Picking the station MTR already uses is valid too: it removes the overlap so the choice stays stable.
-		applyButton.active = MtrBridge.canEdit() && plan != null && plan.reachesGoal() && !plan.cuts().isEmpty();
+	private boolean canApply() {
+		return MtrBridge.canEdit() && plan != null && plan.reachesGoal() && !plan.cuts().isEmpty();
 	}
 
 	private void apply() {
-		if (!MtrBridge.canEdit() || plan == null || !plan.reachesGoal() || selectedEntry == null) {
+		if (!MtrBridge.canEdit() || plan == null || !plan.reachesGoal() || picked == null) {
 			return;
 		}
-		final String platform = platformName(selectedEntry.conflict().platformId());
-		final String station = stationName(selectedStationId);
+		final Text applied = Text.translatable("gui.aurelia.overlap.applied", platformName(picked.platformId()), stationName(stationId));
 		MtrBridge.applyCuts(plan.cuts());
-		rebuild();
-		setStatus(Text.translatable("gui.aurelia.overlap.applied", platform, station), COLOR_OK);
-		updateButtons();
+		load();
+		pick(null);
+		say(applied, PickList.State.OK);
 	}
 
 	private static String stationName(Long stationId) {
 		if (stationId == null) {
 			return Text.translatable("gui.aurelia.stops.no_station").getString();
 		}
-		final Station station = MtrBridge.dashboardData().stationIdMap.get(stationId);
+		final Station station = MtrBridge.dashboardData().stationIdMap.get(stationId.longValue());
 		return station == null ? "?" : MtrBridge.displayName(station.getName());
 	}
 
@@ -214,53 +237,14 @@ public final class StationOverlapScreen extends Screen {
 		return Text.translatable("gui.aurelia.stops.platform", platform == null ? "?" : platform.getName()).getString();
 	}
 
-	private static String conflictLabel(Entry entry) {
-		final List<Long> ids = entry.conflict().stationIds();
-		final StringBuilder others = new StringBuilder();
-		for (int i = 1; i < ids.size(); i++) {
-			others.append(i > 1 ? ", " : "").append(stationName(ids.get(i)));
-		}
-		return platformName(entry.conflict().platformId()) + " @ " + stationName(ids.get(0)) + "  (+ " + others + ")";
-	}
-
-	private void setStatus(Text text, int color) {
-		status = text;
-		statusColor = color;
+	@Override
+	protected Text hint() {
+		final Text said = super.hint();
+		return said.getString().isEmpty() && mismatches > 0 ? Text.translatable("gui.aurelia.overlap.mismatch", mismatches) : said;
 	}
 
 	@Override
-	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-		ClientCompat.renderBackground(this, context, mouseX, mouseY, delta);
-		super.render(context, mouseX, mouseY, delta);
-		context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 12, COLOR_TEXT);
-		final int half = (width - MARGIN * 3) / 2;
-		final int rightX = MARGIN * 2 + half;
-		if (entries.isEmpty()) {
-			context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.overlap.none"), MARGIN + half / 2, height / 2 - 10, COLOR_OK);
-		}
-		context.drawTextWithShadow(textRenderer, selectedEntry == null ? Text.translatable("gui.aurelia.overlap.pick") : Text.translatable("gui.aurelia.overlap.choose"), rightX, TOP + 2, COLOR_DIM);
-		int y = TOP + 14 + 12 * 5 + 10;
-		for (int i = 0; i < planLines.size() && y < height - 90; i++, y += 10) {
-			context.drawText(textRenderer, textRenderer.trimToWidth(planLines.get(i), half).getString(), rightX, y, planColors.get(i), true);
-		}
-		if (mismatches > 0) {
-			context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.overlap.mismatch", mismatches), width / 2, height - 50, COLOR_ERROR);
-		}
-		context.drawCenteredTextWithShadow(textRenderer, status, width / 2, height - 40, statusColor);
-	}
-
-	@Override
-	public void close() {
-		client.setScreen(parent);
-	}
-
-	/** For the dev self-test: same as clicking the station row. */
-	public void selectStationForTest(long stationId) {
-		for (final SimpleListWidget.Row<Long> row : stationList.children()) {
-			if (row.value() == stationId) {
-				stationList.setSelected(row);
-				return;
-			}
-		}
+	protected int hintColour() {
+		return super.hint().getString().isEmpty() && mismatches > 0 ? AureliaPalette.DANGER : super.hintColour();
 	}
 }

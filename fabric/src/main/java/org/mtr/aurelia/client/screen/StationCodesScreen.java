@@ -1,18 +1,18 @@
 package org.mtr.aurelia.client.screen;
 
-import org.mtr.atr.compat.ClientCompat;
-import org.mtr.aurelia.client.MtrBridge;
-import org.mtr.aurelia.client.ui.AureliaPalette;
-import org.mtr.aurelia.codes.StationCodes;
-import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.text.Text;
+import org.mtr.aurelia.client.MtrBridge;
+import org.mtr.aurelia.client.ui.AureliaPalette;
+import org.mtr.aurelia.client.ui.Option;
+import org.mtr.aurelia.client.ui.PickList;
+import org.mtr.aurelia.codes.StationCodes;
 import org.mtr.core.data.Route;
 import org.mtr.core.data.RoutePlatformData;
 import org.mtr.core.data.Station;
 
+import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
@@ -24,92 +24,77 @@ import java.util.Set;
  * Number the stations of a route (JR East style "JY17"). Codes are added as the last '|' parts of the station name, so
  * MTR's own signs and maps show them.
  */
-public final class StationCodesScreen extends Screen {
+public final class StationCodesScreen extends NetworkListFrame<Route> {
 
-	private static final int MARGIN = 8;
-	private static final int TOP = 32;
-	private static final int COLOR_TEXT = AureliaPalette.TEXT;
-	private static final int COLOR_DIM = AureliaPalette.TEXT_DIM;
-	private static final int COLOR_OK = AureliaPalette.SUCCESS;
-	private static final int COLOR_ERROR = AureliaPalette.DANGER;
-
-	private final Screen parent;
-	private SimpleListWidget<Route> routeList;
-	private TextFieldWidget prefixField;
-	private TextFieldWidget startField;
-	private TextFieldWidget stepField;
-	private TextFieldWidget digitsField;
-	private ButtonWidget applyButton;
-	private ButtonWidget removeButton;
-
-	private Route selectedRoute;
+	private final TextFieldWidget prefixField = field("prefix", "JY", 4);
+	private final TextFieldWidget startField = field("start", "1", 5);
+	private final TextFieldWidget stepField = field("step", "1", 5);
+	private final TextFieldWidget digitsField = field("digits", "2", 1);
 	private final List<Station> stations = new ArrayList<>();
 	private final List<String> newNames = new ArrayList<>();
-	private Text problem = Text.empty();
-	private Text status = Text.empty();
-	private int statusColor = COLOR_DIM;
+	@Nullable
+	private Text problem;
 
 	public StationCodesScreen(Screen parent) {
-		super(Text.translatable("gui.aurelia.codes.title"));
-		this.parent = parent;
+		super(Text.translatable("gui.aurelia.codes.title"), parent);
 	}
 
-	@Override
-	protected void init() {
-		final int leftWidth = Math.min(180, (width - MARGIN * 3) / 3);
-		final int rightX = MARGIN * 2 + leftWidth;
-		final int rightWidth = width - rightX - MARGIN;
-		final int listBottom = height - 58;
-		final int fieldWidth = (rightWidth - 18) / 4;
-		routeList = addDrawableChild(new SimpleListWidget<>(client, MARGIN, TOP, leftWidth, listBottom - TOP, this::selectRoute));
-		prefixField = field(rightX, fieldWidth, "JY", 4, 0);
-		startField = field(rightX, fieldWidth, "1", 5, 1);
-		stepField = field(rightX, fieldWidth, "1", 5, 2);
-		digitsField = field(rightX, fieldWidth, "2", 1, 3);
-		applyButton = addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.codes.apply"), button -> apply()).dimensions(rightX, listBottom - 20, rightWidth / 2 - 3, 20).build());
-		removeButton = addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.codes.remove"), button -> remove()).dimensions(rightX + rightWidth / 2 + 3, listBottom - 20, rightWidth / 2 - 3, 20).build());
-		addDrawableChild(ButtonWidget.builder(Text.translatable("gui.done"), button -> close()).dimensions(width / 2 - 75, height - 26, 150, 20).build());
-
-		final List<Route> routes = new ArrayList<>(MtrBridge.dashboardData().routes);
-		routes.sort(Comparator.comparing(route -> MtrBridge.displayName(route.getName()).toLowerCase(Locale.ROOT)));
-		final List<SimpleListWidget.Item<Route>> items = new ArrayList<>();
-		routes.forEach(route -> items.add(new SimpleListWidget.Item<>(Text.literal(MtrBridge.displayName(route.getName())), COLOR_TEXT, route)));
-		routeList.setItems(items, selectedRoute);
-		preview();
-	}
-
-	private TextFieldWidget field(int rightX, int fieldWidth, String value, int maxLength, int column) {
-		final TextFieldWidget field = addDrawableChild(new TextFieldWidget(textRenderer, rightX + 1 + column * (fieldWidth + 6), TOP + 12, fieldWidth - 2, 16, Text.empty()));
-		field.setMaxLength(maxLength);
+	private TextFieldWidget field(String key, String value, int maxLength) {
+		final TextFieldWidget field = field(Text.translatable("gui.aurelia.codes." + key), maxLength);
 		field.setText(value);
 		field.setChangedListener(text -> preview());
 		return field;
 	}
 
-	private void selectRoute(Route route) {
-		selectedRoute = route;
+	@Override
+	protected List<PickList.Row<Route>> rows() {
+		return MtrBridge.dashboardData().routes.stream().sorted(Comparator.comparing(route -> MtrBridge.displayName(route.getName()).toLowerCase(Locale.ROOT))).map(NetworkRows::route).toList();
+	}
+
+	@Override
+	protected Text emptyText() {
+		return Text.translatable("gui.aurelia.stops.no_routes");
+	}
+
+	@Override
+	protected Text pickText() {
+		return Text.translatable("gui.aurelia.codes.pick");
+	}
+
+	@Override
+	protected void pickedAnother(@Nullable Route before) {
 		stations.clear();
-		if (route != null) {
+		if (picked != null) {
 			// Each station once, in route order (a loop's return visit is not numbered twice).
 			final Set<Station> ordered = new LinkedHashSet<>();
-			for (final RoutePlatformData data : route.getRoutePlatforms()) {
+			for (final RoutePlatformData data : picked.getRoutePlatforms()) {
 				if (data.platform != null && data.platform.area != null) {
 					ordered.add(data.platform.area);
 				}
 			}
 			stations.addAll(ordered);
 		}
-		status = Text.empty();
 		preview();
+	}
+
+	@Override
+	protected List<Option> options(Route route) {
+		final List<Option> options = new ArrayList<>();
+		options.add(Option.widget(() -> Text.translatable("gui.aurelia.codes.prefix"), prefixField).help("gui.aurelia.codes.prefix.tooltip"));
+		options.add(Option.action(() -> Text.translatable("gui.aurelia.codes.apply", stations.size()), this::apply).primary()
+				.enabled(() -> MtrBridge.canEdit() && !newNames.isEmpty()));
+		options.add(Option.info(this::previewText).colour(() -> problem == null ? AureliaPalette.TEXT : AureliaPalette.DANGER));
+		options.add(Option.widget(() -> Text.translatable("gui.aurelia.codes.start"), startField).advanced());
+		options.add(Option.widget(() -> Text.translatable("gui.aurelia.codes.step"), stepField).advanced());
+		options.add(Option.widget(() -> Text.translatable("gui.aurelia.codes.digits"), digitsField).advanced());
+		options.add(Option.action("gui.aurelia.codes.remove", this::remove).advanced().enabled(this::canRemove));
+		return options;
 	}
 
 	/** On field edits and route choice only. */
 	private void preview() {
 		newNames.clear();
-		problem = Text.empty();
-		if (prefixField == null) {
-			return;
-		}
+		problem = null;
 		final String prefix = StationCodes.normalisePrefix(prefixField.getText());
 		final Integer start = parseInt(startField.getText());
 		final Integer step = parseInt(stepField.getText());
@@ -128,9 +113,20 @@ public final class StationCodesScreen extends Screen {
 				}
 			}
 		}
-		final boolean canEdit = MtrBridge.canEdit() && !stations.isEmpty();
-		applyButton.active = canEdit && !newNames.isEmpty();
-		removeButton.active = canEdit && prefix != null && stations.stream().anyMatch(station -> StationCodes.codesOf(station.getName()).stream().anyMatch(code -> prefix.equals(StationCodes.prefixOf(code))));
+	}
+
+	/** What the stations will be called, one a line. */
+	private Text previewText() {
+		if (problem != null) {
+			return problem;
+		}
+		final StringBuilder lines = new StringBuilder();
+		for (int i = 0; i < newNames.size(); i++) {
+			// the code first: a long name is wrapped under it, not cut
+			final List<String> codes = StationCodes.codesOf(newNames.get(i));
+			lines.append(i == 0 ? "" : "\n").append(codes.get(codes.size() - 1)).append("  ").append(MtrBridge.displayName(stations.get(i).getName().split("\\|")[0]));
+		}
+		return newNames.isEmpty() ? Text.translatable("gui.aurelia.codes.no_stations") : Text.literal(lines.toString());
 	}
 
 	private static Integer parseInt(String text) {
@@ -139,6 +135,11 @@ public final class StationCodesScreen extends Screen {
 		} catch (NumberFormatException e) {
 			return null;
 		}
+	}
+
+	private boolean canRemove() {
+		final String prefix = StationCodes.normalisePrefix(prefixField.getText());
+		return MtrBridge.canEdit() && prefix != null && stations.stream().anyMatch(station -> StationCodes.codesOf(station.getName()).stream().anyMatch(code -> prefix.equals(StationCodes.prefixOf(code))));
 	}
 
 	private void apply() {
@@ -175,41 +176,13 @@ public final class StationCodesScreen extends Screen {
 		if (!changed.isEmpty()) {
 			MtrBridge.send(request -> changed.forEach(request::addStation));
 		}
-		status = Text.translatable(key, changed.size());
-		statusColor = COLOR_OK;
 		preview();
+		say(Text.translatable(key, changed.size()), PickList.State.OK);
 	}
 
 	@Override
-	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-		ClientCompat.renderBackground(this, context, mouseX, mouseY, delta);
-		super.render(context, mouseX, mouseY, delta);
-		context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 12, COLOR_TEXT);
-		final int leftWidth = Math.min(180, (width - MARGIN * 3) / 3);
-		final int rightX = MARGIN * 2 + leftWidth;
-		final int rightWidth = width - rightX - MARGIN;
-		final int fieldWidth = (rightWidth - 18) / 4;
-		final String[] labels = {"prefix", "start", "step", "digits"};
-		for (int i = 0; i < labels.length; i++) {
-			context.drawTextWithShadow(textRenderer, Text.translatable("gui.aurelia.codes." + labels[i]), rightX + i * (fieldWidth + 6), TOP + 1, COLOR_DIM);
-		}
-		int y = TOP + 36;
-		if (selectedRoute == null) {
-			context.drawTextWithShadow(textRenderer, Text.translatable("gui.aurelia.codes.pick"), rightX, y, COLOR_DIM);
-		} else if (!problem.getString().isEmpty()) {
-			context.drawTextWithShadow(textRenderer, problem, rightX, y, COLOR_ERROR);
-		} else {
-			for (int i = 0; i < newNames.size() && y < height - 90; i++, y += 11) {
-				final boolean same = newNames.get(i).equals(stations.get(i).getName());
-				final String line = (i + 1) + ". " + MtrBridge.displayName(stations.get(i).getName()) + "  →  " + MtrBridge.displayName(newNames.get(i));
-				context.drawText(textRenderer, textRenderer.trimToWidth(Text.literal(line), rightWidth).getString(), rightX, y, same ? COLOR_DIM : COLOR_TEXT, true);
-			}
-		}
-		context.drawCenteredTextWithShadow(textRenderer, status, width / 2, height - 40, statusColor);
-	}
-
-	@Override
-	public void close() {
-		client.setScreen(parent);
+	protected Text hint() {
+		final Text said = super.hint();
+		return said.getString().isEmpty() && picked != null ? Text.translatable("gui.aurelia.codes.help") : said;
 	}
 }

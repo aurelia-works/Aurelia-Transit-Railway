@@ -9,14 +9,14 @@ import com.aureliatransit.architecture.text.PanelLayout;
 import com.aureliatransit.architecture.text.TextAlignment;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
-import org.mtr.atr.compat.ClientCompat;
+import org.mtr.aurelia.client.ui.AureliaFrame;
 import org.mtr.aurelia.client.ui.AureliaPalette;
+import org.mtr.aurelia.client.ui.Box;
+import org.mtr.aurelia.client.ui.Option;
+import org.mtr.aurelia.client.ui.OptionList;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -25,10 +25,7 @@ import java.util.List;
  * The one text editor for information case, information pillar and timetable case: heading, body rows, alignment and
  * accent, with a live preview drawn by the same layout code the in-world renderer uses. Sent on close.
  */
-public class InfoTextEditScreen extends Screen {
-
-	private static final int FIELD_WIDTH = 240;
-	private static final int PREVIEW_SPACE = 130;
+public class InfoTextEditScreen extends AureliaFrame {
 
 	private final BlockPos pos;
 	private final ConfigurableTextData initial;
@@ -40,9 +37,10 @@ public class InfoTextEditScreen extends Screen {
 	private PanelLayout.Panel preview = PanelLayout.Panel.EMPTY;
 	private boolean previewDirty = true;
 	private boolean sent;
+	private Box stage = new Box(0, 0, 0, 0);
 
 	public InfoTextEditScreen(BlockPos pos, ConfigurableTextData initial, InfoLayout layout) {
-		super(Text.translatable(EditorWidgets.KEY + "edit_info"));
+		super(Text.translatable(EditorWidgets.KEY + "edit_info"), null);
 		this.pos = pos;
 		this.initial = initial;
 		this.layout = layout;
@@ -51,52 +49,50 @@ public class InfoTextEditScreen extends Screen {
 	}
 
 	@Override
-	protected void init() {
-		bodyFields.clear();
-		final int rows = layout.maxBodyLines();
-		final int rowHeight = Math.max(16, Math.min(22, (height - 88) / (rows + 1)));
-		final int left = fieldsLeft();
-		int y = 24;
+	protected int accent() {
+		return AureliaPalette.LINE_WORLD;
+	}
 
-		headingField = new TextFieldWidget(textRenderer, left, y, FIELD_WIDTH, 18, Text.translatable(EditorWidgets.KEY + "heading"));
-		headingField.setMaxLength(ConfigurableTextData.MAX_HEADING);
-		headingField.setText(initial.heading());
-		headingField.setPlaceholder(Text.translatable(EditorWidgets.KEY + "heading"));
-		headingField.setChangedListener(text -> previewDirty = true);
-		addDrawableChild(headingField);
-		y += rowHeight + 4;
-
-		for (int i = 0; i < rows; i++) {
-			final TextFieldWidget field = new TextFieldWidget(textRenderer, left, y, FIELD_WIDTH, 18, Text.translatable(EditorWidgets.KEY + "line", i + 1));
-			field.setMaxLength(ConfigurableTextData.MAX_LINE);
-			field.setText(i < initial.body().size() ? initial.body().get(i) : "");
-			field.setPlaceholder(Text.translatable(EditorWidgets.KEY + "line", i + 1));
-			field.setChangedListener(text -> previewDirty = true);
-			bodyFields.add(addDrawableChild(field));
-			y += rowHeight;
+	@Override
+	protected void build() {
+		final boolean first = headingField == null;
+		if (first) {
+			headingField = field(Text.translatable(EditorWidgets.KEY + "heading"), ConfigurableTextData.MAX_HEADING, initial.heading());
+			for (int i = 0; i < layout.maxBodyLines(); i++) {
+				bodyFields.add(field(Text.translatable(EditorWidgets.KEY + "line", i + 1), ConfigurableTextData.MAX_LINE, i < initial.body().size() ? initial.body().get(i) : ""));
+			}
 		}
-		setInitialFocus(headingField);
-
-		y += 4;
-		final int half = (FIELD_WIDTH - 4) / 2;
-		addDrawableChild(EditorWidgets.cycler(left, y, half, List.of(TextAlignment.values()), alignment, EditorWidgets::alignmentLabel, value -> {
+		final List<Option> options = new ArrayList<>();
+		options.add(Option.widget(() -> Text.translatable(EditorWidgets.KEY + "heading"), headingField).wide());
+		for (int i = 0; i < bodyFields.size(); i++) {
+			final int index = i;
+			options.add(Option.widget(() -> Text.translatable(EditorWidgets.KEY + "line", index + 1), bodyFields.get(i)).wide());
+		}
+		options.add(Option.heading(EditorWidgets.KEY + "look_heading"));
+		options.add(EditorWidgets.choice(List.of(TextAlignment.values()), () -> alignment, EditorWidgets::alignmentLabel, value -> {
 			alignment = value;
 			previewDirty = true;
 		}));
-		addDrawableChild(EditorWidgets.cycler(left + half + 4, y, half, List.of(AccentPalette.values()), accent, EditorWidgets::accentLabel, value -> {
+		options.add(EditorWidgets.accentChoice(Text.translatable(EditorWidgets.KEY + "accent"), () -> accent, value -> {
 			accent = value;
 			previewDirty = true;
 		}));
-		y += 24;
-		addDrawableChild(ButtonWidget.builder(ScreenTexts.DONE, button -> close()).dimensions(left, y, FIELD_WIDTH, 20).build());
+		final EditorWidgets.Stage places = EditorWidgets.stage(body, layout.width(), layout.height(), 140, 64);
+		stage = places.sign();
+		final OptionList list = addDrawableChild(new OptionList(places.controls(), accent()).set(options));
+		if (first) {
+			setFocused(list);
+			list.setFocused(headingField);
+		}
+		previewDirty = true;
 	}
 
-	private boolean hasPreviewSpace() {
-		return width >= FIELD_WIDTH + PREVIEW_SPACE + 40;
-	}
-
-	private int fieldsLeft() {
-		return (width - FIELD_WIDTH - (hasPreviewSpace() ? PREVIEW_SPACE + 12 : 0)) / 2;
+	private TextFieldWidget field(Text name, int maxLength, String value) {
+		final TextFieldWidget field = new TextFieldWidget(textRenderer, 0, 0, 100, 18, name);
+		field.setMaxLength(maxLength);
+		field.setText(value);
+		field.setChangedListener(text -> previewDirty = true);
+		return field;
 	}
 
 	private ConfigurableTextData current() {
@@ -116,21 +112,13 @@ public class InfoTextEditScreen extends Screen {
 	}
 
 	@Override
-	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-		ClientCompat.renderBackground(this, context, mouseX, mouseY, delta);
-		context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 8, AureliaPalette.TEXT);
-		super.render(context, mouseX, mouseY, delta);
-
+	protected void drawBody(DrawContext context, int mouseX, int mouseY, float delta) {
 		if (previewDirty) {
 			previewDirty = false;
 			preview = PanelLayout.info(current(), InfoDisplayRenderer.styleOf(layout), layout.width(), layout.height(), s -> textRenderer.getWidth(s));
 		}
-		if (hasPreviewSpace()) {
-			final float scale = Math.min(PREVIEW_SPACE / layout.width(), (height - 60F) / layout.height());
-			final boolean dark = layout.bodyColor() == 0xFFEDEDE8;
-			EditorWidgets.drawPreview(context, textRenderer, preview, fieldsLeft() + FIELD_WIDTH + 12, 28, layout.width(), layout.height(), scale,
-					dark ? 0xFF10141A : 0xFFF2F2EE);
-		}
+		final boolean dark = layout.bodyColor() == 0xFFEDEDE8;
+		EditorWidgets.drawPreview(context, textRenderer, preview, stage, layout.width(), layout.height(), dark ? 0xFF10141A : 0xFFF2F2EE);
 	}
 
 	@Override

@@ -10,14 +10,19 @@
 - Route control and depot options can no longer grow until nobody can join the world.
 
 ### Added
+- "Start my trains" on the Home page turns two stations joined by track into a running line. ATR adds the siding, the depot, a train that fits the platforms, the route there and back and the timetable. The page follows the player's progress step by step and says what is missing, such as a break in the track or no room for a train.
 - Eleven real stations are built from their measurements at 1.5 blocks to the metre, building and railway both: Woking, Surbiton, Amsterdam Centraal, Milano Centrale, Frankfurt Hbf, Zürich HB, Paris Gare du Nord, Mumbai CSMT, London St Pancras with its 82 m clock tower, Hamburg Hbf and Utrecht Centraal.
 - Undo goes back more than one build. Each press takes away the last station, airport or earthworks that still stands, up to 20 builds back, also after a restart. Blocks changed since stay as they are and are counted, and so does another player's newer build on the same spot. The oldest builds leave the history first when it takes more than 512 MB for one player or 2 GB for the world.
 - Depot health says why no train can reach a stop: the track is not joined, is one-way the wrong way, or needs a place to turn round. "Find the break" searches the track and "Go there" takes you to the spot. The screen's problem list also shows in a small window, where it used to stay empty.
 
 ### Changed
+- The dashboard is new. The map fills the window: the land you have explored, with every line in its own colour, running side by side where they share a stretch. One panel floats on it with a search over all lines, stations and depots; picking one, there or on the map, opens it in the same panel. The old tabs and top bar are gone, and everything they did is still there.
+- The dashboard and world map show what AureliaMap shows on the web: lines follow their real rails, a station where lines meet has a bold name, and close in the dots of its lines, and every train of the dimension moves along with its number, also those far away. A station's card lists its next trains. On a server with an older ATR the maps keep the simpler drawing.
+- On the dashboard map the station or depot area under the pointer is outlined, an area being drawn shows its size in blocks, clicking the same place again goes on to the next thing there, and Shift-click adds a platform at the start of a line.
+- Every ATR screen has one flat look with a sharp font, and fits small windows: panel, editors, signs, lifts, tickets, the station terminal and the building tools.
 - The Class 802 (GWR and TPE) has a new smooth nose, made in Blender from photos of the real train. The rest of the train, its sounds and its ids are as they were.
 - Head and tail lights have a soft glow after dark round the lamps of each train's own model. It replaces the two white rectangles that stood in front of every train.
-- The Aurelia panel opens on a new Home page and has four groups: Home, Build, World and Settings. A new player sees the steps to a first train line. In a world with a railway, Home says how many depots need attention, and has the dashboard, the map, a few quick switches and three presets for game speed and detail.
+- The Aurelia panel opens on a new Home page and has four groups: Home, Build, World and Settings. In a world with a railway, Home says how many depots need attention, and has the dashboard, the map, a few quick switches and three presets for game speed and detail.
 - The depot window, station editor, siding and platform screens share the panel's look and fit small windows.
 - Escalators have glass balustrades above a thin steel skirt (#341).
 - Station streets are paved in Stratos asphalt with painted lines; undo puts back the paint that was there (#342).
@@ -31,7 +36,6 @@
 - A train that runs very late no longer stands at a platform for up to ten minutes with its doors open. It was taken for a train that is early.
 - Trains no longer vanish when the France Addon 2.1 for MTR is installed. A door sound hook of that add-on missed its place in 1.2.0.
 - The depot window's timetable says how many trains run each hour. In 1.2.0 every slider showed the raw name of a missing text.
-- In a small window the dashboard's buttons keep readable names: the bottom ones get short names, and zoom moves onto the map.
 - Passengers in a train in service are lit like the inside of the train; at night they used to be nearly black. Those at a window seat no longer stick out through the side.
 - The cabin glow comes on at night in the open too. The game told it the time of day only when a world was joined. It is no longer drawn in the train you are in, where it hid the ceiling and the lights.
 - Undo after a rebuild that was cancelled or cut off also takes away the parts of the old station the rebuild had not reached; they used to stay.

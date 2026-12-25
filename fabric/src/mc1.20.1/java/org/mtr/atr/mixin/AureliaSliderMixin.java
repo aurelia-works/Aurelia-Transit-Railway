@@ -1,10 +1,10 @@
 package org.mtr.atr.mixin;
 
-import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.SliderWidget;
 import net.minecraft.text.Text;
+import org.mtr.aurelia.client.ui.AureliaFont;
 import org.mtr.aurelia.client.ui.AureliaChrome;
 import org.mtr.aurelia.client.ui.AureliaUi;
 import org.spongepowered.asm.mixin.Mixin;
@@ -38,7 +38,7 @@ public abstract class AureliaSliderMixin {
 		if (message != null) {
 			final int color = AureliaChrome.labelColor(widget.active);
 			final int textY = h >= 18 ? y + 3 : y + Math.max(1, (h - 11) / 2);
-			context.drawCenteredTextWithShadow(MinecraftClient.getInstance().textRenderer, message, x + w / 2, textY, color);
+			context.drawCenteredTextWithShadow(AureliaFont.ui(), message, x + w / 2, textY, color);
 		}
 		ci.cancel();
 	}

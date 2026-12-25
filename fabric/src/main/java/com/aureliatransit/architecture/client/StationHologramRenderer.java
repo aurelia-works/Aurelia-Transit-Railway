@@ -116,6 +116,11 @@ public final class StationHologramRenderer {
 		WorldRenderEvents.AFTER_TRANSLUCENT.register(StationHologramRenderer::render);
 	}
 
+	/** Whether the outline of a planned station stands in the world. */
+	public static boolean showing() {
+		return hologram != null;
+	}
+
 	/** The plan heights the layer slider can reach; both 0 when no plan is shown. */
 	public static int minLayer() {
 		return minLayer;

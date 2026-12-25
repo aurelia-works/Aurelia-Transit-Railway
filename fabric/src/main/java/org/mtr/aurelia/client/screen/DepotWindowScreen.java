@@ -1,253 +1,615 @@
 package org.mtr.aurelia.client.screen;
 
+import org.mtr.aurelia.client.ui.AureliaFont;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
-import net.minecraft.client.gui.screen.narration.NarrationPart;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.ClickableWidget;
-import net.minecraft.client.gui.widget.SliderWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.text.OrderedText;
+import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
-import org.mtr.atr.compat.ClientCompat;
 import org.mtr.atr.mixin.EditDepotScreenAccessor;
+import org.mtr.aurelia.client.ClientOperators;
 import org.mtr.aurelia.client.MtrBridge;
+import org.mtr.aurelia.client.TrackGapClient;
+import org.mtr.aurelia.client.ui.AureliaButton;
 import org.mtr.aurelia.client.ui.AureliaChrome;
+import org.mtr.aurelia.client.ui.AureliaFrame;
 import org.mtr.aurelia.client.ui.AureliaPalette;
+import org.mtr.aurelia.client.ui.Box;
+import org.mtr.aurelia.client.ui.Option;
+import org.mtr.aurelia.client.ui.OptionList;
+import org.mtr.aurelia.depot.DepotHealth;
 import org.mtr.aurelia.timetable.Timetable;
 import org.mtr.core.data.Depot;
+import org.mtr.core.data.Position;
 import org.mtr.core.data.Route;
-import org.mtr.core.data.TransportMode;
+import org.mtr.core.data.RoutePlatformData;
+import org.mtr.core.data.Siding;
 import org.mtr.core.tool.Utilities;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectImmutableList;
+import org.mtr.mapping.mapper.ScreenExtension;
 import org.mtr.mod.client.MinecraftClientData;
 import org.mtr.mod.screen.DashboardListItem;
 import org.mtr.mod.screen.DashboardListSelectorScreen;
 import org.mtr.mod.screen.EditDepotScreen;
+import org.mtr.mod.screen.SidingScreen;
+import org.mtr.mod.screen.VehicleSelectorScreen;
 
 import javax.annotation.Nullable;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.EnumMap;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.IntUnaryOperator;
 
 /**
- * ATR's depot window, in MTR 4.1's layout: one dark window with three tabs. Edit holds the name, the instructions (the
- * routes the depot's trains run), Refresh path, Instant-deploy and Clear vehicles, and MTR's own path status. Colour holds
- * the depot colour. Timetable switches between Minecraft-time trains per hour (a row per hour) and real-time departures,
- * which ATR's departure editor builds. It edits the same depot MTR's screen does and saves it the same way when it closes.
+ * A depot at work on one page: its trains, the lines they run, when they leave, and whether they do. The timetable opens
+ * from its picture there. It edits the same depot MTR's screen does and saves it the same way when it closes.
  */
-public final class DepotWindowScreen extends Screen {
+public final class DepotWindowScreen extends AureliaFrame {
 
-	private enum Tab {
-		EDIT("gui.aurelia.depot_window.tab.edit"),
-		COLOUR("gui.aurelia.depot_window.tab.colour"),
-		TIMETABLE("gui.aurelia.depot_window.tab.timetable");
+	private enum Tab {EDIT, TIMETABLE}
 
-		final String key;
-
-		Tab(String key) {
-			this.key = key;
-		}
-	}
-
-	private static final int MAX_WIDTH = 340;
-	private static final int MAX_HEIGHT = 260;
-	private static final int PAD = 10;
-	private static final int TAB_HEIGHT = 18;
-	private static final int ROW = 22;
-	private static final int HOUR_ROW = 16;
 	private static final int DEFAULT_CRUISING_ALTITUDE = 256;
-	private static Tab lastTab = Tab.EDIT;
+	private static final int STATE = 27;
+	/** Trains an hour are in quarters; two an hour is what a quick choice starts from. */
+	private static final int TWO_AN_HOUR = 8;
+	/** MTR's fastest rail, 300 km/h, in blocks a second. */
+	private static final double TOP_SPEED = 300 / 3.6;
+	/** Faults that other lines cure, not another search. */
+	private static final Set<String> LINE_PROBLEMS = Set.of("two_platforms", "route_too_short", "route_deleted_platform");
+	/** Faults the steps before the path already show. */
+	private static final Set<String> STEP_PROBLEMS = Set.of("no_sidings", "sidings_without_train", "no_routes", "no_departures", "never_generated");
+	/** After this long without an answer the player may ask again. */
+	private static final long SEARCH_MILLIS = 60_000;
+	private static Tab firstTab = Tab.EDIT;
 
 	private final Depot depot;
 	/** MTR's own screen for this depot; MTR's route picker goes back to it, and this window opens again in its place. */
 	private final EditDepotScreen mtrScreen;
-	@Nullable
-	private final Screen parent;
 	private final boolean scheduleControls;
 	private final boolean cruisingAltitude;
-	private final Map<Tab, List<ClickableWidget>> tabWidgets = new EnumMap<>(Tab.class);
-	private final int[] frequencies = new int[24];
-
-	private Tab tab = lastTab;
-	private TextFieldWidget nameField;
-	private TextFieldWidget altitudeField;
-	private Tick repeatTick;
-	private int colour;
-	private int hourFirst;
-	private int left;
-	private int top;
-	private int sidebar;
-	private int windowWidth;
-	private int windowHeight;
-	private int statusTop;
-	private int hourTop;
+	private final TextFieldWidget name;
+	private final TextFieldWidget altitude;
+	private final EditorRows.Colour colour;
+	private Tab tab = firstTab;
+	private OptionList options;
+	@Nullable
+	private DayChart chart;
+	/** Trains an hour, typed: for the hour last pressed in the chart. */
+	private final TextFieldWidget typed;
+	/** What a quick choice fills the hours with: the last number of trains the player drew or typed. */
+	private int level;
+	private Box typedRow = new Box(0, 0, 0, 0);
+	/** The footer's green button, and what the plain buttons say when the pointer is on them. */
+	private final Map<AureliaButton, String> tips = new LinkedHashMap<>();
+	/** When the player asked for a path, until the server has answered. */
+	private long searchingSince;
+	private long lastGenerated;
+	@Nullable
+	private String shownState;
 
 	public DepotWindowScreen(Depot depot, EditDepotScreen mtrScreen, @Nullable Screen parent) {
-		super(Text.translatable("gui.aurelia.depot_window.title", depot.getName()));
+		super(Text.translatable("gui.aurelia.depot_window.title"), parent);
 		this.depot = depot;
 		this.mtrScreen = mtrScreen;
-		this.parent = parent;
 		scheduleControls = ((EditDepotScreenAccessor) mtrScreen).atr$showScheduleControls();
 		cruisingAltitude = ((EditDepotScreenAccessor) mtrScreen).atr$showCruisingAltitude();
-		colour = depot.getColor() & 0xFFFFFF;
-		for (int hour = 0; hour < 24; hour++) {
-			frequencies[hour] = (int) depot.getFrequency(hour);
-		}
-		if (!scheduleControls && tab == Tab.TIMETABLE) {
+		name = EditorRows.field(depot.getName(), 1024, text -> {
+		});
+		altitude = EditorRows.field(String.valueOf(depot.getCruisingAltitude()), 5, text -> text.matches("-?\\d*"), text -> {
+		});
+		colour = new EditorRows.Colour(depot.getColor(), value -> {
+		});
+		typed = EditorRows.field("", 4, text -> text.matches("\\d{0,2}(\\.\\d{0,2})?"), this::typed);
+		if (!scheduleControls) {
 			tab = Tab.EDIT;
 		}
+		firstTab = Tab.EDIT;
 	}
 
-	/** Dev only: the perf bench's screenshots open the window on a given tab ("EDIT", "COLOUR" or "TIMETABLE"). */
+	/** Dev only: the perf bench's screenshots open the window on a given tab ("EDIT" or "TIMETABLE"). */
 	public static void openOnTabForScreenshots(String name) {
-		lastTab = Tab.valueOf(name);
+		firstTab = Tab.valueOf(name);
 	}
 
 	@Override
-	protected void init() {
-		sidebar = width >= 430 ? 88 : 0;
-		windowWidth = Math.min(MAX_WIDTH, width - 16 - sidebar);
-		windowHeight = Math.min(MAX_HEIGHT, height - (sidebar > 0 ? 16 : TAB_HEIGHT + 8));
-		left = (width - windowWidth + sidebar) / 2;
-		top = (height - windowHeight) / 2 + TAB_HEIGHT / 2;
-		tabWidgets.clear();
-		for (final Tab each : Tab.values()) {
-			tabWidgets.put(each, new ArrayList<>());
-		}
-
-		final int tabWidth = sidebar > 0 ? sidebar - 8 : (windowWidth - 4) / Tab.values().length;
-		for (final Tab each : Tab.values()) {
-			final int x = sidebar > 0 ? left - sidebar + 3 : left + each.ordinal() * (tabWidth + 2);
-			final int y = sidebar > 0 ? top + PAD + each.ordinal() * ROW : top - TAB_HEIGHT;
-			final ButtonWidget button = addDrawableChild(ButtonWidget.builder(Text.translatable(each.key), b -> showTab(each))
-					.dimensions(x, y, tabWidth, TAB_HEIGHT).build());
-			button.active = each != Tab.TIMETABLE || scheduleControls;
-		}
-
-		initEdit();
-		initColour();
-		initTimetable();
-		showTab(tab);
+	protected int accent() {
+		return 0xFF000000 | colour.value();
 	}
 
-	private void initEdit() {
-		final int x = left + PAD;
-		final int w = windowWidth - PAD * 2;
-		int y = top + PAD + 22;
-		final String name = nameField == null ? depot.getName() : nameField.getText();
-		nameField = new TextFieldWidget(textRenderer, x, y, w, 18, Text.translatable("gui.aurelia.depot_window.name"));
-		nameField.setMaxLength(1024);
-		nameField.setText(name);
-		add(Tab.EDIT, nameField);
-		y += ROW + 12;
-		add(Tab.EDIT, ButtonWidget.builder(Text.translatable("gui.aurelia.depot_window.edit_instructions"), b -> openInstructions()).dimensions(x, y, w, 20).build());
-		y += ROW;
-		final int third = (w - 4) / 3;
-		add(Tab.EDIT, ButtonWidget.builder(Text.translatable("gui.aurelia.depot_window.refresh_path"), b -> refreshPath()).dimensions(x, y, third, 20).build());
-		add(Tab.EDIT, ButtonWidget.builder(Text.translatable("gui.aurelia.depot_window.instant_deploy"), b -> {
-			save();
-			MtrBridge.instantDeploy(depot);
-		}).dimensions(x + third + 2, y, third, 20).build());
-		final ButtonWidget clear = add(Tab.EDIT, ButtonWidget.builder(Text.translatable("gui.aurelia.depot_window.clear_vehicles"), b -> {
+	@Override
+	protected Text board() {
+		return name.getText().isBlank() ? title : Text.literal(MtrBridge.displayName(name.getText()));
+	}
+
+	@Override
+	protected Text hint() {
+		for (final Map.Entry<AureliaButton, String> tip : tips.entrySet()) {
+			if (tip.getKey().isHovered()) {
+				return Text.translatable(tip.getValue());
+			}
+		}
+		if (tab == Tab.EDIT) {
+			// the strip above says why; here only what did not fit there
+			final Text why = state().why;
+			return textRenderer.getWidth(why) > body.w() - 28 ? why : Text.translatable("gui.aurelia.depot_window.hint.edit");
+		} else if (depot.getUseRealTime()) {
+			return Text.translatable("gui.aurelia.depot_window.hint.real_time");
+		}
+		final Text needs = chart.isHovered() || trainsNeeded() > trainsHere() ? needs() : null;
+		return needs == null ? Text.translatable("gui.aurelia.depot_window.hint.timetable") : needs;
+	}
+
+	@Override
+	protected int hintColour() {
+		return tab == Tab.TIMETABLE && !depot.getUseRealTime() && trainsNeeded() > trainsHere() ? AureliaPalette.CAUTION : super.hintColour();
+	}
+
+	/** What the shown hour asks of the depot, or null when nothing can be said about it yet. */
+	@Nullable
+	private Text needs() {
+		final long needed = trainsNeeded();
+		if (needed == 0) {
+			return null;
+		}
+		final String wait = apart(depot.getFrequency(shownHour()));
+		final long here = trainsHere();
+		return here == 0 ? Text.translatable("gui.aurelia.depot_window.needs.none") : needed > here ? Text.translatable("gui.aurelia.depot_window.needs.more", wait, needed, here)
+				: Text.translatable("gui.aurelia.depot_window.needs", wait, needed);
+	}
+
+	/**
+	 * The fewest trains that can keep up the shown hour: a run lasts at least its waits at the stops and the straight way
+	 * between them at the highest speed. The real run is longer, but only the server knows it.
+	 */
+	private long trainsNeeded() {
+		final double frequency = depot.getFrequency(shownHour());
+		double seconds = 0;
+		Position from = null;
+		for (final long routeId : depot.getRouteIds()) {
+			final Route route = MinecraftClientData.getDashboardInstance().routeIdMap.get(routeId);
+			if (route != null) {
+				for (final RoutePlatformData stop : route.getRoutePlatforms()) {
+					if (stop.platform != null) {
+						final Position at = stop.platform.getMidPosition();
+						seconds += stop.platform.getDwellTime() / 1000D + (from == null ? 0 : Math.hypot(at.getX() - from.getX(), at.getZ() - from.getZ()) / TOP_SPEED);
+						from = at;
+					}
+				}
+			}
+		}
+		return frequency <= 0 || seconds <= 0 ? 0 : (long) Math.max(1, Math.ceil(seconds * frequency / 200));
+	}
+
+	/** How many trains the sidings may send out at once. */
+	private long trainsHere() {
+		long trains = 0;
+		for (final Siding siding : depot.savedRails) {
+			if (!siding.getVehicleCars().isEmpty()) {
+				if (siding.getIsUnlimited()) {
+					return Long.MAX_VALUE;
+				}
+				trains += Math.max(0, siding.getMaxVehicles());
+			}
+		}
+		return trains;
+	}
+
+	@Override
+	protected Text closeText() {
+		return tab == Tab.TIMETABLE ? ScreenTexts.BACK : super.closeText();
+	}
+
+	private void show(Tab next) {
+		tab = next;
+		clearAndInit();
+	}
+
+	@Override
+	protected void build() {
+		tips.clear();
+		final DayChart before = chart;
+		chart = null;
+		if (tab == Tab.TIMETABLE) {
+			timetable(before);
+		} else {
+			options = addDrawableChild(new OptionList(body.top(body.h() - STATE - 3), AureliaPalette.LINE_BUILD).set(running()));
+			fix();
+		}
+	}
+
+	@Override
+	protected void drawBody(DrawContext context, int mouseX, int mouseY, float delta) {
+		if (tab == Tab.EDIT) {
+			drawState(context, new Box(body.x(), body.bottom() - STATE, body.w(), STATE));
+		} else if (chart != null && !depot.getUseRealTime()) {
+			final int hour = shownHour();
+			final int textY = typedRow.y() + 4;
+			context.drawText(textRenderer, String.format(Locale.ROOT, "%02d:00", hour), typedRow.x(), textY, AureliaPalette.TEXT, false);
+			final int value = (int) depot.getFrequency(hour);
+			final int left = typed.getX() + typed.getWidth() + 5;
+			context.drawText(textRenderer, OptionList.fitted(textRenderer, (value == 0 ? Text.translatable("gui.aurelia.depot_window.hour.none") : Text.translatable("gui.aurelia.depot_window.hour", apart(value))).getString(), typedRow.right() - left), left, textY, value == 0 ? AureliaPalette.TEXT_DIM : AureliaPalette.TEXT, false);
+		} else if (chart != null) {
+			final List<Long> departures = MtrBridge.localDepartures(depot);
+			final Text text = departures.isEmpty() ? Text.translatable("gui.aurelia.depot_window.no_departures")
+					: Text.translatable("gui.aurelia.depot_window.departures", departures.size(), Timetable.format(departures.get(0)), Timetable.format(departures.get(departures.size() - 1)));
+			context.drawText(textRenderer, OptionList.fitted(textRenderer, text.getString(), typedRow.w()), typedRow.x(), typedRow.y() + 4, AureliaPalette.TEXT, false);
+		}
+	}
+
+	/** What a depot needs before a train leaves, in the order it has to be done. */
+	private enum Step {
+		TRAINS, LINES, TIMES, PATH
+	}
+
+	/** The first step that is not done yet, or null when trains can run. */
+	@Nullable
+	private Step next() {
+		if (depot.savedRails.stream().allMatch(siding -> siding.getVehicleCars().isEmpty())) {
+			return Step.TRAINS;
+		} else if (depot.getRouteIds().isEmpty()) {
+			return Step.LINES;
+		} else if (scheduleControls && MtrBridge.hasNoDepartures(depot)) {
+			return Step.TIMES;
+		} else {
+			return health().status() == DepotHealth.Status.SUCCESSFUL ? null : Step.PATH;
+		}
+	}
+
+	/** The depot as the server last sent it: the result of a path search comes back there, not on the copy being edited. */
+	private DepotHealth.DepotInfo health() {
+		final Depot latest = MinecraftClientData.getDashboardInstance().depotIdMap.get(depot.getId());
+		return MtrBridge.depotInfo(latest == null ? depot : latest);
+	}
+
+	/** The depot at work, in the order it is set up: its trains, the lines they run, when they leave, and the track. */
+	private List<Option> running() {
+		final List<Option> rows = new ArrayList<>();
+		final int room = body.w() - 20;
+		int number = 0;
+
+		final List<Siding> sidings = sidings();
+		final int full = (int) sidings.stream().filter(siding -> !siding.getVehicleCars().isEmpty()).count();
+		rows.add(EditorRows.row("gui.aurelia.edit.name", name).help("gui.aurelia.depot_window.name.help"));
+		rows.add(step(++number, Step.TRAINS, sidings.isEmpty() ? Text.empty() : Text.translatable("gui.aurelia.depot_window.sidings_full", full, sidings.size())));
+		if (sidings.isEmpty()) {
+			rows.add(Option.info(() -> Text.translatable("gui.aurelia.depot_window.no_sidings")).colour(AureliaPalette.CAUTION));
+		} else {
+			rows.add(picture(new DepotYard(sidings, room, this::openSiding)));
+		}
+
+		final List<Route> routes = new ArrayList<>();
+		for (final long routeId : depot.getRouteIds()) {
+			final Route route = MinecraftClientData.getDashboardInstance().routeIdMap.get(routeId);
+			if (route != null) {
+				routes.add(route);
+			}
+		}
+		rows.add(step(++number, Step.LINES, Text.empty()));
+		rows.add(picture(new LineBadges(routes, room, this::openInstructions)));
+
+		if (scheduleControls) {
+			rows.add(step(++number, Step.TIMES, times()));
+			rows.add(picture(depot.getUseRealTime() ? DayChart.shown(24, departuresByHour(), busiest(departuresByHour()), () -> show(Tab.TIMETABLE))
+					: DayChart.shown(24, hour -> (int) depot.getFrequency(hour), mostAnHour(), () -> show(Tab.TIMETABLE))));
+		}
+
+		rows.add(step(++number, Step.PATH, Text.empty()));
+		rows.addAll(path());
+		rows.add(Option.action("gui.aurelia.depot_window.refresh_path", this::refreshPath).help("gui.aurelia.depot_window.refresh_path.help").enabled(() -> !searching()).tile());
+		rows.add(Option.action("gui.aurelia.depot_window.instant_deploy", this::sendOne).help("gui.aurelia.depot_window.instant_deploy.help").enabled(() -> next() == null).tile());
+		rows.add(Option.action("gui.aurelia.depot_window.clear_vehicles", () -> {
 			save();
 			MtrBridge.clearVehicles(depot);
-		}).dimensions(x + (third + 2) * 2, y, w - (third + 2) * 2, 20).build());
-		clear.active = scheduleControls;
-		y += ROW;
-		repeatTick = add(Tab.EDIT, new Tick(x, y, w, Text.translatable("gui.aurelia.depot_window.repeat"), depot.getRepeatInfinitely(), value -> {
-			depot.setRepeatInfinitely(value);
-			save();
-			MtrBridge.regenerateDepots(List.of(depot));
-		}));
-		if (repeatTick.visible = scheduleControls && canRepeat()) {
-			y += ROW;
+		}).help("gui.aurelia.depot_window.clear_vehicles.help").enabled(() -> scheduleControls).tile());
+		if (scheduleControls && canRepeat()) {
+			rows.add(Option.toggle("gui.aurelia.depot_window.repeat", depot::getRepeatInfinitely, () -> {
+				depot.setRepeatInfinitely(!depot.getRepeatInfinitely());
+				save();
+				MtrBridge.regenerateDepots(List.of(depot));
+			}).help("gui.aurelia.depot_window.repeat.help"));
 		}
 		if (cruisingAltitude) {
-			final int labelWidth = textRenderer.getWidth(Text.translatable("gui.aurelia.depot_window.altitude")) + 8;
-			altitudeField = new TextFieldWidget(textRenderer, x + labelWidth, y + 1, Math.min(60, w - labelWidth), 18, Text.translatable("gui.aurelia.depot_window.altitude"));
-			altitudeField.setMaxLength(5);
-			altitudeField.setText(String.valueOf(depot.getCruisingAltitude()));
-			altitudeField.setTextPredicate(text -> text.matches("-?\\d*"));
-			add(Tab.EDIT, altitudeField);
-			y += ROW;
+			rows.add(EditorRows.row("gui.aurelia.depot_window.altitude", altitude).help("gui.aurelia.depot_window.altitude.help"));
 		}
-		statusTop = y + 4;
+		rows.addAll(colour.rows(() -> options.set(running())));
+		rows.add(AureliaEditors.mtrsOwn(mtrScreen, this::save));
+		return rows;
 	}
 
-	private void initColour() {
-		final int x = left + PAD;
-		final int w = windowWidth - PAD * 2;
-		add(Tab.COLOUR, new ColourPickerWidget(x, top + PAD + 22, w, Math.max(40, windowHeight - PAD * 2 - 40), colour, value -> colour = value, value -> {
-			colour = value;
-			save();
-		}));
+	private static Option picture(PictureWidget picture) {
+		return Option.widget(Text::empty, picture).wide().help(picture::help);
 	}
 
-	private void initTimetable() {
-		final int x = left + PAD;
-		final int w = windowWidth - PAD * 2;
-		int y = top + PAD;
-		add(Tab.TIMETABLE, new Tick(x, y, w, Text.translatable("gui.aurelia.depot_window.minecraft_time"), !depot.getUseRealTime(), value -> setRealTime(!value)));
-		y += 16;
-		add(Tab.TIMETABLE, new Tick(x, y, w, Text.translatable("gui.aurelia.depot_window.real_time"), depot.getUseRealTime(), value -> setRealTime(value)));
-		y += 20;
-		hourTop = y;
-		final String resetLabel = Text.translatable("gui.aurelia.depot_window.reset").getString();
-		final int resetWidth = textRenderer.getWidth(resetLabel) + 16;
-		add(Tab.TIMETABLE, ButtonWidget.builder(Text.translatable("gui.aurelia.depot_window.reset"), b -> {
-			// MTR's Reset: every hour to none and every timed departure gone
-			java.util.Arrays.fill(frequencies, 0);
-			depot.getRealTimeDepartures().clear();
-			save();
-			clearAndInit();
-		}).dimensions(left + windowWidth - PAD - resetWidth, top + PAD + 14, resetWidth, 18).build())
-				.setTooltip(net.minecraft.client.gui.tooltip.Tooltip.of(Text.translatable("gui.aurelia.depot_window.reset.tooltip")));
+	private static Option step(int number, Step step, Text state) {
+		final Text name = Text.translatable("gui.aurelia.depot_window.step." + step.name().toLowerCase(Locale.ROOT), number);
+		return Option.heading(() -> state.getString().isEmpty() ? name : name.copy().append("  ").append(state.copy().styled(style -> style.withColor(AureliaPalette.TEXT_DIM & 0xFFFFFF))));
+	}
+
+	private List<Siding> sidings() {
+		final List<Siding> sidings = new ArrayList<>(depot.savedRails);
+		Collections.sort(sidings);
+		return sidings;
+	}
+
+	private void sendOne() {
+		save();
+		MtrBridge.instantDeploy(depot);
+	}
+
+	/** Whether the depot runs, and if not, why, in one line and in full. */
+	private record State(int lamp, Text name, Text why) {
+	}
+
+	private State state() {
+		final Step next = next();
+		if (searching()) {
+			return new State(AureliaPalette.CAUTION, Text.translatable("gui.aurelia.depot_window.state.searching"), Text.translatable("gui.aurelia.depot_window.state.searching.why"));
+		} else if (next == null) {
+			return new State(AureliaPalette.SUCCESS, Text.translatable("gui.aurelia.depot_window.state.running"), Text.translatable("gui.aurelia.depot_window.next.none"));
+		} else if (next == Step.PATH) {
+			final Text fault = worstFirst(health()).stream().filter(problem -> !STEP_PROBLEMS.contains(problem.key())).map(DepotProblems::describe).findFirst().orElse(null);
+			if (fault != null) {
+				return new State(AureliaPalette.DANGER, Text.translatable("gui.aurelia.depot_window.state.stuck"), fault);
+			}
+		}
+		return new State(AureliaPalette.CAUTION, Text.translatable("gui.aurelia.depot_window.state.not_yet"),
+				Text.translatable(next == Step.TRAINS && depot.savedRails.isEmpty() ? "gui.aurelia.depot_window.next.siding" : "gui.aurelia.depot_window.next." + next.name().toLowerCase(Locale.ROOT)));
+	}
+
+	/** The depot's exit signal, with what it means beside it. */
+	private void drawState(DrawContext context, Box at) {
+		final State state = state();
+		AureliaChrome.smooth(context, at.x(), at.y(), at.w(), at.h(), AureliaPalette.RADIUS_SMALL, AureliaChrome.mix(AureliaPalette.RAISED, state.lamp, 0.1F));
+		SignalHead.draw(context, at.x() + 6, at.y() + 3, 7, state.lamp);
+		context.drawText(AureliaFont.strong(), OptionList.fitted(AureliaFont.strong(), state.name.getString(), at.w() - 28), at.x() + 22, at.y() + 4, AureliaPalette.TEXT, false);
+		context.drawText(textRenderer, OptionList.fitted(textRenderer, state.why.getString(), at.w() - 28), at.x() + 22, at.y() + 15, AureliaPalette.TEXT_DIM, false);
+	}
+
+	/** The green button does what is missing; once trains run it sends one out. */
+	private void fix() {
+		final Step next = next();
+		if (next == Step.TRAINS) {
+			sidings().stream().findFirst().ifPresent(siding -> foot(Text.translatable("gui.aurelia.depot_window.siding_empty"), true, () -> openSiding(siding)));
+		} else if (next == Step.LINES || next == Step.PATH && worstFirst(health()).stream().anyMatch(problem -> LINE_PROBLEMS.contains(problem.key()))) {
+			foot(Text.translatable("gui.aurelia.depot_window.edit_instructions"), true, this::openInstructions);
+		} else if (next == Step.TIMES) {
+			foot(Text.translatable("gui.aurelia.depot_window.fix_times"), true, () -> show(Tab.TIMETABLE));
+		} else if (next == null) {
+			foot(Text.translatable("gui.aurelia.depot_window.instant_deploy"), true, this::sendOne);
+		} else if (DepotHealth.pathProblem(health()) && TrackGapClient.available() && !searching()) {
+			final Position gap = DepotProblems.gapPosition(depot.getId());
+			if (gap == null) {
+				foot(Text.translatable("gui.aurelia.depots.gap.find"), true, () -> TrackGapClient.ask(depot.getId())).active = TrackGapClient.state() != TrackGapClient.State.ASKED;
+			} else {
+				foot(Text.translatable("gui.aurelia.depots.gap.go"), true, () -> {
+					save();
+					DepotProblems.goTo(gap);
+				}).active = ClientOperators.isOperator(client);
+			}
+		} else {
+			foot(Text.translatable("gui.aurelia.depot_window.refresh_path"), true, this::refreshPath).active = !searching();
+		}
+	}
+
+	private void openSiding(Siding siding) {
+		save();
+		final ScreenExtension screen = siding.getVehicleCars().isEmpty() ? new VehicleSelectorScreen(siding, mtrScreen) : new SidingScreen(siding, depot.getTransportMode(), mtrScreen);
+		org.mtr.mapping.holder.MinecraftClient.getInstance().openScreen(new org.mtr.mapping.holder.Screen(screen));
+	}
+
+	private Text times() {
+		if (MtrBridge.hasNoDepartures(depot)) {
+			return Text.translatable("gui.aurelia.depot_window.no_times");
+		} else if (depot.getUseRealTime()) {
+			return Text.translatable("gui.aurelia.depot_window.times_a_day", depot.getRealTimeDepartures().size());
+		} else {
+			final double each = everyHour();
+			return each < 0 ? Text.translatable("gui.aurelia.depot_window.times_differ") : Text.translatable("gui.aurelia.depot_window.times_an_hour", trim(each / 4));
+		}
+	}
+
+	private static List<DepotHealth.Problem> worstFirst(DepotHealth.DepotInfo health) {
+		return DepotHealth.check(health).stream().sorted(Comparator.comparing(DepotHealth.Problem::severity)).toList();
+	}
+
+	/** How the last path search went: every fault left after the steps above, and where the track stops. */
+	private List<Option> path() {
+		final List<Option> rows = new ArrayList<>();
+		final DepotHealth.DepotInfo health = health();
+		for (final DepotHealth.Problem problem : worstFirst(health)) {
+			if (!STEP_PROBLEMS.contains(problem.key())) {
+				rows.add(Option.info(() -> DepotProblems.describe(problem)).colour(problem.severity() == DepotHealth.Severity.ERROR ? AureliaPalette.DANGER : AureliaPalette.CAUTION));
+			}
+		}
+		final Text found = DepotHealth.pathProblem(health) ? DepotProblems.gap() : null;
+		if (found != null) {
+			rows.add(Option.info(() -> found));
+		}
+		if (rows.isEmpty() || health.status() == DepotHealth.Status.SUCCESSFUL) {
+			rows.add(Option.info(this::pathStatus).colour(AureliaPalette.TEXT_DIM));
+		}
+		return rows;
+	}
+
+	/** Shows the next step as soon as the server has answered. */
+	@Override
+	public void tick() {
+		super.tick();
+		if (tab == Tab.EDIT) {
+			final String now = next() + "/" + health().status() + "/" + health().failedSidingCount() + "/" + TrackGapClient.state() + "/" + depot.savedRails.size() + "/" + searching();
+			if (!now.equals(shownState)) {
+				final boolean first = shownState == null;
+				shownState = now;
+				if (!first) {
+					clearAndInit();
+				}
+			}
+		} else if (tab == Tab.TIMETABLE && chart != null && !typed.isFocused()) {
+			final String value = trim(depot.getFrequency(shownHour()) / 4.0);
+			if (!typed.getText().equals(value)) {
+				put(typed, value);
+			}
+		}
+	}
+
+	private Depot latest() {
+		final Depot latest = MinecraftClientData.getDashboardInstance().depotIdMap.get(depot.getId());
+		return latest == null ? depot : latest;
+	}
+
+	/** Whether the server is still looking for the way it was last asked for. */
+	private boolean searching() {
+		return searchingSince > 0 && System.currentTimeMillis() - searchingSince < SEARCH_MILLIS && latest().getLastGeneratedMillis() == lastGenerated;
+	}
+
+	/** MTR's own words for how the last path search went. */
+	private Text pathStatus() {
+		final String status = EditDepotScreenAccessor.atr$pathStatus(latest()).replaceAll("[|\n]+", "  ·  ").strip();
+		return status.isEmpty() ? Text.translatable("gui.aurelia.depot_window.no_path") : Text.literal(status);
+	}
+
+	private void timetable(@Nullable DayChart before) {
+		final OptionList clock = addDrawableChild(new OptionList(body.top(22), accent()));
+		clock.set(List.of(Option.segments("gui.aurelia.depot_window.clock",
+				List.of(Text.translatable("gui.aurelia.depot_window.minecraft_time"), Text.translatable("gui.aurelia.depot_window.real_time")),
+				() -> depot.getUseRealTime() ? 1 : 0, pick -> setRealTime(pick == 1)).help("gui.aurelia.depot_window.clock.help")));
+		typedRow = new Box(body.x(), body.y() + 24, body.w(), 16);
 		if (depot.getUseRealTime()) {
-			add(Tab.TIMETABLE, ButtonWidget.builder(Text.translatable("gui.aurelia.depot_window.edit_departures"), b -> {
+			final int bottom = quick(List.of("reset"));
+			chart = DayChart.shown(60, departuresByHour(), busiest(departuresByHour()), null);
+			chart.at(new Box(body.x(), typedRow.bottom() + 3, body.w(), bottom - typedRow.bottom() - 7));
+			foot(Text.translatable("gui.aurelia.depot_window.edit_departures"), true, () -> {
 				save();
-				client.setScreen(new DepartureEditorScreen(this));
-			}).dimensions(x, top + windowHeight - PAD - 20 - TAB_HEIGHT / 2, w, 20).build());
+				client.setScreen(new DepartureEditorScreen(this, depot));
+			});
+		} else {
+			final int bottom = quick(List.of("all_day", "daytime", "rush", "reset"));
+			chart = DayChart.drawn(hour -> (int) depot.getFrequency(hour), mostAnHour(), Timetable.MAX_FREQUENCY, (hour, value) -> {
+				depot.setFrequency(hour, value);
+				level = value > 0 ? value : level;
+			}, this::save);
+			chart.pick(before == null ? hourNow() : before.picked());
+			chart.at(new Box(body.x(), typedRow.bottom() + 3, body.w(), bottom - typedRow.bottom() - 7));
+			typed.setX(typedRow.x() + textRenderer.getWidth("00:00") + 6);
+			typed.setY(typedRow.y());
+			typed.setWidth(34);
+			addDrawableChild(typed);
+		}
+		addDrawableChild(chart);
+	}
+
+	/** Buttons along the bottom of the page, in two rows when one is too narrow. Returns where the first row starts. */
+	private int quick(List<String> keys) {
+		int wanted = -4;
+		for (final String key : keys) {
+			wanted += textRenderer.getWidth(Text.translatable("gui.aurelia.depot_window." + key)) + 18;
+		}
+		final int columns = wanted <= body.w() ? keys.size() : 2;
+		final int lines = (keys.size() + columns - 1) / columns;
+		final int top = body.bottom() - lines * 20 + 2;
+		for (int i = 0; i < keys.size(); i++) {
+			final String key = keys.get(i);
+			final int left = body.x() + i % columns * (body.w() + 4) / columns;
+			final int right = body.x() + (i % columns + 1) * (body.w() + 4) / columns - 4;
+			final AureliaButton button = addDrawableChild(new AureliaButton(new Box(left, top + i / columns * 20, Math.min(140, right - left), 18), Text.translatable("gui.aurelia.depot_window." + key), false, () -> fill(key)));
+			tips.put(button, "gui.aurelia.depot_window." + key + ".help");
+		}
+		return top;
+	}
+
+	/** The quick choices: the last number of trains drawn, over the whole day or part of it. */
+	private void fill(String key) {
+		if (level == 0) {
+			for (int hour = 0; hour < 24; hour++) {
+				level = Math.max(level, (int) depot.getFrequency(hour));
+			}
+			level = level == 0 ? TWO_AN_HOUR : level;
+		}
+		for (int hour = 0; hour < 24; hour++) {
+			final boolean day = hour >= 6 && hour < 22;
+			depot.setFrequency(hour, switch (key) {
+				case "all_day" -> level;
+				case "daytime" -> day ? level : 0;
+				case "rush" -> hour >= 7 && hour < 10 || hour >= 16 && hour < 19 ? level : day ? (level + 1) / 2 : 0;
+				default -> 0;
+			});
+		}
+		if (key.equals("reset")) {
+			// MTR's Reset: every hour to none and every timed departure gone
+			depot.getRealTimeDepartures().clear();
+		}
+		save();
+	}
+
+	/** Trains an hour from the keyboard, to the nearest quarter. */
+	private void typed(String text) {
+		if (chart == null || !typed.isFocused() || text.isEmpty() || text.equals(".")) {
 			return;
 		}
-		final int rows = visibleHours();
-		hourFirst = Math.max(0, Math.min(hourFirst, 24 - rows));
-		final int labelWidth = textRenderer.getWidth("00:00-00:59") + 8;
-		for (int hour = hourFirst; hour < hourFirst + rows; hour++) {
-			add(Tab.TIMETABLE, new HourSlider(x + labelWidth, hourTop + (hour - hourFirst) * HOUR_ROW, w - labelWidth, hour));
+		final int value = (int) Math.max(0, Math.min(Timetable.MAX_FREQUENCY, Math.round(Double.parseDouble(text) * 4)));
+		depot.setFrequency(chart.picked(), value);
+		level = value > 0 ? value : level;
+	}
+
+	/** The hour the row above the chart is about: the one typed for, or else the one looked at. */
+	private int shownHour() {
+		return typed.isFocused() || chart.hour() < 0 ? Math.max(0, chart.picked()) : chart.hour();
+	}
+
+	private int hourNow() {
+		return client.world == null ? 8 : (int) (Math.floorMod(client.world.getTimeOfDay() + 6000, 24000L) / 1000);
+	}
+
+	/** How many of the day's departures on the player's own clock leave in each hour. */
+	private IntUnaryOperator departuresByHour() {
+		final int[] hours = new int[24];
+		for (final long departure : MtrBridge.localDepartures(depot)) {
+			hours[(int) Math.floorMod(departure / Depot.MILLIS_PER_HOUR, 24)]++;
 		}
+		return hour -> hours[hour];
 	}
 
-	private int visibleHours() {
-		// one line kept free at the bottom for the scroll and shift-drag hint
-		return Math.max(1, Math.min(24, (top + windowHeight - TAB_HEIGHT / 2 - PAD - 12 - hourTop) / HOUR_ROW));
+	/** How high the chart goes: older worlds can hold more trains than MTR's sliders give. */
+	private int mostAnHour() {
+		return Math.max(Timetable.MAX_FREQUENCY, busiest(hour -> (int) depot.getFrequency(hour)));
 	}
 
-	private <T extends ClickableWidget> T add(Tab owner, T widget) {
-		tabWidgets.get(owner).add(widget);
-		return addDrawableChild(widget);
-	}
-
-	private void showTab(Tab next) {
-		tab = next;
-		lastTab = next;
-		// hidden widgets take no clicks or keys, so only visibility changes with the tab
-		tabWidgets.forEach((owner, widgets) -> widgets.forEach(widget -> widget.visible = owner == next && (widget != repeatTick || scheduleControls && canRepeat())));
-		if (next != Tab.EDIT) {
-			setFocused(null);
+	private static int busiest(IntUnaryOperator hours) {
+		int most = 0;
+		for (int hour = 0; hour < 24; hour++) {
+			most = Math.max(most, hours.applyAsInt(hour));
 		}
+		return most;
+	}
+
+	/** The value every hour has, or -1 when they differ. */
+	private double everyHour() {
+		for (int hour = 1; hour < 24; hour++) {
+			if (depot.getFrequency(hour) != depot.getFrequency(0)) {
+				return -1;
+			}
+		}
+		return depot.getFrequency(0);
+	}
+
+	private static String trim(double value) {
+		return BigDecimal.valueOf(value).setScale(2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
+	}
+
+	/** The seconds between trains at a number of quarter trains an hour of 50 seconds. */
+	private static String apart(double quarters) {
+		return BigDecimal.valueOf(200 / quarters).setScale(1, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
 	}
 
 	private void setRealTime(boolean realTime) {
-		if (depot.getUseRealTime() == realTime) {
-			// a tick box can't be turned off directly here: the other one is the way to switch
-			clearAndInit();
-			return;
-		}
 		depot.setUseRealTime(realTime);
 		save();
 		clearAndInit();
@@ -266,8 +628,7 @@ public final class DepotWindowScreen extends Screen {
 
 	private void openInstructions() {
 		save();
-		final TransportMode mode = depot.getTransportMode();
-		final ObjectArrayList<DashboardListItem> routes = new ObjectArrayList<>(MinecraftClientData.getFilteredDataSet(mode, MinecraftClientData.getDashboardInstance().routes));
+		final ObjectArrayList<DashboardListItem> routes = new ObjectArrayList<>(MinecraftClientData.getFilteredDataSet(depot.getTransportMode(), MinecraftClientData.getDashboardInstance().routes));
 		Collections.sort(routes);
 		org.mtr.mapping.holder.MinecraftClient.getInstance().openScreen(new org.mtr.mapping.holder.Screen(
 				new DashboardListSelectorScreen(new ObjectImmutableList<>(routes), depot.getRouteIds(), false, true, mtrScreen)));
@@ -275,25 +636,19 @@ public final class DepotWindowScreen extends Screen {
 
 	private void refreshPath() {
 		save();
+		lastGenerated = latest().getLastGeneratedMillis();
+		searchingSince = System.currentTimeMillis();
 		EditDepotScreenAccessor.atr$generationStartTimes().put(depot.getId(), System.currentTimeMillis());
 		MtrBridge.regenerateDepots(List.of(depot));
 	}
 
 	private void save() {
-		if (nameField != null) {
-			depot.setName(nameField.getText());
-		}
-		depot.setColor(colour);
-		for (int hour = 0; hour < 24; hour++) {
-			depot.setFrequency(hour, frequencies[hour]);
-		}
-		if (repeatTick != null) {
-			// MTR's rule, not the tick's visibility: the tick is hidden on the other tabs, and saving there must keep it
-			depot.setRepeatInfinitely(scheduleControls && canRepeat() && repeatTick.checked);
-		}
-		if (cruisingAltitude && altitudeField != null) {
+		depot.setName(name.getText());
+		depot.setColor(colour.value());
+		depot.setRepeatInfinitely(depot.getRepeatInfinitely() && scheduleControls && canRepeat());
+		if (cruisingAltitude) {
 			try {
-				depot.setCruisingAltitude(Integer.parseInt(altitudeField.getText()));
+				depot.setCruisingAltitude(Integer.parseInt(altitude.getText()));
 			} catch (NumberFormatException e) {
 				depot.setCruisingAltitude(DEFAULT_CRUISING_ALTITUDE);
 			}
@@ -301,198 +656,14 @@ public final class DepotWindowScreen extends Screen {
 		MtrBridge.send(request -> request.addDepot(depot));
 	}
 
+	/** The timetable goes back to the depot, the depot to where it was opened. */
 	@Override
 	public void close() {
 		save();
-		client.setScreen(parent);
-	}
-
-	@Override
-	public boolean shouldPause() {
-		return false;
-	}
-
-	public boolean mouseScrolled(double mouseX, double mouseY, double amount) {
-		if (tab == Tab.TIMETABLE && !depot.getUseRealTime()) {
-			final int next = Math.max(0, Math.min(24 - visibleHours(), hourFirst - (int) Math.signum(amount) * 2));
-			if (next != hourFirst) {
-				hourFirst = next;
-				clearAndInit();
-			}
-			return true;
-		}
-		return false;
-	}
-
-	/** Minecraft 1.20.4's scroll signature; nothing calls it on 1.20.1. */
-	public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-		return mouseScrolled(mouseX, mouseY, verticalAmount);
-	}
-
-	@Override
-	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-		ClientCompat.renderBackground(this, context, mouseX, mouseY, delta);
-		AureliaChrome.shadow(context, left - sidebar, top, windowWidth + sidebar, windowHeight - TAB_HEIGHT / 2, 6);
-		if (sidebar > 0) {
-			AureliaChrome.rounded(context, left - sidebar, top, sidebar, windowHeight - TAB_HEIGHT / 2, 4, AureliaPalette.FIELD);
-		}
-		AureliaChrome.rounded(context, left, top, windowWidth, windowHeight - TAB_HEIGHT / 2, 4, AureliaPalette.SURFACE);
-		AureliaChrome.roundedFrame(context, left, top, windowWidth, windowHeight - TAB_HEIGHT / 2, 4, AureliaPalette.LINE);
-		final int x = left + PAD;
-		final int w = windowWidth - PAD * 2;
-		switch (tab) {
-			case EDIT -> renderEdit(context, x, w);
-			case COLOUR -> renderColour(context, x);
-			case TIMETABLE -> renderTimetable(context, x, w);
-		}
-		super.render(context, mouseX, mouseY, delta);
-		if (sidebar > 0) {
-			final int y = top + PAD + tab.ordinal() * ROW;
-			context.fill(left - sidebar + 3, y + 1, left - sidebar + 5, y + TAB_HEIGHT - 1, AureliaPalette.ACCENT_LIGHT);
+		if (tab == Tab.TIMETABLE) {
+			show(Tab.EDIT);
 		} else {
-			final int tabWidth = (windowWidth - 4) / 3;
-			final int tabX = left + tab.ordinal() * (tabWidth + 2);
-			context.fill(tabX + 1, top - 2, tabX + tabWidth - 1, top, AureliaPalette.ACCENT_LIGHT);
-		}
-	}
-
-	private void renderEdit(DrawContext context, int x, int w) {
-		context.fill(x, top + PAD, x + 8, top + PAD + 8, 0xFF000000 | colour);
-		final Text title = Text.translatable("gui.aurelia.depot_window.title", nameField.getText());
-		context.drawText(textRenderer, textRenderer.trimToWidth(title.getString(), w - 12), x + 12, top + PAD, AureliaPalette.TEXT, false);
-		context.drawText(textRenderer, Text.translatable("gui.aurelia.depot_window.name"), x, top + PAD + 12, AureliaPalette.TEXT_DIM, false);
-		context.drawText(textRenderer, Text.translatable("gui.aurelia.depot_window.instructions", depot.getRouteIds().size()), x, top + PAD + 22 + ROW + 2, AureliaPalette.TEXT_DIM, false);
-		if (cruisingAltitude && altitudeField != null) {
-			context.drawText(textRenderer, Text.translatable("gui.aurelia.depot_window.altitude"), x, altitudeField.getY() + 5, AureliaPalette.TEXT, false);
-		}
-		int y = statusTop;
-		context.fill(x, y - 3, x + w, y - 2, AureliaPalette.LINE);
-		context.drawText(textRenderer, Text.translatable("gui.aurelia.depot_window.sidings", depot.savedRails.size()), x, y, AureliaPalette.TEXT_DIM, false);
-		y += 14;
-		final Depot latest = MinecraftClientData.getDashboardInstance().depotIdMap.get(depot.getId());
-		if (latest == null) {
-			return;
-		}
-		for (final String part : EditDepotScreenAccessor.atr$pathStatus(latest).split("\\|")) {
-			for (final OrderedText line : textRenderer.wrapLines(Text.literal(part), w)) {
-				if (y + 9 > top + windowHeight - TAB_HEIGHT / 2 - PAD) {
-					return;
-				}
-				context.drawText(textRenderer, line, x, y, AureliaPalette.TEXT, false);
-				y += 10;
-			}
-		}
-	}
-
-	private void renderColour(DrawContext context, int x) {
-		context.drawText(textRenderer, Text.translatable("gui.aurelia.depot_window.colour"), x, top + PAD, AureliaPalette.TEXT, false);
-		final String hex = String.format("#%06X", colour);
-		final int swatchX = left + windowWidth - PAD - 14;
-		context.fill(swatchX, top + PAD - 2, swatchX + 14, top + PAD + 10, 0xFF000000 | colour);
-		context.drawText(textRenderer, hex, swatchX - 6 - textRenderer.getWidth(hex), top + PAD, AureliaPalette.TEXT_DIM, false);
-	}
-
-	private void renderTimetable(DrawContext context, int x, int w) {
-		if (depot.getUseRealTime()) {
-			final List<Long> departures = MtrBridge.localDepartures(depot);
-			final Text summary = departures.isEmpty() ? Text.translatable("gui.aurelia.depot_window.no_departures")
-					: Text.translatable("gui.aurelia.depot_window.departures", departures.size(), Timetable.format(departures.get(0)), Timetable.format(departures.get(departures.size() - 1)));
-			int y = hourTop;
-			for (final OrderedText line : textRenderer.wrapLines(summary, w)) {
-				context.drawText(textRenderer, line, x, y, AureliaPalette.TEXT, false);
-				y += 10;
-			}
-			return;
-		}
-		for (int hour = hourFirst; hour < hourFirst + visibleHours(); hour++) {
-			final String label = String.format("%02d:00-%02d:59", hour, hour);
-			context.drawText(textRenderer, label, x, hourTop + (hour - hourFirst) * HOUR_ROW + 4, AureliaPalette.TEXT_DIM, false);
-		}
-		final String hint = visibleHours() < 24
-				? Text.translatable("gui.aurelia.depot_window.scroll_hours").getString() + " · " + Text.translatable("gui.aurelia.depot_window.shift_hint").getString()
-				: Text.translatable("gui.aurelia.depot_window.shift_hint").getString();
-		context.drawText(textRenderer, textRenderer.trimToWidth(hint, w), x, top + windowHeight - TAB_HEIGHT / 2 - PAD - 8, AureliaPalette.TEXT_DISABLED, false);
-	}
-
-	/** One hour's trains per hour, in MTR's quarter steps: "2.5 trains, one every 20 s". */
-	private final class HourSlider extends SliderWidget {
-
-		private final int hour;
-
-		private HourSlider(int x, int y, int width, int hour) {
-			super(x, y, width, HOUR_ROW - 2, Text.empty(), frequencies[hour] / (double) Timetable.MAX_FREQUENCY);
-			this.hour = hour;
-			updateMessage();
-		}
-
-		private int current() {
-			return (int) Math.round(value * Timetable.MAX_FREQUENCY);
-		}
-
-		@Override
-		protected void updateMessage() {
-			// quarter steps; a Minecraft hour lasts 50 real seconds
-			final double perHour = current() / 4.0;
-			setMessage(perHour == 0 ? Text.translatable("gui.aurelia.depot_window.no_trains")
-					: Text.translatable("gui.aurelia.depot_window.per_hour", trim(perHour), trim(50 / perHour)));
-		}
-
-		private static String trim(double value) {
-			return value == Math.rint(value) ? String.valueOf((long) value) : String.format(java.util.Locale.ROOT, "%.1f", value);
-		}
-
-		@Override
-		protected void applyValue() {
-			frequencies[hour] = current();
-		}
-
-		@Override
-		public void onRelease(double mouseX, double mouseY) {
-			super.onRelease(mouseX, mouseY);
-			if (hasShiftDown()) {
-				// MTR's shift-drag: one hour's value for the whole day
-				java.util.Arrays.fill(frequencies, current());
-				save();
-				clearAndInit();
-				return;
-			}
-			save();
-		}
-	}
-
-	/** A tick box with its label, drawn in the Aurelia look. */
-	private final class Tick extends ClickableWidget {
-
-		private final java.util.function.Consumer<Boolean> changed;
-		private boolean checked;
-
-		private Tick(int x, int y, int width, Text label, boolean checked, java.util.function.Consumer<Boolean> changed) {
-			// only as wide as the box and its label, so a button beside it on the same row still gets its clicks
-			super(x, y, Math.min(width, 24 + DepotWindowScreen.this.textRenderer.getWidth(label)), 16, label);
-			this.checked = checked;
-			this.changed = changed;
-		}
-
-		@Override
-		public void onClick(double mouseX, double mouseY) {
-			checked = !checked;
-			changed.accept(checked);
-		}
-
-		/** Minecraft 1.20.4's name for {@link #renderButton}; nothing calls it on 1.20.1. */
-		protected void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
-			renderButton(context, mouseX, mouseY, delta);
-		}
-
-		/** Minecraft 1.20.1's name; no @Override, because 1.20.4's ClickableWidget has no such method. */
-		protected void renderButton(DrawContext context, int mouseX, int mouseY, float delta) {
-			AureliaChrome.checkbox(context, getX(), getY(), height, checked, isHovered(), isFocused());
-			context.drawText(textRenderer, getMessage(), getX() + 20, getY() + (height - 8) / 2, AureliaPalette.TEXT, false);
-		}
-
-		@Override
-		protected void appendClickableNarrations(NarrationMessageBuilder builder) {
-			builder.put(NarrationPart.TITLE, getMessage());
+			super.close();
 		}
 	}
 }

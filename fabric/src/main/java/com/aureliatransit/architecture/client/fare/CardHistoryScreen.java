@@ -6,36 +6,29 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.RotationAxis;
-import org.mtr.atr.compat.ClientCompat;
-import org.mtr.atr.compat.CompatScreen;
 import org.mtr.aurelia.client.ui.AureliaChrome;
+import org.mtr.aurelia.client.ui.AureliaFrame;
 import org.mtr.aurelia.client.ui.AureliaMotion;
 import org.mtr.aurelia.client.ui.AureliaPalette;
+import org.mtr.aurelia.client.ui.Box;
+import org.mtr.aurelia.client.ui.Option;
+import org.mtr.aurelia.client.ui.OptionList;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * The transit card in your hand, how much it spent today, and its journeys newest first: each tap in paired with the tap
- * out after it. The card slides in and catches the light; the journeys follow one after another. Scroll for older ones.
+ * out after it. The card slides in and catches the light. Scroll for older journeys.
  */
-public final class CardHistoryScreen extends CompatScreen {
+public final class CardHistoryScreen extends AureliaFrame {
 
 	private static final String KEY = "screen." + AureliaTransitArchitecture.MOD_ID + ".card_history";
-	private static final int WIDTH = 300;
-	private static final int MAX_HEIGHT = 236;
-	private static final int PAD = 12;
 	private static final int CARD_WIDTH = 128;
 	private static final int CARD_HEIGHT = 80;
-	private static final int ROW = 26;
-	private static final int GAP = 4;
 	private static final int CARD_TOP = 0xFF0B3D91;
 	private static final int CARD_BOTTOM = 0xFF00A3A1;
-	private static final long PANEL_MILLIS = 200;
 	private static final long CARD_MILLIS = 620;
-	private static final long ROWS_START = 360;
-	private static final long ROW_STAGGER = 45;
-	private static final long ROW_MILLIS = 240;
 	private static final long SHINE_START = 700;
 	private static final long SHINE_MILLIS = 650;
 	/** After this long without a tap out, a journey shows as not tapped out instead of travelling. */
@@ -45,7 +38,11 @@ public final class CardHistoryScreen extends CompatScreen {
 
 	private final ItemStack stack;
 	private final long opened = AureliaMotion.now();
-	private float scroll;
+	private List<CardHistory.Tap> taps = List.of();
+	private List<Journey> journeys = List.of();
+	/** Where the card and, under or beside it, the figures go. */
+	private Box cardBox;
+	private Box statsBox;
 
 	/** One trip: where it started (null when the tap in is no longer on the card), where it ended (null while travelling). */
 	private record Journey(CardHistory.Tap in, CardHistory.Tap out) {
@@ -56,7 +53,7 @@ public final class CardHistoryScreen extends CompatScreen {
 	}
 
 	public CardHistoryScreen(ItemStack stack) {
-		super(Text.translatable(KEY));
+		super(Text.translatable(KEY), null);
 		this.stack = stack;
 	}
 
@@ -82,70 +79,47 @@ public final class CardHistoryScreen extends CompatScreen {
 		return journeys;
 	}
 
-	private int panelHeight() {
-		return Math.min(MAX_HEIGHT, height - 16);
-	}
-
-	private int listTop(int top) {
-		return top + 30 + CARD_HEIGHT + 12;
+	@Override
+	protected int maxWidth() {
+		return 440;
 	}
 
 	@Override
-	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-		ClientCompat.renderBackground(this, context, mouseX, mouseY, delta);
-		final List<CardHistory.Tap> taps = CardHistory.read(stack);
-		final List<Journey> journeys = journeys(taps);
-		final long now = System.currentTimeMillis();
-		final int h = panelHeight();
-		final int left = (width - WIDTH) / 2;
-		final int top = (height - h) / 2;
+	protected int maxHeight() {
+		return 260;
+	}
 
-		final float panel = AureliaMotion.easeOut(AureliaMotion.progress(opened, PANEL_MILLIS));
-		context.getMatrices().push();
-		final float scale = 0.96F + 0.04F * panel;
-		context.getMatrices().translate(width / 2F, height / 2F, 0);
-		context.getMatrices().scale(scale, scale, 1);
-		context.getMatrices().translate(-width / 2F, -height / 2F, 0);
-		AureliaChrome.shadow(context, left, top, WIDTH, h, 8);
-		AureliaChrome.rounded(context, left, top, WIDTH, h, 8, AureliaPalette.SURFACE);
-		AureliaChrome.roundedFrame(context, left, top, WIDTH, h, 8, AureliaPalette.LINE);
+	@Override
+	protected Text hint() {
+		return Text.translatable(KEY + ".kept", CardHistory.MAX);
+	}
 
-		context.drawText(textRenderer, getTitle().copy().formatted(net.minecraft.util.Formatting.BOLD), left + PAD, top + PAD, AureliaPalette.FG, false);
-		final Text kept = Text.translatable(KEY + ".kept", CardHistory.MAX);
-		context.drawText(textRenderer, kept, left + WIDTH - PAD - textRenderer.getWidth(kept), top + PAD, AureliaPalette.TEXT_DIM, false);
-
-		final int listTop = listTop(top);
-		// the divider goes under the card, which passes over it as it slides in
-		context.fill(left + PAD, listTop - 6, left + WIDTH - PAD, listTop - 5, AureliaPalette.LINE);
-		card(context, left + PAD, top + 30, journeys.isEmpty());
-		stats(context, left + PAD + CARD_WIDTH + 16, top + 34, taps, journeys, now);
-
-		final int listBottom = top + h - PAD;
-		if (journeys.isEmpty()) {
-			empty(context, left, listTop, listBottom);
+	@Override
+	protected void build() {
+		taps = CardHistory.read(stack);
+		journeys = journeys(taps);
+		final Box list;
+		if (body.w() >= 360) {
+			final Box side = body.left(CARD_WIDTH + 4);
+			cardBox = side.top(CARD_HEIGHT);
+			statsBox = side.afterTop(CARD_HEIGHT + 8);
+			list = body.afterLeft(CARD_WIDTH + 12);
 		} else {
-			final int content = journeys.size() * (ROW + GAP) - GAP;
-			final int room = listBottom - listTop;
-			scroll = Math.max(0, Math.min(scroll, Math.max(0, content - room)));
-			context.enableScissor(left + 1, listTop, left + WIDTH - 1, listBottom);
-			for (int i = 0; i < journeys.size(); i++) {
-				final int y = listTop + i * (ROW + GAP) - Math.round(scroll);
-				if (y + ROW < listTop || y > listBottom) {
-					continue;
-				}
-				final float shown = AureliaMotion.easeOut(AureliaMotion.progress(opened + ROWS_START + i * ROW_STAGGER, ROW_MILLIS));
-				row(context, journeys.get(i), left + PAD + Math.round((1 - shown) * 10), y, WIDTH - 2 * PAD, shown, now);
-			}
-			context.disableScissor();
-			if (content > room) {
-				// a thin bar on the right that says how far down the list is
-				final int bar = Math.max(12, room * room / content);
-				final int barY = listTop + Math.round((room - bar) * scroll / (content - room));
-				AureliaChrome.rounded(context, left + WIDTH - 6, barY, 2, bar, 1, AureliaPalette.LINE);
-			}
+			final Box upper = body.top(CARD_HEIGHT);
+			cardBox = upper.left(CARD_WIDTH);
+			statsBox = upper.afterLeft(CARD_WIDTH + 12);
+			list = body.afterTop(CARD_HEIGHT + 6);
 		}
-		context.getMatrices().pop();
-		super.render(context, mouseX, mouseY, delta);
+		final long now = System.currentTimeMillis();
+		addDrawableChild(new OptionList(list, accent())
+				.whenEmpty(Text.translatable(KEY + ".empty").append("\n").append(Text.translatable(KEY + ".empty_hint")))
+				.set(journeys.stream().map(journey -> row(journey, now)).toList()));
+	}
+
+	@Override
+	protected void drawBody(DrawContext context, int mouseX, int mouseY, float delta) {
+		card(context, cardBox.x(), cardBox.y(), journeys.isEmpty());
+		stats(context, statsBox.x(), statsBox.y() + 2, System.currentTimeMillis());
 	}
 
 	/** The card itself: a blue-to-teal wave, a chip, the contactless mark, the name and a card number of its own. */
@@ -237,7 +211,7 @@ public final class CardHistoryScreen extends CompatScreen {
 	}
 
 	/** Balance big, then today's spend and the journey count side by side; a low balance turns red with a nudge to top up. */
-	private void stats(DrawContext context, int x, int y, List<CardHistory.Tap> taps, List<Journey> journeys, long now) {
+	private void stats(DrawContext context, int x, int y, long now) {
 		final Integer balance = CardBalanceClient.recent();
 		final boolean low = balance != null && balance < LOW_BALANCE;
 		context.drawText(textRenderer, Text.translatable(KEY + ".balance"), x, y, AureliaPalette.TEXT_DIM, false);
@@ -261,45 +235,17 @@ public final class CardHistoryScreen extends CompatScreen {
 		context.drawText(textRenderer, Integer.toString(journeys.size()), x + 76, y + 52, AureliaPalette.FG, false);
 	}
 
-	private void empty(DrawContext context, int left, int top, int bottom) {
-		final int mid = top + (bottom - top) / 2 - 10;
-		final Text title = Text.translatable(KEY + ".empty");
-		final Text hint = Text.translatable(KEY + ".empty_hint");
-		context.drawText(textRenderer, title, left + (WIDTH - textRenderer.getWidth(title)) / 2, mid, AureliaPalette.FG, false);
-		context.drawText(textRenderer, hint, left + (WIDTH - textRenderer.getWidth(hint)) / 2, mid + 13, AureliaPalette.TEXT_DIM, false);
-	}
-
-	/** One journey: a route mark, where it started and ended, its fare and how long ago. */
-	private void row(DrawContext context, Journey journey, int x, int y, int w, float shown, long now) {
-		if (shown <= 0.03F) {
-			return;
-		}
-		AureliaChrome.rounded(context, x, y, w, ROW, 5, AureliaChrome.fade(AureliaPalette.RAISED, shown));
+	/** One journey: where it started and ended, then its fare and how long ago. */
+	private static Option row(Journey journey, long now) {
 		final boolean travelling = journey.out() == null && now - journey.in().epochMillis() < TRAVELLING_MILLIS;
-		final int accent = travelling ? AureliaPalette.ACCENT_LIGHT : 0xFF00A3A1;
-		// the route mark: a ring for the start, a dot for the end, a line between
-		AureliaChrome.roundedFrame(context, x + 9, y + 5, 5, 5, 2, AureliaChrome.fade(accent, shown));
-		context.fill(x + 11, y + 10, x + 12, y + 16, AureliaChrome.fade(AureliaPalette.LINE, shown));
-		AureliaChrome.rounded(context, x + 9, y + 16, 5, 5, 2, AureliaChrome.fade(journey.out() == null ? AureliaPalette.LINE : accent, shown));
-
-		final int text = AureliaChrome.fade(AureliaPalette.FG, shown);
-		final int dim = AureliaChrome.fade(AureliaPalette.TEXT_DIM, shown);
-		final String from = journey.in() == null ? Text.translatable(KEY + ".unknown_start").getString() : journey.in().station();
-		final Text to = journey.out() != null ? Text.literal(journey.out().station())
-				: Text.translatable(KEY + (travelling ? ".travelling" : ".no_tap_out"));
-		final int textX = x + 22;
-		final Text fare = journey.out() == null ? Text.literal("") : Text.translatable(KEY + ".fare", journey.out().fare());
-		final Text ago = ago(now - journey.at());
-		final int right = x + w - 8;
-		final int room = right - Math.max(textRenderer.getWidth(fare), textRenderer.getWidth(ago)) - 8 - textX;
-		context.drawText(textRenderer, trim(from, room), textX, y + 4, journey.in() == null ? dim : text, false);
-		context.drawText(textRenderer, trim(to.getString(), room), textX, y + 15, journey.out() == null ? AureliaChrome.fade(accent, shown) : text, false);
-		context.drawText(textRenderer, fare, right - textRenderer.getWidth(fare), y + 4, text, false);
-		context.drawText(textRenderer, ago, right - textRenderer.getWidth(ago), y + 15, dim, false);
-	}
-
-	private String trim(String text, int room) {
-		return textRenderer.getWidth(text) <= room ? text : textRenderer.trimToWidth(text, Math.max(0, room - textRenderer.getWidth("…"))) + "…";
+		final Text from = journey.in() == null ? Text.translatable(KEY + ".unknown_start") : Text.literal(journey.in().station());
+		final Text to = journey.out() != null ? Text.literal(journey.out().station()) : Text.translatable(KEY + (travelling ? ".travelling" : ".no_tap_out"));
+		final net.minecraft.text.MutableText line = from.copy().append(" → ").append(to).append("\n");
+		if (journey.out() != null) {
+			line.append(Text.translatable(KEY + ".fare", journey.out().fare())).append(" · ");
+		}
+		line.append(ago(now - journey.at()));
+		return Option.info(() -> line).colour(travelling ? AureliaPalette.ACCENT_LIGHT : AureliaPalette.TEXT);
 	}
 
 	private static Text ago(long millis) {
@@ -314,12 +260,6 @@ public final class CardHistoryScreen extends CompatScreen {
 			return Text.translatable(KEY + ".hours_ago", minutes / 60);
 		}
 		return Text.translatable(KEY + ".days_ago", minutes / (24 * 60));
-	}
-
-	@Override
-	protected boolean onMouseScrolled(double mouseX, double mouseY, double amount) {
-		scroll -= (float) amount * (ROW + GAP);
-		return true;
 	}
 
 	@Override

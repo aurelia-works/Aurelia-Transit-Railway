@@ -199,4 +199,9 @@ public class LiftCustomizationScreen extends MTRScreenBase implements IGui {
 			InitClient.REGISTRY_CLIENT.sendPacketToServer(new PacketUpdateData(new UpdateDataRequest(MinecraftClientData.getInstance()).addLift(lift)));
 		}
 	}
+
+	/** For ATR's screen in this one's place. */
+	public Lift atr$lift() {
+		return lift;
+	}
 }

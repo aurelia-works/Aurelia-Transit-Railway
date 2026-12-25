@@ -157,4 +157,22 @@ public class SignalColorScreen extends MTRScreenBase implements IGui {
 	private interface GridConsumer {
 		void accept(int x, int y, int index);
 	}
+
+	/** For ATR's screen in this one's place. */
+	public BlockPos atr$pos() {
+		return blockPos;
+	}
+
+	public boolean atr$backSide() {
+		return isBackSide;
+	}
+
+	/** The colours of this side; empty means every colour. */
+	public IntAVLTreeSet atr$colours() {
+		return signalColors;
+	}
+
+	public IntAVLTreeSet atr$detected() {
+		return detectedColors;
+	}
 }

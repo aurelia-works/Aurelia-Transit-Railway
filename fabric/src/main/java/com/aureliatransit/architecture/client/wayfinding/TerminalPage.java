@@ -4,6 +4,7 @@ import java.util.Locale;
 
 /**
  * The pages of the passenger information terminal, in tab order. Pure navigation logic.
+ * {@link PassengerTerminalScreen} shows service notices and accessibility on the station's page.
  */
 public enum TerminalPage {
 	HOME,

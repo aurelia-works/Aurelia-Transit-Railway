@@ -53,6 +53,7 @@ public final class AureliaTransitArchitectureClient implements ClientModInitiali
 		WrenchSettings.load(FabricLoader.getInstance().getConfigDir());
 		initMenuEntries();
 		StationHologramRenderer.init();
+		StationThumbnails.init();
 		org.mtr.aurelia.road.fabric.client.StratosClient.register();
 		for (final ModBlocks.Entry entry : ModBlocks.entries()) {
 			switch (entry.renderKind()) {
@@ -64,7 +65,7 @@ public final class AureliaTransitArchitectureClient implements ClientModInitiali
 		}
 
 		StationWrenchItem.openScreen = StationWrenchScreen::open;
-		AirportWrenchItem.openAirportScreen = AirportWrenchScreen::open;
+		AirportWrenchItem.openAirportScreen = StationWrenchScreen::openAirport;
 		TransitCardItem.openScreen = stack -> MinecraftClient.getInstance().setScreen(new CardHistoryScreen(stack));
 		TextSignBlock.openEditor = pos -> {
 			final MinecraftClient client = MinecraftClient.getInstance();

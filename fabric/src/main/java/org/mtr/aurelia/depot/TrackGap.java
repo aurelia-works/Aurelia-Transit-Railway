@@ -132,7 +132,7 @@ public final class TrackGap {
 	}
 
 	/** Where the track joined to {@code start} stops; all of its nodes when it is a loop without an end. */
-	private static List<Position> looseEnds(Map<Position, Object2ObjectOpenHashMap<Position, Rail>> rails, Position start) {
+	static List<Position> looseEnds(Map<Position, Object2ObjectOpenHashMap<Position, Rail>> rails, Position start) {
 		final Set<Position> joined = new HashSet<>();
 		final ArrayDeque<Position> queue = new ArrayDeque<>();
 		final List<Position> ends = new ArrayList<>();

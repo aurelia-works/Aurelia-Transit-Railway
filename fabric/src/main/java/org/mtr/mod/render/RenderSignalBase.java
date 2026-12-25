@@ -169,5 +169,18 @@ public abstract class RenderSignalBase<T extends BlockSignalBase.BlockEntityBase
 			this.nodeBlocked = nodeBlocked;
 			this.railIds = railIds;
 		}
+
+		/** Whether a train holds track the signal watches, by the same rule as the lamp in the world. For ATR's signal screen. */
+		public boolean atr$occupied(IntAVLTreeSet filterColors) {
+			if (filterColors.isEmpty()) {
+				return nodeBlocked || !occupiedColors.isEmpty();
+			}
+			for (final int color : filterColors) {
+				if (occupiedColors.contains(color)) {
+					return true;
+				}
+			}
+			return false;
+		}
 	}
 }

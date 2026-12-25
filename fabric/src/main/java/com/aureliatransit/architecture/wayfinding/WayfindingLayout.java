@@ -92,6 +92,13 @@ public final class WayfindingLayout {
 		return c.panel();
 	}
 
+	/** One symbol alone on a square of the given side, for a list to pick from. */
+	public static PanelLayout.Panel symbol(Pictogram pictogram, float side, int color, ToIntFunction<String> measure) {
+		final Canvas c = new Canvas(measure);
+		WayfindingPictograms.draw(c, pictogram, new Box(-side / 2, side / 2, -side / 2, side / 2), color);
+		return c.panel();
+	}
+
 	/**
 	 * A pictogram sign: the symbol fills the upper part of the panel and the caption (destination, else street label,
 	 * else transfers) sits below it. Without a caption the symbol is centred at full size. The symbol is never dropped

@@ -25,31 +25,25 @@ import com.aureliatransit.architecture.wayfinding.WayfindingLayout;
 import com.aureliatransit.architecture.wayfinding.WayfindingPanelKind;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.screen.ScreenTexts;
-import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
+import org.mtr.aurelia.client.ui.AureliaFrame;
+import org.mtr.aurelia.client.ui.AureliaPalette;
+import org.mtr.aurelia.client.ui.Box;
+import org.mtr.aurelia.client.ui.Option;
+import org.mtr.aurelia.client.ui.OptionList;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import org.mtr.atr.compat.ClientCompat;
 
 /**
  * Editor of the shared {@link WayfindingData}, used by every wayfinding block. Only the fields the block's
  * {@link WayfindingPanelKind} actually shows appear (see {@link Fields}); fields that are hidden keep their stored value.
  * The preview runs the same {@link WayfindingLayout} as the in-world renderer. The data is sent once when the screen closes.
  */
-public class WayfindingEditScreen extends Screen {
-
-	private static final int COLUMN = 150;
-	private static final int GAP = 4;
-	private static final int WIDTH = COLUMN * 2 + GAP;
-	private static final int PREVIEW_MAX_HEIGHT = 44;
-	private static final int ROW = 22;
+public class WayfindingEditScreen extends AureliaFrame {
 
 	/** Common transit line colours (RGB); the named accent colours are appended at class load. */
 	private static final List<Integer> PALETTE = new ArrayList<>(List.of(
@@ -124,9 +118,13 @@ public class WayfindingEditScreen extends Screen {
 	private PanelLayout.Panel preview = PanelLayout.Panel.EMPTY;
 	private boolean previewDirty = true;
 	private boolean sent;
+	private boolean created;
+	private final TextFieldWidget[] badgeFields = new TextFieldWidget[WayfindingData.MAX_LINES];
+	private OptionList list;
+	private Box previewBox;
 
 	public WayfindingEditScreen(BlockPos pos, WayfindingSignBlockEntity sign) {
-		super(Text.translatable(EditorWidgets.KEY + "wf_edit"));
+		super(Text.translatable(EditorWidgets.KEY + "wf_edit"), null);
 		this.pos = pos;
 		this.sign = sign;
 		this.spec = sign.spec();
@@ -161,163 +159,193 @@ public class WayfindingEditScreen extends Screen {
 		return spec == null ? 8 : spec.height();
 	}
 
-	private boolean tallPanel() {
-		return panelHeight() > panelWidth() * 1.4F;
+	@Override
+	protected int accent() {
+		return AureliaPalette.LINE_WORLD;
 	}
 
 	@Override
-	protected void init() {
-		final int left = (width - WIDTH) / 2;
-		final int right = left + COLUMN + GAP;
-		int y = tallPanel() ? 16 : 10 + Math.round(panelHeight() * previewScale()) + 10;
-
-		if (fields.station()) {
-			stationField = field(left, y, WIDTH, WayfindingData.MAX_NAME, seed.stationName(), kind == WayfindingPanelKind.BUS_STOP ? "wf_stop" : "wf_station");
-			y += ROW;
-			addDrawableChild(EditorWidgets.cycler(left, y, COLUMN, List.of(Boolean.TRUE, Boolean.FALSE), autoStation,
-					value -> Text.translatable(EditorWidgets.KEY + (value ? "auto_on" : "auto_off")), value -> {
-						autoStation = value;
-						previewDirty = true;
-					}));
-			if (fields.lines()) {
-				addDrawableChild(EditorWidgets.cycler(right, y, COLUMN, List.of(Boolean.TRUE, Boolean.FALSE), autoLines,
-						value -> Text.translatable(EditorWidgets.KEY + (value ? "wf_lines_auto" : "wf_lines_manual")), value -> {
-							autoLines = value;
-							previewDirty = true;
-						}));
-			}
-			y += ROW;
-			addDrawableChild(ButtonWidget.builder(associationText(), button -> openStationPicker()).dimensions(left, y, WIDTH, 20).build());
-			y += ROW;
+	protected void build() {
+		if (!created) {
+			created = true;
+			createFields();
 		}
+		final EditorWidgets.Stage places = EditorWidgets.stage(body, panelWidth(), panelHeight(), 140, 64);
+		previewBox = places.sign();
+		list = addDrawableChild(new OptionList(places.controls(), accent()).set(options()));
+		previewDirty = true;
+	}
+
+	private void createFields() {
+		if (fields.station()) {
+			stationField = field(WayfindingData.MAX_NAME, seed.stationName(), stationKey());
+		}
+		if (fields.secondary()) {
+			secondaryField = field(WayfindingData.MAX_NAME, seed.secondaryName(), "wf_secondary");
+		}
+		if (fields.code()) {
+			codeField = field(WayfindingData.MAX_CODE, seed.stationCode(), codeKey());
+		}
+		if (fields.exit()) {
+			exitField = field(WayfindingData.MAX_EXIT_LABEL, seed.exitLabel(), "wf_exit");
+		}
+		if (fields.platform()) {
+			platformField = field(WayfindingData.MAX_PLATFORM, seed.platform(), "wf_platform");
+		}
+		if (fields.street()) {
+			streetField = field(WayfindingData.MAX_STREET, seed.streetLabel(), "wf_street");
+		}
+		if (fields.destination()) {
+			destinationField = field(WayfindingData.MAX_DESTINATION, seed.destination(), destinationKey());
+		}
+		if (fields.transfers()) {
+			transfersField = field(WayfindingData.MAX_TRANSFERS, seed.transfers(), "wf_transfers");
+		}
+		if (fields.service()) {
+			serviceLabelField = field(WayfindingData.MAX_SERVICE_LABEL, seed.serviceLabel(), "wf_service_label");
+		}
+		if (fields.lines()) {
+			for (int i = 0; i < badgeFields.length; i++) {
+				final int index = i;
+				badgeFields[i] = field(LineBadge.MAX_LABEL, badgeLabel[i], "wf_badge");
+				badgeFields[i].setChangedListener(text -> {
+					final boolean appears = badgeLabel[index].isBlank() != text.isBlank();
+					badgeLabel[index] = text;
+					previewDirty = true;
+					if (appears) {
+						list.set(options());
+					}
+				});
+			}
+		}
+	}
+
+	private List<Option> options() {
+		final List<Option> options = new ArrayList<>();
 		if (fields.view()) {
-			addDrawableChild(EditorWidgets.cycler(left, y, COLUMN, List.of(BoardView.values()), view, value -> Text.translatable(EditorWidgets.KEY + "wf_view",
-					Text.translatable(EditorWidgets.KEY + "wf_view." + value.id())), value -> {
+			options.add(EditorWidgets.choice(List.of(BoardView.values()), () -> view, value -> tr("wf_view", tr("wf_view." + value.id())), value -> {
 				view = value;
 				previewDirty = true;
 			}));
 			// per-exit settings of the Exits view (A3)
-			addDrawableChild(ButtonWidget.builder(Text.translatable(EditorWidgets.KEY + "wf_exits_button", seed.exitSettings().size()), button -> openExitSettings())
-					.dimensions(right, y, COLUMN, 20).build());
-			y += ROW;
+			options.add(Option.action(() -> tr("wf_exits_button", seed.exitSettings().size()), this::openExitSettings));
 		}
-		if (fields.secondary() || fields.code()) {
-			if (fields.secondary()) {
-				secondaryField = field(left, y, fields.code() ? COLUMN : WIDTH, WayfindingData.MAX_NAME, seed.secondaryName(), "wf_secondary");
-			}
-			if (fields.code()) {
-				codeField = field(fields.secondary() ? right : left, y, fields.secondary() ? COLUMN : WIDTH, WayfindingData.MAX_CODE, seed.stationCode(),
-						kind == WayfindingPanelKind.BUS_STOP ? "wf_stop_code" : "wf_code");
-			}
-			y += ROW;
-		}
-		if (fields.secondary()) {
-			addDrawableChild(EditorWidgets.cycler(left, y, WIDTH, List.of(LanguageLayout.values()), languageLayout, value -> Text.translatable(EditorWidgets.KEY + "wf_layout",
-					Text.translatable(EditorWidgets.KEY + "wf_layout." + value.name().toLowerCase(Locale.ROOT))), value -> {
-				languageLayout = value;
+		if (fields.station()) {
+			options.add(Option.action(() -> tr("wf_station_change"), this::openStationPicker).detail(this::associationText));
+			options.add(EditorWidgets.choice(List.of(Boolean.TRUE, Boolean.FALSE), () -> autoStation, value -> tr(value ? "auto_on" : "auto_off"), value -> {
+				autoStation = value;
 				previewDirty = true;
 			}));
-			y += ROW;
+			add(options, stationKey(), stationField, true);
 		}
-		if (fields.exit() || fields.platform() || fields.street()) {
-			int column = 0;
-			if (fields.exit()) {
-				exitField = field(left, y, 56, WayfindingData.MAX_EXIT_LABEL, seed.exitLabel(), "wf_exit");
-				column = 1;
-			}
-			if (fields.platform()) {
-				platformField = field(left + column * 60, y, 56, WayfindingData.MAX_PLATFORM, seed.platform(), "wf_platform");
-				column++;
-			}
-			if (fields.street()) {
-				streetField = field(left + column * 60, y, WIDTH - column * 60, WayfindingData.MAX_STREET, seed.streetLabel(), "wf_street");
-			} else if (fields.destination()) {
-				destinationField = field(left + column * 60, y, WIDTH - column * 60, WayfindingData.MAX_DESTINATION, seed.destination(), destinationKey());
-			}
-			y += ROW;
-			if (fields.street() && fields.destination()) {
-				// the station information board has both: its "trains this side" view shows the destination (1.3.1)
-				destinationField = field(left, y, WIDTH, WayfindingData.MAX_DESTINATION, seed.destination(), destinationKey());
-				y += ROW;
-			}
-		} else if (fields.destination()) {
-			destinationField = field(left, y, WIDTH, WayfindingData.MAX_DESTINATION, seed.destination(), destinationKey());
-			y += ROW;
+		add(options, "wf_secondary", secondaryField, true);
+		add(options, codeKey(), codeField, false);
+		add(options, "wf_exit", exitField, false);
+		add(options, "wf_platform", platformField, false);
+		add(options, "wf_street", streetField, true);
+		// the station information board has street and destination: its "trains this side" view shows the destination (1.3.1)
+		add(options, destinationKey(), destinationField, true);
+		add(options, "wf_transfers", transfersField, true);
+		if (fields.arrow()) {
+			options.add(EditorWidgets.arrows(() -> arrow, value -> {
+				arrow = value;
+				previewDirty = true;
+			}));
 		}
-		if (fields.transfers()) {
-			transfersField = field(left, y, WIDTH, WayfindingData.MAX_TRANSFERS, seed.transfers(), "wf_transfers");
-			y += ROW;
-		}
-		if (fields.arrow() || fields.service()) {
-			if (fields.arrow()) {
-				addDrawableChild(EditorWidgets.cycler(left, y, fields.service() ? COLUMN : WIDTH, List.of(SignArrow.values()), arrow, EditorWidgets::arrowLabel, value -> {
-					arrow = value;
-					previewDirty = true;
-				}));
-			}
-			if (fields.service()) {
-				addDrawableChild(EditorWidgets.cycler(fields.arrow() ? right : left, y, fields.arrow() ? COLUMN : WIDTH, List.of(ServiceType.values()), service,
-						value -> Text.translatable(EditorWidgets.KEY + "wf_service", Text.translatable(EditorWidgets.KEY + "wf_service." + value.name().toLowerCase(Locale.ROOT))),
-						value -> {
-							service = value;
-							previewDirty = true;
-						}));
-			}
-			y += ROW;
-			if (fields.service()) {
-				serviceLabelField = field(left, y, WIDTH, WayfindingData.MAX_SERVICE_LABEL, seed.serviceLabel(), "wf_service_label");
-				y += ROW;
-			}
-		}
-		if (fields.pictogram() || fields.accent()) {
-			if (fields.pictogram()) {
-				addDrawableChild(EditorWidgets.cycler(left, y, fields.accent() ? COLUMN : WIDTH, List.of(Pictogram.values()), pictogram, value -> Text.translatable(
-						EditorWidgets.KEY + "wf_symbol", Text.translatable(EditorWidgets.KEY + "wf_pictogram." + value.name().toLowerCase(Locale.ROOT))), value -> {
-					pictogram = value;
-					previewDirty = true;
-				}));
-			}
-			if (fields.accent()) {
-				addDrawableChild(EditorWidgets.cycler(fields.pictogram() ? right : left, y, fields.pictogram() ? COLUMN : WIDTH, List.of(AccentPalette.values()), accent,
-						EditorWidgets::accentLabel, value -> {
-							accent = value;
-							previewDirty = true;
-						}));
-			}
-			y += ROW;
+		if (fields.service()) {
+			options.add(EditorWidgets.choice(List.of(ServiceType.values()), () -> service,
+					value -> tr("wf_service", tr("wf_service." + value.name().toLowerCase(Locale.ROOT))), value -> {
+						service = value;
+						previewDirty = true;
+					}));
+			add(options, "wf_service_label", serviceLabelField, true);
 		}
 		if (fields.lines()) {
-			for (int i = 0; i < WayfindingData.MAX_LINES; i++) {
+			options.add(Option.heading(EditorWidgets.KEY + "wf_badges"));
+			options.add(EditorWidgets.choice(List.of(Boolean.TRUE, Boolean.FALSE), () -> autoLines, value -> tr(value ? "wf_lines_auto" : "wf_lines_manual"), value -> {
+				autoLines = value;
+				previewDirty = true;
+			}).help(EditorWidgets.KEY + "wf_badges.tip"));
+			for (int i = 0; i < badgeFields.length; i++) {
 				final int index = i;
-				final int x = i % 2 == 0 ? left : right;
-				final TextFieldWidget badge = field(x, y, 40, LineBadge.MAX_LABEL, badgeLabel[i], "wf_badge");
-				badge.setChangedListener(text -> {
-					badgeLabel[index] = text;
-					previewDirty = true;
-				});
-				final List<Integer> colours = new ArrayList<>(PALETTE);
-				if (!colours.contains(badgeColor[i])) {
-					colours.add(0, badgeColor[i]);
+				// the filled badges and one empty one after them
+				if (i == 0 || !badgeLabel[i].isBlank() || !badgeLabel[i - 1].isBlank()) {
+					options.add(Option.widget(() -> tr("line", index + 1), badgeFields[i]));
 				}
-				addDrawableChild(EditorWidgets.cycler(x + 42, y, COLUMN - 42, colours, badgeColor[i], WayfindingEditScreen::colourLabel, value -> {
-					badgeColor[index] = value;
-					previewDirty = true;
-				}));
-				if (i % 2 == 1) {
-					y += ROW;
+				if (!badgeLabel[i].isBlank()) {
+					final List<Integer> colours = new ArrayList<>(PALETTE);
+					if (!colours.contains(badgeColor[i])) {
+						colours.add(0, badgeColor[i]);
+					}
+					options.add(EditorWidgets.swatches(tr("line_colour", index + 1), colours.stream().map(rgb -> 0xFF000000 | rgb).toList(), () -> colours.indexOf(badgeColor[index]), at -> {
+						badgeColor[index] = colours.get(at);
+						previewDirty = true;
+					}, at -> Text.literal(String.format(Locale.ROOT, "#%06X", colours.get(at)))));
 				}
 			}
 		}
-		addDrawableChild(ButtonWidget.builder(ScreenTexts.DONE, button -> close()).dimensions(left, y + 4, WIDTH, 20).build());
+		if (fields.pictogram() || fields.accent() || fields.secondary()) {
+			options.add(Option.heading(EditorWidgets.KEY + "look_heading"));
+		}
+		if (fields.pictogram()) {
+			final Pictogram[] all = Pictogram.values();
+			final int[] pointed = {-1};
+			options.add(Option.segments(tr("wf_symbol"), java.util.Arrays.stream(all).map(each -> (Text) Text.empty()).toList(), () -> pictogram.ordinal(), index -> {
+				pictogram = all[index];
+				previewDirty = true;
+			}).pictures(18, 18, java.util.Arrays.stream(all).map(this::symbol).toList()).whilePointed(index -> pointed[0] = index)
+					.help(() -> tr("wf_pictogram." + (pointed[0] < 0 ? pictogram : all[pointed[0]]).name().toLowerCase(Locale.ROOT))));
+		}
+		if (fields.accent()) {
+			options.add(EditorWidgets.accentChoice(tr("accent"), () -> accent, value -> {
+				accent = value;
+				previewDirty = true;
+			}));
+		}
+		if (fields.secondary()) {
+			options.add(EditorWidgets.choice(List.of(LanguageLayout.values()), () -> languageLayout,
+					value -> tr("wf_layout", tr("wf_layout." + value.name().toLowerCase(Locale.ROOT))), value -> {
+						languageLayout = value;
+						previewDirty = true;
+					}));
+		}
+		return options;
+	}
+
+	private Option.Picture symbol(Pictogram pictogram) {
+		if (pictogram == Pictogram.NONE) {
+			return (context, x, y) -> context.fill(x + 6, y + 8, x + 12, y + 9, AureliaPalette.TEXT_DIM);
+		}
+		final PanelLayout.Panel panel = WayfindingLayout.symbol(pictogram, 10, AureliaPalette.TEXT, s -> textRenderer.getWidth(s));
+		return (context, x, y) -> EditorWidgets.drawPreview(context, textRenderer, panel, x, y, 10, 10, 1.8F, AureliaPalette.CHROME);
+	}
+
+	private static void add(List<Option> options, String nameKey, TextFieldWidget field, boolean wide) {
+		if (field != null) {
+			final Option option = Option.widget(() -> tr(nameKey), field);
+			options.add(wide ? option.wide() : option);
+		}
+	}
+
+	private static Text tr(String key, Object... args) {
+		return Text.translatable(EditorWidgets.KEY + key, args);
+	}
+
+	private String stationKey() {
+		return kind == WayfindingPanelKind.BUS_STOP ? "wf_stop" : "wf_station";
+	}
+
+	private String codeKey() {
+		return kind == WayfindingPanelKind.BUS_STOP ? "wf_stop_code" : "wf_code";
 	}
 
 	private Text associationText() {
 		if (association.isAuto()) {
-			return Text.translatable(EditorWidgets.KEY + "wf_station_source", Text.translatable(EditorWidgets.KEY + "wf_station_source.auto"));
+			return tr("wf_station_source.auto");
 		}
 		final String name = com.aureliatransit.architecture.transit.StationData.provider().listStations(512).stream()
 				.filter(station -> station.id() == association.stationId()).map(station -> station.displayName()).findFirst().orElse("#" + association.stationId());
-		return Text.translatable(EditorWidgets.KEY + "wf_station_source", Text.translatable(EditorWidgets.KEY + "wf_station_source.manual", name));
+		return tr("wf_station_source.manual", name);
 	}
 
 	private void openStationPicker() {
@@ -344,18 +372,12 @@ public class WayfindingEditScreen extends Screen {
 		return kind == WayfindingPanelKind.PICTOGRAM ? "wf_caption" : kind == WayfindingPanelKind.EXIT ? "wf_exit_text" : "wf_destination";
 	}
 
-	private static Text colourLabel(int rgb) {
-		final MutableText swatch = Text.literal("■ ").styled(style -> style.withColor(rgb));
-		return swatch.append(Text.literal(String.format(Locale.ROOT, "#%06X", rgb)).styled(style -> style.withColor(0xFFFFFF)));
-	}
-
-	private TextFieldWidget field(int x, int y, int fieldWidth, int maxLength, String value, String nameKey) {
-		final TextFieldWidget field = new TextFieldWidget(textRenderer, x, y, fieldWidth, 18, Text.translatable(EditorWidgets.KEY + nameKey));
+	private TextFieldWidget field(int maxLength, String value, String nameKey) {
+		final TextFieldWidget field = new TextFieldWidget(textRenderer, 0, 0, 100, 18, tr(nameKey));
 		field.setMaxLength(maxLength);
 		field.setText(value);
-		field.setPlaceholder(Text.translatable(EditorWidgets.KEY + nameKey));
 		field.setChangedListener(text -> previewDirty = true);
-		return addDrawableChild(field);
+		return field;
 	}
 
 	private static String text(TextFieldWidget field, String fallback) {
@@ -382,14 +404,6 @@ public class WayfindingEditScreen extends Screen {
 				fields.station() ? association : seed.association(), fields.view() ? view : seed.view(), seed.exitSettings());
 	}
 
-	private float previewScale() {
-		if (tallPanel()) {
-			final int available = Math.max(40, width - ((width - WIDTH) / 2 + WIDTH + 12));
-			return Math.max(1, Math.min(3.5F, Math.min(110F / panelHeight(), available / panelWidth())));
-		}
-		return Math.min((WIDTH + 40F) / panelWidth(), PREVIEW_MAX_HEIGHT / panelHeight());
-	}
-
 	@Override
 	public void tick() {
 		if (sign.isRemoved()) {
@@ -399,9 +413,7 @@ public class WayfindingEditScreen extends Screen {
 	}
 
 	@Override
-	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-		ClientCompat.renderBackground(this, context, mouseX, mouseY, delta);
-		super.render(context, mouseX, mouseY, delta);
+	protected void drawBody(DrawContext context, int mouseX, int mouseY, float delta) {
 		if (previewDirty) {
 			previewDirty = false;
 			final WayfindingData data = current();
@@ -413,15 +425,7 @@ public class WayfindingEditScreen extends Screen {
 					: WayfindingLayout.layout(Wayfinding.resolve(pos, data), kind, panelWidth(), panelHeight(), spec == null ? 0xFFFFFFFF : spec.textColor(),
 					s -> textRenderer.getWidth(s));
 		}
-		final float scale = previewScale();
-		final int previewWidth = Math.round(panelWidth() * scale);
-		final int background = spec == null ? 0xFF2C2F33 : spec.faceColor();
-		if (tallPanel()) {
-			final int x = (width - WIDTH) / 2 + WIDTH + 12;
-			EditorWidgets.drawPreview(context, textRenderer, preview, x, 16, panelWidth(), panelHeight(), scale, background);
-		} else {
-			EditorWidgets.drawPreview(context, textRenderer, preview, (width - previewWidth) / 2, 10, panelWidth(), panelHeight(), scale, background);
-		}
+		EditorWidgets.drawPreview(context, textRenderer, preview, previewBox, panelWidth(), panelHeight(), spec == null ? 0xFF2C2F33 : spec.faceColor());
 	}
 
 	@Override

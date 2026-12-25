@@ -283,8 +283,8 @@ public class WidgetMap extends ClickableWidgetExtension implements IGui {
 
 	public void startEditingArea(AreaBase<?, ?> editingArea) {
 		mapState = MapState.EDITING_AREA;
-		drawArea1 = new IntIntImmutablePair((int) editingArea.getMinX(), (int) editingArea.getMinY());
-		drawArea2 = new IntIntImmutablePair((int) editingArea.getMaxX(), (int) editingArea.getMaxY());
+		drawArea1 = new IntIntImmutablePair((int) editingArea.getMinX(), (int) editingArea.getMinZ());
+		drawArea2 = new IntIntImmutablePair((int) editingArea.getMaxX(), (int) editingArea.getMaxZ());
 	}
 
 	public void startEditingRoute() {
