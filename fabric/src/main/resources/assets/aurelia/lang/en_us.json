@@ -315,7 +315,7 @@
 	"gui.aurelia.depots.problem.platform_no_station": "Stops at %s, which is in no station zone: departure screens and announcements show nothing there.",
 	"gui.aurelia.panel.search": "Search all settings",
 	"gui.aurelia.panel.search.hint": "Found on all pages. Clear the search to go back.",
-	"gui.aurelia.kit.advanced": "%s advanced options",
+	"gui.aurelia.kit.advanced": "Advanced options: %s",
 	"gui.aurelia.kit.advanced.close": "Hide advanced options",
 	"gui.aurelia.kit.no_match": "Nothing matches \"%s\"",
 	"gui.aurelia.home.new.hint": "Four steps to a running train. ATR adds the depot, the train and the timetable for you.",

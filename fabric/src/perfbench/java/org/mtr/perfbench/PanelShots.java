@@ -134,8 +134,8 @@ public final class PanelShots implements ClientModInitializer {
 		shots.add(new Shot("31-panel-advanced", parent -> {
 			final Screen screen = new AureliaPanelScreen(null, AureliaPanelScreen.Tab.PASSENGERS);
 			MinecraftClient.getInstance().setScreen(screen);
-			final String fold = Text.translatable("gui.aurelia.kit.advanced", "").getString();
-			widgets(screen).filter(widget -> widget.getMessage().getString().endsWith(fold)).findFirst().ifPresent(widget -> widget.onClick(widget.getX(), widget.getY()));
+			final String fold = Text.translatable("gui.aurelia.kit.advanced", "").getString().strip();
+			widgets(screen).filter(widget -> widget.getMessage().getString().startsWith(fold)).findFirst().ifPresent(widget -> widget.onClick(widget.getX(), widget.getY()));
 			return screen;
 		}));
 		shots.add(new Shot("32-panel-search", parent -> {

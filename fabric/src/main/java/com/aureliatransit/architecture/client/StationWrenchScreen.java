@@ -286,7 +286,7 @@ public class StationWrenchScreen extends AureliaFrame {
 
 	private void buildFooter() {
 		if (picking()) {
-			foot(ScreenTexts.BACK, true, () -> show(view == View.PRESETS && advanced ? View.WORDS : View.BUILD));
+			foot(ScreenTexts.BACK, false, () -> show(view == View.PRESETS && advanced ? View.WORDS : View.BUILD));
 		} else if (mode == WrenchMode.STATION) {
 			foot(Text.translatable(KEY + "build_it"), false, () -> send(StationWrenchItem.Action.CONFIRM));
 			foot(Text.translatable(KEY + "place_short"), true, () -> send(StationWrenchItem.Action.PLAN));
