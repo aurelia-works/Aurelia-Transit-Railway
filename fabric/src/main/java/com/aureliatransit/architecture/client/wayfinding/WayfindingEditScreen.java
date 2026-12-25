@@ -28,7 +28,6 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
-import org.mtr.aurelia.client.ui.AureliaChrome;
 import org.mtr.aurelia.client.ui.AureliaFrame;
 import org.mtr.aurelia.client.ui.AureliaPalette;
 import org.mtr.aurelia.client.ui.Box;
@@ -45,8 +44,6 @@ import java.util.Locale;
  * The preview runs the same {@link WayfindingLayout} as the in-world renderer. The data is sent once when the screen closes.
  */
 public class WayfindingEditScreen extends AureliaFrame {
-
-	private static final int PREVIEW_MAX_HEIGHT = 72;
 
 	/** Common transit line colours (RGB); the named accent colours are appended at class load. */
 	private static final List<Integer> PALETTE = new ArrayList<>(List.of(
@@ -162,10 +159,6 @@ public class WayfindingEditScreen extends AureliaFrame {
 		return spec == null ? 8 : spec.height();
 	}
 
-	private boolean tallPanel() {
-		return panelHeight() > panelWidth() * 1.4F;
-	}
-
 	@Override
 	protected int accent() {
 		return AureliaPalette.LINE_WORLD;
@@ -177,16 +170,9 @@ public class WayfindingEditScreen extends AureliaFrame {
 			created = true;
 			createFields();
 		}
-		final Box rows;
-		if (tallPanel()) {
-			final int column = body.w() / 4;
-			previewBox = body.afterLeft(body.w() - column);
-			rows = body.left(body.w() - column - 8);
-		} else {
-			previewBox = body.top(Math.min(PREVIEW_MAX_HEIGHT, body.h() / 4));
-			rows = body.afterTop(previewBox.h() + 8);
-		}
-		list = addDrawableChild(new OptionList(rows, accent()).set(options()));
+		final EditorWidgets.Stage places = EditorWidgets.stage(body, panelWidth(), panelHeight(), 140, 64);
+		previewBox = places.sign();
+		list = addDrawableChild(new OptionList(places.controls(), accent()).set(options()));
 		previewDirty = true;
 	}
 
@@ -261,7 +247,7 @@ public class WayfindingEditScreen extends AureliaFrame {
 		add(options, destinationKey(), destinationField, true);
 		add(options, "wf_transfers", transfersField, true);
 		if (fields.arrow()) {
-			options.add(EditorWidgets.choice(List.of(SignArrow.values()), () -> arrow, EditorWidgets::arrowLabel, value -> {
+			options.add(EditorWidgets.arrows(() -> arrow, value -> {
 				arrow = value;
 				previewDirty = true;
 			}));
@@ -291,10 +277,10 @@ public class WayfindingEditScreen extends AureliaFrame {
 					if (!colours.contains(badgeColor[i])) {
 						colours.add(0, badgeColor[i]);
 					}
-					options.add(EditorWidgets.choice(colours, () -> badgeColor[index], rgb -> tr("route_colour", String.format(Locale.ROOT, "#%06X", rgb)), value -> {
-						badgeColor[index] = value;
+					options.add(EditorWidgets.swatches(tr("line_colour", index + 1), colours.stream().map(rgb -> 0xFF000000 | rgb).toList(), () -> colours.indexOf(badgeColor[index]), at -> {
+						badgeColor[index] = colours.get(at);
 						previewDirty = true;
-					}).colour(() -> AureliaChrome.mix(0xFF000000 | badgeColor[index], 0xFFFFFFFF, 0.35F)));
+					}, at -> Text.literal(String.format(Locale.ROOT, "#%06X", colours.get(at)))));
 				}
 			}
 		}
@@ -302,14 +288,16 @@ public class WayfindingEditScreen extends AureliaFrame {
 			options.add(Option.heading(EditorWidgets.KEY + "look_heading"));
 		}
 		if (fields.pictogram()) {
-			options.add(EditorWidgets.choice(List.of(Pictogram.values()), () -> pictogram,
-					value -> tr("wf_symbol", tr("wf_pictogram." + value.name().toLowerCase(Locale.ROOT))), value -> {
-						pictogram = value;
-						previewDirty = true;
-					}));
+			final Pictogram[] all = Pictogram.values();
+			final int[] pointed = {-1};
+			options.add(Option.segments(tr("wf_symbol"), java.util.Arrays.stream(all).map(each -> (Text) Text.empty()).toList(), () -> pictogram.ordinal(), index -> {
+				pictogram = all[index];
+				previewDirty = true;
+			}).pictures(18, 18, java.util.Arrays.stream(all).map(this::symbol).toList()).whilePointed(index -> pointed[0] = index)
+					.help(() -> tr("wf_pictogram." + (pointed[0] < 0 ? pictogram : all[pointed[0]]).name().toLowerCase(Locale.ROOT))));
 		}
 		if (fields.accent()) {
-			options.add(EditorWidgets.accentChoice(() -> accent, EditorWidgets::accentLabel, value -> {
+			options.add(EditorWidgets.accentChoice(tr("accent"), () -> accent, value -> {
 				accent = value;
 				previewDirty = true;
 			}));
@@ -322,6 +310,14 @@ public class WayfindingEditScreen extends AureliaFrame {
 					}));
 		}
 		return options;
+	}
+
+	private Option.Picture symbol(Pictogram pictogram) {
+		if (pictogram == Pictogram.NONE) {
+			return (context, x, y) -> context.fill(x + 6, y + 8, x + 12, y + 9, AureliaPalette.TEXT_DIM);
+		}
+		final PanelLayout.Panel panel = WayfindingLayout.symbol(pictogram, 10, AureliaPalette.TEXT, s -> textRenderer.getWidth(s));
+		return (context, x, y) -> EditorWidgets.drawPreview(context, textRenderer, panel, x, y, 10, 10, 1.8F, AureliaPalette.CHROME);
 	}
 
 	private static void add(List<Option> options, String nameKey, TextFieldWidget field, boolean wide) {
@@ -429,9 +425,7 @@ public class WayfindingEditScreen extends AureliaFrame {
 					: WayfindingLayout.layout(Wayfinding.resolve(pos, data), kind, panelWidth(), panelHeight(), spec == null ? 0xFFFFFFFF : spec.textColor(),
 					s -> textRenderer.getWidth(s));
 		}
-		final float scale = Math.min(tallPanel() ? 3.5F : Float.MAX_VALUE, Math.min((previewBox.w() - 4) / panelWidth(), (previewBox.h() - 4) / panelHeight()));
-		EditorWidgets.drawPreview(context, textRenderer, preview, previewBox.x() + (previewBox.w() - Math.round(panelWidth() * scale)) / 2, previewBox.y() + 2,
-				panelWidth(), panelHeight(), scale, spec == null ? 0xFF2C2F33 : spec.faceColor());
+		EditorWidgets.drawPreview(context, textRenderer, preview, previewBox, panelWidth(), panelHeight(), spec == null ? 0xFF2C2F33 : spec.faceColor());
 	}
 
 	@Override
