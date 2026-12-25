@@ -14,6 +14,7 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Hand;
 import net.minecraft.world.GameMode;
 import org.mtr.aurelia.client.MtrBridge;
+import org.mtr.aurelia.client.PresetStore;
 import org.mtr.aurelia.client.RideClient;
 import org.mtr.aurelia.client.screen.*;
 import org.mtr.core.data.Depot;
@@ -38,7 +39,6 @@ import org.mtr.mod.screen.DashboardScreen;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.Text;
 import org.mtr.aurelia.track.ServerRails;
 import java.io.IOException;
@@ -141,8 +141,8 @@ public final class PanelShots implements ClientModInitializer {
 		shots.add(new Shot("31-panel-advanced", parent -> {
 			final Screen screen = new AureliaPanelScreen(null, AureliaPanelScreen.Tab.PASSENGERS);
 			MinecraftClient.getInstance().setScreen(screen);
-			final String fold = Text.translatable("gui.aurelia.kit.advanced", "").getString();
-			widgets(screen).filter(widget -> widget.getMessage().getString().endsWith(fold)).findFirst().ifPresent(widget -> widget.onClick(widget.getX(), widget.getY()));
+			final String fold = Text.translatable("gui.aurelia.kit.advanced", "").getString().strip();
+			widgets(screen).filter(widget -> widget.getMessage().getString().startsWith(fold)).findFirst().ifPresent(widget -> widget.onClick(widget.getX(), widget.getY()));
 			return screen;
 		}));
 		shots.add(new Shot("32-panel-search", parent -> {
@@ -196,6 +196,8 @@ public final class PanelShots implements ClientModInitializer {
 			RideInfoBox.previewForScreenshots(sampleRide, false);
 			return null;
 		}));
+		ScreenShots.add((name, open) -> shots.add(new Shot(name, open)));
+		toolShots();
 		// -Datr.panelshots.only=<text>+<text> takes only the shots whose names contain one of these
 		final String only = System.getProperty("atr.panelshots.only", "");
 		if (!only.startsWith("02l")) {
@@ -383,15 +385,18 @@ public final class PanelShots implements ClientModInitializer {
 		}
 	}
 
-	private static void press(String key) {
+	private static boolean press(String key) {
 		final Screen screen = MinecraftClient.getInstance().currentScreen;
-		if (screen != null) {
-			final String text = Text.translatable(key).getString();
-			widgets(screen).filter(widget -> widget.active && widget.getMessage().getString().equals(text)).findFirst().ifPresent(widget -> widget.onClick(widget.getX(), widget.getY()));
+		if (screen == null) {
+			return false;
 		}
+		final String text = Text.translatable(key).getString();
+		final var found = widgets(screen).filter(widget -> widget.active && widget.getMessage().getString().equals(text)).findFirst();
+		found.ifPresent(widget -> widget.onClick(widget.getX(), widget.getY()));
+		return found.isPresent();
 	}
 
-	private static java.util.stream.Stream<net.minecraft.client.gui.widget.ClickableWidget> widgets(net.minecraft.client.gui.ParentElement parent) {
+	static java.util.stream.Stream<net.minecraft.client.gui.widget.ClickableWidget> widgets(net.minecraft.client.gui.ParentElement parent) {
 		return List.copyOf(parent.children()).stream().flatMap(child -> child instanceof net.minecraft.client.gui.ParentElement inner ? widgets(inner)
 				: child instanceof net.minecraft.client.gui.widget.ClickableWidget widget ? java.util.stream.Stream.of(widget) : java.util.stream.Stream.empty());
 	}
@@ -423,16 +428,184 @@ public final class PanelShots implements ClientModInitializer {
 		client.setScreen(screen);
 		// down the list to the depot that offers the search; the test world has others with nothing to search
 		for (int row = 0; row < 8; row++) {
-			screen.mouseClicked(30, 40 + row * 12, 0);
-			screen.mouseReleased(30, 40 + row * 12, 0);
-			final ButtonWidget find = screen.children().stream().filter(ButtonWidget.class::isInstance).map(ButtonWidget.class::cast)
-					.filter(button -> button.active && button.getMessage().getString().equals(Text.translatable("gui.aurelia.depots.gap.find").getString())).findFirst().orElse(null);
-			if (find != null) {
-				find.onPress();
+			clickList(screen, 12 + row * 24);
+			if (press("gui.aurelia.depots.gap.find")) {
 				break;
 			}
 		}
 		return screen;
+	}
+
+	/**
+	 * The tool screens, each as it opens, with something picked and with very long names ("f-" for all of them). Long names,
+	 * the extra station and the slow rail are only in this client's copy of the network: nothing is sent.
+	 */
+	private void toolShots() {
+		tool("return", ReturnRouteScreen::new, 12, null);
+		tool("control", RouteControlScreen::new, 12, null);
+		fold("control", RouteControlScreen::new);
+		tool("dwell", PlatformDwellScreen::new, 50, null);
+		tool("codes", StationCodesScreen::new, 36, null);
+		tool("height", ZoneHeightScreen::new, 26, null);
+		tool("presets", parent -> {
+			final Siding siding = MtrBridge.dashboardData().sidings.stream().findFirst().orElse(null);
+			if (siding != null) {
+				PresetStore.library().put(MtrBridge.toPreset("Eight car express with a long name", siding));
+			}
+			return new TrainPresetScreen(parent);
+		}, 12, "Eight car express with a long name");
+		tool("depots", DepotHealthScreen::new, 36, null);
+		fold("depots", DepotHealthScreen::new);
+		tool("overlap", parent -> {
+			if (MtrBridge.dashboardData().stations.stream().noneMatch(station -> station.getName().equals("Second Station"))) {
+				addOverlap();
+			}
+			return new StationOverlapScreen(parent);
+		}, 12, "");
+		tool("speed", parent -> {
+			addSlowRail();
+			return new SpeedAuditScreen(parent);
+		}, 36, null);
+		tool("trains", TrainInspectorScreen::new, 36, null);
+		tool("jump", JumpScreen::new, -1, null);
+		tool("signaller", SignallerScreen::new, -1, null);
+		tool("fare", parent -> new FareZonesScreen(), -1, null);
+		tool("pin", parent -> new org.mtr.aurelia.client.map.PinNameScreen(parent, 1200, -340), -1, null);
+		tool("seats", parent -> seats("TRAIN"), -1, null);
+		shots.add(new Shot("f-seats-2-coach", parent -> seats("COACH")));
+		shots.add(new Shot("f-seats-3-seat", parent -> seats("SEAT")));
+	}
+
+	/** The screen with a row picked and its advanced rows open. */
+	private void fold(String name, Function<Screen, Screen> open) {
+		shots.add(new Shot("f-" + name + "-4-advanced", parent -> {
+			longNames(false);
+			final Screen screen = open.apply(parent);
+			MinecraftClient.getInstance().setScreen(screen);
+			clickList(screen, 36);
+			pressFold(screen);
+			return screen;
+		}));
+	}
+
+	/**
+	 * @param pickY where in the list to click for the "picked" shot, or -1 on a screen without a list
+	 * @param then  the key or text of a row to press after that ("" for the first station of the overlap), or null
+	 */
+	private void tool(String name, Function<Screen, Screen> open, int pickY, @org.jetbrains.annotations.Nullable String then) {
+		shots.add(new Shot("f-" + name + "-1", parent -> {
+			longNames(false);
+			return open.apply(parent);
+		}));
+		for (final boolean tooLong : new boolean[]{false, true}) {
+			if (pickY < 0 && !tooLong) {
+				continue;
+			}
+			shots.add(new Shot("f-" + name + (tooLong ? "-3-long" : "-2-picked"), parent -> {
+				longNames(tooLong);
+				final Screen screen = open.apply(parent);
+				MinecraftClient.getInstance().setScreen(screen);
+				if (screen != null && pickY >= 0) {
+					clickList(screen, pickY);
+					if ("".equals(then)) {
+						// the second station's row, under the heading and the first
+						widgets(screen).filter(widget -> widget.getMessage().getString().contains("Second Station")).findFirst().ifPresent(widget -> widget.onClick(widget.getX(), widget.getY()));
+					} else if (then != null && !press(then)) {
+						pressFold(screen);
+					}
+				}
+				return screen;
+			}));
+		}
+	}
+
+	private static void clickList(Screen screen, int y) {
+		widgets(screen).filter(org.mtr.aurelia.client.ui.PickList.class::isInstance).findFirst().ifPresent(list -> list.mouseClicked(list.getX() + 20, list.getY() + y, 0));
+	}
+
+	private static void pressFold(Screen screen) {
+		final String fold = Text.translatable("gui.aurelia.kit.advanced", "").getString();
+		widgets(screen).filter(widget -> widget.getMessage().getString().endsWith(fold)).findFirst().ifPresent(widget -> widget.onClick(widget.getX(), widget.getY()));
+	}
+
+	private static final java.util.Map<org.mtr.core.data.NameColorDataBase, String> NAMES = new java.util.HashMap<>();
+
+	private static void longNames(boolean on) {
+		if (MtrBridge.dashboardData().stations.removeIf(station -> station.getName().equals("Second Station"))) {
+			MtrBridge.dashboardData().sync();
+		}
+		NAMES.forEach(org.mtr.core.data.NameColorDataBase::setName);
+		NAMES.clear();
+		if (!on) {
+			return;
+		}
+		final var data = MtrBridge.dashboardData();
+		final List<org.mtr.core.data.NameColorDataBase> all = new ArrayList<>();
+		all.addAll(data.stations);
+		all.addAll(data.routes);
+		all.addAll(data.depots);
+		for (int i = 0; i < all.size(); i++) {
+			NAMES.put(all.get(i), all.get(i).getName());
+			all.get(i).setName("Saint Bartholomew-upon-the-Marshes Central Interchange " + i);
+		}
+	}
+
+	/** A second station zone around the first platform. */
+	private static void addOverlap() {
+		final var data = MtrBridge.dashboardData();
+		final var platform = data.platforms.stream().findFirst().orElse(null);
+		if (platform == null) {
+			return;
+		}
+		final Position mid = platform.getMidPosition();
+		final Station station = new Station(data);
+		station.setName("Second Station");
+		station.setCorners(new Position(mid.getX() - 8, mid.getY() - 8, mid.getZ() - 8), new Position(mid.getX() + 8, mid.getY() + 8, mid.getZ() + 8));
+		data.stations.add(station);
+		data.sync();
+	}
+
+	/** Three rails in a row, the middle one much slower. */
+	private static void addSlowRail() {
+		final MinecraftClientData data = MinecraftClientData.getInstance();
+		final net.minecraft.util.math.BlockPos here = MinecraftClient.getInstance().player.getBlockPos();
+		for (int i = 0; i < 3; i++) {
+			final long speed = i == 1 ? 20 : 160;
+			data.rails.add(Rail.newRail(new Position(here.getX() + i * 20, here.getY() + 40, here.getZ()), Angle.E, new Position(here.getX() + (i + 1) * 20, here.getY() + 40, here.getZ()), Angle.W,
+					Rail.Shape.QUADRATIC, 0, new ObjectArrayList<>(), speed, speed, false, false, true, false, false, TransportMode.TRAIN));
+		}
+		data.sync();
+	}
+
+	/** The booking screen at a step, with the first train this client knows standing in for one that takes bookings. */
+	private static Screen seats(String step) {
+		final SeatBookingScreen screen = new SeatBookingScreen(MinecraftClient.getInstance().player.getBlockPos());
+		final var vehicle = MinecraftClientData.getInstance().vehicles.stream().findFirst().orElse(null);
+		if (!step.equals("TRAIN")) {
+			if (vehicle == null) {
+				return null;
+			}
+			try {
+				set(screen, "train", new org.mtr.aurelia.client.SeatBookingClient.Train(vehicle.getId(), "line", "Northern Coastal Express", "Saint Bartholomew Central", 120000, vehicle.vehicleExtraData.immutableVehicleCars.size()));
+				set(screen, "coach", 0);
+				final var field = SeatBookingScreen.class.getDeclaredField("step");
+				field.setAccessible(true);
+				for (final Object value : field.getType().getEnumConstants()) {
+					if (value.toString().equals(step)) {
+						field.set(screen, value);
+					}
+				}
+			} catch (ReflectiveOperationException e) {
+				throw new IllegalStateException(e);
+			}
+		}
+		return screen;
+	}
+
+	private static void set(Object target, String name, Object value) throws ReflectiveOperationException {
+		final var field = target.getClass().getDeclaredField(name);
+		field.setAccessible(true);
+		field.set(target, value);
 	}
 
 	private void open(MinecraftClient client) {

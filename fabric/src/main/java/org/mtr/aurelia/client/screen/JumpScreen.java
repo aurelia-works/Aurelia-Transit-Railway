@@ -1,22 +1,22 @@
 package org.mtr.aurelia.client.screen;
 
-import org.mtr.atr.compat.ClientCompat;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.text.Text;
 import org.mtr.aurelia.client.ClientOperators;
 import org.mtr.aurelia.client.MtrBridge;
+import org.mtr.aurelia.client.ui.AureliaFrame;
 import org.mtr.aurelia.client.ui.AureliaPalette;
+import org.mtr.aurelia.client.ui.Option;
+import org.mtr.aurelia.client.ui.OptionList;
 import org.mtr.aurelia.dashboard.DashboardParentAccess;
 import org.mtr.aurelia.jump.JumpTarget;
 import org.mtr.aurelia.overlap.Point;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.text.Text;
 import org.mtr.core.data.AreaBase;
 import org.mtr.core.data.Position;
 import org.mtr.core.data.SavedRailBase;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -26,68 +26,87 @@ import java.util.Optional;
  * Jump to any station, platform, depot or siding (MTR #1112). Sends a normal /tp command, so the server decides who may
  * use it (operators / cheats on), exactly as if the player typed it.
  */
-public final class JumpScreen extends Screen implements DashboardParentAccess {
+public final class JumpScreen extends AureliaFrame implements DashboardParentAccess {
 
-	private static final int MARGIN = 8;
-	private static final int TOP = 32;
-	private static final int COLOR_TEXT = AureliaPalette.TEXT;
-	private static final int COLOR_DIM = AureliaPalette.TEXT_DIM;
-	private static final int COLOR_ERROR = AureliaPalette.DANGER;
-
-	/** A list row: what to show and the command that gets there. */
-	private record Target(String label, JumpTarget.Kind kind, String command) {
+	/** A place to go: what to show and the command that gets there. */
+	private record Target(String name, String where, String command) {
 	}
 
-	private final Screen parent;
-	private TextFieldWidget search;
-	private SimpleListWidget<Target> list;
-	private ButtonWidget jumpButton;
-	private final List<Target> targets = new ArrayList<>();
-	private Target selected;
+	private OptionList places;
 
 	public JumpScreen(Screen parent) {
-		super(Text.translatable("gui.aurelia.jump.title"));
-		this.parent = parent;
+		super(Text.translatable("gui.aurelia.jump.title"), parent);
 	}
 
 	@Override
-	protected void init() {
-		final int listWidth = Math.min(320, width - MARGIN * 2);
-		final int x = (width - listWidth) / 2;
-		search = addDrawableChild(new TextFieldWidget(textRenderer, x, TOP, listWidth, 16, Text.translatable("gui.aurelia.jump.search")));
-		search.setPlaceholder(Text.translatable("gui.aurelia.jump.search"));
-		search.setChangedListener(text -> refresh());
-		list = addDrawableChild(new SimpleListWidget<>(client, x, TOP + 20, listWidth, height - 84 - TOP, target -> {
-			selected = target;
-			jumpButton.active = target != null && canTeleport();
-		}));
-		jumpButton = addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.jump.go"), button -> jump()).dimensions(x, height - 56, listWidth, 20).build());
-		jumpButton.active = false;
-		addDrawableChild(ButtonWidget.builder(Text.translatable("gui.done"), button -> close()).dimensions(width / 2 - 75, height - 26, 150, 20).build());
-		collect();
-		refresh();
-		setInitialFocus(search);
+	protected int maxWidth() {
+		return 420;
+	}
+
+	@Override
+	protected int accent() {
+		return AureliaPalette.LINE_BUILD;
+	}
+
+	@Override
+	protected Text searchHint() {
+		return Text.translatable("gui.aurelia.jump.search");
+	}
+
+	@Override
+	protected void searched(String text) {
+		places.search(text);
+	}
+
+	@Override
+	protected Text hint() {
+		return Text.translatable(canTeleport() ? "gui.aurelia.jump.help" : "gui.aurelia.jump.no_permission");
+	}
+
+	@Override
+	protected int hintColour() {
+		return canTeleport() ? AureliaPalette.TEXT_DIM : AureliaPalette.DANGER;
 	}
 
 	private boolean canTeleport() {
 		return ClientOperators.isOperator(client);
 	}
 
-	/** Built once per open. Stations and depots jump onto their first platform or siding. */
-	private void collect() {
-		targets.clear();
+	/** Stations and depots jump onto their first platform or siding. */
+	@Override
+	protected void build() {
 		final var data = MtrBridge.dashboardData();
-		addAreas(new ArrayList<>(data.stations), JumpTarget.Kind.STATION, "■ ");
-		addAreas(new ArrayList<>(data.depots), JumpTarget.Kind.DEPOT, "⌂ ");
-		data.platforms.forEach(platform -> addRail(platform, JumpTarget.Kind.PLATFORM, Text.translatable("gui.aurelia.stops.platform", platform.getName()).getString() + (platform.area == null ? "" : " — " + MtrBridge.displayName(platform.area.getName()))));
-		data.sidings.forEach(siding -> addRail(siding, JumpTarget.Kind.SIDING, Text.translatable("gui.aurelia.height.siding", siding.getName()).getString() + (siding.area == null ? "" : " — " + MtrBridge.displayName(siding.area.getName()))));
-		targets.sort(Comparator.comparing((Target target) -> target.kind().ordinal()).thenComparing(target -> target.label().toLowerCase(Locale.ROOT)));
+		final List<Option> options = new ArrayList<>();
+		add(options, "gui.aurelia.rows.stations", areas(data.stations));
+		add(options, "gui.aurelia.rows.depots", areas(data.depots));
+		final List<Target> platforms = new ArrayList<>();
+		data.platforms.forEach(platform -> addRail(platforms, platform, "gui.aurelia.stops.platform"));
+		add(options, "gui.aurelia.rows.platforms_heading", platforms);
+		final List<Target> sidings = new ArrayList<>();
+		data.sidings.forEach(siding -> addRail(sidings, siding, "gui.aurelia.height.siding"));
+		add(options, "gui.aurelia.rows.sidings_heading", sidings);
+		places = addDrawableChild(new OptionList(body, accent()).whenEmpty(Text.translatable("gui.aurelia.jump.none")));
+		places.set(options);
+		places.search(searchText());
+		focusSearch();
 	}
 
-	private void addAreas(List<? extends AreaBase<?, ?>> areas, JumpTarget.Kind kind, String prefix) {
-		for (final AreaBase<?, ?> area : areas) {
-			areaCommand(area).ifPresent(command -> targets.add(new Target(prefix + MtrBridge.displayName(area.getName()), kind, command)));
+	private void add(List<Option> options, String heading, List<Target> targets) {
+		if (targets.isEmpty()) {
+			return;
 		}
+		options.add(Option.heading(heading));
+		targets.stream().sorted(Comparator.comparing((Target target) -> target.name().toLowerCase(Locale.ROOT))).forEach(target ->
+				options.add(Option.action(() -> Text.literal(target.name()), () -> jump(target)).tile().detail(() -> Text.literal(target.where())).enabled(this::canTeleport)));
+	}
+
+	private static List<Target> areas(Collection<? extends AreaBase<?, ?>> areas) {
+		final List<Target> targets = new ArrayList<>();
+		for (final AreaBase<?, ?> area : areas) {
+			areaCommand(area).ifPresent(command -> targets.add(new Target(MtrBridge.displayName(area.getName()),
+					(area.getMinX() + area.getMaxX()) / 2 + ", " + (area.getMinZ() + area.getMaxZ()) / 2, command)));
+		}
+		return targets;
 	}
 
 	/** The jump command for a station or depot: onto its first platform or siding, else its centre at the player's height. */
@@ -105,49 +124,25 @@ public final class JumpScreen extends Screen implements DashboardParentAccess {
 		return Optional.empty();
 	}
 
-	private void addRail(SavedRailBase<?, ?> rail, JumpTarget.Kind kind, String label) {
-		JumpTarget.standOn(List.of(point(rail.getMidPosition()))).ifPresent(point -> targets.add(new Target("   " + label, kind, JumpTarget.command(point))));
+	/** A platform or siding, named with its station or depot so two "Platform 1" read apart. */
+	private static void addRail(List<Target> targets, SavedRailBase<?, ?> rail, String key) {
+		final Position mid = rail.getMidPosition();
+		final String name = Text.translatable(key, rail.getName()).getString();
+		JumpTarget.standOn(List.of(point(mid))).ifPresent(point -> targets.add(new Target(
+				rail.area == null ? name : MtrBridge.displayName(rail.area.getName()) + " · " + name, mid.getX() + ", " + mid.getY() + ", " + mid.getZ(), JumpTarget.command(point))));
 	}
 
 	private static Point point(Position position) {
 		return new Point(position.getX(), position.getY(), position.getZ());
 	}
 
-	private void refresh() {
-		final List<SimpleListWidget.Item<Target>> items = new ArrayList<>();
-		for (final Target target : targets) {
-			if (JumpTarget.matches(target.label(), search.getText())) {
-				final boolean area = target.kind() == JumpTarget.Kind.STATION || target.kind() == JumpTarget.Kind.DEPOT;
-				items.add(new SimpleListWidget.Item<>(Text.literal(target.label()), area ? COLOR_TEXT : COLOR_DIM, target));
-			}
-		}
-		list.setItems(items, selected);
-	}
-
-	private void jump() {
-		if (selected == null || client.player == null || !canTeleport()) {
+	private void jump(Target target) {
+		if (client.player == null || !canTeleport()) {
 			return;
 		}
-		client.player.networkHandler.sendCommand(selected.command());
+		client.player.networkHandler.sendCommand(target.command());
 		close();
 		client.setScreen(null);
-	}
-
-	@Override
-	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-		ClientCompat.renderBackground(this, context, mouseX, mouseY, delta);
-		super.render(context, mouseX, mouseY, delta);
-		context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 12, COLOR_TEXT);
-		if (!canTeleport()) {
-			context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.jump.no_permission"), width / 2, height - 34, COLOR_ERROR);
-		} else if (targets.isEmpty()) {
-			context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.jump.none"), width / 2, height / 2, COLOR_DIM);
-		}
-	}
-
-	@Override
-	public void close() {
-		client.setScreen(parent);
 	}
 
 	@Override

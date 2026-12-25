@@ -1,5 +1,6 @@
 package org.mtr.aurelia.client.ui;
 
+import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.item.ItemConvertible;
 import net.minecraft.item.ItemStack;
@@ -61,7 +62,19 @@ public final class Option {
 	boolean primary;
 	/** Stands beside other tiles where there is room. */
 	boolean tile;
-	ItemStack icon = ItemStack.EMPTY;
+	/** A picture left of an action's name, or null. */
+	@Nullable
+	Picture picture;
+	int pictureWidth;
+	int pictureHeight;
+	/** An action that is one of several, and the one in use now: lit. */
+	@Nullable
+	BooleanSupplier chosen;
+
+	/** Draws a picture with its top left corner at ({@code x}, {@code y}). */
+	public interface Picture {
+		void draw(DrawContext context, int x, int y);
+	}
 
 	private Option(Kind kind, Supplier<Text> text) {
 		this.kind = kind;
@@ -69,12 +82,21 @@ public final class Option {
 	}
 
 	public static Option heading(String key) {
-		return new Option(Kind.HEADING, () -> Text.translatable(key));
+		return heading(() -> Text.translatable(key));
+	}
+
+	/** A heading that says something live, such as a count. */
+	public static Option heading(Supplier<Text> text) {
+		return new Option(Kind.HEADING, text);
 	}
 
 	/** A switch. {@code key} may end in "%s", where ATR's texts have On or Off. */
 	public static Option toggle(String key, BooleanSupplier on, Runnable flip) {
-		final Text label = Text.literal(AureliaSwitch.trimLabel(Text.translatable(key, "").getString()));
+		return toggle(Text.literal(AureliaSwitch.trimLabel(Text.translatable(key, "").getString())), on, flip);
+	}
+
+	/** A switch named after something in the world, such as a line or a platform. */
+	public static Option toggle(Text label, BooleanSupplier on, Runnable flip) {
 		final Option option = new Option(Kind.TOGGLE, () -> label);
 		option.on = on;
 		option.press = flip;
@@ -102,7 +124,11 @@ public final class Option {
 
 	/** All values side by side, for two to five short ones. */
 	public static Option segments(String key, List<Text> segments, IntSupplier selected, IntConsumer pick) {
-		final Option option = new Option(Kind.SEGMENTS, () -> Text.translatable(key));
+		return segments(Text.translatable(key), segments, selected, pick);
+	}
+
+	public static Option segments(Text label, List<Text> segments, IntSupplier selected, IntConsumer pick) {
+		final Option option = new Option(Kind.SEGMENTS, () -> label);
 		option.segments = segments;
 		option.selected = selected;
 		option.pick = pick;
@@ -155,7 +181,7 @@ public final class Option {
 		return this;
 	}
 
-	/** One line under an action's name. */
+	/** One line under an action's or a switch's name. */
 	public Option detail(Supplier<Text> detail) {
 		this.detail = detail;
 		return this;
@@ -206,8 +232,22 @@ public final class Option {
 
 	/** An action with a picture that may stand beside the tiles next to it. */
 	public Option tile(ItemConvertible icon) {
+		final ItemStack stack = new ItemStack(icon);
 		tile = true;
-		this.icon = new ItemStack(icon);
+		return picture(16, 16, (context, x, y) -> context.drawItem(stack, x, y));
+	}
+
+	/** A picture of the given size left of an action's name. */
+	public Option picture(int width, int height, Picture picture) {
+		this.picture = picture;
+		pictureWidth = width;
+		pictureHeight = height;
+		return this;
+	}
+
+	/** Lights an action that is the one in use of several. */
+	public Option chosen(BooleanSupplier chosen) {
+		this.chosen = chosen;
 		return this;
 	}
 

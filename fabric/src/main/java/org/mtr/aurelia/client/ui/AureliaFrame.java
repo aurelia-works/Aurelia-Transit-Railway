@@ -1,5 +1,6 @@
 package org.mtr.aurelia.client.ui;
 
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.Element;
 import net.minecraft.client.gui.screen.Screen;
@@ -72,6 +73,35 @@ public abstract class AureliaFrame extends CompatScreen {
 		return List.of();
 	}
 
+	/** The widest the window gets; a screen with little to say asks for less. */
+	protected int maxWidth() {
+		return MAX_WIDTH;
+	}
+
+	protected int maxHeight() {
+		return MAX_HEIGHT;
+	}
+
+	/** A text field in the look every screen has, to keep as a member and hand to {@link Option#widget} or place in {@link #body}. */
+	protected static TextFieldWidget field(Text hint, int maxLength) {
+		final TextFieldWidget field = new TextFieldWidget(MinecraftClient.getInstance().textRenderer, 0, 0, 100, 16, hint);
+		field.setPlaceholder(hint.copy().styled(style -> style.withColor(AureliaPalette.TEXT_DIM & 0xFFFFFF)));
+		field.setMaxLength(maxLength);
+		return field;
+	}
+
+	/** Puts {@code text} in a field and shows its start, where Minecraft shows the end of a long one. */
+	protected static void put(TextFieldWidget field, String text) {
+		field.setText(text);
+		field.setSelectionStart(0);
+		field.setSelectionEnd(0);
+	}
+
+	/** Puts the keyboard in the search field, for a screen that is mostly a search. */
+	protected final void focusSearch() {
+		setInitialFocus(search);
+	}
+
 	/** The name on the board. */
 	protected Text board() {
 		return title;
@@ -114,10 +144,15 @@ public abstract class AureliaFrame extends CompatScreen {
 		return Text.empty();
 	}
 
+	/** What the button that leaves says. */
+	protected Text closeText() {
+		return parent == null ? ScreenTexts.DONE : ScreenTexts.BACK;
+	}
+
 	@Override
 	protected final void init() {
-		final int w = Math.min(MAX_WIDTH, width - 8);
-		final int h = Math.min(MAX_HEIGHT, height - 8);
+		final int w = Math.min(maxWidth(), width - 8);
+		final int h = Math.min(maxHeight(), height - 8);
 		window = new Box((width - w) / 2, (height - h) / 2, w, h);
 		final List<Line> lines = lines();
 		navigation = lines.isEmpty() ? 0 : navigationWidth(lines, w);
@@ -127,7 +162,7 @@ public abstract class AureliaFrame extends CompatScreen {
 		final Box inside = new Box(window.x() + navigation + PAD, window.y() + HEADER + 5, room, h - HEADER - footer - 9);
 		body = sideHelp ? inside.left(room - room / 3) : inside;
 		footerRight = window.right() - PAD;
-		foot(parent == null ? ScreenTexts.DONE : ScreenTexts.BACK, false, this::close);
+		foot(closeText(), false, this::close);
 		addSearch(inside);
 		build();
 		final int helpLeft = room < NARROW ? window.x() + PAD : inside.x();
@@ -152,11 +187,11 @@ public abstract class AureliaFrame extends CompatScreen {
 		if (hint == null) {
 			return;
 		}
-		final int left = inside.x() + textRenderer.getWidth(board()) + 24;
-		final int w = Math.min(130, inside.right() - left);
+		// a long name on the board gives way: the field stays wide enough to type in
+		final int w = Math.max(70, Math.min(130, inside.right() - inside.x() - textRenderer.getWidth(board()) - 24));
 		if (search == null) {
 			search = new TextFieldWidget(textRenderer, 0, 0, w, 14, hint);
-			search.setPlaceholder(hint.copy().styled(style -> style.withColor(AureliaPalette.TEXT_DIM & 0xFFFFFF)));
+			search.setPlaceholder(Text.literal(textRenderer.trimToWidth(hint.getString(), w - 10)).styled(style -> style.withColor(AureliaPalette.TEXT_DIM & 0xFFFFFF)));
 			search.setMaxLength(40);
 			search.setChangedListener(this::searched);
 		}
@@ -336,7 +371,7 @@ public abstract class AureliaFrame extends CompatScreen {
 			}
 			if (stop == null) {
 				context.fill(rail - 2, middle - 4, rail + 5, middle + 3, line.colour());
-				if (line.open()) {
+				if (line.open() && !line.stops().isEmpty()) {
 					context.fill(rail, middle, rail + 3, y + height, line.colour());
 					context.fill(rail - 1, middle - 3, rail + 4, middle + 2, AureliaPalette.CHROME);
 				}

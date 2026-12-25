@@ -32,7 +32,6 @@ import org.mtr.aurelia.road.fabric.client.editor.StratosEditorClient;
 import org.mtr.aurelia.road.fabric.client.ui.RoadPicture;
 import org.mtr.aurelia.road.fabric.client.nodes.StratosNodes;
 import org.mtr.aurelia.road.fabric.client.ui.RoadColours;
-import org.mtr.aurelia.road.fabric.client.hub.HubScreen;
 import org.mtr.aurelia.road.fabric.client.ui.HubIcon;
 import org.mtr.aurelia.road.fabric.client.ui.UiText;
 
@@ -51,12 +50,10 @@ import org.mtr.aurelia.road.fabric.client.ui.UiText;
  *       dimmed. A tool has only the rows it uses ({@code Tool.keys()}).</li>
  * </ol>
  * The latest server answer, or else the tool's notice, shows in a strip just below the panel, with a bar and an icon:
- * the accent for news, red for a refusal, orange for a warning. Where there is no room below it (the toolbar is open, or
- * the text is long) the strip sits to the panel's left. While no tool is in hand the same panel, without mouse and key
+ * the accent for news, red for a refusal, orange for a warning. Where there is no room below it (the text is long) the strip sits to the panel's left. While no tool is in hand the same panel, without mouse and key
  * rows, shows the node aids ("Lane nodes", {@link StratosNodes#panel()}). The panel sits below the potion-effect icons
- * when there are any, but moves up over them rather than reach the hotbar, the resting strip or the toolbar. It shows
- * beside the toolbar (G), except while the hub's Settings covers its place (UI-1c), and hides with F1 or while any other
- * screen is open. In ATR the panel wears ATR's colours and the game's font.
+ * when there are any, but moves up over them rather than reach the hotbar or the resting strip. It hides with
+ * F1 or while a screen is open (the hub included). In ATR the panel wears ATR's colours and the game's font.
  */
 public final class ToolHud {
     /** The panel's width, in GUI pixels. */
@@ -144,10 +141,6 @@ public final class ToolHud {
         public int bottom() {
             return this.y + this.height;
         }
-
-        public boolean overlaps(Box other) {
-            return this.x < other.x + other.width && other.x < this.x + this.width && this.y < other.bottom() && other.y < bottom();
-        }
     }
 
     private static long framesDrawn;
@@ -192,18 +185,11 @@ public final class ToolHud {
         panelBox = null;
         messageBox = null;
         MinecraftClient minecraft = MinecraftClient.getInstance();
-        boolean hub = minecraft.currentScreen instanceof HubScreen;
         boolean moving = minecraft.currentScreen instanceof PanelMoveScreen;
-        if (minecraft.options.hudHidden || minecraft.currentScreen != null && !hub && !moving || StratosTools.session() == null) {
+        if (minecraft.options.hudHidden || minecraft.currentScreen != null && !moving || StratosTools.session() == null) {
             return;
         }
-        // UI-1c: while Settings covers the panel's place (GUI scales 3 and 4), the panel and its messages hide.
         int x = place.moved() ? place.left(graphics.getScaledWindowWidth(), WIDTH, MARGIN) : graphics.getScaledWindowWidth() - MARGIN - WIDTH;
-        Box column = new Box(x, MARGIN, WIDTH,
-                StrictMath.max(0, HubScreen.top(graphics.getScaledWindowHeight()) - MARGIN));
-        if (minecraft.currentScreen instanceof HubScreen screen && screen.settingsArea().filter(column::overlaps).isPresent()) {
-            return;
-        }
         Optional<Tool> tool = StratosTools.session().active();
         Optional<HudModel> model = StratosTools.session().hud();
         if (model.isPresent() && tool.isPresent()) {
@@ -216,8 +202,8 @@ public final class ToolHud {
             }
         }
         TextRenderer font = minecraft.textRenderer;
-        // Clear of the hub's bar while it's open, else of the hotbar.
-        int bottom = (hub ? HubScreen.top(graphics.getScaledWindowHeight()) : graphics.getScaledWindowHeight() - HOTBAR) - GAP;
+        // Clear of the hotbar.
+        int bottom = graphics.getScaledWindowHeight() - HOTBAR - GAP;
         int y = MARGIN + effectRows(minecraft) * EFFECT_ROW;
         int stripX = x;
         int stripY = y;

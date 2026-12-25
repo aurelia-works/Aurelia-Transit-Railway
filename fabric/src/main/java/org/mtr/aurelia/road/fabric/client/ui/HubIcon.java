@@ -69,18 +69,6 @@ public enum HubIcon {
         };
     }
 
-    /** A module's icon, by its id ({@code StratosModule.id()}); another module's gets the info glyph. */
-    public static HubIcon forModule(String moduleId) {
-        return switch (moduleId) {
-            case "roads" -> ROADS;
-            case "terrain" -> TERRAIN;
-            case "forest" -> FOREST;
-            case "blueprints" -> BLUEPRINTS;
-            case "transit" -> TRANSIT;
-            default -> INFO;
-        };
-    }
-
     /** A tool's icon, by its id ({@code Tool.id()}); a tool without one gets the info glyph. */
     public static HubIcon forTool(String toolId) {
         return switch (toolId) {
