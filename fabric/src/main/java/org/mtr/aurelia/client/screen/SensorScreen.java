@@ -84,6 +84,16 @@ public final class SensorScreen extends AureliaFrame {
 	}
 
 	@Override
+	protected int maxWidth() {
+		return 340;
+	}
+
+	@Override
+	protected int maxHeight() {
+		return announcer ? 270 : 220;
+	}
+
+	@Override
 	protected int accent() {
 		return AureliaPalette.LINE_BUILD;
 	}

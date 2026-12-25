@@ -18,13 +18,14 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-/** A platform: how long trains wait at it, its number, and the lines that stop there. */
+/** A platform: where it is on its lines, how long trains wait at it, and its number. */
 public final class PlatformEditorScreen extends AureliaFrame {
 
 	private final Platform platform;
 	private final boolean schedule;
 	private final TextFieldWidget number;
 	private final WaitTime wait;
+	private final List<Route> routes;
 
 	public PlatformEditorScreen(PlatformScreen mtrScreen, @Nullable Screen parent) {
 		super(Text.translatable("gui.aurelia.edit.platform.title"), parent);
@@ -32,11 +33,15 @@ public final class PlatformEditorScreen extends AureliaFrame {
 		schedule = AtrScreenData.hasSchedule(mtrScreen);
 		number = EditorRows.field(platform.getName(), 10, platform::setName);
 		wait = new WaitTime(platform.getDwellTime());
+		routes = MtrBridge.dashboardData().routes.stream()
+				.filter(route -> route.getRoutePlatforms().stream().anyMatch(stop -> stop.getPlatform().getId() == platform.getId()))
+				.sorted(Comparator.comparing(route -> MtrBridge.displayName(route.getName())))
+				.toList();
 	}
 
 	@Override
 	protected int accent() {
-		return AureliaPalette.LINE_BUILD;
+		return routes.isEmpty() ? AureliaPalette.LINE_BUILD : 0xFF000000 | routes.get(0).getColor();
 	}
 
 	@Override
@@ -46,8 +51,13 @@ public final class PlatformEditorScreen extends AureliaFrame {
 	}
 
 	@Override
-	protected boolean helpBeside() {
-		return true;
+	protected int maxWidth() {
+		return 330;
+	}
+
+	@Override
+	protected int maxHeight() {
+		return routes.size() > 2 ? 280 : 236;
 	}
 
 	@Override
@@ -59,19 +69,16 @@ public final class PlatformEditorScreen extends AureliaFrame {
 	protected void build() {
 		final List<Option> rows = new ArrayList<>();
 		if (schedule) {
-			rows.add(Option.heading("gui.aurelia.edit.platform.wait"));
-			rows.addAll(wait.rows("gui.aurelia.edit.platform.wait.help"));
+			rows.addAll(wait.rows("gui.aurelia.edit.platform.wait", "gui.aurelia.edit.platform.wait.help"));
 		}
 		rows.add(EditorRows.row("gui.aurelia.edit.platform.number", number).help("gui.aurelia.edit.platform.number.help"));
 		rows.add(Option.heading("gui.aurelia.edit.platform.lines"));
-		final List<Route> routes = MtrBridge.dashboardData().routes.stream()
-				.filter(route -> route.getRoutePlatforms().stream().anyMatch(stop -> stop.getPlatform().getId() == platform.getId()))
-				.sorted(Comparator.comparing(route -> MtrBridge.displayName(route.getName())))
-				.toList();
 		if (routes.isEmpty()) {
 			rows.add(Option.info(() -> Text.translatable("gui.aurelia.edit.platform.no_lines")).colour(AureliaPalette.CAUTION));
+		} else {
+			final StopsNearby lines = new StopsNearby(platform, routes);
+			rows.add(Option.widget(Text::empty, lines).wide().help(lines::help));
 		}
-		routes.forEach(route -> rows.add(EditorRows.line(route)));
 		addDrawableChild(new OptionList(body, accent()).set(rows));
 	}
 

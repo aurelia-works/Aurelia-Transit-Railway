@@ -121,6 +121,12 @@ public class TicketMachineScreen extends MTRScreenBase implements IGui {
 		return balanceText.data;
 	}
 
+	/** What the machine takes. */
+	public net.minecraft.item.Item atr$currency() {
+		final Item item = TicketRules.DEFAULT_CURRENCY_ID.equals(currencyId) ? Items.getEmeraldMapped() : TicketCurrency.item(currencyId);
+		return item == null ? net.minecraft.item.Items.BARRIER : item.data;
+	}
+
 	public int atr$count() {
 		return getEmeraldCount();
 	}

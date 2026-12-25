@@ -57,6 +57,21 @@ public final class SelectorScreen extends AureliaFrame {
 				: first instanceof Route ? ".lines" : first instanceof Station ? ".stations" : "";
 	}
 
+	/** A choice between a few things needs a small window. */
+	@Override
+	protected int maxWidth() {
+		return few() ? 300 : super.maxWidth();
+	}
+
+	@Override
+	protected int maxHeight() {
+		return few() ? 190 : super.maxHeight();
+	}
+
+	private boolean few() {
+		return single && all.size() <= 5;
+	}
+
 	@Override
 	protected int accent() {
 		return AureliaPalette.LINE_BUILD;

@@ -327,14 +327,14 @@ public class DashboardScreen extends ScreenExtension implements IGui {
 			case STATIONS:
 				if (dashboardListItem.data instanceof Station) {
 					final Station station = (Station) dashboardListItem.data;
-					MinecraftClient.getInstance().openScreen(new Screen(new DeleteConfirmationScreen(() -> InitClient.REGISTRY_CLIENT.sendPacketToServer(new PacketDeleteData(new DeleteDataRequest().addStationId(station.getId()))), IGui.formatStationName(station.getName()), this)));
+					MinecraftClient.getInstance().openScreen(new Screen(new DeleteConfirmationScreen(() -> InitClient.REGISTRY_CLIENT.sendPacketToServer(new PacketDeleteData(new DeleteDataRequest().addStationId(station.getId()))), IGui.formatStationName(station.getName()), this).atr$about(station)));
 				}
 				break;
 			case ROUTES:
 				if (editingRoute == null) {
 					if (dashboardListItem.data instanceof Route) {
 						final Route route = (Route) dashboardListItem.data;
-						MinecraftClient.getInstance().openScreen(new Screen(new DeleteConfirmationScreen(() -> InitClient.REGISTRY_CLIENT.sendPacketToServer(new PacketDeleteData(new DeleteDataRequest().addRouteId(route.getId()))), IGui.formatStationName(route.getName()), this)));
+						MinecraftClient.getInstance().openScreen(new Screen(new DeleteConfirmationScreen(() -> InitClient.REGISTRY_CLIENT.sendPacketToServer(new PacketDeleteData(new DeleteDataRequest().addRouteId(route.getId()))), IGui.formatStationName(route.getName()), this).atr$about(route)));
 					}
 				} else {
 					editingRoute.getRoutePlatforms().remove(index);
@@ -344,7 +344,7 @@ public class DashboardScreen extends ScreenExtension implements IGui {
 			case DEPOTS:
 				if (dashboardListItem.data instanceof Depot) {
 					final Depot depot = (Depot) dashboardListItem.data;
-					MinecraftClient.getInstance().openScreen(new Screen(new DeleteConfirmationScreen(() -> InitClient.REGISTRY_CLIENT.sendPacketToServer(new PacketDeleteData(new DeleteDataRequest().addDepotId(depot.getId()))), IGui.formatStationName(depot.getName()), this)));
+					MinecraftClient.getInstance().openScreen(new Screen(new DeleteConfirmationScreen(() -> InitClient.REGISTRY_CLIENT.sendPacketToServer(new PacketDeleteData(new DeleteDataRequest().addDepotId(depot.getId()))), IGui.formatStationName(depot.getName()), this).atr$about(depot)));
 				}
 				break;
 		}

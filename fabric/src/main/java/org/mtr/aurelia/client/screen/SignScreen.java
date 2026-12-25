@@ -31,7 +31,9 @@ import java.util.Locale;
 /** A station sign: its panels along the top, every picture it can carry underneath. Press a panel, then a picture. */
 public final class SignScreen extends AureliaFrame {
 
-	private static final int PANEL = 32;
+	/** The sign is the subject: its panels are as large as the window allows. */
+	private static final int LARGEST_PANEL = 72;
+	private static final int SMALLEST_PANEL = 24;
 	private static final int PICTURE = 22;
 
 	private final RailwaySignScreen mtrScreen;
@@ -39,6 +41,7 @@ public final class SignScreen extends AureliaFrame {
 	private final String[] signIds;
 	private final LongAVLTreeSet selected;
 	private int editing;
+	private int panel;
 	private TileGrid panels;
 	private TileGrid pictures;
 	private AureliaButton choose;
@@ -74,8 +77,9 @@ public final class SignScreen extends AureliaFrame {
 	@Override
 	protected void build() {
 		editing = Math.min(editing, signIds.length - 1);
-		panels = addDrawableChild(new TileGrid(body.top(PANEL + 8), accent(), PANEL));
-		pictures = addDrawableChild(new TileGrid(new Box(body.x(), body.y() + PANEL + 12, body.w(), body.h() - PANEL - 34), accent(), PICTURE));
+		panel = Math.max(SMALLEST_PANEL, Math.min(LARGEST_PANEL, Math.min(body.h() / 3, (body.w() - 10) / Math.max(1, signIds.length) - 2)));
+		panels = addDrawableChild(new TileGrid(body.top(panel + 4), accent(), panel));
+		pictures = addDrawableChild(new TileGrid(new Box(body.x(), body.y() + panel + 8, body.w(), body.h() - panel - 30), accent(), PICTURE));
 		final int half = (body.w() - 4) / 2;
 		final Box buttons = new Box(body.x(), body.bottom() - 18, half, 18);
 		addDrawableChild(new AureliaButton(buttons, Text.translatable("gui.aurelia.block.sign.clear"), false, () -> set(null)));
@@ -87,7 +91,7 @@ public final class SignScreen extends AureliaFrame {
 	private void fillPanels() {
 		final List<TileGrid.Tile> tiles = new ArrayList<>();
 		// the panels stand side by side as on the block, narrowed when the window cannot hold them
-		final int size = Math.min(PANEL, (panels.getWidth() - 10) / Math.max(1, signIds.length) - 2);
+		final int size = Math.min(panel, (panels.getWidth() - 10) / Math.max(1, signIds.length) - 2);
 		for (int i = 0; i < signIds.length; i++) {
 			final int index = i;
 			tiles.add(new TileGrid.Tile(Text.translatable("gui.aurelia.block.sign.panel", i + 1), size, (context, box) -> {

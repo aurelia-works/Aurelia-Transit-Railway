@@ -85,8 +85,13 @@ public final class SidingEditorScreen extends AureliaFrame {
 	}
 
 	@Override
-	protected boolean helpBeside() {
-		return true;
+	protected int maxWidth() {
+		return 350;
+	}
+
+	@Override
+	protected int maxHeight() {
+		return 270;
 	}
 
 	@Override
@@ -97,12 +102,13 @@ public final class SidingEditorScreen extends AureliaFrame {
 	@Override
 	protected void build() {
 		options = addDrawableChild(new OptionList(body, accent()).set(options()));
+		foot(Text.translatable(siding.getVehicleCars().isEmpty() ? "gui.aurelia.edit.siding.choose" : "gui.aurelia.edit.siding.change"), true, this::chooseTrain);
 	}
 
 	private List<Option> options() {
 		final List<Option> rows = new ArrayList<>();
-		final List<VehicleCar> cars = siding.getVehicleCars();
-		rows.add(Option.action(cars.isEmpty() ? "gui.aurelia.edit.siding.choose" : "gui.aurelia.edit.siding.change", this::chooseTrain).detail(this::train).primary());
+		final StandingTrain standing = new StandingTrain(siding, this::chooseTrain);
+		rows.add(Option.widget(this::train, standing).wide().help(standing::help));
 		if (schedule) {
 			rows.add(Option.heading("gui.aurelia.edit.siding.how_many"));
 			rows.add(Option.toggle("gui.aurelia.edit.siding.unlimited", () -> unlimited, this::flipUnlimited).help("gui.aurelia.edit.siding.unlimited.help"));
@@ -115,8 +121,7 @@ public final class SidingEditorScreen extends AureliaFrame {
 			if (manual) {
 				rows.add(Option.slider(0, RailType.DIAMOND.ordinal(), 1, () -> manualSpeed, value -> manualSpeed = (int) value,
 						value -> Text.translatable("gui.aurelia.edit.siding.top_speed", RailType.values()[(int) value].speedLimit)).help("gui.aurelia.edit.siding.top_speed.help"));
-				rows.add(Option.info(() -> Text.translatable("gui.aurelia.edit.siding.hands_back")).colour(AureliaPalette.TEXT_DIM));
-				rows.addAll(untilAutomatic.rows("gui.aurelia.edit.siding.hands_back.help"));
+				rows.addAll(untilAutomatic.rows("gui.aurelia.edit.siding.hands_back", "gui.aurelia.edit.siding.hands_back.help"));
 			}
 			rows.add(acceleration("gui.aurelia.edit.siding.acceleration", true).advanced());
 			rows.add(acceleration("gui.aurelia.edit.siding.deceleration", false).advanced());

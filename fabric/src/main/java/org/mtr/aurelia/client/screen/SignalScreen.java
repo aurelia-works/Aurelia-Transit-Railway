@@ -1,5 +1,11 @@
 package org.mtr.aurelia.client.screen;
 
+import net.minecraft.client.gui.DrawContext;
+import org.mtr.aurelia.client.ui.Box;
+import org.mtr.aurelia.signal.SignalLookahead;
+import org.mtr.mapping.holder.ClientWorld;
+import org.mtr.mapping.holder.MinecraftClient;
+import org.mtr.mod.render.RenderSignalBase;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
 import net.minecraft.util.DyeColor;
@@ -24,11 +30,14 @@ import java.util.List;
 public final class SignalScreen extends AureliaFrame {
 
 	private static final int TILE = 24;
+	/** Room for the signal itself, left of its controls. */
+	private static final int HEAD = 62;
 
 	private final BlockPos pos;
 	private final boolean backSide;
 	private final IntAVLTreeSet colours;
 	private final IntAVLTreeSet detected;
+	private TileGrid grid;
 	private boolean accept;
 	private boolean output;
 
@@ -46,18 +55,29 @@ public final class SignalScreen extends AureliaFrame {
 	}
 
 	@Override
+	protected int maxWidth() {
+		return 350;
+	}
+
+	@Override
+	protected int maxHeight() {
+		return 192;
+	}
+
+	@Override
 	protected int accent() {
 		return AureliaPalette.LINE_BUILD;
 	}
 
 	@Override
 	protected Text hint() {
-		return Text.translatable("gui.aurelia.block.signal.hint");
+		return grid != null && grid.help() != null ? grid.help() : Text.translatable("gui.aurelia.block.signal.hint");
 	}
 
 	@Override
 	protected void build() {
-		final int grid = 4 * (TILE + 2) + 8;
+		final int tiles4 = 4 * (TILE + 2) + 8;
+		final Box controls = body.afterLeft(HEAD);
 		final List<TileGrid.Tile> tiles = new ArrayList<>();
 		for (int i = 0; i < ItemSignalModifier.COLORS.length; i++) {
 			final int colour = ItemSignalModifier.COLORS[i];
@@ -76,7 +96,7 @@ public final class SignalScreen extends AureliaFrame {
 				}
 			}));
 		}
-		addDrawableChild(new TileGrid(body.left(grid).top(grid - 4), accent(), TILE).set(tiles));
+		grid = addDrawableChild(new TileGrid(controls.left(tiles4).top(tiles4 - 4), accent(), TILE).set(tiles));
 
 		final List<Option> rows = new ArrayList<>();
 		rows.add(Option.toggle("gui.aurelia.block.signal.every", colours::isEmpty, () -> {
@@ -95,7 +115,34 @@ public final class SignalScreen extends AureliaFrame {
 			output = !output;
 			accept &= !output;
 		}).help("gui.aurelia.block.signal.output.help"));
-		addDrawableChild(new OptionList(body.afterLeft(grid + 6), accent()).set(rows));
+		addDrawableChild(new OptionList(controls.afterLeft(tiles4 + 6), accent()).set(rows));
+	}
+
+	/** The lamp that burns in the world now, for the colours chosen here; none beside track the signal cannot find. */
+	private int lamp() {
+		final ClientWorld world = MinecraftClient.getInstance().getWorldMapped();
+		if (world == null || !(world.getBlockState(pos).getBlock().data instanceof BlockSignalBase)) {
+			return 0;
+		}
+		final float angle = BlockSignalBase.getAngle(world.getBlockState(pos)) + (backSide ? 180 : 0) + 90;
+		final RenderSignalBase.AspectState state = RenderSignalBase.getAspectState(pos, angle);
+		if (state == null || state.detectedColors.isEmpty()) {
+			return 0;
+		}
+		return state.atr$occupied(colours) ? AureliaPalette.DANGER : SignalLookahead.lamp(pos, angle, backSide, 4, colours, 0) == 0 ? AureliaPalette.SUCCESS : AureliaPalette.CAUTION;
+	}
+
+	/** The signal itself on its post, as it stands in the world. */
+	@Override
+	protected void drawBody(DrawContext context, int mouseX, int mouseY, float delta) {
+		final int lamp = lamp();
+		final int middle = body.x() + HEAD / 2 - 5;
+		context.fill(middle - 2, body.y() + 60, middle + 2, body.bottom() - 14, AureliaPalette.OUTLINE);
+		context.fill(middle - 9, body.bottom() - 16, middle + 9, body.bottom() - 13, AureliaPalette.CONTROL_BORDER);
+		SignalHead.draw(context, middle - 11, body.y() + 2, 20, lamp);
+		final Text name = Text.translatable("gui.aurelia.block.signal.lamp." + (lamp == 0 ? "none" : lamp == AureliaPalette.DANGER ? "stop" : lamp == AureliaPalette.CAUTION ? "caution" : "clear"));
+		final String label = OptionList.fitted(textRenderer, name.getString(), HEAD - 8);
+		context.drawText(textRenderer, label, middle - textRenderer.getWidth(label) / 2, body.bottom() - 9, lamp == 0 ? AureliaPalette.TEXT_DIM : lamp, false);
 	}
 
 	/** The signal colours are the dye colours; the name of the dye says which one a tile is. */

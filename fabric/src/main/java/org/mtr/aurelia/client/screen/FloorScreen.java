@@ -1,5 +1,6 @@
 package org.mtr.aurelia.client.screen;
 
+import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.text.Text;
@@ -17,6 +18,8 @@ import java.util.List;
 
 /** One floor of a lift shaft: its number on the buttons and its name. */
 public final class FloorScreen extends AureliaFrame {
+
+	private static final int BUTTON = 34;
 
 	private final BlockPos pos;
 	private final TextFieldWidget number;
@@ -40,8 +43,13 @@ public final class FloorScreen extends AureliaFrame {
 	}
 
 	@Override
-	protected boolean helpBeside() {
-		return true;
+	protected int maxWidth() {
+		return 270;
+	}
+
+	@Override
+	protected int maxHeight() {
+		return 150;
 	}
 
 	@Override
@@ -51,9 +59,15 @@ public final class FloorScreen extends AureliaFrame {
 
 	@Override
 	protected void build() {
-		addDrawableChild(new OptionList(body, accent()).set(List.of(
+		addDrawableChild(new OptionList(body.afterLeft(BUTTON + 10), accent()).set(List.of(
 				EditorRows.row("gui.aurelia.block.floor.number", number).help("gui.aurelia.block.floor.number.help"),
 				EditorRows.row("gui.aurelia.block.floor.name", name).help("gui.aurelia.block.floor.name.help").wide())));
+	}
+
+	/** The button this floor gets in the lift. */
+	@Override
+	protected void drawBody(DrawContext context, int mouseX, int mouseY, float delta) {
+		LiftPanel.button(context, body.x() + 2, body.y() + 8, BUTTON, number.getText().isBlank() ? "?" : number.getText(), true, false);
 	}
 
 	@Override

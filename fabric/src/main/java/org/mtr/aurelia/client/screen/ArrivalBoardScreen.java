@@ -55,6 +55,16 @@ public final class ArrivalBoardScreen extends AureliaFrame {
 	}
 
 	@Override
+	protected int maxWidth() {
+		return 360;
+	}
+
+	@Override
+	protected int maxHeight() {
+		return 300;
+	}
+
+	@Override
 	protected int accent() {
 		return AureliaPalette.LINE_BUILD;
 	}

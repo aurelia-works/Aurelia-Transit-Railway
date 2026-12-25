@@ -82,7 +82,7 @@ public final class StationEditorScreen extends AureliaListFrame<Object> {
 		final List<Option> options = new ArrayList<>();
 		if (item == STATION) {
 			options.add(EditorRows.row("gui.aurelia.edit.name", name).help("gui.aurelia.edit.station.name.help"));
-			options.addAll(colour.rows());
+			options.addAll(colour.rows(this::refreshDetails));
 			options.add(EditorRows.row("gui.aurelia.edit.station.zone", zone).help("gui.aurelia.edit.station.zone.help"));
 			options.add(AureliaEditors.mtrsOwn(mtrScreen, this::save));
 		} else if (item == NEW_EXIT) {
