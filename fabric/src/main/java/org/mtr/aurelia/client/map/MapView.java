@@ -18,6 +18,7 @@ import org.mtr.mod.data.VehicleExtension;
 import org.mtr.mod.packet.PacketFetchNetworkData;
 
 import javax.annotation.Nullable;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -66,7 +67,8 @@ public final class MapView {
 				drawStations(context, AureliaFont.ui(), network, left, top, width, height, camera, false);
 			}
 			if (MapSettings.rails()) {
-				drawRails(context, network, left, top, width, height, camera, 2);
+				// all in one go: on its own every piece would be a draw call
+				context.draw(() -> drawRails(context, network, left, top, width, height, camera, 2));
 			}
 			if (names && MapSettings.stations() && !lines && camera.scale() >= LABEL_SCALE) {
 				// after the rails, and above the middle, where the track usually runs
@@ -133,6 +135,9 @@ public final class MapView {
 		final double viewMaxX = camera.worldX(left + width, left, width) + 2;
 		final double viewMinZ = camera.worldZ(top, top, height) - 2;
 		final double viewMaxZ = camera.worldZ(top + height, top, height) + 2;
+		final int pixels = AureliaChrome.pixels();
+		context.getMatrices().push();
+		context.getMatrices().scale(1F / pixels, 1F / pixels, 1);
 		for (final SeenNetwork.Line line : network.rails()) {
 			if (line.points().length < 4 || line.maxX() < viewMinX || line.minX() > viewMaxX || line.maxZ() < viewMinZ || line.minZ() > viewMaxZ) {
 				continue;
@@ -145,18 +150,20 @@ public final class MapView {
 				default -> track;
 			};
 			final float[] points = line.points();
-			double lastX = camera.screenX(points[0], left, width);
-			double lastY = camera.screenY(points[1], top, height);
-			for (int i = 2; i + 1 < points.length; i += 2) {
-				final double x = camera.screenX(points[i], left, width);
-				final double y = camera.screenY(points[i + 1], top, height);
-				if (inView(lastX, lastY, left, top, width, height) || inView(x, y, left, top, width, height)) {
-					segment(context, lastX, lastY, x, y, thickness, color);
+			final double[] way = new double[points.length];
+			int count = 0;
+			for (int i = 0; i + 1 < points.length; i += 2) {
+				final double x = camera.screenX(points[i], left, width) * pixels;
+				final double y = camera.screenY(points[i + 1], top, height) * pixels;
+				// points that come too close on the screen to show are left out
+				if (count == 0 || i + 3 >= points.length || Math.hypot(x - way[count - 2], y - way[count - 1]) >= 3 * pixels) {
+					way[count++] = x;
+					way[count++] = y;
 				}
-				lastX = x;
-				lastY = y;
 			}
+			AureliaChrome.stroke(context, Arrays.copyOf(way, count), 0, thickness * pixels, color);
 		}
+		context.getMatrices().pop();
 	}
 
 	private static void drawStations(DrawContext context, TextRenderer text, SeenNetwork network, int left, int top, int width, int height, MapCamera camera, boolean names) {
@@ -310,17 +317,6 @@ public final class MapView {
 			context.fill(-half, row - 3, half + 1, row - 2, AureliaPalette.INK);
 		}
 		context.getMatrices().pop();
-	}
-
-	private static void segment(DrawContext context, double x1, double y1, double x2, double y2, int thickness, int color) {
-		final double length = Math.hypot(x2 - x1, y2 - y1);
-		final int steps = Math.max(1, (int) Math.ceil(length / Math.max(1, thickness * 0.75)));
-		final int half = thickness / 2;
-		for (int i = 0; i <= steps; i++) {
-			final int x = (int) Math.round(x1 + (x2 - x1) * i / steps);
-			final int y = (int) Math.round(y1 + (y2 - y1) * i / steps);
-			context.fill(x - half, y - half, x - half + thickness, y - half + thickness, color);
-		}
 	}
 
 	private static boolean inView(double x, double y, int left, int top, int width, int height) {

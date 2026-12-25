@@ -481,12 +481,12 @@ public final class LineMap {
 		final int middle = (x1 + x2 - width) / 2;
 		final int beside = (y1 + y2 - PLATE_HEIGHT) / 2;
 		final int[][] places = {{middle, y2 + 1}, {middle, y1 - PLATE_HEIGHT - 1}, {x2 + 1, beside}, {x1 - width - 1, beside},
-				{x2 - 1, y2 - 1}, {x1 - width + 1, y2 - 1}, {x2 - 1, y1 - PLATE_HEIGHT + 1}, {x1 - width + 1, y1 - PLATE_HEIGHT + 1}, {middle, beside}};
+				{x2 - 1, y2 - 1}, {x1 - width + 1, y2 - 1}, {x2 - 1, y1 - PLATE_HEIGHT + 1}, {x1 - width + 1, y1 - PLATE_HEIGHT + 1}, {middle, beside}, {middle, y2 + 7}, {middle, y1 - PLATE_HEIGHT - 7}};
 		int best = -1;
 		int least = Integer.MAX_VALUE;
 		for (int i = 0; i < places.length && least > 0; i++) {
-			// on top of the station itself only when that is an area, not a dot
-			if (i < 8 || !dot) {
+			// on top of the station itself only when that is an area; a dot has places a little further off instead, past its neighbours
+			if (i < 8 || (dot ? i > 8 : i == 8)) {
 				final int crossed = crossed(view, places[i][0], places[i][1], width, x, y);
 				if (crossed < least) {
 					least = crossed;
