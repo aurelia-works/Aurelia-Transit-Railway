@@ -260,7 +260,8 @@ public final class PickList<T> extends ClickableWidget {
 		return scroll.drag(mouseY);
 	}
 
-	void release() {
+	/** The mouse button was let go somewhere. */
+	public void release() {
 		scroll.release();
 	}
 

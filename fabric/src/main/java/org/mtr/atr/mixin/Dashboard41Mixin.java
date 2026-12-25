@@ -5,6 +5,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import org.mtr.aurelia.dashboard.Dashboard41;
 import org.mtr.aurelia.dashboard.Dashboard41Access;
+import org.mtr.aurelia.dashboard.DashboardCameraAccess;
 import org.mtr.aurelia.dashboard.WidgetMapCameraAccess;
 import org.mtr.mapping.mapper.ButtonWidgetExtension;
 import org.mtr.mapping.mapper.GraphicsHolder;
@@ -13,6 +14,7 @@ import org.mtr.mapping.mapper.TexturedButtonWidgetExtension;
 import org.mtr.mod.client.IDrawing;
 import org.mtr.mod.data.IGui;
 import org.mtr.mod.screen.DashboardList;
+import org.mtr.mod.screen.DashboardListItem;
 import org.mtr.mod.screen.DashboardScreen;
 import org.mtr.mod.screen.WidgetColorSelector;
 import org.mtr.mod.screen.WidgetMap;
@@ -24,6 +26,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import java.util.function.Consumer;
 
 /**
  * Lays MTR's dashboard out the way MTR 4.1 does when the "Dashboard layout" Look switch is on: a thin top bar with the
@@ -101,6 +105,18 @@ public abstract class Dashboard41Mixin implements Dashboard41Access {
 	@Final
 	private WidgetColorSelector colorSelector;
 
+	@Shadow
+	private void onEdit(DashboardListItem dashboardListItem, int index) {
+	}
+
+	@Shadow
+	private void onDrawArea(DashboardListItem dashboardListItem, int index) {
+	}
+
+	@Shadow
+	private void onDelete(DashboardListItem dashboardListItem, int index) {
+	}
+
 	/** MTR's private {@code DashboardScreen.COLOR_WIDTH}. */
 	@Unique
 	private static final int COLOR_WIDTH = 48;
@@ -129,8 +145,8 @@ public abstract class Dashboard41Mixin implements Dashboard41Access {
 
 		widgetMap.setPositionAndSize(panel, bar, width - panel, height - bar * 2);
 
-		// top bar: MTR's tabs after the mode title, the map buttons at the right
-		int x = panel;
+		// top bar: MTR's tabs, the map buttons at the right
+		int x = 0;
 		x = atr$tab(buttonTabStations, x);
 		x = atr$tab(buttonTabRoutes, x);
 		x = atr$tab(buttonTabDepots, x);
@@ -152,7 +168,7 @@ public abstract class Dashboard41Mixin implements Dashboard41Access {
 
 		// bottom bar, right to left: Options, the resource pack creator, operations, the system map
 		final ButtonWidgetExtension[] bottom = {buttonTransportSystemMap, buttonRailActions, buttonResourcePackCreator, buttonOptions};
-		final int[] widths = Dashboard41.fitBottom(width / 2, bottom);
+		final int[] widths = Dashboard41.fitBottom(width, bottom);
 		int right = width;
 		for (int i = bottom.length - 1; i >= 0; i--) {
 			right -= widths[i];
@@ -181,6 +197,7 @@ public abstract class Dashboard41Mixin implements Dashboard41Access {
 			// MTR's own sum from toggleButtons, less one bar; worked out again so calling this twice is harmless
 			final int height = MinecraftClient.getInstance().getWindow().getScaledHeight();
 			final boolean fields = textFieldName.visible || textFieldCustomDestination.visible;
+			dashboardList.setChromeHidden(!atr$editing());
 			dashboardList.height = Math.max(IGui.SQUARE_SIZE, height - IGui.SQUARE_SIZE * 2 - (fields ? IGui.SQUARE_SIZE + IGui.TEXT_FIELD_PADDING : 0) - Dashboard41.BAR);
 		}
 		if (atr$pinTab != Dashboard41.PINS_NONE) {
@@ -199,14 +216,11 @@ public abstract class Dashboard41Mixin implements Dashboard41Access {
 		}
 	}
 
-	/** Homes and Landmarks replace MTR's list in the left panel while one of them is open. */
+	/** ATR's list ({@code NetworkPanel}) takes the place of MTR's, except while MTR edits an area or a line. */
 	@Redirect(method = "render", at = @At(value = "INVOKE", target = "Lorg/mtr/mod/screen/DashboardList;render(Lorg/mtr/mapping/mapper/GraphicsHolder;)V"))
 	private void atr$listOrPins(DashboardList list, GraphicsHolder graphicsHolder, GraphicsHolder same, int mouseX, int mouseY, float delta) {
-		if (atr$pinTab == Dashboard41.PINS_NONE) {
+		if (!Dashboard41.active() || atr$editing()) {
 			list.render(graphicsHolder);
-		} else {
-			final DrawContext context = ((GraphicsHolderDrawContext) (Object) graphicsHolder).atr$getDrawContext();
-			Dashboard41.drawPins(context, atr$pinTab, mouseX, mouseY, MinecraftClient.getInstance().getWindow().getScaledHeight());
 		}
 	}
 
@@ -214,7 +228,11 @@ public abstract class Dashboard41Mixin implements Dashboard41Access {
 	@Inject(method = "onSelectTab", at = @At("HEAD"))
 	private void atr$closePins(CallbackInfo ci) {
 		atr$pinTab = Dashboard41.PINS_NONE;
-		dashboardList.setChromeHidden(false);
+	}
+
+	@Unique
+	private boolean atr$editing() {
+		return ((DashboardCameraAccess) (Object) this).atr$isEditing();
 	}
 
 	@Override
@@ -225,7 +243,6 @@ public abstract class Dashboard41Mixin implements Dashboard41Access {
 	@Override
 	public void atr$setPinTab(int pinTab) {
 		atr$pinTab = pinTab;
-		dashboardList.setChromeHidden(pinTab != Dashboard41.PINS_NONE);
 		if (pinTab != Dashboard41.PINS_NONE) {
 			// none of MTR's tabs is the open one now
 			buttonTabStations.active = true;
@@ -263,9 +280,52 @@ public abstract class Dashboard41Mixin implements Dashboard41Access {
 	}
 
 	@Override
-	public void atr$centerMap(double x, double z) {
-		final WidgetMapCameraAccess camera = (WidgetMapCameraAccess) (Object) widgetMap;
-		camera.atr$setView(x, z, camera.atr$scale());
+	public int atr$openTab() {
+		if (atr$pinTab != Dashboard41.PINS_NONE) {
+			return atr$pinTab == Dashboard41.PINS_HOMES ? Dashboard41.TAB_HOMES : Dashboard41.TAB_LANDMARKS;
+		}
+		// MTR greys out the button of the open tab
+		return !buttonTabRoutes.active ? Dashboard41.TAB_ROUTES : !buttonTabDepots.active ? Dashboard41.TAB_DEPOTS : Dashboard41.TAB_STATIONS;
+	}
+
+	@Override
+	public ClickableWidget atr$openTabButton() {
+		return switch (atr$openTab()) {
+			case Dashboard41.TAB_STATIONS -> buttonTabStations;
+			case Dashboard41.TAB_ROUTES -> buttonTabRoutes;
+			case Dashboard41.TAB_DEPOTS -> buttonTabDepots;
+			default -> null;
+		};
+	}
+
+	@Override
+	public boolean atr$hasAddButton() {
+		return buttonAddStation.visible || buttonAddRoute.visible || buttonAddDepot.visible;
+	}
+
+	@Override
+	public WidgetMapCameraAccess atr$camera() {
+		return (WidgetMapCameraAccess) (Object) widgetMap;
+	}
+
+	@Override
+	public boolean atr$mapMenuOpen() {
+		return atr$camera().atr$menuOpen();
+	}
+
+	@Override
+	public Consumer<DashboardListItem> atr$edit() {
+		return item -> onEdit(item, 0);
+	}
+
+	@Override
+	public Consumer<DashboardListItem> atr$redraw() {
+		return item -> onDrawArea(item, 0);
+	}
+
+	@Override
+	public Consumer<DashboardListItem> atr$delete() {
+		return item -> onDelete(item, 0);
 	}
 
 	@Override

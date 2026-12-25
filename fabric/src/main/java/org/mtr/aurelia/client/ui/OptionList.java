@@ -640,7 +640,7 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 	}
 
 	/** {@code text}, cut with an ellipsis where it is wider than {@code room}. */
-	static String fitted(TextRenderer textRenderer, String text, int room) {
+	public static String fitted(TextRenderer textRenderer, String text, int room) {
 		return textRenderer.getWidth(text) <= room ? text : textRenderer.trimToWidth(text, Math.max(0, room - textRenderer.getWidth("…"))).stripTrailing() + "…";
 	}
 }

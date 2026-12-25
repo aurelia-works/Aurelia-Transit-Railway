@@ -87,6 +87,12 @@ public final class PanelShots implements ClientModInitializer {
 			((org.mtr.aurelia.dashboard.Dashboard41Access) (Object) screen).atr$setPinTab(org.mtr.aurelia.dashboard.Dashboard41.PINS_LANDMARKS);
 			return screen;
 		}));
+		shots.add(new Shot("00c-dashboard-station", dashboard(null, 0, null)));
+		shots.add(new Shot("00d-dashboard-route", dashboard("gui.mtr.routes", 0, null)));
+		shots.add(new Shot("00e-dashboard-depot", dashboard("gui.mtr.depots", 0, null)));
+		// the card's buttons lie over the map, which would take the click first
+		shots.add(new Shot("00f-dashboard-redraw", dashboard(null, 0, "gui.aurelia.network.area")));
+		shots.add(new Shot("00g-dashboard-stops", dashboard("gui.mtr.routes", 0, "gui.aurelia.network.stops")));
 		shots.add(new Shot("01-mtr-options", parent -> new ConfigScreen(null)));
 		shots.add(new Shot("02a-panel-home", parent -> new AureliaPanelScreen(null)));
 		// For a world without lines (shots.sh with NOMTR=1): two stations joined by track become a running line
@@ -348,6 +354,32 @@ public final class PanelShots implements ClientModInitializer {
 			widgets(screen).filter(org.mtr.aurelia.client.ui.PickList.class::isInstance).findFirst().ifPresent(list -> list.mouseClicked(list.getX() + 20, list.getY() + 12 + row * 24, 0));
 			return screen;
 		};
+	}
+
+	/** The dashboard with a tab open and a row picked, then a button of the card clicked where it is drawn; a frame between each. */
+	private static Function<Screen, Screen> dashboard(String tab, int row, String button) {
+		return parent -> {
+			final MinecraftClient client = MinecraftClient.getInstance();
+			final Screen screen = new DashboardScreen(TransportMode.TRAIN);
+			client.setScreen(screen);
+			if (tab != null) {
+				press(tab);
+			}
+			client.send(() -> {
+				widgets(screen).filter(org.mtr.aurelia.client.ui.PickList.class::isInstance).findFirst().ifPresent(list -> list.mouseClicked(list.getX() + 20, list.getY() + 12 + row * 24, 0));
+				if (button != null) {
+					client.send(() -> widgets(screen).filter(widget -> widget.visible && widget.getMessage().getString().equals(Text.translatable(button).getString())).findFirst().ifPresent(widget -> click(screen, widget.getX() + 5, widget.getY() + 5)));
+				}
+			});
+			return screen;
+		};
+	}
+
+	/** A click the way the game sends one: Fabric's listeners first, then the screen. */
+	private static void click(Screen screen, double x, double y) {
+		if (net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents.allowMouseClick(screen).invoker().allowMouseClick(screen, x, y, 0)) {
+			screen.mouseClicked(x, y, 0);
+		}
 	}
 
 	private static void press(String key) {

@@ -298,7 +298,7 @@ public final class DepotHealthScreen extends Screen {
 		statusColor = COLOR_OK;
 	}
 
-	private static Text describe(DepotHealth.Problem problem) {
+	public static Text describe(DepotHealth.Problem problem) {
 		final String key = "gui.aurelia.depots.problem." + problem.key();
 		if (problem.key().equals("path_between")) {
 			return Text.translatable(key, MtrBridge.platformLabel((Long) problem.args().get(0)), MtrBridge.platformLabel((Long) problem.args().get(1)));
