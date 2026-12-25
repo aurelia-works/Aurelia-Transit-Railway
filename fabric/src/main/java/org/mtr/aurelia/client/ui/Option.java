@@ -82,7 +82,12 @@ public final class Option {
 	}
 
 	public static Option heading(String key) {
-		return new Option(Kind.HEADING, () -> Text.translatable(key));
+		return heading(() -> Text.translatable(key));
+	}
+
+	/** A heading that says something live, such as a count. */
+	public static Option heading(Supplier<Text> text) {
+		return new Option(Kind.HEADING, text);
 	}
 
 	/** A switch. {@code key} may end in "%s", where ATR's texts have On or Off. */
@@ -90,6 +95,7 @@ public final class Option {
 		return toggle(Text.literal(AureliaSwitch.trimLabel(Text.translatable(key, "").getString())), on, flip);
 	}
 
+	/** A switch named after something in the world, such as a line or a platform. */
 	public static Option toggle(Text label, BooleanSupplier on, Runnable flip) {
 		final Option option = new Option(Kind.TOGGLE, () -> label);
 		option.on = on;
@@ -175,7 +181,7 @@ public final class Option {
 		return this;
 	}
 
-	/** One line under an action's name. */
+	/** One line under an action's or a switch's name. */
 	public Option detail(Supplier<Text> detail) {
 		this.detail = detail;
 		return this;

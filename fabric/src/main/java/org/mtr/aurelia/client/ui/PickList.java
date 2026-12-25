@@ -48,6 +48,11 @@ public final class PickList<T> extends ClickableWidget {
 			return new Row<>(value, title, detail, 0, State.NONE);
 		}
 
+		/** The same row standing for something else, for a list of several kinds of thing. */
+		public <U> Row<U> as(@Nullable U other) {
+			return new Row<>(other, title, detail, colour, state);
+		}
+
 		public static <T> Row<T> heading(Text title) {
 			return new Row<>(null, title, null, 0, State.NONE);
 		}

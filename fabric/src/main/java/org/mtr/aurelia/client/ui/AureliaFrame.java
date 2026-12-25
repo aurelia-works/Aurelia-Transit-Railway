@@ -1,5 +1,6 @@
 package org.mtr.aurelia.client.ui;
 
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.Element;
 import net.minecraft.client.gui.screen.Screen;
@@ -72,6 +73,35 @@ public abstract class AureliaFrame extends CompatScreen {
 		return List.of();
 	}
 
+	/** The widest the window gets; a screen with little to say asks for less. */
+	protected int maxWidth() {
+		return MAX_WIDTH;
+	}
+
+	protected int maxHeight() {
+		return MAX_HEIGHT;
+	}
+
+	/** A text field in the look every screen has, to keep as a member and hand to {@link Option#widget} or place in {@link #body}. */
+	protected static TextFieldWidget field(Text hint, int maxLength) {
+		final TextFieldWidget field = new TextFieldWidget(MinecraftClient.getInstance().textRenderer, 0, 0, 100, 16, hint);
+		field.setPlaceholder(hint.copy().styled(style -> style.withColor(AureliaPalette.TEXT_DIM & 0xFFFFFF)));
+		field.setMaxLength(maxLength);
+		return field;
+	}
+
+	/** Puts {@code text} in a field and shows its start, where Minecraft shows the end of a long one. */
+	protected static void put(TextFieldWidget field, String text) {
+		field.setText(text);
+		field.setSelectionStart(0);
+		field.setSelectionEnd(0);
+	}
+
+	/** Puts the keyboard in the search field, for a screen that is mostly a search. */
+	protected final void focusSearch() {
+		setInitialFocus(search);
+	}
+
 	/** The name on the board. */
 	protected Text board() {
 		return title;
@@ -112,15 +142,6 @@ public abstract class AureliaFrame extends CompatScreen {
 	/** Something small at the bottom of the line map, such as the time. */
 	protected Text corner() {
 		return Text.empty();
-	}
-
-	/** A screen with little on it (a question, a printed sheet) makes its window smaller. */
-	protected int maxWidth() {
-		return MAX_WIDTH;
-	}
-
-	protected int maxHeight() {
-		return MAX_HEIGHT;
 	}
 
 	/** What the button that leaves says. */

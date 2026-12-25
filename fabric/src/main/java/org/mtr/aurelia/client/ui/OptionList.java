@@ -92,8 +92,8 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 	}
 
 	private void rebuild() {
-		final Option keep = getFocused() instanceof ClickableWidget widget ? rows.stream().filter(row -> row.widget == widget).map(row -> row.option).findFirst().orElse(null) : null;
 		final Element focused = getFocused();
+		final Row keep = rows.stream().filter(row -> row.widget == focused).findFirst().orElse(null);
 		rows.clear();
 		widgets.clear();
 		final List<Option> plain = new ArrayList<>();
@@ -126,8 +126,8 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 			}
 		}
 		layout();
-		// a text field stays focused when the page is set again around it
-		super.setFocused(rows.stream().filter(row -> row.widget == focused || row.option == keep).map(row -> (Element) row.widget).findFirst().orElse(null));
+		// a field is the same widget again; a row is found by its name, as a page's options are new objects each time
+		super.setFocused(keep == null ? null : rows.stream().filter(row -> row.widget == keep.widget || row.option.kind == keep.option.kind && row.option.name().equals(keep.option.name())).map(row -> (Element) row.widget).findFirst().orElse(null));
 	}
 
 	private boolean matches(Option option) {
@@ -217,6 +217,7 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 			case HEADING -> HEADING;
 			case INFO -> Math.max(1, textRenderer.wrapLines(Text.literal(row.text), width() - 2 * PAD).size()) * LINE + 4;
 			case ACTION -> Math.max(option.detail == null ? ROW : ROW + 8, option.picture == null ? 0 : option.pictureHeight + 6);
+			case TOGGLE -> option.detail == null ? ROW : ROW + 8;
 			case WIDGET -> option.wide || stacked(row) ? option.widget.getHeight() + underLabel(row) + 2 : Math.max(ROW, option.widget.getHeight() + 2);
 			default -> stacked(row) ? ROW + 12 : ROW;
 		};
@@ -232,6 +233,7 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 		return switch (row.option.kind) {
 			case SEGMENTS -> textRenderer.getWidth(row.text) + 3 * PAD + segmentsWidth(row.option) > width();
 			case SLIDER, CHOICE, WIDGET -> width() < NARROW || textRenderer.getWidth(Option.label(row.text)) + 3 * PAD > width() - controlWidth();
+			case READOUT -> textRenderer.getWidth(row.text) + textRenderer.getWidth(row.option.detail.get()) + 3 * PAD > width();
 			default -> false;
 		};
 	}
@@ -494,7 +496,11 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 			}
 			final Box control = control();
 			final int room = option.kind == Option.Kind.TOGGLE ? width - AureliaSwitch.WIDTH - 3 * PAD : stacked ? width - 2 * PAD : width - control.w() - 2 * PAD;
-			context.drawText(textRenderer, fitted(textRenderer, option.kind == Option.Kind.TOGGLE || option.kind == Option.Kind.SEGMENTS || option.kind == Option.Kind.READOUT ? line : Option.label(line), room), x + PAD, stacked ? y + 3 : y + (height - 8) / 2, AureliaChrome.labelColor(active), false);
+			final boolean twoLines = option.kind == Option.Kind.TOGGLE && option.detail != null;
+			context.drawText(textRenderer, fitted(textRenderer, option.kind == Option.Kind.TOGGLE || option.kind == Option.Kind.SEGMENTS || option.kind == Option.Kind.READOUT ? line : Option.label(line), room), x + PAD, stacked ? y + 3 : twoLines ? y + 5 : y + (height - 8) / 2, AureliaChrome.labelColor(active), false);
+			if (twoLines) {
+				context.drawText(textRenderer, fitted(textRenderer, option.detail.get().getString(), room), x + PAD, y + 16, active ? AureliaPalette.TEXT_DIM : AureliaPalette.TEXT_DISABLED, false);
+			}
 			switch (option.kind) {
 				case TOGGLE -> {
 					final boolean on = on();
@@ -509,8 +515,9 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 				case CHOICE -> choice(context, control, Option.value(line), hot);
 				case SEGMENTS -> segments(context, control, mouseX, mouseY);
 				case READOUT -> {
-					final Text value = option.detail.get();
-					context.drawText(textRenderer, value, x + width - PAD - textRenderer.getWidth(value), y + (height - 8) / 2, AureliaPalette.TEXT_DIM, false);
+					// too long to sit beside its name, it goes under it
+					final String value = fitted(textRenderer, option.detail.get().getString(), width - 2 * PAD);
+					context.drawText(textRenderer, value, stacked ? x + PAD : x + width - PAD - textRenderer.getWidth(value), stacked ? y + 15 : y + (height - 8) / 2, AureliaPalette.TEXT_DIM, false);
 				}
 				default -> {
 				}

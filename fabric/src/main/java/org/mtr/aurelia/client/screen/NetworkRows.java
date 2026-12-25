@@ -23,7 +23,7 @@ final class NetworkRows {
 		return new PickList.Row<>(route, name(route.getName(), route.getRouteNumber()), stops(route), 0xFF000000 | route.getColor(), PickList.State.NONE);
 	}
 
-	/** "3 stops, Alder > Birch"; without station names, where the line starts. */
+	/** "3 stops · Alder > Birch"; without station names, where the line starts. */
 	private static Text stops(Route route) {
 		final List<RoutePlatformData> stops = route.getRoutePlatforms();
 		final Text count = Text.translatable(stops.size() == 1 ? "gui.aurelia.rows.stop" : "gui.aurelia.rows.stops", stops.size());
@@ -33,8 +33,8 @@ final class NetworkRows {
 			return count;
 		}
 		final Position at = first.getMidPosition();
-		final String way = first.area == null || last.area == null || first.area == last.area ? " at " + at.getX() + ", " + at.getZ()
-				: ", " + MtrBridge.displayName(first.area.getName()) + " > " + MtrBridge.displayName(last.area.getName());
+		final String way = first.area == null || last.area == null || first.area == last.area ? " · " + at.getX() + ", " + at.getZ()
+				: " · " + MtrBridge.displayName(first.area.getName()) + " > " + MtrBridge.displayName(last.area.getName());
 		return Text.empty().append(count).append(way);
 	}
 
