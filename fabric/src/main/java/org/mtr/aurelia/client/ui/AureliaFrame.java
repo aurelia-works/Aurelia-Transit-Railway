@@ -114,10 +114,24 @@ public abstract class AureliaFrame extends CompatScreen {
 		return Text.empty();
 	}
 
+	/** A screen with little on it (a question, a printed sheet) makes its window smaller. */
+	protected int maxWidth() {
+		return MAX_WIDTH;
+	}
+
+	protected int maxHeight() {
+		return MAX_HEIGHT;
+	}
+
+	/** What the button that leaves says. */
+	protected Text closeText() {
+		return parent == null ? ScreenTexts.DONE : ScreenTexts.BACK;
+	}
+
 	@Override
 	protected final void init() {
-		final int w = Math.min(MAX_WIDTH, width - 8);
-		final int h = Math.min(MAX_HEIGHT, height - 8);
+		final int w = Math.min(maxWidth(), width - 8);
+		final int h = Math.min(maxHeight(), height - 8);
 		window = new Box((width - w) / 2, (height - h) / 2, w, h);
 		final List<Line> lines = lines();
 		navigation = lines.isEmpty() ? 0 : navigationWidth(lines, w);
@@ -127,7 +141,7 @@ public abstract class AureliaFrame extends CompatScreen {
 		final Box inside = new Box(window.x() + navigation + PAD, window.y() + HEADER + 5, room, h - HEADER - footer - 9);
 		body = sideHelp ? inside.left(room - room / 3) : inside;
 		footerRight = window.right() - PAD;
-		foot(parent == null ? ScreenTexts.DONE : ScreenTexts.BACK, false, this::close);
+		foot(closeText(), false, this::close);
 		addSearch(inside);
 		build();
 		final int helpLeft = room < NARROW ? window.x() + PAD : inside.x();
@@ -336,7 +350,7 @@ public abstract class AureliaFrame extends CompatScreen {
 			}
 			if (stop == null) {
 				context.fill(rail - 2, middle - 4, rail + 5, middle + 3, line.colour());
-				if (line.open()) {
+				if (line.open() && !line.stops().isEmpty()) {
 					context.fill(rail, middle, rail + 3, y + height, line.colour());
 					context.fill(rail - 1, middle - 3, rail + 4, middle + 2, AureliaPalette.CHROME);
 				}

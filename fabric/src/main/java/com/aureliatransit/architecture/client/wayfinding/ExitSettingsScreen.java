@@ -6,14 +6,15 @@ import com.aureliatransit.architecture.wayfinding.ExitInfo;
 import com.aureliatransit.architecture.wayfinding.ExitSetting;
 import com.aureliatransit.architecture.wayfinding.WayfindingData;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
-import org.mtr.atr.compat.ClientCompat;
+import org.mtr.aurelia.client.ui.AureliaListFrame;
 import org.mtr.aurelia.client.ui.AureliaPalette;
+import org.mtr.aurelia.client.ui.Option;
+import org.mtr.aurelia.client.ui.PickList;
+
+import javax.annotation.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -21,17 +22,13 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /**
- * Per-exit settings of a station information board's Exits view (A3): one row per exit with its own "leads to" text,
- * arrow and show/hide, independent of the others. Rows start with MTR's exits (their destinations as placeholder) and
- * the stored settings; empty rows add manual exits. Returns the result to the wayfinding editor, which sends it with
+ * Per-exit settings of a station information board's Exits view (A3): the exits on the left, each with its own "leads to"
+ * text, arrow and show/hide on the right. The list starts with MTR's exits (their destinations as placeholder) and
+ * the stored settings; "Add an exit" adds a manual one. Returns the result to the wayfinding editor, which sends it with
  * the rest of the sign; nothing is sent from here.
  */
-public final class ExitSettingsScreen extends Screen {
+public final class ExitSettingsScreen extends AureliaListFrame<Integer> {
 
-	private static final int ROW = 22;
-	private static final int WIDTH = 304;
-
-	private final Screen parent;
 	private final BooleanSupplier valid;
 	private final Consumer<List<ExitSetting>> onDone;
 	private final String[] label = new String[WayfindingData.MAX_EXIT_SETTINGS];
@@ -41,10 +38,11 @@ public final class ExitSettingsScreen extends Screen {
 	private final boolean[] hidden = new boolean[WayfindingData.MAX_EXIT_SETTINGS];
 	private final TextFieldWidget[] labelFields = new TextFieldWidget[WayfindingData.MAX_EXIT_SETTINGS];
 	private final TextFieldWidget[] textFields = new TextFieldWidget[WayfindingData.MAX_EXIT_SETTINGS];
+	/** How many rows came from MTR; they stay listed also when nothing was set on them. */
+	private final int mtrRows;
 
 	public ExitSettingsScreen(Screen parent, List<ExitInfo> mtrExits, List<ExitSetting> settings, BooleanSupplier valid, Consumer<List<ExitSetting>> onDone) {
-		super(Text.translatable(EditorWidgets.KEY + "wf_exits"));
-		this.parent = parent;
+		super(Text.translatable(EditorWidgets.KEY + "wf_exits"), parent);
 		this.valid = valid;
 		this.onDone = onDone;
 		int row = 0;
@@ -60,6 +58,7 @@ public final class ExitSettingsScreen extends Screen {
 			hidden[row] = setting != null && setting.hidden();
 			row++;
 		}
+		mtrRows = row;
 		for (final ExitSetting setting : settings) {
 			if (row < label.length && !contains(row, setting.label())) {
 				label[row] = setting.label();
@@ -76,6 +75,7 @@ public final class ExitSettingsScreen extends Screen {
 			text[row] = "";
 			arrow[row] = SignArrow.NONE;
 		}
+		picked = 0;
 	}
 
 	private static ExitSetting find(List<ExitSetting> settings, String exitLabel) {
@@ -97,34 +97,79 @@ public final class ExitSettingsScreen extends Screen {
 	}
 
 	@Override
-	protected void init() {
-		final int left = (width - WIDTH) / 2;
-		int y = 30;
-		for (int i = 0; i < label.length; i++) {
-			final int row = i;
-			labelFields[i] = addDrawableChild(new TextFieldWidget(textRenderer, left, y, 34, 18, Text.translatable(EditorWidgets.KEY + "wf_exit")));
-			labelFields[i].setMaxLength(ExitInfo.MAX_LABEL);
-			labelFields[i].setText(label[i]);
-			labelFields[i].setPlaceholder(Text.translatable(EditorWidgets.KEY + "wf_exit"));
-			labelFields[i].setChangedListener(value -> label[row] = value);
-			textFields[i] = addDrawableChild(new TextFieldWidget(textRenderer, left + 38, y, 150, 18, Text.translatable(EditorWidgets.KEY + "wf_exit_text")));
-			textFields[i].setMaxLength(ExitSetting.MAX_TEXT);
-			textFields[i].setText(text[i]);
-			textFields[i].setPlaceholder(hint[i].isEmpty() ? Text.translatable(EditorWidgets.KEY + "wf_exit_text") : Text.literal(hint[i]));
-			textFields[i].setChangedListener(value -> text[row] = value);
-			addDrawableChild(EditorWidgets.cycler(left + 192, y - 1, 52, List.of(SignArrow.values()), arrow[i],
-					value -> Text.literal(value == SignArrow.NONE ? "-" : value.glyph()), value -> arrow[row] = value));
-			addDrawableChild(ButtonWidget.builder(shownText(hidden[i]), button -> {
-				hidden[row] = !hidden[row];
-				button.setMessage(shownText(hidden[row]));
-			}).dimensions(left + 248, y - 1, 56, 20).build());
-			y += ROW;
-		}
-		addDrawableChild(ButtonWidget.builder(ScreenTexts.DONE, button -> close()).dimensions(left, y + 6, WIDTH, 20).build());
+	protected int accent() {
+		return AureliaPalette.LINE_WORLD;
 	}
 
-	private static Text shownText(boolean isHidden) {
-		return Text.translatable(EditorWidgets.KEY + (isHidden ? "wf_exit_hidden" : "wf_exit_shown"));
+	@Override
+	@Nullable
+	protected Text searchHint() {
+		return null;
+	}
+
+	@Override
+	protected List<PickList.Row<Integer>> rows() {
+		final List<PickList.Row<Integer>> rows = new ArrayList<>();
+		for (int i = 0; i < label.length; i++) {
+			if (i < mtrRows || !label[i].isEmpty() || !text[i].isEmpty()) {
+				final String leads = text[i].isEmpty() ? hint[i] : text[i];
+				rows.add(new PickList.Row<>(i, label[i].isEmpty() ? tr("wf_exit_new") : tr("wf_exit_row", label[i]), hidden[i] ? tr("wf_exit_hidden")
+						: leads.isEmpty() ? null : Text.literal(leads), 0, hidden[i] ? PickList.State.WARNING : PickList.State.NONE));
+			}
+		}
+		for (int i = mtrRows; i < label.length; i++) {
+			if (label[i].isEmpty() && text[i].isEmpty()) {
+				rows.add(PickList.Row.of(i, tr("wf_exit_add"), null));
+				break;
+			}
+		}
+		return rows;
+	}
+
+	@Override
+	protected Text emptyText() {
+		return Text.empty();
+	}
+
+	@Override
+	protected Text pickText() {
+		return Text.empty();
+	}
+
+	@Override
+	protected List<Option> options(Integer row) {
+		final int i = row;
+		if (labelFields[i] == null) {
+			labelFields[i] = new TextFieldWidget(textRenderer, 0, 0, 60, 18, tr("wf_exit"));
+			labelFields[i].setMaxLength(ExitInfo.MAX_LABEL);
+			labelFields[i].setText(label[i]);
+			labelFields[i].setChangedListener(value -> {
+				label[i] = value;
+				refresh();
+			});
+			textFields[i] = new TextFieldWidget(textRenderer, 0, 0, 150, 18, tr("wf_exit_text"));
+			textFields[i].setMaxLength(ExitSetting.MAX_TEXT);
+			textFields[i].setText(text[i]);
+			if (!hint[i].isEmpty()) {
+				textFields[i].setPlaceholder(Text.literal(hint[i]));
+			}
+			textFields[i].setChangedListener(value -> {
+				text[i] = value;
+				refresh();
+			});
+		}
+		return List.of(
+				Option.widget(() -> tr("wf_exit"), labelFields[i]),
+				Option.widget(() -> tr("wf_exit_text"), textFields[i]).wide(),
+				EditorWidgets.choice(List.of(SignArrow.values()), () -> arrow[i], EditorWidgets::arrowLabel, value -> arrow[i] = value),
+				Option.toggle(tr("wf_exit_on_board"), () -> !hidden[i], () -> {
+					hidden[i] = !hidden[i];
+					refresh();
+				}));
+	}
+
+	private static Text tr(String key, Object... args) {
+		return Text.translatable(EditorWidgets.KEY + key, args);
 	}
 
 	@Override
@@ -132,13 +177,6 @@ public final class ExitSettingsScreen extends Screen {
 		if (!valid.getAsBoolean()) {
 			MinecraftClient.getInstance().setScreen(null);
 		}
-	}
-
-	@Override
-	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-		ClientCompat.renderBackground(this, context, mouseX, mouseY, delta);
-		context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 12, AureliaPalette.TEXT);
-		super.render(context, mouseX, mouseY, delta);
 	}
 
 	@Override
@@ -151,6 +189,6 @@ public final class ExitSettingsScreen extends Screen {
 			}
 		}
 		onDone.accept(out);
-		MinecraftClient.getInstance().setScreen(parent);
+		super.close();
 	}
 }

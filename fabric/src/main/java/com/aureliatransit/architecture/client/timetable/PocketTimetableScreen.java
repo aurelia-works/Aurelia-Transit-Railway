@@ -4,47 +4,61 @@ import com.aureliatransit.architecture.AureliaTransitArchitecture;
 import com.aureliatransit.architecture.timetable.PocketSheet;
 import com.aureliatransit.architecture.timetable.PocketTimetableItem;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.item.ItemStack;
 import net.minecraft.text.Text;
-import org.mtr.atr.compat.ClientCompat;
+import org.mtr.aurelia.client.ui.AureliaFrame;
+import org.mtr.aurelia.client.ui.Option;
+import org.mtr.aurelia.client.ui.OptionList;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 
 /**
- * The printed sheet. Lines are drawn with the same text renderer the passenger terminal uses for its rows, on a paper
- * panel, so a timetable and a line map read like the signs and boards elsewhere in the mod.
+ * The printed sheet: a paper page in the window, its title on the station board. Long sheets scroll.
  */
-public final class PocketTimetableScreen extends Screen {
+public final class PocketTimetableScreen extends AureliaFrame {
 
 	private static final int PAPER = 0xFFF4EFE4;
 	private static final int INK = 0xFF1C1A17;
-	private static final int RULE = 0xFFB7A98A;
+	private static final int FAINT_INK = 0xFF7A6B4C;
 
 	private final PocketSheet.Sheet sheet;
 
 	public PocketTimetableScreen(ItemStack stack) {
-		super(Text.translatable("item." + AureliaTransitArchitecture.MOD_ID + ".pocket_timetable"));
+		super(Text.translatable("item." + AureliaTransitArchitecture.MOD_ID + ".pocket_timetable"), null);
 		this.sheet = PocketTimetableItem.read(stack);
 	}
 
 	@Override
-	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-		ClientCompat.renderBackground(this, context, mouseX, mouseY, delta);
-		final int width = 220;
-		final int height = 16 + (sheet.lines().size() + 2) * 12;
-		final int left = (this.width - width) / 2;
-		final int top = Math.max(16, (this.height - height) / 2);
-		context.fill(left, top, left + width, top + height, PAPER);
-		context.fill(left, top, left + width, top + 2, RULE);
-		final Text title = Text.literal(sheet.title().isEmpty() ? getTitle().getString() : sheet.title());
-		context.drawText(textRenderer, title, left + 8, top + 8, INK, false);
-		context.drawText(textRenderer, Text.translatable("screen." + AureliaTransitArchitecture.MOD_ID + ".pocket_" + sheet.kind().name().toLowerCase(java.util.Locale.ROOT)),
-				left + 8, top + 20, RULE, false);
-		int y = top + 36;
+	protected Text board() {
+		return sheet.title().isEmpty() ? title : Text.literal(sheet.title());
+	}
+
+	@Override
+	protected int maxWidth() {
+		return 260;
+	}
+
+	@Override
+	protected int maxHeight() {
+		// as tall as the sheet, so a short one has no empty paper
+		return Math.max(130, 100 + sheet.lines().size() * 14);
+	}
+
+	@Override
+	protected void build() {
+		final List<Option> rows = new ArrayList<>();
+		rows.add(Option.info(() -> Text.translatable("screen." + AureliaTransitArchitecture.MOD_ID + ".pocket_" + sheet.kind().name().toLowerCase(Locale.ROOT))).colour(FAINT_INK));
 		for (final String line : sheet.lines()) {
-			context.drawText(textRenderer, Text.literal(line), left + 8, y, INK, false);
-			y += 12;
+			rows.add(Option.info(() -> Text.literal(line)).colour(INK));
 		}
-		super.render(context, mouseX, mouseY, delta);
+		addDrawableChild(new OptionList(body, accent()).face(PAPER).set(rows));
+	}
+
+	@Override
+	protected void drawBody(DrawContext context, int mouseX, int mouseY, float delta) {
+		context.fill(body.x(), body.y(), body.right(), body.bottom(), PAPER);
 	}
 
 	@Override

@@ -189,6 +189,7 @@ public final class PanelShots implements ClientModInitializer {
 			RideInfoBox.previewForScreenshots(sampleRide, false);
 			return null;
 		}));
+		ScreenShots.add((name, open) -> shots.add(new Shot(name, open)));
 		// -Datr.panelshots.only=<text>+<text> takes only the shots whose names contain one of these
 		final String only = System.getProperty("atr.panelshots.only", "");
 		if (!only.startsWith("02l")) {
@@ -358,7 +359,7 @@ public final class PanelShots implements ClientModInitializer {
 		}
 	}
 
-	private static java.util.stream.Stream<net.minecraft.client.gui.widget.ClickableWidget> widgets(net.minecraft.client.gui.ParentElement parent) {
+	static java.util.stream.Stream<net.minecraft.client.gui.widget.ClickableWidget> widgets(net.minecraft.client.gui.ParentElement parent) {
 		return List.copyOf(parent.children()).stream().flatMap(child -> child instanceof net.minecraft.client.gui.ParentElement inner ? widgets(inner)
 				: child instanceof net.minecraft.client.gui.widget.ClickableWidget widget ? java.util.stream.Stream.of(widget) : java.util.stream.Stream.empty());
 	}

@@ -7,17 +7,18 @@ import com.aureliatransit.architecture.text.SignArrow;
 import com.aureliatransit.architecture.text.TextAlignment;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
+import org.mtr.aurelia.client.ui.AureliaPalette;
+import org.mtr.aurelia.client.ui.Option;
 
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
- * Widgets and the panel preview shared by the information editor and the sign editor.
+ * Rows, names and the panel preview shared by the information editor and the sign editor.
  */
 public final class EditorWidgets {
 
@@ -26,41 +27,31 @@ public final class EditorWidgets {
 	private EditorWidgets() {
 	}
 
-	/**
-	 * A button that steps through {@code values} on each click.
-	 */
-	public static <T> ButtonWidget cycler(int x, int y, int width, List<T> values, T initial, Function<T, Text> label, Consumer<T> onChange) {
-		final int[] index = {Math.max(0, values.indexOf(initial))};
-		return ButtonWidget.builder(label.apply(values.get(index[0])), button -> {
-			index[0] = (index[0] + 1) % values.size();
-			final T value = values.get(index[0]);
-			button.setMessage(label.apply(value));
-			onChange.accept(value);
-		}).dimensions(x, y, width, 20).build();
+	/** A row that steps through {@code values} on each press. */
+	public static <T> Option choice(List<T> values, Supplier<T> value, Function<T, Text> label, Consumer<T> change) {
+		return Option.choice(() -> label.apply(value.get()), () -> change.accept(values.get((Math.max(0, values.indexOf(value.get())) + 1) % values.size())));
+	}
+
+	/** A colour of the sign palette, its name written in that colour. */
+	public static Option accentChoice(Supplier<AccentPalette> value, Function<AccentPalette, Text> label, Consumer<AccentPalette> change) {
+		return choice(List.of(AccentPalette.values()), value, label, change)
+				.colour(() -> value.get() == AccentPalette.NONE ? AureliaPalette.TEXT : 0xFF000000 | value.get().rgb());
 	}
 
 	public static Text alignmentLabel(TextAlignment alignment) {
 		return Text.translatable(KEY + "align", Text.translatable(KEY + "align." + alignment.name().toLowerCase(Locale.ROOT)));
 	}
 
+	public static Text accentName(AccentPalette accent) {
+		return Text.translatable(KEY + "accent." + accent.name().toLowerCase(Locale.ROOT));
+	}
+
 	public static Text accentLabel(AccentPalette accent) {
-		final MutableText name = Text.translatable(KEY + "accent." + accent.name().toLowerCase(Locale.ROOT));
-		if (accent != AccentPalette.NONE) {
-			name.styled(style -> style.withColor(accent.rgb()));
-		}
-		return Text.translatable(KEY + "accent", name);
+		return Text.translatable(KEY + "accent", accentName(accent));
 	}
 
 	public static Text arrowLabel(SignArrow arrow) {
 		return Text.translatable(KEY + "arrow", arrow == SignArrow.NONE ? Text.translatable(KEY + "arrow.none") : Text.literal(arrow.glyph()));
-	}
-
-	public static Text shortAccent(AccentPalette accent) {
-		final MutableText name = Text.translatable(KEY + "accent." + accent.name().toLowerCase(Locale.ROOT));
-		if (accent != AccentPalette.NONE) {
-			name.styled(style -> style.withColor(accent.rgb()));
-		}
-		return name;
 	}
 
 	/**

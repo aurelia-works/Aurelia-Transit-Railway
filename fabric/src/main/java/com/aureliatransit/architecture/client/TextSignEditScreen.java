@@ -19,27 +19,27 @@ import com.aureliatransit.architecture.text.SignStyle;
 import com.aureliatransit.architecture.text.TextAlignment;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.registry.Registries;
-import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
+
+import org.mtr.aurelia.client.ui.AureliaFrame;
+import org.mtr.aurelia.client.ui.AureliaPalette;
+import org.mtr.aurelia.client.ui.Option;
+import org.mtr.aurelia.client.ui.OptionList;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import org.mtr.atr.compat.ClientCompat;
 
 /**
  * Editor for every sign kind. Which controls appear depends on the sign's {@link SignStyle}; a live preview uses the
  * same layout code as the in-world renderer. Sent on close.
  */
-public class TextSignEditScreen extends Screen {
+public class TextSignEditScreen extends AureliaFrame {
 
-	private static final int WIDTH = 260;
-	private static final int PREVIEW_MAX_HEIGHT = 52;
+	private static final int PREVIEW_MAX_HEIGHT = 56;
 
 	private final BlockPos pos;
 	private final TextSignBlockEntity sign;
@@ -68,9 +68,10 @@ public class TextSignEditScreen extends Screen {
 	private PanelLayout.Panel preview = PanelLayout.Panel.EMPTY;
 	private boolean previewDirty = true;
 	private boolean sent;
+	private int previewHeight;
 
 	public TextSignEditScreen(BlockPos pos, TextSignBlockEntity sign) {
-		super(Text.translatable(EditorWidgets.KEY + "edit_sign"));
+		super(Text.translatable(EditorWidgets.KEY + "edit_sign"), null);
 		this.pos = pos;
 		this.sign = sign;
 		this.layout = sign.getLayout();
@@ -100,105 +101,109 @@ public class TextSignEditScreen extends Screen {
 		return layout == null ? 8 : layout.height();
 	}
 
-	@Override
-	protected void init() {
-		routeFields.clear();
-		final float scale = previewScale();
-		int y = 14 + Math.round(panelHeight() * scale) + 14;
-		final int left = (width - WIDTH) / 2;
+	private static Text tr(String key, Object... args) {
+		return Text.translatable(EditorWidgets.KEY + key, args);
+	}
 
-		primaryField = field(left, y, WIDTH, SignData.MAX_PRIMARY, initial.primary(), style.isNumberPlate() ? "caption" : "name");
-		y += 22;
-		if (style.hasSecondary()) {
-			secondaryField = field(left, y, WIDTH, SignData.MAX_SECONDARY, initial.secondary(), "secondary");
-			y += 22;
-		}
-		if (style.hasPlatform()) {
-			platformField = field(left, y, 60, SignData.MAX_PLATFORM, initial.platform(), "platform");
-			if (style.hasArrow()) {
-				addDrawableChild(EditorWidgets.cycler(left + 64, y, 100, List.of(SignArrow.values()), arrow, EditorWidgets::arrowLabel, value -> {
-					arrow = value;
-					previewDirty = true;
-				}));
-				addDrawableChild(EditorWidgets.cycler(left + 168, y, WIDTH - 168, List.of(TextAlignment.values()), alignment, EditorWidgets::alignmentLabel, value -> {
-					alignment = value;
-					previewDirty = true;
-				}));
-			}
-			y += 22;
-		}
-		if (style.hasRoutes()) {
-			for (int i = 0; i < SignStyle.MAX_ROUTES; i++) {
+	@Override
+	protected int maxWidth() {
+		return 440;
+	}
+
+	@Override
+	protected int accent() {
+		return AureliaPalette.LINE_WORLD;
+	}
+
+	@Override
+	protected void build() {
+		final boolean first = primaryField == null;
+		if (first) {
+			primaryField = field(SignData.MAX_PRIMARY, initial.primary(), style.isNumberPlate() ? "caption" : "name");
+			secondaryField = style.hasSecondary() ? field(SignData.MAX_SECONDARY, initial.secondary(), "secondary") : null;
+			platformField = style.hasPlatform() ? field(SignData.MAX_PLATFORM, initial.platform(), "platform") : null;
+			for (int i = 0; style.hasRoutes() && i < SignStyle.MAX_ROUTES; i++) {
 				final int index = i;
-				final int x = left + (i % 2) * (WIDTH / 2 + 2);
-				final TextFieldWidget routeField = field(x, y, 44, RouteBadge.MAX_LABEL, routeState[i].label(), "route");
+				final TextFieldWidget routeField = field(RouteBadge.MAX_LABEL, routeState[i].label(), "route");
 				routeField.setChangedListener(text -> {
 					routeState[index] = new RouteBadge(text, routeState[index].color());
 					previewDirty = true;
 				});
 				routeFields.add(routeField);
-				addDrawableChild(EditorWidgets.cycler(x + 46, y, WIDTH / 2 - 48, List.of(AccentPalette.values()), routeState[i].color(), EditorWidgets::shortAccent, value -> {
-					routeState[index] = new RouteBadge(routeState[index].label(), value);
-					previewDirty = true;
-				}));
-				if (i % 2 == 1) {
-					y += 22;
-				}
 			}
 		}
-		final int half = (WIDTH - 4) / 2;
+		previewHeight = Math.min(PREVIEW_MAX_HEIGHT, body.h() / 4);
+		final OptionList list = addDrawableChild(new OptionList(body.afterTop(previewHeight + 8), accent()).set(options()));
+		if (first) {
+			setFocused(list);
+			list.setFocused(primaryField);
+		}
+		previewDirty = true;
+	}
+
+	private List<Option> options() {
+		final List<Option> options = new ArrayList<>();
+		options.add(Option.widget(() -> tr(style.isNumberPlate() ? "caption" : "name"), primaryField));
+		if (style.hasAutoName() && style.hasArrow()) {
+			options.add(EditorWidgets.choice(List.of(Boolean.FALSE, Boolean.TRUE), () -> auto, value -> tr(value ? "auto_on" : "auto_off"), value -> {
+				auto = value;
+				previewDirty = true;
+			}));
+		}
+		if (secondaryField != null) {
+			options.add(Option.widget(() -> tr("secondary"), secondaryField));
+		}
+		if (platformField != null) {
+			options.add(Option.widget(() -> tr("platform"), platformField));
+		}
+		if (style.hasPlatform() && style.hasArrow()) {
+			options.add(EditorWidgets.choice(List.of(SignArrow.values()), () -> arrow, EditorWidgets::arrowLabel, value -> {
+				arrow = value;
+				previewDirty = true;
+			}));
+		}
 		if (status != null) {
-			addDrawableChild(EditorWidgets.cycler(left, y, WIDTH, List.of(ElevatedKinds.LiftStatus.values()), status,
-					value -> Text.translatable("screen.aurelia_transit_architecture.lift_status", LiftPanelLayout.status(value.ordinal()).label()), value -> {
+			options.add(EditorWidgets.choice(List.of(ElevatedKinds.LiftStatus.values()), () -> status,
+					value -> tr("lift_status", LiftPanelLayout.status(value.ordinal()).label()), value -> {
 						status = value;
 						previewDirty = true;
 					}));
-			y += 22;
 		}
-		if (!style.hasArrow()) {
-			addDrawableChild(EditorWidgets.cycler(left, y, half, List.of(TextAlignment.values()), alignment, EditorWidgets::alignmentLabel, value -> {
-				alignment = value;
-				previewDirty = true;
-			}));
-			addDrawableChild(EditorWidgets.cycler(left + half + 4, y, half, List.of(AccentPalette.values()), accent, EditorWidgets::accentLabel, value -> {
-				accent = value;
-				previewDirty = true;
-			}));
-		} else {
-			addDrawableChild(EditorWidgets.cycler(left, y, style.hasAutoName() ? half : WIDTH, List.of(AccentPalette.values()), accent, EditorWidgets::accentLabel, value -> {
-				accent = value;
-				previewDirty = true;
-			}));
-			if (style.hasAutoName()) {
-				addDrawableChild(EditorWidgets.cycler(left + half + 4, y, half, List.of(Boolean.FALSE, Boolean.TRUE), auto,
-						value -> Text.translatable(EditorWidgets.KEY + (value ? "auto_on" : "auto_off")), value -> {
-							auto = value;
-							previewDirty = true;
-						}));
+		if (!routeFields.isEmpty()) {
+			options.add(Option.heading(EditorWidgets.KEY + "routes_heading"));
+			for (int i = 0; i < routeFields.size(); i++) {
+				final int index = i;
+				options.add(Option.widget(() -> tr("line", index + 1), routeFields.get(i)));
+				options.add(EditorWidgets.accentChoice(() -> routeState[index].color(), value -> tr("route_colour", EditorWidgets.accentName(value)), value -> {
+					routeState[index] = new RouteBadge(routeState[index].label(), value);
+					previewDirty = true;
+				}));
 			}
 		}
+		options.add(Option.heading(EditorWidgets.KEY + "look_heading"));
+		options.add(EditorWidgets.accentChoice(() -> accent, EditorWidgets::accentLabel, value -> {
+			accent = value;
+			previewDirty = true;
+		}));
 		if (look != null) {
-			y += 22;
-			addDrawableChild(EditorWidgets.cycler(left, y, half, NameSignBlock.looks(), look, NameSignBlock::getName, value -> look = value));
-			addDrawableChild(EditorWidgets.cycler(left + half + 4, y, half, List.of(Boolean.FALSE, Boolean.TRUE), wall,
-					value -> Text.translatable(EditorWidgets.KEY + (value ? "mount_wall" : "mount_stand")), value -> wall = value));
+			options.add(EditorWidgets.choice(NameSignBlock.looks(), () -> look, value -> tr("sign_look", value.getName()), value -> look = value));
+			options.add(EditorWidgets.choice(List.of(Boolean.FALSE, Boolean.TRUE), () -> wall, value -> tr(value ? "mount_wall" : "mount_stand"), value -> wall = value));
 		}
-		y += 24;
-		addDrawableChild(ButtonWidget.builder(ScreenTexts.DONE, button -> close()).dimensions(left, y, WIDTH, 20).build());
-		setInitialFocus(primaryField);
+		if (style.hasPlatform() && style.hasArrow() || !style.hasArrow()) {
+			options.add(EditorWidgets.choice(List.of(TextAlignment.values()), () -> alignment, EditorWidgets::alignmentLabel, value -> {
+				alignment = value;
+				previewDirty = true;
+			}).advanced());
+		}
+		return options;
 	}
 
-	private TextFieldWidget field(int x, int y, int fieldWidth, int maxLength, String value, String nameKey) {
-		final TextFieldWidget field = new TextFieldWidget(textRenderer, x, y, fieldWidth, 18, Text.translatable(EditorWidgets.KEY + nameKey));
+	private TextFieldWidget field(int maxLength, String value, String nameKey) {
+		final TextFieldWidget field = new TextFieldWidget(textRenderer, 0, 0, 100, 18, tr(nameKey));
 		field.setMaxLength(maxLength);
 		field.setText(value);
-		field.setPlaceholder(Text.translatable(EditorWidgets.KEY + nameKey));
 		field.setChangedListener(text -> previewDirty = true);
-		return addDrawableChild(field);
-	}
-
-	private float previewScale() {
-		return Math.min((WIDTH + 40F) / panelWidth(), PREVIEW_MAX_HEIGHT / panelHeight());
+		return field;
 	}
 
 	private SignData current() {
@@ -227,18 +232,16 @@ public class TextSignEditScreen extends Screen {
 	}
 
 	@Override
-	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-		ClientCompat.renderBackground(this, context, mouseX, mouseY, delta);
-		super.render(context, mouseX, mouseY, delta);
+	protected void drawBody(DrawContext context, int mouseX, int mouseY, float delta) {
 		if (previewDirty) {
 			previewDirty = false;
 			final SignData data = current();
 			preview = SignPanels.layout(data, TextSignBlockEntityRenderer.resolvePrimary(data, style, pos), style, status == null ? -1 : status.ordinal(), panelWidth(),
 					panelHeight(), s -> textRenderer.getWidth(s));
 		}
-		final float scale = previewScale();
-		final int previewWidth = Math.round(panelWidth() * scale);
-		EditorWidgets.drawPreview(context, textRenderer, preview, (width - previewWidth) / 2, 14, panelWidth(), panelHeight(), scale, faceColor());
+		final float scale = Math.min((body.w() - 4) / panelWidth(), previewHeight / panelHeight());
+		EditorWidgets.drawPreview(context, textRenderer, preview, body.x() + (body.w() - Math.round(panelWidth() * scale)) / 2, body.y() + 2, panelWidth(),
+				panelHeight(), scale, faceColor());
 	}
 
 	@Override
