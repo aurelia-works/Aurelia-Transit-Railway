@@ -38,7 +38,7 @@ public final class ConfirmDeleteScreen extends CompatScreen {
 		box = new Box((width - WIDTH) / 2, (height - HEIGHT) / 2, WIDTH, HEIGHT);
 		final int w = (WIDTH - 24) / 2;
 		setInitialFocus(addDrawableChild(new AureliaButton(new Box(box.x() + 8, box.bottom() - 26, w, 18), Text.translatable("gui.aurelia.edit.delete.keep"), false, this::close)));
-		addDrawableChild(new AureliaButton(new Box(box.x() + 16 + w, box.bottom() - 26, w, 18), Text.translatable("gui.aurelia.edit.delete.yes"), false, () -> {
+		addDrawableChild(new AureliaButton(new Box(box.x() + 16 + w, box.bottom() - 26, w, 18), Text.translatable("gui.aurelia.edit.delete.yes").styled(style -> style.withColor(AureliaPalette.DANGER & 0xFFFFFF)), false, () -> {
 			delete.run();
 			close();
 		}));

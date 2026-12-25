@@ -167,7 +167,6 @@ public final class HubScreen extends AureliaFrame {
         for (RoadProfile profile : StratosTools.layouts()) {
             String id = profile.id();
             options.add(Option.action("stratos.road.profile." + id, () -> StratosTools.chooseLayout(id))
-                    .detail(() -> Text.translatable("stratos.hub.layout_width", profile.width()))
                     .picture(PICTURE_WIDTH, PICTURE_HEIGHT, (graphics, x, y) -> RoadPicture.draw(graphics, profile, settings.palette(), x, y,
                             PICTURE_WIDTH, PICTURE_HEIGHT))
                     .chosen(() -> settings.profile() == profile).help(() -> Text.translatable("stratos.hub.layout_tip", profile.width())).tile());
