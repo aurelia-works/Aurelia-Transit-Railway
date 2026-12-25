@@ -85,8 +85,10 @@ public final class DepotHealthScreen extends AureliaListFrame<Long> {
 			final int rank = DepotHealth.rank(problems.get(info.id()));
 			final int count = problems.get(info.id()).size();
 			final Depot depot = MtrBridge.dashboardData().depotIdMap.get(info.id());
+			final Text health = count == 0 ? Text.translatable("gui.aurelia.depots.ok") : Text.translatable(count == 1 ? "gui.aurelia.depots.one_problem" : "gui.aurelia.depots.problems", count);
+			// where it is, so depots with long look-alike names can be told apart
 			return new PickList.Row<>(info.id(), Text.literal(info.name()),
-					count == 0 ? Text.translatable("gui.aurelia.depots.ok") : Text.translatable(count == 1 ? "gui.aurelia.depots.one_problem" : "gui.aurelia.depots.problems", count),
+					depot == null ? health : health.copy().append(" · " + depot.getCenter().getX() + ", " + depot.getCenter().getZ()),
 					depot == null ? 0 : 0xFF000000 | depot.getColor(), rank == 0 ? PickList.State.FAULT : rank == 1 ? PickList.State.WARNING : PickList.State.OK);
 		}).toList();
 	}

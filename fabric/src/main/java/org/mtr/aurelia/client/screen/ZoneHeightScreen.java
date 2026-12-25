@@ -96,7 +96,7 @@ public final class ZoneHeightScreen extends AureliaListFrame<AreaBase<?, ?>> {
 				Option.widget(() -> Text.translatable("gui.aurelia.height.top"), topField).help("gui.aurelia.height.help"),
 				Option.action("gui.aurelia.height.my_bottom", () -> bottomField.setText(playerY())).tile(),
 				Option.action("gui.aurelia.height.my_top", () -> topField.setText(playerY())).tile(),
-				Option.action("gui.aurelia.height.save", this::save).primary().enabled(this::canSave),
+				Option.action("gui.aurelia.height.save", this::save).primary().help("gui.aurelia.height.save.help").enabled(this::canSave),
 				Option.info(() -> preview).colour(() -> previewColour),
 				Option.action("gui.aurelia.height.clear", () -> {
 					bottomField.setText("");

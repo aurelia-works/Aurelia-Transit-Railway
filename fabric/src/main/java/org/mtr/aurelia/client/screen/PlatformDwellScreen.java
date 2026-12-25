@@ -99,7 +99,7 @@ public final class PlatformDwellScreen extends AureliaListFrame<Object> {
 		final List<Option> options = new ArrayList<>();
 		options.add(Option.widget(() -> Text.translatable("gui.aurelia.dwell.wait"), dwell).help("gui.aurelia.dwell.invalid"));
 		options.add(Option.action(() -> Text.translatable("gui.aurelia.dwell.set", ticked.size()), this::set).primary()
-				.enabled(() -> editable() && DwellTime.parseMillis(dwell.getText()).isPresent()));
+				.help("gui.aurelia.dwell.set.help").enabled(() -> editable() && DwellTime.parseMillis(dwell.getText()).isPresent()));
 		options.add(Option.action("gui.aurelia.dwell.less", () -> apply(millis -> DwellTime.adjust(millis, -NUDGE_MILLIS), "-5 s")).tile().enabled(this::editable));
 		options.add(Option.action("gui.aurelia.dwell.more", () -> apply(millis -> DwellTime.adjust(millis, NUDGE_MILLIS), "+5 s")).tile().enabled(this::editable));
 		if (!depotsToRegenerate.isEmpty()) {

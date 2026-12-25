@@ -133,7 +133,9 @@ public final class FareZonesScreen extends AureliaFrame {
 			final int x = (int) Math.round(left + spot.x * scale);
 			final int y = (int) Math.round(top + spot.z * scale);
 			final Text zone = Text.translatable("gui.aurelia.fare.zones_station", "", spot.zone1);
-			final String label = textRenderer.trimToWidth(spot.name, (mapRight - body.x()) / 2 - textRenderer.getWidth(zone)) + zone.getString();
+			// under half the map, so it fits on one side of its station wherever that stands
+			final int room = (mapRight - body.x()) / 2 - 6 - textRenderer.getWidth(zone);
+			final String label = (textRenderer.getWidth(spot.name) <= room ? spot.name : textRenderer.trimToWidth(spot.name, room - textRenderer.getWidth("…")) + "…") + zone.getString();
 			final int width = textRenderer.getWidth(label);
 			// right of its station, or else left of it
 			for (final int at : new int[]{x + 6, x - 6 - width}) {
