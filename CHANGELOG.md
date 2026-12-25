@@ -38,7 +38,7 @@
 - Opening another world in the same session no longer keeps the whole last one in memory, and its departure lists are no longer changed by two threads at once.
 - Leaving the server, respawning or changing dimension ends a train ride everywhere. Other players no longer see someone who left still on the train, and after respawning you are no longer pulled back on board.
 - What the server keeps about a player who leaves is cleared on the server thread, so a disconnect no longer changes it in the middle of a tick.
-- The Resource Pack Creator exports packs whose name has a character like `:` or `/` in it. "GWR: Class 800" gave an empty file and "Class 800/801" none at all, without a word.
+- The Resource Pack Creator exports packs whose name has a character like `:` or `/` in it. On Windows "GWR: Class 800" gave an empty file, and "Class 800/801" none at all, without a word.
 - What the game keeps from a server is cleared on the client thread, so being kicked or losing the connection no longer changes it in the middle of a frame.
 - The depot settings the server takes only from players who may use the dashboard are grey for everyone else, instead of doing nothing when pressed.
 
