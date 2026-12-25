@@ -1,7 +1,6 @@
 package com.aureliatransit.architecture.client.live;
 
 import com.aureliatransit.architecture.transit.StationAssociation;
-import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
@@ -16,21 +15,13 @@ import java.util.function.Consumer;
  */
 public final class StationPickerScreen extends LiveConfigScreen {
 
-	private final Screen parent;
 	private final Consumer<StationAssociation> onDone;
 	private final BooleanSupplier valid;
 
 	public StationPickerScreen(Screen parent, BlockPos pos, StationAssociation initial, BooleanSupplier valid, Consumer<StationAssociation> onDone) {
-		super(Text.translatable("screen.aurelia_transit_architecture.wf_station_source"), pos, initial);
-		this.parent = parent;
+		super(Text.translatable("screen.aurelia_transit_architecture.wf_station_pick"), parent, pos, initial);
 		this.onDone = onDone;
 		this.valid = valid;
-	}
-
-	@Override
-	protected void init() {
-		buildAssociationWidgets();
-		addDone();
 	}
 
 	@Override
@@ -41,10 +32,5 @@ public final class StationPickerScreen extends LiveConfigScreen {
 	@Override
 	protected boolean stillValid() {
 		return valid.getAsBoolean();
-	}
-
-	@Override
-	public void close() {
-		MinecraftClient.getInstance().setScreen(parent);
 	}
 }

@@ -52,6 +52,12 @@ public abstract class AureliaListFrame<T> extends AureliaFrame {
 	protected void buildDetail(Box top) {
 	}
 
+	/** What to show picked when the screen opens, so the player lands on an answer; null to let them choose. */
+	@Nullable
+	protected T pickAtStart() {
+		return null;
+	}
+
 	/** Adds the buttons at the bottom, the most important first. */
 	protected void buildFooter() {
 	}
@@ -81,7 +87,21 @@ public abstract class AureliaListFrame<T> extends AureliaFrame {
 		buildDetail(detail.top(Math.max(0, top - 4)));
 		details = addDrawableChild(new OptionList(detail.afterTop(top), accent()).whenEmpty(pickText()));
 		buildFooter();
+		if (picked == null) {
+			final T first = pickAtStart();
+			if (first != null) {
+				picked = first;
+				pickedAnother(null);
+			}
+		}
 		refresh();
+	}
+
+	/** Reads only the rows again, for a list that changes while its options read their own live values. Does nothing before the list is there. */
+	protected final void refreshList() {
+		if (list != null) {
+			list.set(rows(), picked);
+		}
 	}
 
 	/** Reads the rows and the options again; what is picked stays picked. */

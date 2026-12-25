@@ -5,8 +5,9 @@ import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.Text;
+import net.minecraft.text.TextColor;
 
-/** A button in an {@link AureliaFrame}: plain, or the green one for the thing to do. */
+/** A button in an {@link AureliaFrame}: plain, or the green one for the thing to do. A message with a colour of its own keeps it (red for what cannot be undone). */
 public final class AureliaButton extends ButtonWidget {
 
 	private final boolean primary;
@@ -29,6 +30,7 @@ public final class AureliaButton extends ButtonWidget {
 		} else {
 			AureliaChrome.button(context, getX(), getY(), width, height, isHovered(), active, focused);
 		}
-		context.drawCenteredTextWithShadow(textRenderer, OptionList.fitted(textRenderer, getMessage().getString(), width - 6), getX() + width / 2, getY() + (height - 8) / 2, AureliaChrome.labelColor(active));
+		final TextColor color = getMessage().getStyle().getColor();
+		context.drawCenteredTextWithShadow(textRenderer, OptionList.fitted(textRenderer, getMessage().getString(), width - 6), getX() + width / 2, getY() + (height - 8) / 2, active && color != null ? 0xFF000000 | color.getRgb() : AureliaChrome.labelColor(active));
 	}
 }

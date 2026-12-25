@@ -48,6 +48,7 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 	private String search = "";
 	private boolean advancedOpen;
 	private Text empty = Text.empty();
+	private int face = AureliaPalette.SURFACE;
 	@Nullable
 	private Row pointed;
 
@@ -71,6 +72,12 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 		return this;
 	}
 
+	/** The colour under the list, when it is not the window's own (a printed sheet). */
+	public OptionList face(int face) {
+		this.face = face;
+		return this;
+	}
+
 	/** Only rows with every word of {@code search} in their name or explanation; advanced rows included. */
 	public void search(String search) {
 		if (!this.search.equals(search)) {
@@ -91,7 +98,8 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 	}
 
 	private void rebuild() {
-		final Option keep = getFocused() instanceof ClickableWidget widget ? rows.stream().filter(row -> row.widget == widget).map(row -> row.option).findFirst().orElse(null) : null;
+		final Element focused = getFocused();
+		final Row keep = rows.stream().filter(row -> row.widget == focused).findFirst().orElse(null);
 		rows.clear();
 		widgets.clear();
 		final List<Option> plain = new ArrayList<>();
@@ -124,7 +132,8 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 			}
 		}
 		layout();
-		super.setFocused(rows.stream().filter(row -> row.option == keep).map(row -> (Element) row.widget).findFirst().orElse(null));
+		// a field is the same widget again; a row is found by its name, as a page's options are new objects each time
+		super.setFocused(keep == null ? null : rows.stream().filter(row -> row.widget == keep.widget || row.option.kind == keep.option.kind && row.option.name().equals(keep.option.name())).map(row -> (Element) row.widget).findFirst().orElse(null));
 	}
 
 	private boolean matches(Option option) {
@@ -169,7 +178,13 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 					run++;
 				}
 			}
-			final int columns = Math.max(1, Math.min(Math.min(3, run), width() / (rows.get(i).option.detail == null ? SHORT_TILE : TILE)));
+			// as many tiles side by side as leave every name whole
+			int tile = leastWidth(rows.get(i).option);
+			for (int j = 0; j < run; j++) {
+				tile = Math.max(tile, textWidth(rows.get(i + j).option));
+			}
+			final int columns = Math.max(1, Math.min(Math.min(3, run), width() / tile));
+			int tallest = 0;
 			for (int j = 0; j < run; j++) {
 				final Row row = rows.get(i + j);
 				final int column = j % columns;
@@ -178,8 +193,13 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 				row.y = y;
 				row.text = row.option.text.get().getString();
 				row.h = height(row);
+				tallest = Math.max(tallest, row.h);
 				if (column == columns - 1 || j == run - 1) {
-					y += row.h + (row.option.kind == Option.Kind.HEADING ? 0 : 2);
+					for (int k = j - column; k <= j; k++) {
+						rows.get(i + k).h = tallest;
+					}
+					y += tallest + (row.option.kind == Option.Kind.HEADING ? 0 : 2);
+					tallest = 0;
 				}
 			}
 			i += run;
@@ -187,12 +207,23 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 		scroll.size(box, y);
 	}
 
+	private static int leastWidth(Option option) {
+		return option.detail != null ? TILE : option.picture == null ? SHORT_TILE : SHORT_TILE + option.pictureWidth + 30;
+	}
+
+	/** What a tile needs to show its texts whole. */
+	private int textWidth(Option option) {
+		final int text = Math.max(textRenderer.getWidth(option.text.get()), option.detail == null ? 0 : textRenderer.getWidth(option.detail.get()));
+		return text + 3 * PAD + (option.picture == null ? 0 : option.pictureWidth + PAD);
+	}
+
 	private int height(Row row) {
 		final Option option = row.option;
 		return switch (option.kind) {
 			case HEADING -> HEADING;
-			case INFO -> Math.max(1, textRenderer.wrapLines(row.option.text.get(), width() - 2 * PAD).size()) * LINE + 4;
-			case ACTION -> option.detail == null ? ROW : ROW + 8;
+			case INFO -> Math.max(1, textRenderer.wrapLines(option.text.get(), width() - 2 * PAD).size()) * LINE + 4;
+			case ACTION -> Math.max(option.detail == null ? ROW : ROW + 8, option.picture == null ? 0 : option.pictureHeight + 6);
+			case TOGGLE -> option.detail == null ? ROW : ROW + 8;
 			case WIDGET -> option.wide || stacked(row) ? option.widget.getHeight() + underLabel(row) + 2 : Math.max(ROW, option.widget.getHeight() + 2);
 			default -> stacked(row) ? ROW + 12 : ROW;
 		};
@@ -208,6 +239,7 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 		return switch (row.option.kind) {
 			case SEGMENTS -> textRenderer.getWidth(row.text) + 3 * PAD + segmentsWidth(row.option) > width();
 			case SLIDER, CHOICE, WIDGET -> width() < NARROW || textRenderer.getWidth(Option.label(row.text)) + 3 * PAD > width() - controlWidth();
+			case READOUT -> textRenderer.getWidth(row.text) + textRenderer.getWidth(row.option.detail.get()) + 3 * PAD > width();
 			default -> false;
 		};
 	}
@@ -267,7 +299,7 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 			}
 			row.draw(context, y, inside ? mouseX : -1, inside ? mouseY : -1, delta);
 		}
-		scroll.draw(context, AureliaPalette.SURFACE);
+		scroll.draw(context, face);
 		context.disableScissor();
 		if (rows.isEmpty()) {
 			AureliaChrome.wrapped(context, textRenderer, search.isBlank() ? empty : Text.translatable("gui.aurelia.kit.no_match", search.strip()), box.x() + box.w() / 2, box.y() + Math.min(24, box.h() / 3), box.w() - 16, true, AureliaPalette.TEXT_DIM);
@@ -470,7 +502,11 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 			}
 			final Box control = control();
 			final int room = option.kind == Option.Kind.TOGGLE ? width - AureliaSwitch.WIDTH - 3 * PAD : stacked ? width - 2 * PAD : width - control.w() - 2 * PAD;
-			context.drawText(textRenderer, fitted(textRenderer, option.kind == Option.Kind.TOGGLE || option.kind == Option.Kind.SEGMENTS || option.kind == Option.Kind.READOUT ? line : Option.label(line), room), x + PAD, stacked ? y + 3 : y + (height - 8) / 2, AureliaChrome.labelColor(active), false);
+			final boolean twoLines = option.kind == Option.Kind.TOGGLE && option.detail != null;
+			context.drawText(textRenderer, fitted(textRenderer, option.kind == Option.Kind.TOGGLE || option.kind == Option.Kind.SEGMENTS || option.kind == Option.Kind.READOUT ? line : Option.label(line), room), x + PAD, stacked ? y + 3 : twoLines ? y + 5 : y + (height - 8) / 2, AureliaChrome.labelColor(active), false);
+			if (twoLines) {
+				context.drawText(textRenderer, fitted(textRenderer, option.detail.get().getString(), room), x + PAD, y + 16, active ? AureliaPalette.TEXT_DIM : AureliaPalette.TEXT_DISABLED, false);
+			}
 			switch (option.kind) {
 				case TOGGLE -> {
 					final boolean on = on();
@@ -485,8 +521,9 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 				case CHOICE -> choice(context, control, Option.value(line), hot);
 				case SEGMENTS -> segments(context, control, mouseX, mouseY);
 				case READOUT -> {
-					final Text value = option.detail.get();
-					context.drawText(textRenderer, value, x + width - PAD - textRenderer.getWidth(value), y + (height - 8) / 2, AureliaPalette.TEXT_DIM, false);
+					// too long to sit beside its name, it goes under it
+					final String value = fitted(textRenderer, option.detail.get().getString(), width - 2 * PAD);
+					context.drawText(textRenderer, value, stacked ? x + PAD : x + width - PAD - textRenderer.getWidth(value), stacked ? y + 15 : y + (height - 8) / 2, AureliaPalette.TEXT_DIM, false);
 				}
 				default -> {
 				}
@@ -505,9 +542,13 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 			} else {
 				AureliaChrome.button(context, x, y, width, height, hot, active, focused);
 			}
-			final int left = option.icon.isEmpty() ? x + PAD : x + PAD + 20;
-			if (!option.icon.isEmpty()) {
-				context.drawItem(option.icon, x + PAD - 1, y + (height - 17) / 2);
+			if (option.chosen != null && option.chosen.getAsBoolean()) {
+				context.fill(x + 1, y + 1, x + width - 1, y + height - 2, AureliaChrome.mix(AureliaPalette.RAISED, accent, 0.45F));
+				context.fill(x + 1, y + height - 3, x + width - 1, y + height - 1, accent);
+			}
+			final int left = option.picture == null ? x + PAD : x + PAD + option.pictureWidth + 4;
+			if (option.picture != null) {
+				option.picture.draw(context, x + PAD - 1, y + (height - option.pictureHeight) / 2);
 			}
 			final int room = x + width - PAD - 10 - left;
 			final int colour = !active ? AureliaPalette.TEXT_DISABLED : option.colour.getAsInt();
@@ -545,7 +586,7 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 
 		private void choice(DrawContext context, Box at, String value, boolean hot) {
 			AureliaChrome.button(context, at.x(), at.y(), at.w(), at.h(), hot, active, false);
-			context.drawCenteredTextWithShadow(textRenderer, fitted(textRenderer, value, at.w() - 20), at.x() + at.w() / 2, at.y() + (at.h() - 8) / 2, AureliaChrome.labelColor(active));
+			context.drawCenteredTextWithShadow(textRenderer, fitted(textRenderer, value, at.w() - 20), at.x() + at.w() / 2, at.y() + (at.h() - 8) / 2, active && option.colour.getAsInt() != AureliaPalette.TEXT ? option.colour.getAsInt() : AureliaChrome.labelColor(active));
 			// two small marks say that there are more values than this one
 			final int middle = at.y() + at.h() / 2;
 			final int colour = AureliaChrome.labelColor(active);
@@ -646,7 +687,7 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 	}
 
 	/** {@code text}, cut with an ellipsis where it is wider than {@code room}. */
-	static String fitted(TextRenderer textRenderer, String text, int room) {
+	public static String fitted(TextRenderer textRenderer, String text, int room) {
 		return textRenderer.getWidth(text) <= room ? text : textRenderer.trimToWidth(text, Math.max(0, room - textRenderer.getWidth("…"))).stripTrailing() + "…";
 	}
 }

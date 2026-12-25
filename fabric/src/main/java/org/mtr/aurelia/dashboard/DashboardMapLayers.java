@@ -3,12 +3,19 @@ package org.mtr.aurelia.dashboard;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.util.math.RotationAxis;
 import org.mtr.aurelia.client.map.MapGround;
 import org.mtr.aurelia.client.map.MapPinLayer;
 import org.mtr.aurelia.client.map.ServerTiles;
+import org.mtr.aurelia.client.ui.AureliaChrome;
 import org.mtr.core.data.AreaBase;
+import org.mtr.core.data.NameColorDataBase;
+import org.mtr.core.data.Position;
+import org.mtr.core.data.Route;
 import org.mtr.core.data.Station;
 import org.mtr.mod.client.MinecraftClientData;
+
+import java.util.List;
 
 /**
  * What ATR adds to MTR's dashboard map ({@code WidgetMap}), drawn through {@code DashboardMapMixin}: the explored ground
@@ -75,6 +82,48 @@ public final class DashboardMapLayers {
 			}
 		}
 		context.disableScissor();
+	}
+
+	/** Marks what is picked in the list: a frame round a station or depot, or a line through a route's stops. */
+	public static void picked(DrawContext context, int left, int top, int width, int height, double centerX, double centerZ, double scale) {
+		final NameColorDataBase picked = NetworkPanel.onMap();
+		if (picked == null) {
+			return;
+		}
+		final double midX = left + width / 2.0 - centerX * scale;
+		final double midY = top + height / 2.0 - centerZ * scale;
+		context.enableScissor(left, top, left + width, top + height);
+		if (picked instanceof AreaBase<?, ?> area && AreaBase.validCorners(area)) {
+			final int x = (int) Math.floor(midX + area.getMinX() * scale);
+			final int y = (int) Math.floor(midY + area.getMinZ() * scale);
+			final int w = Math.max(6, (int) Math.ceil((area.getMaxX() - area.getMinX()) * scale));
+			final int h = Math.max(6, (int) Math.ceil((area.getMaxZ() - area.getMinZ()) * scale));
+			AureliaChrome.frame(context, x - 2, y - 2, w + 4, h + 4, OUTLINE);
+			AureliaChrome.frame(context, x - 1, y - 1, w + 2, h + 2, 0xFFFFFFFF);
+		} else if (picked instanceof Route route) {
+			final List<Position> stops = NetworkPanel.stops(route);
+			final int colour = 0xFF000000 | route.getColor();
+			for (int i = 1; i < stops.size(); i++) {
+				line(context, midX + (stops.get(i - 1).getX() + 0.5) * scale, midY + (stops.get(i - 1).getZ() + 0.5) * scale, midX + (stops.get(i).getX() + 0.5) * scale, midY + (stops.get(i).getZ() + 0.5) * scale, colour);
+			}
+			for (final Position stop : stops) {
+				final int x = (int) Math.round(midX + (stop.getX() + 0.5) * scale);
+				final int y = (int) Math.round(midY + (stop.getZ() + 0.5) * scale);
+				context.fill(x - 4, y - 4, x + 4, y + 4, OUTLINE);
+				context.fill(x - 3, y - 3, x + 3, y + 3, 0xFFFFFFFF);
+			}
+		}
+		context.disableScissor();
+	}
+
+	private static void line(DrawContext context, double x1, double y1, double x2, double y2, int colour) {
+		context.getMatrices().push();
+		context.getMatrices().translate(x1, y1, 0);
+		context.getMatrices().multiply(RotationAxis.POSITIVE_Z.rotation((float) Math.atan2(y2 - y1, x2 - x1)));
+		final int length = (int) Math.ceil(Math.hypot(x2 - x1, y2 - y1));
+		context.fill(0, -2, length, 2, OUTLINE);
+		context.fill(0, -1, length, 1, colour);
+		context.getMatrices().pop();
 	}
 
 	/** The player's home and landmark pins, over everything MTR draws. */

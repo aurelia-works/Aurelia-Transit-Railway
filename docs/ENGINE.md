@@ -54,8 +54,8 @@ The jar is one full `atrJar` of the fork commit `ed525d9` (branch `integration/a
   Temporary files go directly in the data folder, because MTR 4.0.5 loads every file in the id folders: one left there by a
   crash became a second, cut off object after going back to it.
 - #18 (`f0401b57e`) loading a world adds saved objects in one step (50,000 rails: about 16 s to 1.7 s).
-- #20 (`61da02d`, here as `fc11533` and `ed525d9`) a train ten minutes or more behind its timetable was taken for one ten minutes early and
-  stood at the platform with its doors open until the clock came round. A train is now held for being early by at most two minutes; beyond
+- #20 (`61da02d`, here as `fc11533` and `ed525d9`) a train half a timetable or more behind (ten minutes for most depots, whose timetable
+  repeats every in-game day) was taken for an early one and stood at the platform with its doors open until the timetable came round. A train is now held for being early by at most two minutes; beyond
   that it runs as if on time. Against the jar of `6ba9ff4c0` this changes one entry of the 359, `Vehicle.class`.
 
 Compared with the jar of ATR 1.2.0, which was put together from classes of several builds, it also brings what `atr` already had:
@@ -73,7 +73,7 @@ No class, method or field of the old jar is missing, apart from the private `Fil
 ATR keeps its own limit of 0 to 240 for depot frequencies (`DepotFrequencyLimit`, `ClockFaceTimetableMixin`). The engine now also
 stops at 240 departures an hour, so whether ATR still needs its own can be looked at in a later release.
 
-Built twice from that commit, in two folders with different line endings, 358 of the 359 entries are byte-identical, all of the
+The jar before #20 (`6ba9ff4c0`) was built twice from its commit, in two folders with different line endings, 358 of the 359 entries are byte-identical, all of the
 engine's code included. The other one is `WebserverResources`, the baked-in map website: it has the same size, but its embedded
 web font styles differ. So compare a rebuilt jar entry by entry, not by its hash.
 

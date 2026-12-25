@@ -6,17 +6,19 @@ import com.aureliatransit.architecture.live.SpeakerConfig;
 import com.aureliatransit.architecture.live.announce.AnnouncementCategory;
 import com.aureliatransit.architecture.live.announce.AnnouncementStyle;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
+import org.mtr.aurelia.client.ui.Option;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
- * Configuration screen of a speaker: hearing radius, volume, wording style, announcement categories and the station picker.
+ * Configuration screen of a speaker: hearing radius, volume, wording style, announcement categories and the station.
  */
 final class SpeakerScreen extends LiveConfigScreen {
 
 	private static final int[] RADII = {4, 8, 12, 16, 24, 32};
-	private static final int[] VOLUMES = {20, 40, 60, 80, 100};
 
 	private final SpeakerBlockEntity speaker;
 	private int radius;
@@ -25,7 +27,7 @@ final class SpeakerScreen extends LiveConfigScreen {
 	private AnnouncementStyle style;
 
 	SpeakerScreen(BlockPos pos, SpeakerBlockEntity speaker) {
-		super(tr("live_speaker_title"), pos, speaker.config().association());
+		super(tr("live_speaker_title"), null, pos, speaker.config().association());
 		this.speaker = speaker;
 		this.radius = speaker.config().radius();
 		this.volume = speaker.config().volume();
@@ -34,42 +36,16 @@ final class SpeakerScreen extends LiveConfigScreen {
 	}
 
 	@Override
-	protected void init() {
-		final int x = leftX();
-		int y = topY();
-		add(ButtonWidget.builder(tr("live_radius", radius), button -> {
-			radius = next(RADII, radius);
-			button.setMessage(tr("live_radius", radius));
-		}).dimensions(x, y, COLUMN_WIDTH, 20).build());
-		y += 24;
-		add(ButtonWidget.builder(tr("live_volume", volume), button -> {
-			volume = next(VOLUMES, volume);
-			button.setMessage(tr("live_volume", volume));
-		}).dimensions(x, y, COLUMN_WIDTH, 20).build());
-		y += 24;
-		add(ButtonWidget.builder(styleText(), button -> {
-			style = style.next();
-			button.setMessage(styleText());
-		}).dimensions(x, y, COLUMN_WIDTH, 20).build());
-		y += 24;
+	protected List<Option> settings() {
+		final List<Option> options = new ArrayList<>();
+		options.add(Option.slider(20, 100, 20, () -> volume, value -> volume = (int) value, value -> tr("live_volume", (int) value)));
+		options.add(Option.choice(() -> tr("live_radius", radius), () -> radius = next(RADII, radius)));
+		options.add(Option.choice(() -> tr("live_announce_style", Text.translatable(key(style.translationKey()))), () -> style = style.next()));
+		options.add(Option.heading(key("live_announces")));
 		for (final AnnouncementCategory category : AnnouncementCategory.values()) {
-			add(ButtonWidget.builder(categoryText(category), button -> {
-				categories ^= category.bit();
-				button.setMessage(categoryText(category));
-			}).dimensions(x, y, COLUMN_WIDTH, 20).build());
-			y += 22;
+			options.add(Option.toggle(Text.translatable(key(category.translationKey())), () -> category.enabledIn(categories), () -> categories ^= category.bit()));
 		}
-		buildAssociationWidgets();
-		addDone();
-	}
-
-	private Text styleText() {
-		return tr("live_announce_style", Text.translatable("screen.aurelia_transit_architecture." + style.translationKey()));
-	}
-
-	private Text categoryText(AnnouncementCategory category) {
-		final Text state = category.enabledIn(categories) ? Text.translatable("options.on") : Text.translatable("options.off");
-		return tr("live_category", Text.translatable("screen.aurelia_transit_architecture." + category.translationKey()), state);
+		return options;
 	}
 
 	private static int next(int[] values, int current) {

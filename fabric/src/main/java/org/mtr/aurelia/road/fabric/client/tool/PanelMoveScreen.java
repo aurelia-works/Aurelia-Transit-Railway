@@ -2,9 +2,10 @@ package org.mtr.aurelia.road.fabric.client.tool;
 
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
-import org.mtr.aurelia.road.fabric.client.ui.RoadColours;
-import org.mtr.aurelia.road.fabric.client.ui.UiText;
+import org.mtr.aurelia.client.ui.AureliaButton;
+import org.mtr.aurelia.client.ui.AureliaPalette;
 import org.mtr.aurelia.road.tool.PanelPlace;
 
 /**
@@ -15,8 +16,8 @@ import org.mtr.aurelia.road.tool.PanelPlace;
 public final class PanelMoveScreen extends Screen {
     /** The stand-in outline's height while no panel is drawn: about a road tool's panel. */
     private static final int STAND_IN_HEIGHT = 120;
-    /** The edge drawn round the panel: ATR's accent. */
-    private static final int OUTLINE = 0xFF000000 | RoadColours.ACCENT;
+    /** The edge drawn round the panel: the colour of the building line. */
+    private static final int OUTLINE = AureliaPalette.LINE_BUILD;
 
     private final Screen parent;
     /** Where the press landed inside the panel, while dragging. */
@@ -30,6 +31,14 @@ public final class PanelMoveScreen extends Screen {
     }
 
     @Override
+    protected void init() {
+        int y = this.height / 2 + 14;
+        addDrawableChild(new AureliaButton(new org.mtr.aurelia.client.ui.Box(this.width / 2 - 84, y, 82, 18), Text.translatable("stratos.panel_move.reset"), false,
+                () -> ToolHud.setPlace(PanelPlace.DEFAULT)));
+        addDrawableChild(new AureliaButton(new org.mtr.aurelia.client.ui.Box(this.width / 2 + 2, y, 82, 18), ScreenTexts.DONE, true, this::close));
+    }
+
+    @Override
     public void render(DrawContext graphics, int mouseX, int mouseY, float delta) {
         ToolHud.Box box = panel();
         if (ToolHud.panelBox().isEmpty()) {
@@ -39,8 +48,8 @@ public final class PanelMoveScreen extends Screen {
         Text help = Text.translatable("stratos.panel_move.help");
         int textWidth = this.textRenderer.getWidth(help);
         int y = this.height / 2;
-        graphics.fill((this.width - textWidth) / 2 - 4, y - 4, (this.width + textWidth) / 2 + 4, y + 12, 0xB0000000);
-        graphics.drawTextWithShadow(this.textRenderer, UiText.of(help, RoadColours.TEXT_MAIN), (this.width - textWidth) / 2, y, -1);
+        graphics.fill((this.width - textWidth) / 2 - 4, y - 4, (this.width + textWidth) / 2 + 4, y + 12, AureliaPalette.SCRIM);
+        graphics.drawTextWithShadow(this.textRenderer, help, (this.width - textWidth) / 2, y, AureliaPalette.TEXT);
         super.render(graphics, mouseX, mouseY, delta);
     }
 
@@ -51,13 +60,16 @@ public final class PanelMoveScreen extends Screen {
             ToolHud.setPlace(PanelPlace.DEFAULT);
             return true;
         }
+        if (super.mouseClicked(mouseX, mouseY, button)) {
+            return true;
+        }
         if (button == 0 && mouseX >= box.x() && mouseX < box.x() + box.width() && mouseY >= box.y() && mouseY < box.bottom()) {
             this.grabX = (int) mouseX - box.x();
             this.grabY = (int) mouseY - box.y();
             this.dragging = true;
             return true;
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return false;
     }
 
     @Override

@@ -253,12 +253,6 @@ public final class StationEditorScreen extends AureliaListFrame<Object> {
 		}
 	}
 
-	private void refreshList() {
-		if (list != null) {
-			list.set(rows(), picked);
-		}
-	}
-
 	private void save() {
 		station.setName(name.getText());
 		station.setColor(colour.value());

@@ -1,24 +1,22 @@
 package org.mtr.aurelia.client.screen;
 
-import org.mtr.atr.compat.ClientCompat;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.text.Text;
+import net.minecraft.util.math.BlockPos;
 import org.mtr.aurelia.client.MtrBridge;
 import org.mtr.aurelia.client.PresetStore;
-import org.mtr.aurelia.client.ui.AureliaChrome;
 import org.mtr.aurelia.client.ui.AureliaPalette;
+import org.mtr.aurelia.client.ui.Option;
+import org.mtr.aurelia.client.ui.PickList;
 import org.mtr.aurelia.preset.PresetCheck;
 import org.mtr.aurelia.preset.PresetLibrary;
 import org.mtr.aurelia.preset.TrainPreset;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.tooltip.Tooltip;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.screen.ScreenTexts;
-import net.minecraft.text.Text;
-import net.minecraft.util.math.BlockPos;
 import org.mtr.core.data.Position;
 import org.mtr.core.data.Siding;
 
+import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -26,99 +24,58 @@ import java.util.Locale;
 import java.util.Set;
 
 /** Save a siding's train as a named preset, or apply a preset to a siding. */
-public final class TrainPresetScreen extends Screen {
+public final class TrainPresetScreen extends NetworkListFrame<Siding> {
 
-	private static final int MARGIN = 8;
-	private static final int TOP = 32;
-	private static final int COLOR_TEXT = AureliaPalette.TEXT;
-	private static final int COLOR_DIM = AureliaPalette.TEXT_DIM;
-	private static final int COLOR_OK = AureliaPalette.SUCCESS;
-	private static final int COLOR_ERROR = AureliaPalette.DANGER;
 	/** Pre-select the closest siding when the player stands this close to it (blocks). */
 	private static final double NEAR_SIDING_DISTANCE = 32;
 
-	private final Screen parent;
-	private TextFieldWidget sidingSearch;
-	private TextFieldWidget presetName;
-	private SimpleListWidget<Siding> sidingList;
-	private SimpleListWidget<TrainPreset> presetList;
-	private ButtonWidget saveButton;
-	private ButtonWidget applyButton;
-	private ButtonWidget applyDepotButton;
-	private ButtonWidget deleteButton;
+	private final TextFieldWidget presetName = field(Text.translatable("gui.aurelia.presets.name"), 48);
 	private boolean includeSettings = true;
-
-	private Siding selectedSiding;
-	private double selectedSidingTrainLength;
-	private TrainPreset selectedPreset;
-	private Text status = Text.empty();
-	private int statusColor = COLOR_DIM;
+	private double trainLength;
+	@Nullable
+	private TrainPreset preset;
 
 	public TrainPresetScreen(Screen parent) {
-		super(Text.translatable("gui.aurelia.presets.title"));
-		this.parent = parent;
+		super(Text.translatable("gui.aurelia.presets.title"), parent);
+		if (PresetStore.lastError() != null) {
+			say(Text.literal(PresetStore.lastError()), PickList.State.FAULT);
+		}
 	}
 
 	@Override
-	protected void init() {
-		final int half = (width - MARGIN * 3) / 2;
-		final int leftX = MARGIN;
-		final int rightX = MARGIN * 2 + half;
-		final int listBottom = height - 84;
-
-		sidingSearch = addDrawableChild(new TextFieldWidget(textRenderer, leftX, TOP, half, 16, Text.translatable("gui.aurelia.presets.search")));
-		sidingSearch.setPlaceholder(Text.translatable("gui.aurelia.presets.search"));
-		sidingSearch.setChangedListener(text -> refreshSidings());
-		sidingList = addDrawableChild(new SimpleListWidget<>(client, leftX, TOP + 20, half, listBottom - TOP - 20, siding -> {
-			selectedSiding = siding;
-			refreshPresets();
-		}));
-
-		presetList = addDrawableChild(new SimpleListWidget<>(client, rightX, TOP + 36, half, listBottom - TOP - 36, preset -> {
-			selectedPreset = preset;
-			if (preset != null) {
-				presetName.setText(preset.name());
-			}
-			updateButtons();
-		}));
-
-		presetName = addDrawableChild(new TextFieldWidget(textRenderer, leftX, listBottom + 6, half, 16, Text.translatable("gui.aurelia.presets.name")));
-		presetName.setMaxLength(48);
-		presetName.setPlaceholder(Text.translatable("gui.aurelia.presets.name"));
-		presetName.setChangedListener(text -> updateButtons());
-		final int halfWidth = (half - 4) / 2;
-		saveButton = addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.presets.save"), button -> save()).dimensions(rightX, listBottom + 4, halfWidth, 20).build());
-		final ButtonWidget settingsButton = addDrawableChild(ButtonWidget.builder(settingsLabel(), button -> {
-			includeSettings = !includeSettings;
-			button.setMessage(settingsLabel());
-		}).dimensions(rightX + halfWidth + 4, listBottom + 4, half - halfWidth - 4, 20).build());
-		settingsButton.setTooltip(Tooltip.of(Text.translatable("gui.aurelia.presets.settings.tooltip")));
-		final int thirdWidth = (half - 8) / 3;
-		applyButton = addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.presets.apply"), button -> apply()).dimensions(rightX, listBottom + 28, thirdWidth, 20).build());
-		applyDepotButton = addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.presets.apply_depot"), button -> applyToDepot()).dimensions(rightX + thirdWidth + 4, listBottom + 28, thirdWidth, 20).build());
-		applyDepotButton.setTooltip(Tooltip.of(Text.translatable("gui.aurelia.presets.apply_depot.tooltip")));
-		deleteButton = addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.presets.delete"), button -> delete()).dimensions(rightX + (thirdWidth + 4) * 2, listBottom + 28, half - (thirdWidth + 4) * 2, 20).build());
-		addDrawableChild(ButtonWidget.builder(Text.translatable("gui.done"), button -> close()).dimensions(width / 2 - 75, height - 26, 150, 20).build());
-
-		if (selectedSiding == null) {
-			selectedSiding = findNearbySiding();
-		}
-		refreshSidings();
-		refreshPresets();
-		if (PresetStore.lastError() != null) {
-			setStatus(Text.literal(PresetStore.lastError()), COLOR_ERROR);
-		}
+	protected List<PickList.Row<Siding>> rows() {
+		return MtrBridge.dashboardData().sidings.stream()
+				.sorted(Comparator.comparing((Siding siding) -> depotName(siding).toLowerCase(Locale.ROOT)).thenComparing(siding -> siding))
+				.map(siding -> {
+					final int cars = siding.getVehicleCars().size();
+					final Position mid = siding.getMidPosition();
+					// where it is: sidings outside a depot are all "Siding 1"
+					final String where = mid.getX() + ", " + mid.getZ();
+					final String depot = depotName(siding);
+					return new PickList.Row<>(siding, depot.isEmpty() ? Text.translatable("gui.aurelia.presets.no_depot", siding.getName()) : Text.literal(depot + " / " + siding.getName()),
+							cars == 0 ? Text.translatable("gui.aurelia.presets.no_train", where) : Text.translatable("gui.aurelia.presets.train", cars, where),
+							siding.area == null ? 0 : 0xFF000000 | siding.area.getColor(), PickList.State.NONE);
+				}).toList();
 	}
 
-	private Text settingsLabel() {
-		return Text.translatable("gui.aurelia.presets.settings", ScreenTexts.onOrOff(includeSettings));
+	@Override
+	protected Text emptyText() {
+		return Text.translatable("gui.aurelia.presets.no_sidings");
 	}
 
-	private Siding findNearbySiding() {
-		if (client == null || client.player == null) {
+	@Override
+	protected Text pickText() {
+		return Text.translatable("gui.aurelia.presets.pick_siding");
+	}
+
+	@Nullable
+	@Override
+	protected Siding pickAtStart() {
+		final var player = MinecraftClient.getInstance().player;
+		if (player == null) {
 			return null;
 		}
-		final BlockPos blockPos = client.player.getBlockPos();
+		final BlockPos blockPos = player.getBlockPos();
 		final Position position = new Position(blockPos.getX(), blockPos.getY(), blockPos.getZ());
 		Siding closest = null;
 		double closestDistance = NEAR_SIDING_DISTANCE;
@@ -132,95 +89,103 @@ public final class TrainPresetScreen extends Screen {
 		return closest;
 	}
 
-	private void refreshSidings() {
-		final String query = sidingSearch.getText().toLowerCase(Locale.ROOT).strip();
-		final List<Siding> sidings = new ArrayList<>(MtrBridge.dashboardData().sidings);
-		sidings.sort(Comparator.comparing((Siding siding) -> depotName(siding).toLowerCase(Locale.ROOT)).thenComparing(siding -> siding));
-		final List<SimpleListWidget.Item<Siding>> items = new ArrayList<>();
-		for (final Siding siding : sidings) {
-			final String label = sidingLabel(siding);
-			if (query.isEmpty() || label.toLowerCase(Locale.ROOT).contains(query) || siding == selectedSiding) {
-				items.add(new SimpleListWidget.Item<>(Text.literal(label), siding.getVehicleCars().isEmpty() ? COLOR_DIM : COLOR_TEXT, siding));
-			}
-		}
-		sidingList.setItems(items, selectedSiding);
-		if (selectedSiding != null) {
-			sidingList.scrollToSelected();
+	@Override
+	protected void pickedAnother(@Nullable Siding before) {
+		trainLength = picked == null ? 0 : MtrBridge.toPreset("", picked).totalLength();
+		if (preset != null && (picked == null || !presets().contains(preset))) {
+			preset = null;
 		}
 	}
 
-	private void refreshPresets() {
-		selectedSidingTrainLength = selectedSiding == null ? 0 : MtrBridge.toPreset("", selectedSiding).totalLength();
-		final List<SimpleListWidget.Item<TrainPreset>> items = new ArrayList<>();
-		if (selectedSiding != null) {
-			for (final TrainPreset preset : PresetStore.library().forMode(selectedSiding.getTransportMode().name())) {
-				final boolean fits = preset.totalLength() <= selectedSiding.getRailLength() + 1e-6;
-				final Text label = Text.translatable("gui.aurelia.presets.entry", preset.name(), preset.cars().size(), formatLength(preset.totalLength()));
-				items.add(new SimpleListWidget.Item<>(preset.settings() == null ? label : label.copy().append(Text.translatable("gui.aurelia.presets.with_settings")), fits ? COLOR_TEXT : COLOR_DIM, preset));
-			}
-		}
-		if (selectedPreset != null && items.stream().noneMatch(item -> item.value().equals(selectedPreset))) {
-			selectedPreset = null;
-		}
-		presetList.setItems(items, selectedPreset);
-		updateButtons();
+	private List<TrainPreset> presets() {
+		return List.copyOf(PresetStore.library().forMode(picked.getTransportMode().name()));
 	}
 
-	private void updateButtons() {
-		final boolean canEdit = MtrBridge.canEdit();
-		saveButton.active = selectedSiding != null && !selectedSiding.getVehicleCars().isEmpty() && !presetName.getText().isBlank();
-		applyButton.active = canEdit && selectedSiding != null && selectedPreset != null;
-		applyDepotButton.active = applyButton.active && selectedSiding.area != null;
-		deleteButton.active = selectedPreset != null;
+	@Override
+	protected List<Option> options(Siding siding) {
+		final List<Option> options = new ArrayList<>();
+		options.add(Option.info(() -> Text.translatable("gui.aurelia.presets.current", siding.getVehicleCars().size(), formatLength(trainLength), formatLength(siding.getRailLength())))
+				.colour(AureliaPalette.TEXT_DIM));
+		options.add(Option.heading("gui.aurelia.presets.saved_heading"));
+		final List<TrainPreset> presets = presets();
+		if (presets.isEmpty()) {
+			options.add(Option.info(() -> Text.translatable("gui.aurelia.presets.none")).colour(AureliaPalette.TEXT_DIM));
+		}
+		for (final TrainPreset each : presets) {
+			addPreset(options, siding, each);
+		}
+		options.add(Option.heading("gui.aurelia.presets.save_heading"));
+		options.add(Option.widget(() -> Text.translatable("gui.aurelia.presets.name"), presetName));
+		options.add(Option.toggle("gui.aurelia.presets.settings", () -> includeSettings, () -> includeSettings = !includeSettings).help("gui.aurelia.presets.settings.tooltip"));
+		options.add(Option.action("gui.aurelia.presets.save", this::save).enabled(() -> !siding.getVehicleCars().isEmpty() && !presetName.getText().isBlank()));
+		return options;
+	}
+
+	/** A preset; the selected one shows what can be done with it. */
+	private void addPreset(List<Option> options, Siding siding, TrainPreset each) {
+		final boolean selected = preset != null && preset.equals(each);
+		final boolean fits = each.totalLength() <= siding.getRailLength() + 1e-6;
+		final Text length = Text.translatable("gui.aurelia.presets.entry", each.cars().size(), formatLength(each.totalLength()));
+		final Text detail = !fits ? Text.translatable("gui.aurelia.presets.too_long", length)
+				: each.settings() == null ? length : Text.translatable("gui.aurelia.presets.with_settings", length);
+		options.add(Option.action(() -> Text.literal((selected ? "✔ " : "") + each.name()), () -> {
+			preset = each;
+			put(presetName, each.name());
+			refreshDetails();
+		}).detail(() -> detail).colour(selected ? AureliaPalette.SUCCESS : fits ? AureliaPalette.TEXT : AureliaPalette.TEXT_DIM));
+		if (selected) {
+			options.add(Option.action("gui.aurelia.presets.apply", this::apply).primary().enabled(MtrBridge::canEdit));
+			options.add(Option.action("gui.aurelia.presets.apply_depot", this::applyToDepot).tile().help(siding.area == null ? "gui.aurelia.presets.not_in_depot" : "gui.aurelia.presets.apply_depot.tooltip").enabled(() -> MtrBridge.canEdit() && siding.area != null));
+			options.add(Option.action("gui.aurelia.presets.delete", this::delete).tile());
+		}
 	}
 
 	private void save() {
-		if (selectedSiding == null) {
+		if (picked == null) {
 			return;
 		}
-		final TrainPreset full = MtrBridge.toPreset(presetName.getText(), selectedSiding);
-		final TrainPreset preset = includeSettings ? full : full.withoutSettings();
-		final PresetLibrary.PutResult result = PresetStore.library().put(preset);
+		final TrainPreset full = MtrBridge.toPreset(presetName.getText(), picked);
+		final TrainPreset saved = includeSettings ? full : full.withoutSettings();
+		final PresetLibrary.PutResult result = PresetStore.library().put(saved);
 		switch (result) {
 			case ADDED, REPLACED -> {
 				if (PresetStore.save()) {
-					setStatus(Text.translatable(result == PresetLibrary.PutResult.ADDED ? "gui.aurelia.presets.saved" : "gui.aurelia.presets.replaced", preset.name()), COLOR_OK);
+					say(Text.translatable(result == PresetLibrary.PutResult.ADDED ? "gui.aurelia.presets.saved" : "gui.aurelia.presets.replaced", saved.name()), PickList.State.OK);
 				} else {
-					setStatus(Text.literal(PresetStore.lastError()), COLOR_ERROR);
+					say(Text.literal(PresetStore.lastError()), PickList.State.FAULT);
 				}
-				selectedPreset = PresetStore.library().get(preset.name());
-				refreshPresets();
+				preset = PresetStore.library().get(saved.name());
+				refreshDetails();
 			}
-			default -> setStatus(Text.translatable("gui.aurelia.presets.put." + result.name().toLowerCase(Locale.ROOT)), COLOR_ERROR);
+			default -> say(Text.translatable("gui.aurelia.presets.put." + result.name().toLowerCase(Locale.ROOT)), PickList.State.FAULT);
 		}
 	}
 
 	private void apply() {
-		if (selectedSiding == null || selectedPreset == null || !MtrBridge.canEdit()) {
+		if (picked == null || preset == null || !MtrBridge.canEdit()) {
 			return;
 		}
-		final List<PresetCheck.Problem> problems = PresetCheck.check(selectedPreset, selectedSiding.getTransportMode().name(), selectedSiding.getRailLength(), MtrBridge.knownVehicleIds(selectedSiding.getTransportMode()));
+		final List<PresetCheck.Problem> problems = PresetCheck.check(preset, picked.getTransportMode().name(), picked.getRailLength(), MtrBridge.knownVehicleIds(picked.getTransportMode()));
 		if (!problems.isEmpty()) {
-			setStatus(describe(problems.get(0)), COLOR_ERROR);
+			say(describe(problems.get(0)), PickList.State.FAULT);
 			return;
 		}
-		MtrBridge.applyPreset(selectedPreset, selectedSiding);
-		setStatus(Text.translatable("gui.aurelia.presets.applied", selectedPreset.name(), selectedSiding.getName()), COLOR_OK);
-		refreshSidings();
-		refreshPresets();
+		MtrBridge.applyPreset(preset, picked);
+		say(Text.translatable("gui.aurelia.presets.applied", preset.name(), picked.getName()), PickList.State.OK);
+		reload();
 	}
 
 	/** The preset on every siding of the selected siding's depot (same transport mode) that passes the checks. */
 	private void applyToDepot() {
-		if (selectedSiding == null || selectedPreset == null || selectedSiding.area == null || !MtrBridge.canEdit()) {
+		if (picked == null || preset == null || picked.area == null || !MtrBridge.canEdit()) {
 			return;
 		}
-		final Set<String> known = MtrBridge.knownVehicleIds(selectedSiding.getTransportMode());
+		final Set<String> known = MtrBridge.knownVehicleIds(picked.getTransportMode());
 		final List<Siding> targets = new ArrayList<>();
 		int skipped = 0;
 		Text firstProblem = null;
-		for (final Siding siding : selectedSiding.area.savedRails) {
-			final List<PresetCheck.Problem> problems = PresetCheck.check(selectedPreset, siding.getTransportMode().name(), siding.getRailLength(), known);
+		for (final Siding siding : picked.area.savedRails) {
+			final List<PresetCheck.Problem> problems = PresetCheck.check(preset, siding.getTransportMode().name(), siding.getRailLength(), known);
 			if (problems.isEmpty()) {
 				targets.add(siding);
 			} else {
@@ -231,29 +196,34 @@ public final class TrainPresetScreen extends Screen {
 			}
 		}
 		if (targets.isEmpty()) {
-			setStatus(firstProblem == null ? Text.translatable("gui.aurelia.presets.no_sidings") : firstProblem, COLOR_ERROR);
+			say(firstProblem == null ? Text.translatable("gui.aurelia.presets.no_sidings") : firstProblem, PickList.State.FAULT);
 			return;
 		}
-		MtrBridge.applyPreset(selectedPreset, targets);
-		final Text applied = Text.translatable("gui.aurelia.presets.applied_depot", selectedPreset.name(), targets.size(), MtrBridge.displayName(selectedSiding.area.getName()));
-		setStatus(skipped == 0 ? applied : applied.copy().append(" ").append(Text.translatable("gui.aurelia.presets.skipped", skipped)), skipped == 0 ? COLOR_OK : COLOR_ERROR);
-		refreshSidings();
-		refreshPresets();
+		MtrBridge.applyPreset(preset, targets);
+		final Text applied = Text.translatable("gui.aurelia.presets.applied_depot", preset.name(), targets.size(), MtrBridge.displayName(picked.area.getName()));
+		say(skipped == 0 ? applied : applied.copy().append(" ").append(Text.translatable("gui.aurelia.presets.skipped", skipped)), skipped == 0 ? PickList.State.OK : PickList.State.WARNING);
+		reload();
+	}
+
+	/** After a siding changed: its train's length is read again. */
+	private void reload() {
+		trainLength = MtrBridge.toPreset("", picked).totalLength();
+		refresh();
 	}
 
 	private void delete() {
-		if (selectedPreset == null) {
+		if (preset == null) {
 			return;
 		}
-		final String name = selectedPreset.name();
+		final String name = preset.name();
 		PresetStore.library().remove(name);
-		selectedPreset = null;
+		preset = null;
 		if (PresetStore.save()) {
-			setStatus(Text.translatable("gui.aurelia.presets.deleted", name), COLOR_OK);
+			say(Text.translatable("gui.aurelia.presets.deleted", name), PickList.State.OK);
 		} else {
-			setStatus(Text.literal(PresetStore.lastError()), COLOR_ERROR);
+			say(Text.literal(PresetStore.lastError()), PickList.State.FAULT);
 		}
-		refreshPresets();
+		refreshDetails();
 	}
 
 	private static Text describe(PresetCheck.Problem problem) {
@@ -267,47 +237,12 @@ public final class TrainPresetScreen extends Screen {
 		return Text.literal(problem.toString());
 	}
 
-	private void setStatus(Text text, int color) {
-		status = text;
-		statusColor = color;
-	}
-
 	private static String depotName(Siding siding) {
 		final String depotName = siding.getDepotName();
-		return depotName == null ? "" : depotName;
-	}
-
-	private static String sidingLabel(Siding siding) {
-		final String depotName = depotName(siding);
-		return (depotName.isEmpty() ? "?" : depotName) + " / " + siding.getName() + " (" + siding.getTransportMode().name().toLowerCase(Locale.ROOT) + ", " + siding.getVehicleCars().size() + ")";
+		return depotName == null ? "" : MtrBridge.displayName(depotName);
 	}
 
 	private static String formatLength(double length) {
 		return String.format(Locale.ROOT, "%.1f m", length);
-	}
-
-	@Override
-	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-		ClientCompat.renderBackground(this, context, mouseX, mouseY, delta);
-		super.render(context, mouseX, mouseY, delta);
-		context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 12, COLOR_TEXT);
-		final int half = (width - MARGIN * 3) / 2;
-		final int rightX = MARGIN * 2 + half;
-		if (selectedSiding == null) {
-			context.drawTextWithShadow(textRenderer, Text.translatable("gui.aurelia.presets.pick_siding"), rightX, TOP + 4, COLOR_DIM);
-		} else {
-			final List<org.mtr.core.data.VehicleCar> cars = selectedSiding.getVehicleCars();
-			context.drawTextWithShadow(textRenderer, Text.literal(selectedSiding.getName()), rightX, TOP, COLOR_TEXT);
-			context.drawTextWithShadow(textRenderer, Text.translatable("gui.aurelia.presets.current", cars.size(), formatLength(selectedSidingTrainLength), formatLength(selectedSiding.getRailLength())), rightX, TOP + 12, COLOR_DIM);
-		}
-		if (MtrBridge.dashboardData().sidings.isEmpty()) {
-			AureliaChrome.wrapped(context, textRenderer, Text.translatable("gui.aurelia.presets.no_sidings"), MARGIN + half / 2, height / 2 - 10, half - 8, true, COLOR_DIM);
-		}
-		context.drawCenteredTextWithShadow(textRenderer, status, width / 2, height - 38, statusColor);
-	}
-
-	@Override
-	public void close() {
-		client.setScreen(parent);
 	}
 }
