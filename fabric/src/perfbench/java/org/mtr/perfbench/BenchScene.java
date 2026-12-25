@@ -16,6 +16,7 @@ import org.mtr.core.operation.DepotOperationByIds;
 import org.mtr.core.operation.UpdateDataRequest;
 import org.mtr.core.operation.UpdateDataResponse;
 import org.mtr.core.serializer.JsonReader;
+import org.mtr.core.serializer.SerializedDataBase;
 import org.mtr.core.tool.Angle;
 import org.mtr.core.tool.Utilities;
 import org.mtr.libraries.it.unimi.dsi.fastutil.longs.LongArrayList;
@@ -46,6 +47,8 @@ final class BenchScene {
 	static final long SIDING_WEST = -600;
 	static final long PLATFORM_CENTRE = 40;
 	static final long TURN_BACK_LENGTH = 24;
+	/** Keep the two platforms on distinct nodes. A shared endpoint produces an empty path in the bundled Core. */
+	static final long PLATFORM_GAP = 16;
 	/** The hill: a stone wall between the camera and lines 8 and 9, relative to the anchor. */
 	static final long WALL_X1 = -100;
 	static final long WALL_X2 = 150;
@@ -118,14 +121,17 @@ final class BenchScene {
 			final long sidingEast = sidingWest + length;
 			final long platformStart = anchorX + platformWest;
 			final long platformEnd = platformStart + length;
+			final long beyondStart = platformEnd + PLATFORM_GAP;
+			final long beyondEnd = beyondStart + length;
 			rails.addRail(speeds(Rail.newSidingRail(position(sidingWest, z), Angle.E, position(sidingEast, z), Angle.W, Rail.Shape.QUADRATIC, 0, styles(), TransportMode.TRAIN), false));
 			rails.addRail(Rail.newRail(position(sidingEast, z), Angle.E, position(platformStart, z), Angle.W, Rail.Shape.QUADRATIC, 0, styles(), SPEED, SPEED, false, false, true, false, true, TransportMode.TRAIN));
 			rails.addRail(speeds(Rail.newPlatformRail(position(platformStart, z), Angle.E, position(platformEnd, z), Angle.W, Rail.Shape.QUADRATIC, 0, styles(), TransportMode.TRAIN), false));
 			// A second platform past the first: MTR generates a path only between two different platforms
-			rails.addRail(speeds(Rail.newPlatformRail(position(platformEnd, z), Angle.E, position(platformEnd + length, z), Angle.W, Rail.Shape.QUADRATIC, 0, styles(), TransportMode.TRAIN), false));
-			rails.addRail(speeds(Rail.newTurnBackRail(position(platformEnd + length, z), Angle.E, position(platformEnd + length + TURN_BACK_LENGTH, z), Angle.W, Rail.Shape.QUADRATIC, 0, styles(), TransportMode.TRAIN), true));
+			rails.addRail(Rail.newRail(position(platformEnd, z), Angle.E, position(beyondStart, z), Angle.W, Rail.Shape.QUADRATIC, 0, styles(), SPEED, SPEED, false, false, true, false, true, TransportMode.TRAIN));
+			rails.addRail(speeds(Rail.newPlatformRail(position(beyondStart, z), Angle.E, position(beyondEnd, z), Angle.W, Rail.Shape.QUADRATIC, 0, styles(), TransportMode.TRAIN), false));
+			rails.addRail(speeds(Rail.newTurnBackRail(position(beyondEnd, z), Angle.E, position(beyondEnd + TURN_BACK_LENGTH, z), Angle.W, Rail.Shape.QUADRATIC, 0, styles(), TransportMode.TRAIN), true));
 		}
-		LOGGER.info("Bench scene: sending {} rails, {} m trains", LINES * 5, trainLength);
+		LOGGER.info("Bench scene: sending {} rails, {} m trains", LINES * 6, trainLength);
 		Init.sendMessageC2S("update_data", server, mtrWorld, rails, (UpdateDataResponse response) -> {
 			PacketUpdateData.sendDirectlyToClientDepotUpdate(serverWorld, response);
 			final List<Siding> sidings = list(response, "sidings");
@@ -169,11 +175,12 @@ final class BenchScene {
 				PacketUpdateData.sendDirectlyToClientDepotUpdate(serverWorld, named);
 				final DepotOperationByIds generate = new DepotOperationByIds();
 				depotIds.forEach(generate::addDepotId);
-				Init.sendMessageC2S("generate_by_depot_ids", server, mtrWorld, generate, (UpdateDataResponse generated) -> {
-					PacketUpdateData.sendDirectlyToClientDepotUpdate(serverWorld, generated);
+				// This command acknowledges submission with an empty payload. Status follows separately;
+				// the bench must still observe the actual parked trains before measuring.
+				Init.sendMessageC2S("generate_by_depot_ids", server, mtrWorld, generate, ignored -> {
 					LOGGER.info("Bench scene: {} depots made, paths generating", depotIds.size());
 					done.accept(null);
-				}, UpdateDataResponse.class);
+				}, SerializedDataBase.class);
 			}, UpdateDataResponse.class);
 		}, UpdateDataResponse.class);
 	}
