@@ -179,6 +179,7 @@ public final class PanelShots implements ClientModInitializer {
 			org.mtr.aurelia.client.screen.DepotWindowScreen.openOnTabForScreenshots("TIMETABLE");
 			return new EditDepotScreen(depot, TransportMode.TRAIN, null);
 		}));
+		depotSteps();
 		editorShots();
 		blockShots();
 		final RideInfo sampleRide = new RideInfo("Knobslobbers Central", "Route 1", 0xE2231A, 75, "", "Peckerington",
@@ -215,6 +216,51 @@ public final class PanelShots implements ClientModInitializer {
 			}
 		}
 		ClientTickEvents.END_CLIENT_TICK.register(this::tick);
+	}
+
+	/** The depot window at every step from an empty depot to running trains, on this client's copy only (nothing is sent). */
+	private void depotSteps() {
+		shots.add(new Shot("64-depot-a-no-siding", parent -> depotAt(new Depot(TransportMode.TRAIN, new MinecraftClientData()))));
+		shots.add(new Shot("64-depot-b-no-train", parent -> depotAt(stepDepot(depot -> depot.savedRails.forEach(siding -> siding.setVehicleCars(new org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList<>()))))));
+		shots.add(new Shot("64-depot-c-no-lines", parent -> depotAt(stepDepot(depot -> depot.savedRails.forEach(siding -> MinecraftClientData.getInstance().sidings.stream()
+				.filter(other -> !other.getVehicleCars().isEmpty()).findFirst().ifPresent(other -> siding.setVehicleCars(new org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList<>(other.getVehicleCars()))))))));
+		shots.add(new Shot("64-depot-d-no-times", parent -> depotAt(stepDepot(depot -> MinecraftClientData.getDashboardInstance().routes.stream()
+				.filter(route -> route.getRoutePlatforms().size() > 1).findFirst().ifPresent(route -> {
+					depot.getRouteIds().clear();
+					depot.getRouteIds().add(route.getId());
+				})))));
+		shots.add(new Shot("64-depot-e-no-path", parent -> depotAt(stepDepot(depot -> {
+			for (int hour = 0; hour < 24; hour++) {
+				depot.setFrequency(hour, 4);
+			}
+		}))));
+		shots.add(new Shot("64-depot-f-ready", parent -> {
+			// the bench world has no depot whose path was found, so a copy says it was
+			final Depot depot = stepDepot(each -> {
+			});
+			if (depot == null) {
+				return null;
+			}
+			final org.mtr.libraries.com.google.gson.JsonObject json = org.mtr.core.tool.Utilities.getJsonObjectFromData(depot);
+			json.addProperty("id", depot.getId() + 1);
+			json.addProperty("lastGeneratedStatus", Depot.GeneratedStatus.SUCCESSFUL.name());
+			final Depot ready = new Depot(new org.mtr.core.serializer.JsonReader(json), new MinecraftClientData());
+			ready.savedRails.addAll(depot.savedRails);
+			return depotAt(ready);
+		}));
+	}
+
+	private static Depot stepDepot(java.util.function.Consumer<Depot> change) {
+		final Depot depot = MinecraftClientData.getInstance().depots.stream().filter(each -> each.getLastGeneratedStatus() != Depot.GeneratedStatus.SUCCESSFUL).findFirst().orElse(null);
+		if (depot != null) {
+			change.accept(depot);
+		}
+		return depot;
+	}
+
+	private static Screen depotAt(Depot depot) {
+		org.mtr.aurelia.client.screen.DepotWindowScreen.openOnTabForScreenshots("EDIT");
+		return depot == null ? null : new EditDepotScreen(depot, TransportMode.TRAIN, null);
 	}
 
 	/** The editors that stand in for MTR's screens. Names and exits are changed on this client's copy only; nothing is sent. */

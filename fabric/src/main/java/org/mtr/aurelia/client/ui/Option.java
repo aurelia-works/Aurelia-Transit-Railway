@@ -69,7 +69,11 @@ public final class Option {
 	}
 
 	public static Option heading(String key) {
-		return new Option(Kind.HEADING, () -> Text.translatable(key));
+		return heading(() -> Text.translatable(key));
+	}
+
+	public static Option heading(Supplier<Text> text) {
+		return new Option(Kind.HEADING, text);
 	}
 
 	/** A switch. {@code key} may end in "%s", where ATR's texts have On or Off. */

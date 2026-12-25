@@ -84,6 +84,12 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 		scroll.toTop();
 	}
 
+	/** Scrolls to the green row, with the heading over it and the line under it, for a page whose next step may be far down. */
+	public OptionList revealPrimary() {
+		rows.stream().filter(row -> row.option.primary).findFirst().ifPresent(row -> scroll.reveal(row.y - ROW, row.y + row.h + ROW));
+		return this;
+	}
+
 	private void rebuild() {
 		final Option keep = getFocused() instanceof ClickableWidget widget ? rows.stream().filter(row -> row.widget == widget).map(row -> row.option).findFirst().orElse(null) : null;
 		rows.clear();
