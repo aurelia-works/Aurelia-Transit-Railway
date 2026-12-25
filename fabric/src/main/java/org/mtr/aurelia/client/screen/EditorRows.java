@@ -1,6 +1,7 @@
 package org.mtr.aurelia.client.screen;
 
 import net.minecraft.client.gui.DrawContext;
+import org.mtr.aurelia.client.ui.AureliaFont;
 import org.mtr.aurelia.client.ui.AureliaChrome;
 import org.mtr.aurelia.client.ui.Box;
 import java.util.ArrayList;
@@ -29,7 +30,7 @@ final class EditorRows {
 
 	/** A field that keeps its text while the rows around it are rebuilt; {@code changed} only hears what the player types. */
 	static TextFieldWidget field(String value, int maxLength, Predicate<String> allowed, Consumer<String> changed) {
-		final TextFieldWidget field = new TextFieldWidget(MinecraftClient.getInstance().textRenderer, 0, 0, 100, 16, Text.empty());
+		final TextFieldWidget field = new TextFieldWidget(AureliaFont.ui(), 0, 0, 100, 16, Text.empty());
 		field.setMaxLength(maxLength);
 		field.setText(value);
 		field.setSelectionStart(0);

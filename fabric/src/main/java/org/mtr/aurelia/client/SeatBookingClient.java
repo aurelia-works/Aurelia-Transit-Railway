@@ -15,6 +15,7 @@ import net.minecraft.network.PacketByteBuf;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
+import org.mtr.aurelia.client.ui.AureliaFont;
 import org.mtr.aurelia.client.screen.SeatBookingScreen;
 import org.mtr.aurelia.ride.SeatBookingSync;
 import org.mtr.aurelia.ride.SeatBookings;
@@ -214,7 +215,7 @@ public final class SeatBookingClient {
 			return;
 		}
 		final Vec3d camera = context.camera().getPos();
-		final TextRenderer textRenderer = MinecraftClient.getInstance().textRenderer;
+		final TextRenderer textRenderer = AureliaFont.ui();
 		final MatrixStack matrices = context.matrixStack();
 		final double[] at = new double[2];
 		for (final VehicleExtension vehicle : MinecraftClientData.getInstance().vehicles) {

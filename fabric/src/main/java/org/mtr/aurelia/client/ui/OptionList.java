@@ -39,7 +39,7 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 	/** A change the server has to confirm shows at once, and for this long without an answer. */
 	private static final long ANSWER_MILLIS = 1500;
 
-	private final TextRenderer textRenderer = MinecraftClient.getInstance().textRenderer;
+	private final TextRenderer textRenderer = AureliaFont.ui();
 	private final ScrollArea scroll = new ScrollArea();
 	private final int accent;
 	private final List<Option> options = new ArrayList<>();
@@ -527,10 +527,7 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 			final String line = text.getString();
 			setMessage(text);
 			if (option.kind == Option.Kind.HEADING) {
-				context.fill(x + PAD, y + 8, x + PAD + 6, y + 14, accent);
-				context.drawText(textRenderer, text, x + PAD + 11, y + 7, AureliaPalette.TEXT, false);
-				final int after = x + PAD + 16 + textRenderer.getWidth(text);
-				context.fill(after, y + 10, x + width, y + 11, AureliaPalette.LINE);
+				context.drawText(AureliaFont.strong(), text, x + PAD, y + 8, AureliaPalette.TEXT, false);
 				return;
 			}
 			if (option.kind == Option.Kind.INFO) {
@@ -546,7 +543,7 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 				return;
 			}
 			if (hot && option.kind != Option.Kind.READOUT && option.segmentPictures.isEmpty()) {
-				context.fill(x, y, x + width, y + height, AureliaPalette.RAISED);
+				AureliaChrome.smooth(context, x, y, width, height, AureliaPalette.RADIUS_SMALL, AureliaChrome.fade(AureliaPalette.RAISED, 0.7F));
 			}
 			final Box control = control();
 			final int room = option.kind == Option.Kind.TOGGLE ? width - AureliaSwitch.WIDTH - 3 * PAD : stacked ? width - 2 * PAD : width - control.w() - 2 * PAD;
@@ -597,45 +594,40 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 				AureliaChrome.button(context, x, y, width, height, hot, active, focused);
 			}
 			if (option.chosen != null && option.chosen.getAsBoolean()) {
-				context.fill(x + 1, y + 1, x + width - 1, y + height - 2, AureliaChrome.mix(AureliaPalette.RAISED, accent, 0.45F));
-				context.fill(x + 1, y + height - 3, x + width - 1, y + height - 1, accent);
+				AureliaChrome.accentButton(context, x, y, width, height, hot, active, focused);
 			}
 			final int left = option.picture == null ? x + PAD : x + PAD + option.pictureWidth + 4;
 			if (option.picture != null) {
 				option.picture.draw(context, x + PAD - 1, y + (height - option.pictureHeight) / 2);
 			}
 			final int room = x + width - PAD - 10 - left;
-			final int colour = !active ? AureliaPalette.TEXT_DISABLED : option.colour.getAsInt();
-			context.drawText(textRenderer, fitted(textRenderer, text.getString(), room), left, option.detail == null ? y + (height - 8) / 2 : y + 5, colour, false);
+			final int colour = !active ? AureliaPalette.TEXT_DISABLED : option.primary ? AureliaPalette.ON_ACCENT : option.colour.getAsInt();
+			final TextRenderer name = option.primary || option.detail != null ? AureliaFont.strong() : textRenderer;
+			context.drawText(name, fitted(name, text.getString(), room), left, option.detail == null ? y + (height - 8) / 2 : y + 5, colour, false);
 			if (option.detail != null) {
-				context.drawText(textRenderer, fitted(textRenderer, option.detail.get().getString(), room), left, y + 16, !active ? AureliaPalette.TEXT_DISABLED : option.primary ? AureliaPalette.TEXT : AureliaPalette.TEXT_DIM, false);
+				context.drawText(textRenderer, fitted(textRenderer, option.detail.get().getString(), room), left, y + 16, !active ? AureliaPalette.TEXT_DISABLED : option.primary ? AureliaChrome.mix(AureliaPalette.ON_ACCENT, AureliaPalette.ACCENT, 0.2F) : AureliaPalette.TEXT_DIM, false);
 			}
 			final int nudge = hot ? 1 : 0;
+			final int arrow = option.primary || hot ? colour : AureliaPalette.TEXT_DISABLED;
 			for (int i = 0; i < 4; i++) {
 				final int arrowX = x + width - PAD - 6 + i + nudge;
 				final int middle = y + height / 2 - 1;
-				context.fill(arrowX, middle - 3 + i, arrowX + 1, middle - 2 + i, colour);
-				context.fill(arrowX, middle + 3 - i, arrowX + 1, middle + 4 - i, colour);
+				context.fill(arrowX, middle - 3 + i, arrowX + 1, middle - 2 + i, arrow);
+				context.fill(arrowX, middle + 3 - i, arrowX + 1, middle + 4 - i, arrow);
 			}
 		}
 
 		private void slider(DrawContext context, Box at, String value, boolean hot) {
 			final double t = option.max <= option.min ? 0 : Math.max(0, Math.min(1, (value() - option.min) / (option.max - option.min)));
-			AureliaChrome.button(context, at.x(), at.y(), at.w(), at.h(), false, active, false);
-			final int knob = at.x() + 2 + (int) Math.round(t * (at.w() - 7));
-			if (active) {
-				context.fill(at.x() + 1, at.y() + 1, knob, at.bottom() - 2, AureliaChrome.mix(AureliaPalette.RAISED, accent, 0.45F));
-			}
-			final String shown = fitted(textRenderer, value, at.w() - 8);
-			final int colour = !active ? AureliaPalette.TEXT_DISABLED : hot ? AureliaPalette.TEXT : accent;
-			if (Math.abs(knob + 1 - at.x() - at.w() / 2) > textRenderer.getWidth(shown) / 2 + 3) {
-				context.fill(knob, at.y() + 1, knob + 3, at.bottom() - 1, colour);
-			} else {
-				// behind the number only its ends show, so the number stays readable
-				context.fill(knob, at.y() + 1, knob + 3, at.y() + 3, colour);
-				context.fill(knob, at.bottom() - 4, knob + 3, at.bottom() - 1, colour);
-			}
-			context.drawCenteredTextWithShadow(textRenderer, shown, at.x() + at.w() / 2, at.y() + (at.h() - 8) / 2, AureliaChrome.labelColor(active));
+			// the number stands beside the track, so neither covers the other
+			final int number = Math.min(at.w() / 2, Math.max(30, textRenderer.getWidth(value) + 2));
+			final String shown = fitted(textRenderer, value, number);
+			AureliaChrome.track(context, at.x(), at.y() + (at.h() - 6) / 2, trackWidth(at, value), t, hot, active);
+			context.drawText(textRenderer, shown, at.right() - 4 - textRenderer.getWidth(shown), at.y() + (at.h() - 8) / 2, active ? AureliaPalette.TEXT_DIM : AureliaPalette.TEXT_DISABLED, false);
+		}
+
+		private int trackWidth(Box at, String value) {
+			return at.w() - 10 - Math.min(at.w() / 2, Math.max(30, textRenderer.getWidth(value) + 2));
 		}
 
 		private void choice(DrawContext context, Box at, String value, boolean hot) {
@@ -651,16 +643,16 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 		private void segments(DrawContext context, Box at, int mouseX, int mouseY) {
 			final int count = option.segments.size();
 			final int chosen = option.selected.getAsInt();
+			// one track, and the chosen one lifted out of it
+			AureliaChrome.smooth(context, at.x(), at.y(), at.w() - 1, at.h(), AureliaPalette.RADIUS_SMALL, AureliaPalette.FIELD);
 			for (int i = 0; i < count; i++) {
 				final int left = at.x() + at.w() * i / count;
-				final int right = at.x() + at.w() * (i + 1) / count;
+				final int right = at.x() + at.w() * (i + 1) / count - 1;
 				final boolean hot = active && mouseX >= left && mouseX < right && mouseY >= at.y() && mouseY < at.bottom();
-				AureliaChrome.button(context, left, at.y(), right - left - 1, at.h(), hot, active, false);
 				if (i == chosen) {
-					context.fill(left + 1, at.y() + 1, right - 2, at.bottom() - 2, AureliaChrome.mix(AureliaPalette.RAISED, accent, 0.45F));
-					context.fill(left + 1, at.bottom() - 3, right - 2, at.bottom() - 1, accent);
+					AureliaChrome.smooth(context, left + 1, at.y() + 1, right - left - 2, at.h() - 2, AureliaPalette.RADIUS_SMALL, active ? AureliaPalette.RAISED_HOVER : AureliaPalette.RAISED);
 				}
-				context.drawCenteredTextWithShadow(textRenderer, fitted(textRenderer, option.segments.get(i).getString(), right - left - 4), (left + right - 1) / 2, at.y() + (at.h() - 8) / 2, i == chosen || !active ? AureliaChrome.labelColor(active) : AureliaPalette.TEXT_DIM);
+				context.drawCenteredTextWithShadow(textRenderer, fitted(textRenderer, option.segments.get(i).getString(), right - left - 4), (left + right) / 2, at.y() + (at.h() - 8) / 2, !active ? AureliaPalette.TEXT_DISABLED : i == chosen ? AureliaPalette.ACCENT_LIGHT : hot ? AureliaPalette.TEXT : AureliaPalette.TEXT_DIM);
 			}
 		}
 
@@ -692,10 +684,10 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 			final int chosen = option.selected.getAsInt();
 			for (int i = 0; i < option.segments.size(); i++) {
 				final Box cell = cell(i);
-				AureliaChrome.button(context, cell.x(), cell.y(), cell.w(), cell.h(), active && cell.contains(mouseX, mouseY), active, false);
 				if (i == chosen) {
-					context.fill(cell.x() + 1, cell.y() + 1, cell.right() - 1, cell.bottom() - 2, AureliaChrome.mix(AureliaPalette.RAISED, accent, 0.45F));
-					context.fill(cell.x() + 1, cell.bottom() - 3, cell.right() - 1, cell.bottom() - 1, accent);
+					AureliaChrome.accentButton(context, cell.x(), cell.y(), cell.w(), cell.h(), active && cell.contains(mouseX, mouseY), active, false);
+				} else {
+					AureliaChrome.button(context, cell.x(), cell.y(), cell.w(), cell.h(), active && cell.contains(mouseX, mouseY), active, false);
 				}
 				option.segmentPictures.get(i).draw(context, cell.x() + (cell.w() - option.pictureWidth) / 2, cell.y() + 3);
 				final String name = fitted(textRenderer, option.segments.get(i).getString(), cell.w());
@@ -705,7 +697,7 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 
 		private void slideTo(double mouseX) {
 			final Box at = control();
-			setValue(option.min + Math.max(0, Math.min(1, (mouseX - at.x() - 3) / Math.max(1, at.w() - 7))) * (option.max - option.min));
+			setValue(option.min + Math.max(0, Math.min(1, (mouseX - at.x() - 3) / Math.max(1, trackWidth(at, Option.value(text().getString())) - 6))) * (option.max - option.min));
 		}
 
 		private void setValue(double raw) {

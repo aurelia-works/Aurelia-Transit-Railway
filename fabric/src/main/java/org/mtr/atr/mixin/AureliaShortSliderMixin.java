@@ -4,6 +4,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.text.Text;
+import org.mtr.aurelia.client.ui.AureliaFont;
 import org.mtr.aurelia.client.ui.AureliaChrome;
 import org.mtr.aurelia.client.ui.AureliaUi;
 import org.mtr.mapping.mapper.GraphicsHolder;
@@ -49,7 +50,7 @@ public abstract class AureliaShortSliderMixin {
 			return;
 		}
 		final Text message = ((AureliaWidgetText) (Object) this).atr$message();
-		AureliaChrome.shortSlider(context, MinecraftClient.getInstance().textRenderer, widget.getX(), widget.getY(), w, h, this.getIntValue(), this.maxValue, this.markerFrequency, this.markerDisplayedRatio, widget.isHovered() && widget.active, widget.active, widget.isFocused() && AureliaUi.keyboardNavigation(), message);
+		AureliaChrome.shortSlider(context, AureliaFont.ui(), widget.getX(), widget.getY(), w, h, this.getIntValue(), this.maxValue, this.markerFrequency, this.markerDisplayedRatio, widget.isHovered() && widget.active, widget.active, widget.isFocused() && AureliaUi.keyboardNavigation(), message);
 		ci.cancel();
 	}
 }

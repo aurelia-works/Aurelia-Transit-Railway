@@ -1,5 +1,6 @@
 package org.mtr.aurelia.client;
 
+import org.mtr.aurelia.client.ui.AureliaFont;
 import org.mtr.libraries.com.google.gson.JsonObject;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
@@ -166,7 +167,7 @@ public final class RideInfoBox {
 		if (alpha <= 0.02F) {
 			return;
 		}
-		final TextRenderer font = client.textRenderer;
+		final TextRenderer font = AureliaFont.ui();
 		final Card card = card(ride, font, shownAt != 0 && now - shownAt < HINT_MILLIS);
 		// whole screen pixels per font pixel, so the text stays crisp and the size doesn't follow the GUI scale
 		final double guiScale = client.getWindow().getScaleFactor();

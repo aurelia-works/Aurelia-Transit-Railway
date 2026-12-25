@@ -1,5 +1,7 @@
 package org.mtr.aurelia.client.map;
 
+import org.mtr.aurelia.client.ui.AureliaFont;
+import org.mtr.aurelia.client.ui.AureliaPalette;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
@@ -32,7 +34,7 @@ public final class MapPinLayer {
 	}
 
 	public static void draw(DrawContext context, int left, int top, int width, int height, double centerX, double centerZ, double scale) {
-		final TextRenderer text = MinecraftClient.getInstance().textRenderer;
+		final TextRenderer text = AureliaFont.ui();
 		final List<MapPins.Pin> landmarks = MapPins.landmarks();
 		final MapPins.Pin home = MapPins.home();
 		int labels = 0;
@@ -122,9 +124,9 @@ public final class MapPinLayer {
 		LABELS[labels * 4 + 2] = labelX + width;
 		LABELS[labels * 4 + 3] = labelY + LINE;
 		if (name == null) {
-			context.drawTextWithShadow(text, HOME_LABEL, labelX, labelY, 0xFFFFFFFF);
+			context.drawTextWithShadow(text, HOME_LABEL, labelX, labelY, AureliaPalette.INK);
 		} else {
-			context.drawTextWithShadow(text, name, labelX, labelY, 0xFFFFFFFF);
+			context.drawTextWithShadow(text, name, labelX, labelY, AureliaPalette.INK);
 		}
 		return labels + 1;
 	}

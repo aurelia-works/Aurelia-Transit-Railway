@@ -5,10 +5,13 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.text.Text;
+import org.mtr.aurelia.client.ui.AureliaFont;
 import org.mtr.aurelia.client.ui.AureliaPalette;
+import org.mtr.aurelia.client.ui.Box;
 import org.mtr.aurelia.dashboard.Dashboard41;
 import org.mtr.aurelia.dashboard.Dashboard41Access;
 import org.mtr.aurelia.dashboard.DashboardCameraAccess;
+import org.mtr.aurelia.dashboard.NetworkPanel;
 import org.mtr.aurelia.dashboard.WidgetMapCameraAccess;
 import org.mtr.mapping.mapper.ButtonWidgetExtension;
 import org.mtr.mapping.mapper.GraphicsHolder;
@@ -35,8 +38,8 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * Lays MTR's dashboard out as ATR's ({@link Dashboard41}) when the "Dashboard layout" Look switch is on: one bar on top, the
- * list down the left and the map in all the rest. It only moves and hides MTR's widgets after MTR has placed them; MTR's
+ * Lays MTR's dashboard out as ATR's ({@link Dashboard41}) when the "Dashboard layout" Look switch is on: the map
+ * over the whole window and ATR's panel floating on it, with MTR's own list and fields in it while something is edited. It only moves and hides MTR's widgets after MTR has placed them; MTR's
  * methods are unchanged.
  */
 @Mixin(value = DashboardScreen.class, remap = false)
@@ -140,26 +143,24 @@ public abstract class Dashboard41Mixin implements Dashboard41Access {
 		final MinecraftClient client = MinecraftClient.getInstance();
 		final int width = client.getWindow().getScaledWidth();
 		final int height = client.getWindow().getScaledHeight();
-		final int bar = Dashboard41.BAR;
-		final int panel = Dashboard41.panel(width);
+		final Box panel = Dashboard41.panelBox(width, height);
 
-		widgetMap.setPositionAndSize(panel, bar, width - panel, height - bar);
-		dashboardList.width = panel;
-		buttonTabRoutes.setMessage(new org.mtr.mapping.holder.Text(Text.translatable("gui.aurelia.rows.lines")));
-		buttonAddRoute.setMessage(new org.mtr.mapping.holder.Text(Text.translatable("gui.aurelia.network.add_line")));
+		widgetMap.setPositionAndSize(0, 0, width, height);
+		dashboardList.x = panel.x() + 4;
+		dashboardList.width = panel.w() - 8;
 		// the map has ATR's own buttons ({@code NetworkPanel}), which work these
 		atr$showReplaced(false);
 
-		final int panelBottom = height - bar;
+		final int doneY = panel.bottom() - 7 - IGui.SQUARE_SIZE;
 		for (final ClickableWidget button : atr$addButtons()) {
-			button.setX(0);
-			button.setY(panelBottom);
-			button.setWidth(panel);
+			button.setX(panel.x() + 7);
+			button.setY(doneY);
+			button.setWidth(panel.w() - 14);
 		}
-		final int fieldY = panelBottom - IGui.SQUARE_SIZE - IGui.TEXT_FIELD_PADDING / 2;
-		IDrawing.setPositionAndWidth(textFieldName, IGui.TEXT_FIELD_PADDING / 2, fieldY, panel - COLOR_WIDTH - IGui.TEXT_FIELD_PADDING);
-		IDrawing.setPositionAndWidth(textFieldCustomDestination, IGui.TEXT_FIELD_PADDING / 2, fieldY, panel - IGui.TEXT_FIELD_PADDING);
-		IDrawing.setPositionAndWidth(colorSelector, panel - COLOR_WIDTH + IGui.TEXT_FIELD_PADDING / 2, fieldY, COLOR_WIDTH - IGui.TEXT_FIELD_PADDING);
+		final int fieldY = doneY - IGui.SQUARE_SIZE - 6;
+		IDrawing.setPositionAndWidth(textFieldName, panel.x() + 8, fieldY, panel.w() - 16 - COLOR_WIDTH - 4);
+		IDrawing.setPositionAndWidth(textFieldCustomDestination, panel.x() + 8, fieldY, panel.w() - 16);
+		IDrawing.setPositionAndWidth(colorSelector, panel.right() - 7 - COLOR_WIDTH, fieldY, COLOR_WIDTH);
 		atr$fitList();
 	}
 
@@ -184,20 +185,20 @@ public abstract class Dashboard41Mixin implements Dashboard41Access {
 	private void atr$fitList() {
 		if (Dashboard41.active()) {
 			dashboardList.setChromeHidden(!atr$editing());
-		}
-		if (atr$pinTab != Dashboard41.PINS_NONE) {
+			// the panel's Add menu presses these
 			buttonAddStation.visible = false;
 			buttonAddRoute.visible = false;
 			buttonAddDepot.visible = false;
+			dashboardList.height = buttonDoneEditingStation.getY2() - dashboardList.y - (textFieldName.visible || textFieldCustomDestination.visible ? IGui.SQUARE_SIZE + 10 : 4);
 		}
 	}
 
-	/** The bar and the panel, drawn over the map with the left panel, under the buttons. */
+	/** The panel, drawn over the map and under everything on it. */
 	@Inject(method = "render", at = @At(value = "INVOKE", target = "Lorg/mtr/mapping/mapper/GuiDrawing;finishDrawingRectangle()V", shift = At.Shift.AFTER))
 	private void atr$drawBars(GraphicsHolder graphicsHolder, int mouseX, int mouseY, float delta, CallbackInfo ci) {
 		if (Dashboard41.active()) {
 			final DrawContext context = ((GraphicsHolderDrawContext) (Object) graphicsHolder).atr$getDrawContext();
-			Dashboard41.drawBars(context, (DashboardScreen) (Object) this);
+			NetworkPanel.drawFace(context);
 		}
 	}
 
@@ -207,8 +208,7 @@ public abstract class Dashboard41Mixin implements Dashboard41Access {
 		if (!Dashboard41.active() || atr$editing()) {
 			list.render(graphicsHolder);
 			if (Dashboard41.active() && list.isOnePage()) {
-				final MinecraftClient client = MinecraftClient.getInstance();
-				((GraphicsHolderDrawContext) (Object) graphicsHolder).atr$getDrawContext().drawText(client.textRenderer, Text.translatable(!buttonTabRoutes.active ? "gui.aurelia.network.editing.stops" : !buttonTabDepots.active ? "gui.aurelia.rows.sidings_heading" : "gui.aurelia.rows.platforms_heading"), 8, Dashboard41.BAR + 8, AureliaPalette.TEXT_DIM, false);
+				((GraphicsHolderDrawContext) (Object) graphicsHolder).atr$getDrawContext().drawText(AureliaFont.strong(), Text.translatable(!buttonTabRoutes.active ? "gui.aurelia.network.editing.stops" : !buttonTabDepots.active ? "gui.aurelia.rows.sidings_heading" : "gui.aurelia.rows.platforms_heading"), dashboardList.x + 4, Dashboard41.MARGIN + 9, AureliaPalette.TEXT_DIM, false);
 			}
 		}
 	}
@@ -239,11 +239,6 @@ public abstract class Dashboard41Mixin implements Dashboard41Access {
 			buttonTabDepots.active = true;
 		}
 		atr$fitList();
-	}
-
-	@Override
-	public ClickableWidget[] atr$tabs(ClickableWidget places) {
-		return new ClickableWidget[]{buttonTabStations, buttonTabRoutes, buttonTabDepots, places};
 	}
 
 	@Override
@@ -283,21 +278,6 @@ public abstract class Dashboard41Mixin implements Dashboard41Access {
 	@Override
 	public void atr$setLevelView(boolean level) {
 		widgetMap.setMapOverlayMode(level ? WorldMap.MapOverlayMode.CURRENT_Y : WorldMap.MapOverlayMode.TOP_VIEW);
-	}
-
-	@Override
-	public ClickableWidget atr$openTabButton() {
-		return switch (atr$openTab()) {
-			case Dashboard41.TAB_STATIONS -> buttonTabStations;
-			case Dashboard41.TAB_ROUTES -> buttonTabRoutes;
-			case Dashboard41.TAB_DEPOTS -> buttonTabDepots;
-			default -> null;
-		};
-	}
-
-	@Override
-	public boolean atr$hasAddButton() {
-		return buttonAddStation.visible || buttonAddRoute.visible || buttonAddDepot.visible;
 	}
 
 	@Override

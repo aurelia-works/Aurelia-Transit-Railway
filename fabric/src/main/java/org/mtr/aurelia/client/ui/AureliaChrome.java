@@ -1,12 +1,13 @@
 package org.mtr.aurelia.client.ui;
 
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.text.Text;
 
 /**
- * Flat and bevelled rectangles for the Aurelia look, aligned with Station Studio's Minecraft finish: crisp 1px borders,
- * a 2px dark bottom bevel on enabled buttons, square slider thumbs, and zero textures. Nothing is allocated per frame.
+ * The shapes every ATR screen is made of: flat faces with round corners, drawn on the screen's own pixels so an edge is as
+ * smooth as the window allows, whatever the GUI scale. No outlines, no bevels, no textures. Nothing is allocated per frame.
  */
 public final class AureliaChrome {
 
@@ -24,76 +25,100 @@ public final class AureliaChrome {
 	private AureliaChrome() {
 	}
 
-	/**
-	 * A standard bevelled button face. Hover lifts the face and lights the border; enabled buttons sit on a 2px dark
-	 * bottom bevel; keyboard focus draws a two-pixel focus ring inside; disabled buttons sit flat and dim.
-	 */
-	public static void button(DrawContext context, int x, int y, int w, int h, boolean hovered, boolean active, boolean focused) {
-		final boolean hot = hovered && active;
-		final int edge = !active ? AureliaPalette.LINE : hot ? AureliaPalette.ACCENT_LIGHT : AureliaPalette.OUTLINE;
-		final int face = !active ? AureliaPalette.SURFACE : hot ? AureliaPalette.RAISED_HOVER : AureliaPalette.RAISED;
-		bevelButton(context, x, y, w, h, face, edge, AureliaPalette.BEVEL, active, focused);
+	/** How many screen pixels a GUI pixel is wide. */
+	public static int pixels() {
+		return Math.max(1, (int) MinecraftClient.getInstance().getWindow().getScaleFactor());
 	}
 
-	/** The single primary green action per screen (Minecraft menu green with dark bottom bevel). */
-	public static void primaryButton(DrawContext context, int x, int y, int w, int h, boolean hovered, boolean active, boolean focused) {
-		if (!active) {
-			button(context, x, y, w, h, false, false, false);
+	/** A filled shape with round corners; the pixels its edge only half covers are half drawn. */
+	public static void smooth(DrawContext context, int x, int y, int w, int h, int radius, int colour) {
+		if (w <= 0 || h <= 0 || colour >>> 24 == 0) {
 			return;
 		}
-		final int face = hovered ? AureliaPalette.GO_HOVER : AureliaPalette.GO;
-		final int edge = hovered ? AureliaPalette.TEXT : AureliaPalette.GO_BORDER;
-		bevelButton(context, x, y, w, h, face, edge, AureliaPalette.GO_EDGE, true, focused);
+		final int scale = pixels();
+		context.getMatrices().push();
+		context.getMatrices().scale(1F / scale, 1F / scale, 1);
+		context.draw(() -> pixelSmooth(context, x * scale, y * scale, w * scale, h * scale, Math.min(radius * scale, Math.min(w, h) * scale / 2), colour));
+		context.getMatrices().pop();
 	}
 
-	/** An active tab or selected blue segment button. */
-	public static void accentButton(DrawContext context, int x, int y, int w, int h, boolean hovered, boolean active, boolean focused) {
-		if (!active) {
-			button(context, x, y, w, h, false, false, false);
-			return;
-		}
-		final int face = hovered ? AureliaPalette.ACCENT_HOVER : AureliaPalette.ACCENT;
-		final int edge = hovered ? AureliaPalette.TEXT : AureliaPalette.ACCENT_LIGHT;
-		bevelButton(context, x, y, w, h, face, edge, AureliaPalette.ACCENT_EDGE, true, focused);
-	}
-
-	private static void bevelButton(DrawContext context, int x, int y, int w, int h, int face, int edge, int bevel, boolean active, boolean focused) {
-		if (w <= 0 || h <= 0) {
-			return;
-		}
-		context.fill(x, y, x + w, y + h, edge);
-		if (w > 2 && h > 2) {
-			final int bottomEdge = active && h >= 8 ? 2 : 1;
-			context.fill(x + 1, y + 1, x + w - 1, y + h - bottomEdge, face);
-			if (bottomEdge == 2) {
-				context.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, bevel);
+	/** {@link #smooth} in screen pixels, for a caller that has scaled the matrix itself and draws many. */
+	public static void pixelSmooth(DrawContext context, int x, int y, int w, int h, int radius, int colour) {
+		context.fill(x, y + radius, x + w, y + h - radius, colour);
+		for (int row = 0; row < radius; row++) {
+			final double dy = radius - row - 0.5;
+			final double inset = radius - Math.sqrt(radius * radius - dy * dy);
+			final int whole = (int) Math.ceil(inset);
+			final int edge = fade(colour, (float) (whole - inset));
+			final int bottom = y + h - row - 1;
+			context.fill(x + whole, y + row, x + w - whole, y + row + 1, colour);
+			context.fill(x + whole, bottom, x + w - whole, bottom + 1, colour);
+			if (whole > 0) {
+				context.fill(x + whole - 1, y + row, x + whole, y + row + 1, edge);
+				context.fill(x + w - whole, y + row, x + w - whole + 1, y + row + 1, edge);
+				context.fill(x + whole - 1, bottom, x + whole, bottom + 1, edge);
+				context.fill(x + w - whole, bottom, x + w - whole + 1, bottom + 1, edge);
 			}
 		}
-		if (focused && active) {
+	}
+
+	/** A window or a floating panel: its face on a soft shadow. */
+	public static void panel(DrawContext context, int x, int y, int w, int h, int colour) {
+		shadow(context, x, y, w, h, AureliaPalette.RADIUS);
+		smooth(context, x, y, w, h, AureliaPalette.RADIUS, colour);
+	}
+
+	/** A button's face: a step lighter than what it lies on, and another under the pointer. */
+	public static void button(DrawContext context, int x, int y, int w, int h, boolean hovered, boolean active, boolean focused) {
+		face(context, x, y, w, h, !active ? fade(AureliaPalette.RAISED, 0.5F) : hovered ? AureliaPalette.RAISED_HOVER : AureliaPalette.RAISED, active && focused);
+	}
+
+	/** The one main thing to do on a screen, in the accent. Its label is {@link #primaryLabel}. */
+	public static void primaryButton(DrawContext context, int x, int y, int w, int h, boolean hovered, boolean active, boolean focused) {
+		face(context, x, y, w, h, !active ? fade(AureliaPalette.RAISED, 0.5F) : hovered ? AureliaPalette.ACCENT_HOVER : AureliaPalette.ACCENT, active && focused);
+	}
+
+	/** A control that is switched on or chosen: tinted with the accent, so a white label still reads on it. */
+	public static void accentButton(DrawContext context, int x, int y, int w, int h, boolean hovered, boolean active, boolean focused) {
+		face(context, x, y, w, h, !active ? fade(AureliaPalette.RAISED, 0.5F) : mix(AureliaPalette.RAISED, AureliaPalette.ACCENT, hovered ? 0.42F : 0.32F), active && focused);
+	}
+
+	private static void face(DrawContext context, int x, int y, int w, int h, int colour, boolean focused) {
+		smooth(context, x, y, w, h, AureliaPalette.RADIUS_SMALL, colour);
+		if (focused) {
 			focusRing(context, x, y, w, h);
 		}
 	}
 
-	/** A small blue square bullet followed by a quiet section heading, matching Station Studio. */
-	public static void sectionHeader(DrawContext context, TextRenderer textRenderer, int x, int y, Text title) {
-		context.fill(x, y + 2, x + 4, y + 6, AureliaPalette.ACCENT);
-		context.drawText(textRenderer, title, x + 8, y, AureliaPalette.ACCENT_LIGHT, false);
+	/** The text colour on a {@link #primaryButton}. */
+	public static int primaryLabel(boolean active) {
+		return active ? AureliaPalette.ON_ACCENT : AureliaPalette.TEXT_DISABLED;
 	}
 
-	/** A compact status badge (clock, warning count, or state). Returns the width drawn. */
+	/** The name over a group of things. */
+	public static void sectionHeader(DrawContext context, TextRenderer textRenderer, int x, int y, Text title) {
+		context.drawText(AureliaFont.strong(), title, x, y, AureliaPalette.TEXT_DIM, false);
+	}
+
+	/** A small word on a face of its own, such as a clock or a count. Returns the width drawn. */
 	public static int pill(DrawContext context, TextRenderer textRenderer, int x, int y, Text label, int bg, int border, int textColor) {
-		final int w = textRenderer.getWidth(label) + 10;
-		final int h = 13;
-		context.fill(x, y, x + w, y + h, border);
-		context.fill(x + 1, y + 1, x + w - 1, y + h - 1, bg);
-		context.drawText(textRenderer, label, x + 5, y + 3, textColor, false);
+		final int w = textRenderer.getWidth(label) + 12;
+		smooth(context, x, y, w, 13, 6, bg);
+		context.drawText(textRenderer, label, x + 6, y + 3, textColor, false);
 		return w;
 	}
 
-	/** Two pixels of {@link AureliaPalette#FOCUS} just inside a control's edge. */
+	/** One line just inside a control's edge, for the keyboard. */
 	public static void focusRing(DrawContext context, int x, int y, int w, int h) {
-		frame(context, x, y, w, h, AureliaPalette.FOCUS);
-		frame(context, x + 1, y + 1, w - 2, h - 2, fade(AureliaPalette.FOCUS, 0.45F));
+		roundedFrame(context, x, y, w, h, AureliaPalette.RADIUS_SMALL, AureliaPalette.FOCUS);
+	}
+
+	/** What text is typed on. */
+	public static void field(DrawContext context, int x, int y, int w, int h, boolean focused) {
+		smooth(context, x, y, w, h, AureliaPalette.RADIUS_SMALL, AureliaPalette.FIELD);
+		if (focused) {
+			roundedFrame(context, x, y, w, h, AureliaPalette.RADIUS_SMALL, fade(AureliaPalette.ACCENT, 0.7F));
+		}
 	}
 
 	/** The text colour of a control's label. */
@@ -111,45 +136,45 @@ public final class AureliaChrome {
 		context.fill(x + w - 1, y, x + w, y + h, color);
 	}
 
-	/** A box with a white tick on the accent fill when checked. The outline alone shows where an empty box is. */
+	/** A box that fills with the accent when checked. */
 	public static void checkbox(DrawContext context, int x, int y, int h, boolean checked, boolean hovered, boolean focused) {
 		final int box = 12;
 		final int left = x + 3;
 		final int top = y + Math.max(0, (h - box) / 2);
-		final int edge = checked || hovered ? AureliaPalette.ACCENT_LIGHT : AureliaPalette.CONTROL_BORDER;
-		context.fill(left, top, left + box, top + box, edge);
-		context.fill(left + 1, top + 1, left + box - 1, top + box - 1, checked ? AureliaPalette.ACCENT : AureliaPalette.FIELD);
+		smooth(context, left, top, box, box, AureliaPalette.RADIUS_SMALL, checked ? hovered ? AureliaPalette.ACCENT_HOVER : AureliaPalette.ACCENT : hovered ? AureliaPalette.RAISED_HOVER : AureliaPalette.FIELD);
 		if (checked) {
 			for (int i = 0; i < 3; i++) {
-				context.fill(left + 3 + i, top + 5 + i, left + 5 + i, top + 7 + i, AureliaPalette.TEXT);
+				context.fill(left + 3 + i, top + 5 + i, left + 5 + i, top + 7 + i, AureliaPalette.ON_ACCENT);
 			}
 			for (int i = 0; i < 4; i++) {
-				context.fill(left + 6 + i, top + 6 - i, left + 8 + i, top + 8 - i, AureliaPalette.TEXT);
+				context.fill(left + 6 + i, top + 6 - i, left + 8 + i, top + 8 - i, AureliaPalette.ON_ACCENT);
 			}
 		}
 		if (focused) {
-			frame(context, left - 2, top - 2, box + 4, box + 4, AureliaPalette.FOCUS);
+			roundedFrame(context, left - 2, top - 2, box + 4, box + 4, AureliaPalette.RADIUS_SMALL, AureliaPalette.FOCUS);
 		}
 	}
 
-	/**
-	 * Panel slider: the label is drawn in the upper half by {@code AureliaSliderMixin} so nothing collides with the track
-	 * and square thumb drawn cleanly along the bottom edge.
-	 */
+	/** A slider whose name stands in its upper half ({@code AureliaSliderMixin}): a thin track along its foot. */
 	public static void slider(DrawContext context, int x, int y, int w, int h, double value, boolean hovered, boolean focused) {
-		context.fill(x, y, x + w, y + h, AureliaPalette.FIELD);
-		frame(context, x, y, w, h, hovered ? AureliaPalette.ACCENT_LIGHT : AureliaPalette.CONTROL_BORDER);
-		final int barLeft = x + 4;
-		final int barRight = x + w - 4;
-		final int barY = y + h - 4;
-		final int knob = barLeft + (int) Math.round(clamp01(value) * Math.max(0, barRight - barLeft));
-		context.fill(barLeft, barY, barRight, barY + 2, AureliaPalette.LINE);
-		context.fill(barLeft, barY, knob, barY + 2, AureliaPalette.ACCENT);
-		final int thumbX = Math.max(barLeft, Math.min(barRight - 4, knob - 2));
-		context.fill(thumbX, barY - 1, thumbX + 4, barY + 3, hovered || focused ? AureliaPalette.ACCENT_LIGHT : AureliaPalette.TEXT);
-		if (focused) {
-			frame(context, x, y, w, h, AureliaPalette.FOCUS);
-		}
+		button(context, x, y, w, h, hovered, true, focused);
+		track(context, x + 5, y + h - 6, w - 10, clamp01(value), hovered || focused, true);
+	}
+
+	/** A slider's track, filled up to a round knob; 6 high, the knob included. */
+	public static void track(DrawContext context, int x, int y, int w, double value, boolean hot, boolean active) {
+		final int scale = pixels();
+		final int knob = (hot ? 7 : 6) * scale;
+		final int at = (int) Math.round((w * scale - knob) * clamp01(value));
+		context.getMatrices().push();
+		context.getMatrices().translate(x, y, 0);
+		context.getMatrices().scale(1F / scale, 1F / scale, 1);
+		context.draw(() -> {
+			pixelSmooth(context, 0, 2 * scale, w * scale, 2 * scale, scale, AureliaPalette.CONTROL_BORDER);
+			pixelSmooth(context, 0, 2 * scale, at + knob / 2, 2 * scale, Math.min(scale, (at + knob / 2) / 2), active ? AureliaPalette.ACCENT : AureliaPalette.TEXT_DISABLED);
+			pixelSmooth(context, at, 3 * scale - knob / 2, knob, knob, knob / 2, active ? AureliaPalette.TEXT : AureliaPalette.TEXT_DISABLED);
+		});
+		context.getMatrices().pop();
 	}
 
 	/**
@@ -159,12 +184,8 @@ public final class AureliaChrome {
 	public static void shortSlider(DrawContext context, TextRenderer textRenderer, int x, int y, int w, int h, int value, int max, int markerFrequency, int markerDisplayedRatio, boolean hovered, boolean active, boolean focused, Text message) {
 		final int maxSafe = Math.max(1, max);
 		final int span = Math.max(1, w - HANDLE);
-		final int handleX = x + (int) ((long) span * value / maxSafe);
 		final int mid = y + h / 2;
-		context.fill(x, mid - 1, x + w, mid + 1, AureliaPalette.CONTROL_BORDER);
-		context.fill(x, mid - 1, handleX, mid + 1, active ? AureliaPalette.ACCENT : AureliaPalette.TEXT_DISABLED);
-		final int half = Math.min(h / 2, hovered || focused ? 6 : 4);
-		context.fill(handleX, mid - half, handleX + HANDLE, mid + half, !active ? AureliaPalette.TEXT_DISABLED : hovered || focused ? AureliaPalette.ACCENT_LIGHT : AureliaPalette.TEXT);
+		track(context, x, mid - 3, w, value / (double) maxSafe, hovered || focused, active);
 		if (focused) {
 			frame(context, x, y, w, h, AureliaPalette.FOCUS);
 		}
@@ -199,44 +220,46 @@ public final class AureliaChrome {
 		return value;
 	}
 
-	/** A filled rectangle with rounded corners of {@code radius} GUI pixels, drawn row by row so it needs no texture. */
+	/** {@link #smooth}, under the name the older screens use. */
 	public static void rounded(DrawContext context, int x, int y, int w, int h, int radius, int color) {
+		smooth(context, x, y, w, h, radius, color);
+	}
+
+	/** A round-cornered outline one GUI pixel wide. */
+	public static void roundedFrame(DrawContext context, int x, int y, int w, int h, int radius, int color) {
 		if (w <= 0 || h <= 0) {
 			return;
 		}
-		final int r = Math.max(0, Math.min(radius, Math.min(w, h) / 2));
-		context.fill(x, y + r, x + w, y + h - r, color);
-		for (int row = 0; row < r; row++) {
-			final double dy = r - row - 0.5;
-			final int inset = (int) Math.round(r - Math.sqrt(Math.max(0, r * r - dy * dy)));
-			context.fill(x + inset, y + row, x + w - inset, y + row + 1, color);
-			context.fill(x + inset, y + h - row - 1, x + w - inset, y + h - row, color);
-		}
+		final int scale = pixels();
+		final int width = w * scale;
+		final int height = h * scale;
+		final int r = Math.min(radius * scale, Math.min(width, height) / 2);
+		context.getMatrices().push();
+		context.getMatrices().translate(x, y, 0);
+		context.getMatrices().scale(1F / scale, 1F / scale, 1);
+		context.draw(() -> {
+			context.fill(r, 0, width - r, scale, color);
+			context.fill(r, height - scale, width - r, height, color);
+			context.fill(0, r, scale, height - r, color);
+			context.fill(width - scale, r, width, height - r, color);
+			for (int row = 0; row < r; row++) {
+				final double dy = r - row - 0.5;
+				final int outer = (int) Math.round(r - Math.sqrt(r * r - dy * dy));
+				final double inside = r - scale;
+				final int inner = dy < inside ? (int) Math.round(r - Math.sqrt(inside * inside - dy * dy)) : r;
+				context.fill(outer, row, inner, row + 1, color);
+				context.fill(width - inner, row, width - outer, row + 1, color);
+				context.fill(outer, height - row - 1, inner, height - row, color);
+				context.fill(width - inner, height - row - 1, width - outer, height - row, color);
+			}
+		});
+		context.getMatrices().pop();
 	}
 
-	/** A rounded outline one pixel wide. */
-	public static void roundedFrame(DrawContext context, int x, int y, int w, int h, int radius, int color) {
-		final int r = Math.max(0, Math.min(radius, Math.min(w, h) / 2));
-		context.fill(x + r, y, x + w - r, y + 1, color);
-		context.fill(x + r, y + h - 1, x + w - r, y + h, color);
-		context.fill(x, y + r, x + 1, y + h - r, color);
-		context.fill(x + w - 1, y + r, x + w, y + h - r, color);
-		for (int row = 0; row < r; row++) {
-			final double dy = r - row - 0.5;
-			final int inset = (int) Math.round(r - Math.sqrt(Math.max(0, r * r - dy * dy)));
-			final int next = row + 1 < r ? (int) Math.round(r - Math.sqrt(Math.max(0, r * r - (dy - 1) * (dy - 1)))) : inset;
-			final int span = Math.max(1, inset - next);
-			context.fill(x + inset - span + 1, y + row, x + inset + 1, y + row + 1, color);
-			context.fill(x + w - inset - 1, y + row, x + w - inset + span - 1, y + row + 1, color);
-			context.fill(x + inset - span + 1, y + h - row - 1, x + inset + 1, y + h - row, color);
-			context.fill(x + w - inset - 1, y + h - row - 1, x + w - inset + span - 1, y + h - row, color);
-		}
-	}
-
-	/** A crisp shadow under a panel: a few widening dark bands, darkest nearest the panel. */
+	/** A soft shadow under a panel. */
 	public static void shadow(DrawContext context, int x, int y, int w, int h, int radius) {
-		for (int i = 3; i >= 1; i--) {
-			rounded(context, x - i, y - i + 2, w + 2 * i, h + 2 * i, radius + i, (0x18 + (3 - i) * 0x10) << 24);
+		for (int i = 4; i >= 1; i--) {
+			smooth(context, x - i, y - i + 1, w + 2 * i, h + 2 * i, radius + i, 0x12000000);
 		}
 	}
 

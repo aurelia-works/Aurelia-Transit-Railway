@@ -8,6 +8,7 @@ import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.input.KeyCodes;
 import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
+import org.mtr.aurelia.client.ui.AureliaFont;
 import org.mtr.aurelia.client.SeatBookingClient.SeatChoice;
 import org.mtr.aurelia.client.ui.AureliaChrome;
 import org.mtr.aurelia.client.ui.AureliaPalette;
@@ -28,7 +29,7 @@ final class SeatMap extends ClickableWidget {
 	static final int FREE = 0xFF3F7FE0;
 	static final int TAKEN = 0xFF343C4A;
 	static final int YOURS = 0xFFF2A81D;
-	static final int PICKED = AureliaPalette.GO_HOVER;
+	static final int PICKED = AureliaPalette.ACCENT;
 	private static final int FLOOR = 0xFF1B212C;
 	private static final int SHELL = 0xFFC3CBD8;
 	/** The smallest a block gets before the coach is cut in two. */
@@ -120,7 +121,7 @@ final class SeatMap extends ClickableWidget {
 				context.fill(cut, part.y() + 2, cut + 2, part.bottom() - 2, FLOOR);
 			}
 		}
-		final TextRenderer textRenderer = MinecraftClient.getInstance().textRenderer;
+		final TextRenderer textRenderer = AureliaFont.ui();
 		pointed = null;
 		for (final SeatChoice seat : seats) {
 			final Box at = place(seat);

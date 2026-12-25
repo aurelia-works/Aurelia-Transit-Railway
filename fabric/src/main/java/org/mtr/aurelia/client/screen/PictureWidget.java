@@ -9,6 +9,7 @@ import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.input.KeyCodes;
 import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
+import org.mtr.aurelia.client.ui.AureliaFont;
 import org.mtr.aurelia.client.ui.AureliaChrome;
 import org.mtr.aurelia.client.ui.AureliaMotion;
 import org.mtr.aurelia.client.ui.AureliaPalette;
@@ -60,7 +61,7 @@ abstract class PictureWidget extends ClickableWidget {
 	}
 
 	protected static TextRenderer font() {
-		return MinecraftClient.getInstance().textRenderer;
+		return AureliaFont.ui();
 	}
 
 	protected static String fitted(Text text, int room) {

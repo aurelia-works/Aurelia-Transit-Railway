@@ -1,13 +1,12 @@
 package org.mtr.aurelia.client.ui;
 
-import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.Text;
 import net.minecraft.text.TextColor;
 
-/** A button in an {@link AureliaFrame}: plain, or the green one for the thing to do. A message with a colour of its own keeps it (red for what cannot be undone). */
+/** A button: plain, or in the accent for the one thing to do. A message with a colour of its own keeps it (red for what cannot be undone). */
 public final class AureliaButton extends ButtonWidget {
 
 	private boolean primary;
@@ -17,7 +16,7 @@ public final class AureliaButton extends ButtonWidget {
 		this.primary = primary;
 	}
 
-	/** Makes it the green one or a plain one, for a screen whose first action changes. */
+	/** Makes it the main one or a plain one, for a screen whose first action changes. */
 	public void primary(boolean primary) {
 		this.primary = primary;
 	}
@@ -28,14 +27,14 @@ public final class AureliaButton extends ButtonWidget {
 	}
 
 	protected void renderButton(DrawContext context, int mouseX, int mouseY, float delta) {
-		final TextRenderer textRenderer = MinecraftClient.getInstance().textRenderer;
+		final TextRenderer textRenderer = AureliaFont.strong();
 		final boolean focused = isFocused() && AureliaUi.keyboardNavigation();
+		final TextColor color = getMessage().getStyle().getColor();
 		if (primary) {
 			AureliaChrome.primaryButton(context, getX(), getY(), width, height, isHovered(), active, focused);
 		} else {
 			AureliaChrome.button(context, getX(), getY(), width, height, isHovered(), active, focused);
 		}
-		final TextColor color = getMessage().getStyle().getColor();
-		context.drawCenteredTextWithShadow(textRenderer, OptionList.fitted(textRenderer, getMessage().getString(), width - 6), getX() + width / 2, getY() + (height - 8) / 2, active && color != null ? 0xFF000000 | color.getRgb() : AureliaChrome.labelColor(active));
+		context.drawCenteredTextWithShadow(textRenderer, OptionList.fitted(textRenderer, getMessage().getString(), width - 6), getX() + width / 2, getY() + (height - 8) / 2, primary ? AureliaChrome.primaryLabel(active) : active && color != null ? 0xFF000000 | color.getRgb() : AureliaChrome.labelColor(active));
 	}
 }

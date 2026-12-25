@@ -87,12 +87,12 @@ public final class PanelShots implements ClientModInitializer {
 			((org.mtr.aurelia.dashboard.Dashboard41Access) (Object) screen).atr$setPinTab(org.mtr.aurelia.dashboard.Dashboard41.PINS_PLACES);
 			return screen;
 		}));
-		shots.add(new Shot("00c-dashboard-station", dashboard(null, 0, null)));
-		shots.add(new Shot("00d-dashboard-route", dashboard("gui.mtr.routes", 0, null)));
-		shots.add(new Shot("00e-dashboard-depot", dashboard("gui.mtr.depots", 0, null)));
+		shots.add(new Shot("00c-dashboard-station", dashboard(STATION, 0, null)));
+		shots.add(new Shot("00d-dashboard-route", dashboard(LINE, 0, null)));
+		shots.add(new Shot("00e-dashboard-depot", dashboard(DEPOT, 0, null)));
 		// the card's buttons lie over the map, which would take the click first
-		shots.add(new Shot("00f-dashboard-redraw", dashboard(null, 0, "gui.aurelia.network.area")));
-		shots.add(new Shot("00g-dashboard-stops", dashboard("gui.mtr.routes", 0, "gui.aurelia.network.stops")));
+		shots.add(new Shot("00f-dashboard-redraw", dashboard(STATION, 0, "gui.aurelia.network.area")));
+		shots.add(new Shot("00g-dashboard-stops", dashboard(LINE, 0, "gui.aurelia.network.stops")));
 		networkShots();
 		shots.add(new Shot("00m-world-map", picked(parent -> new org.mtr.aurelia.client.map.WorldMapScreen(), 0)));
 		shots.add(new Shot("01-mtr-options", parent -> new ConfigScreen(null)));
@@ -684,17 +684,25 @@ public final class PanelShots implements ClientModInitializer {
 		};
 	}
 
-	/** The dashboard with a tab open and a row picked, then a button of the card clicked where it is drawn; a frame between each. */
-	private static Function<Screen, Screen> dashboard(String tab, int row, String button) {
+	/** The groups of the dashboard's list, in its order. */
+	private static final int LINE = 0;
+	private static final int STATION = 1;
+	private static final int DEPOT = 2;
+
+	/** The dashboard with one thing picked from a group of its list, then a button of the card clicked where it is drawn; a frame between each. */
+	private static Function<Screen, Screen> dashboard(int group, int row, String button) {
 		return parent -> {
 			final MinecraftClient client = MinecraftClient.getInstance();
 			final Screen screen = new DashboardScreen(TransportMode.TRAIN);
 			client.setScreen(screen);
-			if (tab != null) {
-				press(tab);
-			}
 			client.send(() -> {
-				widgets(screen).filter(widget -> row >= 0 && widget instanceof org.mtr.aurelia.client.ui.PickList).findFirst().ifPresent(list -> list.mouseClicked(list.getX() + 20, list.getY() + 12 + row * 24, 0));
+				widgets(screen).filter(widget -> row >= 0 && widget instanceof org.mtr.aurelia.client.ui.PickList).findFirst().ifPresent(list -> {
+					// folds the groups above, so that the row is in view in the smallest window
+					for (int i = 0; i < group; i++) {
+						list.mouseClicked(list.getX() + 20, list.getY() + 9 + i * 19, 0);
+					}
+					list.mouseClicked(list.getX() + 20, list.getY() + (group + 1) * 19 + 12 + row * 24, 0);
+				});
 				if (button != null) {
 					client.send(() -> widgets(screen).filter(widget -> widget.visible && widget.getMessage().getString().equals(Text.translatable(button).getString())).findFirst().ifPresent(widget -> click(screen, widget.getX() + 5, widget.getY() + 5)));
 				}
@@ -705,36 +713,37 @@ public final class PanelShots implements ClientModInitializer {
 
 	/** The dashboard over a made-up city network, only in this client's copy of the data: nothing is sent. */
 	private void networkShots() {
-		network("a-whole", null, -1, null);
-		network("b-station", null, 4, null);
-		network("c-long-name", null, 16, null);
-		network("d-route", "gui.mtr.routes", 2, null);
-		network("e-depot", "gui.mtr.depots", 0, null);
-		network("f-more", null, -1, "gui.aurelia.dashboard41.more");
-		network("g-mode", null, -1, "gui.aurelia.dashboard.mode.train");
-		// Grand Central's dot, then the first line on its card
-		shots.add(new Shot("00n-h-line-from-station", parent -> network(parent, null, 4, null, true)));
+		network("a-whole", LINE, -1, null);
+		network("b-station", STATION, 4, null);
+		network("c-long-name", STATION, 13, null);
+		network("d-route", LINE, 1, null);
+		network("e-depot", DEPOT, 0, null);
+		network("f-more", LINE, -1, "gui.aurelia.dashboard41.more");
+		network("i-add", LINE, -1, "gui.aurelia.network.add");
+		network("g-mode", LINE, -1, "gui.aurelia.dashboard.mode.train");
+		// Grand Central, then the first line on its card
+		shots.add(new Shot("00n-h-line-from-station", parent -> network(parent, STATION, 4, null, true)));
 		shots.add(new Shot("00n-z-gone", parent -> {
 			CITY.remove();
 			return new DashboardScreen(TransportMode.TRAIN);
 		}));
 	}
 
-	private void network(String name, String tab, int row, String button) {
-		shots.add(new Shot("00n-" + name, parent -> network(parent, tab, row, button, false)));
+	private void network(String name, int group, int row, String button) {
+		shots.add(new Shot("00n-" + name, parent -> network(parent, group, row, button, false)));
 	}
 
-	private static Screen network(Screen parent, String tab, int row, String button, boolean chip) {
+	private static Screen network(Screen parent, int group, int row, String button, boolean chip) {
 		CITY.add();
-		final Screen screen = dashboard(tab, row, null).apply(parent);
+		final Screen screen = dashboard(group, row, null).apply(parent);
 		final MinecraftClient client = MinecraftClient.getInstance();
 		client.send(() -> client.send(() -> client.send(() -> {
 			if (button != null) {
-				widgets(screen).filter(widget -> widget.visible && widget.getY() == 0 && widget.getMessage().getString().equals(Text.translatable(button).getString())).reduce((a, b) -> b).ifPresent(widget -> click(screen, widget.getX() + 5, widget.getY() + 5));
+				widgets(screen).filter(widget -> widget.visible && widget.getMessage().getString().equals(Text.translatable(button).getString())).reduce((a, b) -> b).ifPresent(widget -> click(screen, widget.getX() + 5, widget.getY() + 5));
 			}
 			if (chip) {
-				// the coloured names stand right above the card's buttons
-				widgets(screen).filter(widget -> widget.visible && widget.getMessage().getString().equals(Text.translatable("gui.aurelia.network.edit").getString())).findFirst().ifPresent(widget -> click(screen, widget.getX() + 10, widget.getY() - 10));
+				// the card's own list: a heading, then its lines
+				widgets(screen).filter(widget -> widget.visible && widget instanceof org.mtr.aurelia.client.ui.PickList).findFirst().ifPresent(list -> click(screen, list.getX() + 20, list.getY() + 19 + 12));
 			}
 		})));
 		return screen;

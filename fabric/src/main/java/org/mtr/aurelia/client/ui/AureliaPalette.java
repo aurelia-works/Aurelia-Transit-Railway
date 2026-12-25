@@ -1,84 +1,82 @@
 package org.mtr.aurelia.client.ui;
 
 /**
- * The one colour set every ATR screen draws from, as packed ARGB, aligned with Station Studio's signalling-room slate,
- * ATA blue selection, and Minecraft-green primary action ({@code docs/STUDIO_DESIGN.md}).
- * <p>
- * Content colours (a route's own colour, a signal aspect, the Codex book, a terminal face) are not UI and stay where
- * they are.
+ * The one colour set every ATR screen draws from, as packed ARGB: a neutral charcoal that steps lighter the closer a thing
+ * is to the hand, and one gold for the thing to do and for what is chosen. Every other colour on a screen belongs to the
+ * railway: a line's, a station's, a signal's. Nothing has an outline or a bevel; a step in tone shows where it is.
  */
 public final class AureliaPalette {
 
 	// Surfaces, darkest first
 
-	/** An inset track or text field, one step under the face. */
-	public static final int FIELD = 0xFF07090D;
-	/** Top and bottom window bars. */
-	public static final int CHROME = 0xFF0A0D13;
-	/** The screen and panel face. */
-	public static final int SURFACE = 0xFF0F131B;
-	/** A row, card or button on the face. */
-	public static final int RAISED = 0xFF151A24;
-	/** A raised thing under the pointer. */
-	public static final int RAISED_HOVER = 0xFF1C2330;
-	/** The dark bottom bevel edge under enabled buttons. */
-	public static final int BEVEL = 0xFF090C12;
+	/** A text field, a slider's track, a switch that is off. */
+	public static final int FIELD = 0xFF101113;
+	/** The shell of a window, round what it is about. */
+	public static final int CHROME = 0xFF161719;
+	/** The face of a window or a floating panel. */
+	public static final int SURFACE = 0xFF1D1E21;
+	/** A button or a tile on the face. */
+	public static final int RAISED = 0xFF292B2F;
+	/** That under the pointer, or a picked row. */
+	public static final int RAISED_HOVER = 0xFF35373C;
 	/** What sits behind a screen while the world is loaded: dark enough that text reads, keeping the world in view. */
-	public static final int SCRIM = 0xCC07090D;
+	public static final int SCRIM = 0xB40C0D0E;
 
-	// Lines
+	// Lines: for where two areas of one tone meet, never round a control
 
-	/** A hairline between rows or sections. */
-	public static final int LINE = 0xFF273142;
-	/** The outline of a card or a button, which also has its own face. */
-	public static final int OUTLINE = 0xFF38465E;
-	/** The outline of a field, box or track, which has nothing else to show where it is. */
-	public static final int CONTROL_BORDER = 0xFF596C87;
+	public static final int LINE = 0xFF2C2E32;
+	/** Round a picture or a drawn thing that needs an edge. */
+	public static final int OUTLINE = 0xFF3A3C42;
+	/** The edge of a drawn control under the pointer. */
+	public static final int CONTROL_BORDER = 0xFF56595F;
 
 	// Text
 
-	public static final int TEXT = 0xFFF4F5F7;
+	public static final int TEXT = 0xFFF3F2EE;
 	/** Secondary text: hints, units, captions. */
-	public static final int TEXT_DIM = 0xFFA3AAB8;
+	public static final int TEXT_DIM = 0xFFA6A7AB;
 	/** A control that cannot be used now. Plainly dimmer than {@link #TEXT_DIM}, still legible. */
-	public static final int TEXT_DISABLED = 0xFF7D8596;
+	public static final int TEXT_DISABLED = 0xFF74767B;
 
-	// Lines of the map: where in ATR a screen belongs
+	// The one accent
 
-	public static final int LINE_HOME = 0xFF2B66F6;
-	/** Stations, track, lines, timetables and the tools that change them. */
-	public static final int LINE_BUILD = 0xFFF2A81D;
-	/** What runs and lives in the world. */
-	public static final int LINE_WORLD = 0xFF14A38B;
-	public static final int LINE_SETTINGS = 0xFFB25AD9;
-
-	// Accent, primary Go action, and status
-
-	/** Selected tabs and active controls with white labels (ATA signalling blue). */
-	public static final int ACCENT = 0xFF2B66F6;
-	/** Hover state for selected blue controls. */
-	public static final int ACCENT_HOVER = 0xFF3B74FF;
-	/** Dark bottom bevel under a blue selected control. */
-	public static final int ACCENT_EDGE = 0xFF163A94;
-	/** High-contrast blue details, active values and focus markers on dark surfaces. */
-	public static final int ACCENT_LIGHT = 0xFF7AA7FF;
+	/** The main thing to do, what is on, what is chosen. */
+	public static final int ACCENT = 0xFFEDB83D;
+	public static final int ACCENT_HOVER = 0xFFF7C957;
+	/** Text and signs on the accent. */
+	public static final int ON_ACCENT = 0xFF1B1609;
+	/** The accent as text or a thin mark on a dark face. */
+	public static final int ACCENT_LIGHT = 0xFFF2C65C;
 	/** The keyboard focus ring. */
-	public static final int FOCUS = ACCENT_LIGHT;
+	public static final int FOCUS = 0xFFF3F2EE;
 
-	/** Reserved for the single primary green action per screen (Minecraft menu green). */
-	public static final int GO = 0xFF3C8527;
-	public static final int GO_HOVER = 0xFF489B31;
-	public static final int GO_BORDER = 0xFF54A83B;
-	public static final int GO_EDGE = 0xFF1D4D13;
+	/** Screens used to have a colour for each part of ATR. They share the accent now. */
+	public static final int LINE_HOME = ACCENT;
+	public static final int LINE_BUILD = ACCENT;
+	public static final int LINE_WORLD = ACCENT;
+	public static final int LINE_SETTINGS = ACCENT;
 
-	public static final int SUCCESS = 0xFF22C55E;
-	public static final int CAUTION = 0xFFF59E0B;
-	public static final int DANGER = 0xFFEF4444;
+	// How a thing is doing
+
+	public static final int SUCCESS = 0xFF5CC98A;
+	public static final int CAUTION = 0xFFF0A13A;
+	public static final int DANGER = 0xFFF0685F;
+
+	// The map: printed on paper, so the lines carry the colour
+
+	public static final int PAPER = 0xFFF1EFE8;
+	/** The squares of the empty sheet. */
+	public static final int PAPER_GRID = 0xFFE6E3DA;
+	/** Names and dots on the paper. */
+	public static final int INK = 0xFF24262A;
+	public static final int INK_DIM = 0xFF77797D;
 
 	// Shape
 
-	/** Corner radius of a button, field or chip, in GUI pixels (blocky Minecraft finish). */
-	public static final int RADIUS_SMALL = 1;
+	/** Corner radius of a button, field or chip, in GUI pixels. */
+	public static final int RADIUS_SMALL = 3;
+	/** Corner radius of a window or a floating panel. */
+	public static final int RADIUS = 6;
 
 	// Older names, kept so existing screens keep compiling. They point at the roles above.
 

@@ -1,5 +1,6 @@
 package org.mtr.aurelia.client;
 
+import org.mtr.aurelia.client.ui.AureliaFont;
 import org.mtr.libraries.com.google.gson.JsonObject;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
@@ -126,7 +127,7 @@ public final class TrainScreens {
 			doors.clear();
 			return;
 		}
-		final TextRenderer textRenderer = MinecraftClient.getInstance().textRenderer;
+		final TextRenderer textRenderer = AureliaFont.ui();
 		final Vec3d camera = context.camera().getPos();
 		final long now = System.currentTimeMillis();
 		final Matrix4f view = context.matrixStack().peek().getPositionMatrix();

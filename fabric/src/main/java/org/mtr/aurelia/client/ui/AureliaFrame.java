@@ -1,6 +1,7 @@
 package org.mtr.aurelia.client.ui;
 
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.Element;
 import net.minecraft.client.gui.screen.Screen;
@@ -16,31 +17,31 @@ import javax.annotation.Nullable;
 import java.util.List;
 
 /**
- * The window every Aurelia screen sits in, drawn like the signs of a railway: the page's name on an enamel station board,
- * the way around as a line map with its stops, and one place at the bottom (or at the side of a wide window) that explains
- * whatever the pointer is on. A screen only says what goes in {@link #body}.
+ * The window every Aurelia screen sits in: its name in large letters, a quiet way around beside it, and one place at the
+ * foot (or at the side of a wide window) that explains whatever the pointer is on. With a way around, the page is a lighter
+ * sheet lying on the window's darker shell, so nothing needs a line between them. A screen only says what goes in {@link #body}.
  */
 public abstract class AureliaFrame extends CompatScreen {
 
 	private static final int PAD = 8;
-	private static final int HEADER = 26;
+	private static final int HEADER = 30;
 	private static final int MAX_WIDTH = 640;
 	private static final int MAX_HEIGHT = 400;
-	private static final int LINE_ROW = 17;
-	private static final int STOP_ROW = 13;
+	private static final int LINE_ROW = 19;
+	private static final int STOP_ROW = 16;
+	/** How far the page's sheet keeps from the edge of the shell. */
+	private static final int INSET = 3;
 	/** A body this wide has the explanations beside the options instead of under them. */
 	private static final int SIDE_HELP_FROM = 430;
 	/** A body narrower than this gives the explanations the whole width of the window. */
 	private static final int NARROW = 260;
-	private static final int BOARD = 0xFFF1EEE2;
-	private static final int BOARD_TEXT = 0xFF12161E;
 	private static final long MARKER_MILLIS = 160;
 
-	/** A place on the line map. */
+	/** A page of the way around. */
 	public record Stop(Text name, boolean here, Runnable open) {
 	}
 
-	/** One line of the map; only the open one shows its stops. */
+	/** One group of pages; only the open one shows them. */
 	public record Line(Text name, int colour, boolean open, Runnable press, List<Stop> stops) {
 	}
 
@@ -84,7 +85,7 @@ public abstract class AureliaFrame extends CompatScreen {
 
 	/** A text field in the look every screen has, to keep as a member and hand to {@link Option#widget} or place in {@link #body}. */
 	protected static TextFieldWidget field(Text hint, int maxLength) {
-		final TextFieldWidget field = new TextFieldWidget(MinecraftClient.getInstance().textRenderer, 0, 0, 100, 16, hint);
+		final TextFieldWidget field = new TextFieldWidget(AureliaFont.ui(), 0, 0, 100, 16, hint);
 		field.setPlaceholder(hint.copy().styled(style -> style.withColor(AureliaPalette.TEXT_DIM & 0xFFFFFF)));
 		field.setMaxLength(maxLength);
 		return field;
@@ -102,7 +103,7 @@ public abstract class AureliaFrame extends CompatScreen {
 		setInitialFocus(search);
 	}
 
-	/** The name on the board. */
+	/** The name at the top. */
 	protected Text board() {
 		return title;
 	}
@@ -144,7 +145,7 @@ public abstract class AureliaFrame extends CompatScreen {
 	protected void drawBody(DrawContext context, int mouseX, int mouseY, float delta) {
 	}
 
-	/** Something small at the bottom of the line map, such as the time. */
+	/** Something small under the way around, such as the time. */
 	protected Text corner() {
 		return Text.empty();
 	}
@@ -184,7 +185,7 @@ public abstract class AureliaFrame extends CompatScreen {
 				widest = Math.max(widest, textRenderer.getWidth(stop.name()));
 			}
 		}
-		return Math.max(w / 6, Math.min(w * 3 / 10, widest + PAD + 18));
+		return Math.max(w / 6, Math.min(w * 3 / 10, widest + 3 * PAD + 6));
 	}
 
 	private void addSearch(Box inside) {
@@ -193,7 +194,7 @@ public abstract class AureliaFrame extends CompatScreen {
 			return;
 		}
 		// a long name on the board gives way: the field stays wide enough to type in
-		final int w = Math.max(70, Math.min(130, inside.right() - inside.x() - textRenderer.getWidth(board()) - 24));
+		final int w = Math.max(70, Math.min(130, inside.right() - inside.x() - AureliaFont.title().getWidth(board()) - 24));
 		if (search == null) {
 			search = new TextFieldWidget(textRenderer, 0, 0, w, 14, hint);
 			search.setPlaceholder(Text.literal(textRenderer.trimToWidth(hint.getString(), w - 10)).styled(style -> style.withColor(AureliaPalette.TEXT_DIM & 0xFFFFFF)));
@@ -201,7 +202,7 @@ public abstract class AureliaFrame extends CompatScreen {
 			search.setChangedListener(this::searched);
 		}
 		search.setX(inside.right() - w);
-		search.setY(window.y() + 6);
+		search.setY(window.y() + 9);
 		search.setWidth(w);
 		addDrawableChild(search);
 	}
@@ -220,12 +221,12 @@ public abstract class AureliaFrame extends CompatScreen {
 	private void addLines(List<Line> lines) {
 		int y = window.y() + HEADER + 5;
 		for (final Line line : lines) {
-			addDrawableChild(new Way(new Box(window.x() + 1, y, navigation - 1, LINE_ROW), line, null, false));
+			addDrawableChild(new Way(new Box(window.x() + INSET, y, navigation - 2 * INSET, LINE_ROW), line, null));
 			y += LINE_ROW;
 			if (line.open()) {
 				for (int i = 0; i < line.stops().size(); i++) {
 					final Stop stop = line.stops().get(i);
-					addDrawableChild(new Way(new Box(window.x() + 1, y, navigation - 1, STOP_ROW), line, stop, i == line.stops().size() - 1));
+					addDrawableChild(new Way(new Box(window.x() + INSET, y, navigation - 2 * INSET, STOP_ROW), line, stop));
 					if (stop.here() && markerY != y) {
 						markerFrom = markerY < 0 ? y : markerY;
 						markerY = y;
@@ -252,36 +253,21 @@ public abstract class AureliaFrame extends CompatScreen {
 		if (!docked()) {
 			ClientCompat.renderBackground(this, context, mouseX, mouseY, delta);
 		}
-		AureliaChrome.shadow(context, window.x(), window.y(), window.w(), window.h(), 1);
-		context.fill(window.x(), window.y(), window.right(), window.bottom(), AureliaPalette.SURFACE);
-		context.fill(window.x(), window.y(), window.right(), window.y() + HEADER, AureliaPalette.CHROME);
-		context.fill(window.x(), window.bottom() - footer, window.right(), window.bottom(), AureliaPalette.CHROME);
 		if (navigation > 0) {
-			context.fill(window.x(), window.y() + HEADER, window.x() + navigation, window.bottom() - footer, AureliaPalette.CHROME);
-			context.fill(window.x() + navigation, window.y() + HEADER, window.x() + navigation + 1, window.bottom() - footer, AureliaPalette.LINE);
-			context.drawText(textRenderer, OptionList.fitted(textRenderer, title.getString(), navigation - PAD - 2), window.x() + PAD, window.y() + 9, AureliaPalette.TEXT_DIM, false);
+			AureliaChrome.panel(context, window.x(), window.y(), window.w(), window.h(), AureliaPalette.CHROME);
+			AureliaChrome.smooth(context, window.x() + navigation, window.y() + INSET, window.w() - navigation - INSET, window.h() - 2 * INSET, AureliaPalette.RADIUS - 1, AureliaPalette.SURFACE);
+			context.drawText(AureliaFont.strong(), OptionList.fitted(AureliaFont.strong(), title.getString(), navigation - PAD - 6), window.x() + PAD + 1, window.y() + 12, AureliaPalette.TEXT_DIM, false);
 			if (help.x() > window.x() + PAD) {
-				context.drawText(textRenderer, corner(), window.x() + PAD, window.bottom() - footer + (footer - 8) / 2, AureliaPalette.TEXT_DIM, false);
+				context.drawText(textRenderer, corner(), window.x() + PAD + 1, window.bottom() - 18, AureliaPalette.TEXT_DISABLED, false);
 			}
+		} else {
+			AureliaChrome.panel(context, window.x(), window.y(), window.w(), window.h(), AureliaPalette.SURFACE);
 		}
-		// the line this screen is on runs along the whole window
-		context.fill(window.x(), window.y() + HEADER, window.right(), window.y() + HEADER + 2, accent());
-		context.fill(window.x(), window.bottom() - footer, window.right(), window.bottom() - footer + 1, AureliaPalette.LINE);
-		AureliaChrome.frame(context, window.x(), window.y(), window.w(), window.h(), AureliaPalette.OUTLINE);
-		drawBoard(context);
+		final int left = window.x() + navigation + PAD;
+		context.drawText(AureliaFont.title(), OptionList.fitted(AureliaFont.title(), board().getString(), (search == null ? window.right() - PAD : search.getX() - 6) - left), left, window.y() + 9, AureliaPalette.TEXT, false);
 		drawBody(context, mouseX, mouseY, delta);
 		super.render(context, mouseX, mouseY, delta);
 		drawHelp(context);
-	}
-
-	private void drawBoard(DrawContext context) {
-		final int x = window.x() + navigation + PAD;
-		final int y = window.y() + 5;
-		final String name = OptionList.fitted(textRenderer, board().getString(), (search == null ? window.right() - PAD : search.getX() - 6) - x - 14);
-		final int w = textRenderer.getWidth(name) + 14;
-		context.fill(x, y, x + w, y + 16, BOARD);
-		context.fill(x, y + 13, x + w, y + 16, accent());
-		context.drawText(textRenderer, name, x + 7, y + 3, BOARD_TEXT, false);
 	}
 
 	private void drawHelp(DrawContext context) {
@@ -302,10 +288,9 @@ public abstract class AureliaFrame extends CompatScreen {
 		}
 		int y = help.y();
 		if (sideHelp) {
-			context.fill(help.x() - PAD / 2, help.y(), help.x() - PAD / 2 + 1, help.bottom(), AureliaPalette.LINE);
 			if (name != null) {
-				for (final OrderedText line : textRenderer.wrapLines(name, help.w() - 4)) {
-					context.drawText(textRenderer, line, help.x() + 4, y, AureliaPalette.TEXT, false);
+				for (final OrderedText line : AureliaFont.strong().wrapLines(name, help.w() - 4)) {
+					context.drawText(AureliaFont.strong(), line, help.x() + 4, y, AureliaPalette.TEXT, false);
 					y += 10;
 				}
 				y += 4;
@@ -355,19 +340,17 @@ public abstract class AureliaFrame extends CompatScreen {
 		return false;
 	}
 
-	/** A line or a stop on the map. */
+	/** A group or a page of the way around. */
 	private final class Way extends ButtonWidget {
 
 		private final Line line;
 		@Nullable
 		private final Stop stop;
-		private final boolean last;
 
-		private Way(Box box, Line line, @Nullable Stop stop, boolean last) {
+		private Way(Box box, Line line, @Nullable Stop stop) {
 			super(box.x(), box.y(), box.w(), box.h(), stop == null ? line.name() : stop.name(), button -> (stop == null ? line.press() : stop.open()).run(), DEFAULT_NARRATION_SUPPLIER);
 			this.line = line;
 			this.stop = stop;
-			this.last = last;
 		}
 
 		/** Minecraft 1.20.4's name for {@link #renderButton}; nothing calls it on 1.20.1. */
@@ -378,31 +361,18 @@ public abstract class AureliaFrame extends CompatScreen {
 		protected void renderButton(DrawContext context, int mouseX, int mouseY, float delta) {
 			final int x = getX();
 			final int y = getY();
-			final int rail = x + PAD + 2;
-			final int middle = y + height / 2;
 			final boolean here = stop != null && stop.here();
-			if (here || isHovered()) {
-				context.fill(x, y, x + width, y + height, here ? AureliaChrome.mix(AureliaPalette.CHROME, line.colour(), 0.3F) : AureliaPalette.RAISED);
-			}
-			if (stop == null) {
-				context.fill(rail - 2, middle - 4, rail + 5, middle + 3, line.colour());
-				if (line.open() && !line.stops().isEmpty()) {
-					context.fill(rail, middle, rail + 3, y + height, line.colour());
-					context.fill(rail - 1, middle - 3, rail + 4, middle + 2, AureliaPalette.CHROME);
-				}
-			} else {
-				context.fill(rail, y, rail + 3, last ? middle : y + height, line.colour());
-				context.fill(rail - 1, middle - 3, rail + 4, middle + 2, line.colour());
-				context.fill(rail, middle - 2, rail + 3, middle + 1, AureliaPalette.CHROME);
-			}
+			// the mark slides from the page before to this one, under both their names
 			if (here) {
-				final float t = AureliaMotion.easeOut(AureliaMotion.progress(markerMoved, MARKER_MILLIS));
-				final int markerMiddle = Math.round(markerFrom + (markerY - markerFrom) * t) + STOP_ROW / 2;
-				context.fill(rail - 2, markerMiddle - 4, rail + 5, markerMiddle + 3, AureliaPalette.TEXT);
-				context.fill(rail, markerMiddle - 2, rail + 3, markerMiddle + 1, line.colour());
+				final float t = AureliaMotion.easeOutStrong(AureliaMotion.progress(markerMoved, MARKER_MILLIS));
+				AureliaChrome.smooth(context, x, Math.round(markerFrom + (markerY - markerFrom) * t), width, height, AureliaPalette.RADIUS_SMALL, AureliaPalette.RAISED);
+			} else if (isHovered()) {
+				AureliaChrome.smooth(context, x, y, width, height, AureliaPalette.RADIUS_SMALL, AureliaChrome.fade(AureliaPalette.RAISED, 0.6F));
 			}
-			final int left = rail + 11;
-			context.drawText(textRenderer, OptionList.fitted(textRenderer, getMessage().getString(), x + width - left - 3), left, middle - 4, here || isHovered() || stop == null && line.open() ? AureliaPalette.TEXT : AureliaPalette.TEXT_DIM, false);
+			final boolean open = stop == null && line.open();
+			final int left = x + PAD - INSET + 1 + (stop == null ? 0 : 6);
+			final TextRenderer font = stop == null ? AureliaFont.strong() : textRenderer;
+			context.drawText(font, OptionList.fitted(font, getMessage().getString(), x + width - left - 3), left, y + (height - 8) / 2, here ? AureliaPalette.ACCENT_LIGHT : isHovered() || open ? AureliaPalette.TEXT : AureliaPalette.TEXT_DIM, false);
 			if (isFocused() && AureliaUi.keyboardNavigation()) {
 				AureliaChrome.focusRing(context, x, y, width, height);
 			}

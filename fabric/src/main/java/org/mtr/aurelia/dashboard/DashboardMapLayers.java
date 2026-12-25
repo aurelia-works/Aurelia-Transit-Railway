@@ -5,6 +5,7 @@ import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.text.Text;
+import org.mtr.aurelia.client.ui.AureliaFont;
 import org.mtr.aurelia.client.MtrBridge;
 import org.mtr.aurelia.client.map.LineMap;
 import org.mtr.aurelia.client.map.MapGround;
@@ -13,6 +14,7 @@ import org.mtr.aurelia.client.map.MapView;
 import org.mtr.aurelia.client.map.ServerTiles;
 import org.mtr.aurelia.client.ui.AureliaChrome;
 import org.mtr.aurelia.client.ui.AureliaPalette;
+import org.mtr.aurelia.client.ui.OptionList;
 import org.mtr.aurelia.map.MapCamera;
 import org.mtr.core.data.AreaBase;
 import org.mtr.core.data.Depot;
@@ -31,11 +33,8 @@ import javax.annotation.Nullable;
  */
 public final class DashboardMapLayers {
 
-	/** A depot narrower than this on screen gets a square; MTR's own rectangle is too small to see. */
-	private static final int SQUARE_BELOW = 10;
-	private static final int OUTLINE = 0xFF05070B;
-	private static final int PLATE = 0xC00A0D13;
-	private static final int HINT = 0xE60A0D13;
+	/** An area narrower than this on screen has its dot marked instead of its outline. */
+	private static final int OUTLINE_FROM = 10;
 	/** From this zoom in a platform is large enough to click. */
 	public static final double PLATFORMS_FROM = 4;
 
@@ -59,6 +58,7 @@ public final class DashboardMapLayers {
 		context.enableScissor(view.left(), view.top(), right, bottom);
 		MapView.sheet(context, view);
 		MapGround.draw(context, view.left(), view.top(), view.width(), view.height(), view.centerX(), view.centerZ(), view.scale());
+		MapView.wash(context, view);
 		ServerTiles.askInView(view.width(), view.height(), view.centerX(), view.centerZ(), view.scale());
 		context.disableScissor();
 	}
@@ -69,9 +69,9 @@ public final class DashboardMapLayers {
 		final NameColorDataBase picked = NetworkPanel.onMap();
 		context.enableScissor(view.left(), view.top(), view.left() + view.width(), view.top() + view.height());
 		final boolean area = !editing && picked instanceof AreaBase<?, ?>;
-		LINES.draw(context, view, picked instanceof Route ? picked.getId() : 0, area ? picked.getId() : 0, mouseX, mouseY, !stations ? LineMap.Detail.FADED : editing ? LineMap.Detail.EDITING : LineMap.Detail.FULL);
-		if (!stations) {
-			depots(context, view, picked);
+		LINES.draw(context, view, picked instanceof Route ? picked.getId() : 0, area ? picked.getId() : 0, mouseX, mouseY, editing ? LineMap.Detail.EDITING : LineMap.Detail.FULL);
+		if (!editing || !stations) {
+			depots(context, view, picked, mouseX, mouseY);
 		}
 		if (area && AreaBase.validCorners((AreaBase<?, ?>) picked)) {
 			frame(context, view, (AreaBase<?, ?>) picked);
@@ -87,57 +87,72 @@ public final class DashboardMapLayers {
 		}
 		MapPinLayer.draw(context, view.left(), view.top(), view.width(), view.height(), view.centerX(), view.centerZ(), view.scale());
 		if (editing) {
-			final TextRenderer font = MinecraftClient.getInstance().textRenderer;
+			final TextRenderer font = AureliaFont.ui();
 			final Text shown = stations && picked instanceof Route && view.scale() < PLATFORMS_FROM ? Text.translatable("gui.aurelia.network.hint.closer") : hint;
-			context.fill(view.left(), view.top(), view.left() + view.width(), view.top() + 16, HINT);
-			context.drawText(font, shown, view.left() + 6, view.top() + 4, AureliaPalette.TEXT, false);
+			final int left = view.left() + view.covered() + 6;
+			final String words = OptionList.fitted(font, shown.getString(), view.left() + view.width() - left - 90);
+			AureliaChrome.panel(context, left, view.top() + 6, font.getWidth(words) + 14, 18, AureliaPalette.SURFACE);
+			context.drawText(font, words, left + 7, view.top() + 11, AureliaPalette.TEXT, false);
 		}
 		context.disableScissor();
 	}
 
-	private static void depots(DrawContext context, LineMap.View view, NameColorDataBase picked) {
-		final TextRenderer font = MinecraftClient.getInstance().textRenderer;
+	/** Depots as small ink squares; only the picked one and the one under the pointer say their names. */
+	private static void depots(DrawContext context, LineMap.View view, NameColorDataBase picked, double mouseX, double mouseY) {
+		final TextRenderer font = AureliaFont.ui();
 		for (final Depot depot : MinecraftClientData.getDashboardInstance().depots) {
 			if (!AreaBase.validCorners(depot)) {
 				continue;
 			}
-			final double size = Math.max(depot.getMaxX() - depot.getMinX(), depot.getMaxZ() - depot.getMinZ()) * view.scale();
 			final int x = (int) Math.round(view.x((depot.getMinX() + depot.getMaxX() + 1) / 2.0));
 			final int y = (int) Math.round(view.y((depot.getMinZ() + depot.getMaxZ() + 1) / 2.0));
-			if (size < SQUARE_BELOW) {
-				context.fill(x - 5, y - 5, x + 5, y + 5, OUTLINE);
-				context.fill(x - 4, y - 4, x + 4, y + 4, AureliaPalette.TEXT);
-				context.fill(x - 2, y - 2, x + 2, y + 2, AureliaPalette.visible(depot.getColor()));
+			final boolean named = depot == picked || Math.max(Math.abs(mouseX - x), Math.abs(mouseY - y)) < 6;
+			AureliaChrome.smooth(context, x - 6, y - 6, 12, 12, 3, depot == picked ? AureliaPalette.ACCENT : AureliaPalette.PAPER);
+			AureliaChrome.smooth(context, x - 5, y - 5, 10, 10, 2, AureliaPalette.INK);
+			// a shed: a roof over two tracks
+			context.fill(x - 3, y - 2, x + 3, y - 1, 0xFFFFFFFF);
+			context.fill(x - 3, y - 1, x - 2, y + 3, 0xFFFFFFFF);
+			context.fill(x + 2, y - 1, x + 3, y + 3, 0xFFFFFFFF);
+			if (named) {
+				final String name = MtrBridge.displayName(depot.getName());
+				final int width = font.getWidth(name) + 6;
+				AureliaChrome.smooth(context, x - width / 2, y + 8, width, 12, 3, AureliaPalette.INK);
+				context.drawText(font, name, x - width / 2 + 3, y + 10, AureliaPalette.TEXT, false);
 			}
-			final String name = MtrBridge.displayName(depot.getName());
-			final int width = font.getWidth(name);
-			context.fill(x - width / 2 - 2, y + 7, x - width / 2 + width + 2, y + 18, depot == picked ? OUTLINE : PLATE);
-			context.drawText(font, name, x - width / 2, y + 9, AureliaPalette.TEXT, false);
 		}
 	}
 
-	/** Two lines round a station or depot that is large enough on screen to show as its own area. */
+	/** The depot whose square is at a point of the screen. */
+	@Nullable
+	static Depot depotAt(LineMap.View view, double x, double y) {
+		for (final Depot depot : MinecraftClientData.getDashboardInstance().depots) {
+			if (AreaBase.validCorners(depot) && Math.max(Math.abs(view.x((depot.getMinX() + depot.getMaxX() + 1) / 2.0) - x), Math.abs(view.y((depot.getMinZ() + depot.getMaxZ() + 1) / 2.0) - y)) < 6) {
+				return depot;
+			}
+		}
+		return null;
+	}
+
+	/** A band round a station or depot that is large enough on screen to show as its own area. */
 	private static void frame(DrawContext context, LineMap.View view, AreaBase<?, ?> area) {
 		final int x = (int) Math.floor(view.x(area.getMinX()));
 		final int y = (int) Math.floor(view.y(area.getMinZ()));
 		final int w = (int) Math.ceil((area.getMaxX() - area.getMinX()) * view.scale());
 		final int h = (int) Math.ceil((area.getMaxZ() - area.getMinZ()) * view.scale());
-		if (Math.max(w, h) >= SQUARE_BELOW) {
-			AureliaChrome.frame(context, x - 2, y - 2, w + 4, h + 4, OUTLINE);
-			AureliaChrome.frame(context, x - 1, y - 1, w + 2, h + 2, AureliaPalette.TEXT);
+		if (Math.max(w, h) >= OUTLINE_FROM) {
+			AureliaChrome.roundedFrame(context, x - 2, y - 2, w + 4, h + 4, 3, AureliaPalette.ACCENT);
+			AureliaChrome.roundedFrame(context, x - 1, y - 1, w + 2, h + 2, 2, AureliaPalette.ACCENT);
 		}
 	}
 
-	/** Where the pointer is, at the foot of the map; under the card it is not needed. */
+	/** Where the pointer is, small at the foot of the map. */
 	public static void coordinates(DrawContext context, LineMap.View view, double mouseX, double mouseY) {
-		if (NetworkPanel.cardShown() || mouseX < view.left() || mouseY < view.top()) {
+		if (NetworkPanel.covers(mouseX, mouseY)) {
 			return;
 		}
-		final TextRenderer font = MinecraftClient.getInstance().textRenderer;
+		final TextRenderer font = AureliaFont.ui();
 		final String text = (int) Math.floor(view.centerX() + (mouseX - view.left() - view.width() / 2.0) / view.scale()) + ", " + (int) Math.floor(view.centerZ() + (mouseY - view.top() - view.height() / 2.0) / view.scale());
-		final int left = view.left() + 4;
-		final int top = view.top() + view.height() - 15;
-		context.fill(left, top, left + font.getWidth(text) + 6, top + 11, PLATE);
-		context.drawText(font, text, left + 3, top + 2, AureliaPalette.TEXT_DIM, false);
+		final int right = view.left() + view.width() - view.buttons() - 8;
+		context.drawText(font, text, right - font.getWidth(text), view.top() + view.height() - 15, AureliaPalette.INK_DIM, false);
 	}
 }

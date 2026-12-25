@@ -8,6 +8,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.text.Text;
 import net.minecraft.text.TranslatableTextContent;
 import net.minecraft.util.Formatting;
+import org.mtr.aurelia.client.ui.AureliaFont;
 import org.mtr.aurelia.client.ui.AureliaChrome;
 import org.mtr.aurelia.client.ui.AureliaMotion;
 import org.mtr.aurelia.client.ui.AureliaPalette;
@@ -129,7 +130,7 @@ public final class TapToast {
 			return;
 		}
 		final MinecraftClient client = MinecraftClient.getInstance();
-		final TextRenderer font = client.textRenderer;
+		final TextRenderer font = AureliaFont.ui();
 		final Text title = Text.translatable(kind.key).formatted(Formatting.BOLD);
 		final int textWidth = Math.max(font.getWidth(title) + (station.isEmpty() ? 0 : 6 + font.getWidth(station)), font.getWidth(detail));
 		final int width = Math.max(150, textWidth + 50);

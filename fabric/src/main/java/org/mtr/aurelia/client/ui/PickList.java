@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
@@ -25,7 +26,8 @@ import java.util.function.Consumer;
 public final class PickList<T> extends ClickableWidget {
 
 	private static final int TALL = 24;
-	private static final int SHORT = 14;
+	private static final int SHORT = 15;
+	private static final int HEADING = 19;
 	private static final int PAD = 6;
 
 	/** How a thing is doing. */
@@ -56,17 +58,27 @@ public final class PickList<T> extends ClickableWidget {
 		}
 
 		public static <T> Row<T> heading(Text title) {
-			return new Row<>(null, title, null, 0, State.NONE);
+			return heading(title, null);
+		}
+
+		/** @param detail something short at the right end, such as how many there are */
+		public static <T> Row<T> heading(Text title, @Nullable Text detail) {
+			return new Row<>(null, title, detail, 0, State.NONE);
 		}
 	}
 
-	private final TextRenderer textRenderer = MinecraftClient.getInstance().textRenderer;
+	private final TextRenderer textRenderer = AureliaFont.ui();
 	private final ScrollArea scroll = new ScrollArea();
 	private final int accent;
 	private final Consumer<T> onPick;
 	private final List<Row<T>> all = new ArrayList<>();
 	private final List<Row<T>> shown = new ArrayList<>();
 	private String search = "";
+	/** What the list lies on, for the fade at its ends. */
+	private int face = AureliaPalette.SURFACE;
+	private int rail;
+	@Nullable
+	private Set<String> folded;
 	private Text empty = Text.empty();
 	@Nullable
 	private T picked;
@@ -95,6 +107,17 @@ public final class PickList<T> extends ClickableWidget {
 		return this;
 	}
 
+	/** Lets the player close a group by pressing its heading. {@code folded} holds the names of the closed ones and is the caller's to keep. */
+	public PickList<T> foldable(Set<String> folded) {
+		this.folded = folded;
+		return this;
+	}
+
+	/** Draws the rows without a second line as the stops of one line in this colour, from top to bottom; 0 for an ordinary list. */
+	public void rail(int colour) {
+		rail = colour;
+	}
+
 	/** Replaces the rows. {@code picked} stays picked when it is still there; the listener is not called. */
 	public void set(List<Row<T>> rows, @Nullable T picked) {
 		all.clear();
@@ -120,6 +143,15 @@ public final class PickList<T> extends ClickableWidget {
 		return (int) shown.stream().filter(row -> row.value() != null).count();
 	}
 
+	public boolean isEmpty() {
+		return shown.isEmpty();
+	}
+
+	/** How tall all the rows are together. */
+	public int contentHeight() {
+		return shown.stream().mapToInt(PickList::rowHeight).sum();
+	}
+
 	public void place(Box box) {
 		setX(box.x());
 		setY(box.y());
@@ -132,9 +164,17 @@ public final class PickList<T> extends ClickableWidget {
 		shown.clear();
 		final String[] words = search.toLowerCase(Locale.ROOT).strip().split("\\s+");
 		Row<T> heading = null;
+		boolean closed = false;
 		for (final Row<T> row : all) {
 			if (row.value() == null) {
 				heading = row;
+				closed = isFolded(row);
+				if (closed) {
+					shown.add(row);
+				}
+				continue;
+			}
+			if (closed) {
 				continue;
 			}
 			final String text = (row.title().getString() + " " + (row.detail() == null ? "" : row.detail().getString())).toLowerCase(Locale.ROOT);
@@ -163,12 +203,17 @@ public final class PickList<T> extends ClickableWidget {
 		scroll.size(box(), y);
 	}
 
+	/** A search looks into closed groups too. */
+	private boolean isFolded(Row<T> heading) {
+		return folded != null && search.isBlank() && folded.contains(heading.title().getString());
+	}
+
 	private Box box() {
 		return new Box(getX() + 1, getY() + 1, width - 2, height - 2);
 	}
 
 	private static int rowHeight(Row<?> row) {
-		return row.detail() == null ? SHORT : TALL;
+		return row.value() == null ? HEADING : row.detail() == null ? SHORT : TALL;
 	}
 
 	/** Minecraft 1.20.4's name for {@link #renderButton}; nothing calls it on 1.20.1. */
@@ -178,53 +223,77 @@ public final class PickList<T> extends ClickableWidget {
 
 	protected void renderButton(DrawContext context, int mouseX, int mouseY, float delta) {
 		final Box box = box();
-		context.fill(getX(), getY(), getX() + width, getY() + height, AureliaPalette.FIELD);
 		if (isFocused() && AureliaUi.keyboardNavigation()) {
-			AureliaChrome.frame(context, getX(), getY(), width, height, AureliaPalette.FOCUS);
+			AureliaChrome.focusRing(context, getX(), getY(), width, height);
 		}
 		final int offset = scroll.offset();
 		final int right = box.right() - (scroll.scrolls() ? ScrollArea.BAR + 2 : 0);
 		context.enableScissor(box.x(), box.y(), box.right(), box.bottom());
 		int y = box.y() - offset;
-		for (final Row<T> row : shown) {
+		for (int i = 0; i < shown.size(); i++) {
+			final Row<T> row = shown.get(i);
 			final int h = rowHeight(row);
 			if (y + h > box.y() && y < box.bottom()) {
-				draw(context, row, box.x(), y, right, h, box.contains(mouseX, mouseY) && mouseX < right && mouseY >= y && mouseY < y + h);
+				draw(context, row, i, box.x(), y, right, h, box.contains(mouseX, mouseY) && mouseX < right && mouseY >= y && mouseY < y + h);
 			}
 			y += h;
 		}
-		scroll.draw(context, AureliaPalette.FIELD);
+		scroll.draw(context, face);
 		context.disableScissor();
 		if (shown.isEmpty()) {
 			AureliaChrome.wrapped(context, textRenderer, all.isEmpty() ? empty : Text.translatable("gui.aurelia.kit.no_match", search.strip()), getX() + width / 2, getY() + Math.min(20, height / 3), width - 16, true, AureliaPalette.TEXT_DIM);
 		}
 	}
 
-	private void draw(DrawContext context, Row<T> row, int x, int y, int right, int h, boolean hovered) {
+	private void draw(DrawContext context, Row<T> row, int index, int x, int y, int right, int h, boolean hovered) {
 		if (row.value() == null) {
-			context.drawText(textRenderer, OptionList.fitted(textRenderer, row.title().getString(), right - x - 2 * PAD), x + PAD, y + 4, AureliaPalette.TEXT_DIM, false);
+			final int right2 = right - PAD;
+			if (folded != null) {
+				// a small arrow: down for an open group, to the right for a closed one
+				final boolean closed = isFolded(row);
+				final int colour = hovered ? AureliaPalette.TEXT : AureliaPalette.TEXT_DISABLED;
+				for (int i = 0; i < 3; i++) {
+					if (closed) {
+						context.fill(right2 - 5 + i, y + 8 + i, right2 - 4 + i, y + 13 - i, colour);
+					} else {
+						context.fill(right2 - 6 + i, y + 9 + i, right2 - 1 - i, y + 10 + i, colour);
+					}
+				}
+			}
+			int room = right2 - x - PAD - (folded == null ? 0 : 10);
+			if (row.detail() != null) {
+				final int w = textRenderer.getWidth(row.detail());
+				context.drawText(textRenderer, row.detail(), x + PAD + room - w, y + 7, AureliaPalette.TEXT_DISABLED, false);
+				room -= w + 4;
+			}
+			context.drawText(AureliaFont.strong(), OptionList.fitted(AureliaFont.strong(), row.title().getString(), room), x + PAD, y + 7, hovered && folded != null ? AureliaPalette.TEXT : AureliaPalette.TEXT_DIM, false);
 			return;
 		}
 		final boolean on = row.value().equals(picked);
 		if (on || hovered) {
-			context.fill(x, y, right, y + h, on ? AureliaPalette.RAISED_HOVER : AureliaPalette.RAISED);
-		}
-		if (on) {
-			context.fill(x, y, x + 2, y + h, accent);
+			AureliaChrome.smooth(context, x, y, right - x, h, AureliaPalette.RADIUS_SMALL, on ? AureliaPalette.RAISED_HOVER : AureliaPalette.RAISED);
 		}
 		int left = x + PAD;
-		if (row.colour() != 0) {
-			context.fill(left, y + 3, left + 3, y + h - 3, AureliaPalette.visible(row.colour()));
-			left += 7;
+		if (rail != 0 && row.detail() == null) {
+			final boolean first = index == 0;
+			final boolean last = index == shown.size() - 1 || shown.get(index + 1).value() == null;
+			final int middle = y + h / 2;
+			context.fill(left + 1, first ? middle : y, left + 4, last ? middle : y + h, rail);
+			AureliaChrome.smooth(context, left - 1, middle - 3, 7, 7, 3, rail);
+			AureliaChrome.smooth(context, left, middle - 2, 5, 5, 2, AureliaPalette.TEXT);
+			left += 12;
+		} else if (row.colour() != 0) {
+			AureliaChrome.smooth(context, left, y + 4, 3, h - 8, 1, AureliaPalette.visible(row.colour()));
+			left += 8;
 		}
 		int room = right - left - PAD;
 		if (row.state() != State.NONE) {
 			mark(context, row.state(), right - PAD - 7, y + (h - 7) / 2);
 			room -= 12;
 		}
-		context.drawText(textRenderer, OptionList.fitted(textRenderer, row.title().getString(), room), left, row.detail() == null ? y + 3 : y + 3, AureliaPalette.TEXT, false);
+		context.drawText(textRenderer, OptionList.fitted(textRenderer, row.title().getString(), room), left, y + (row.detail() == null ? (h - 8) / 2 : 3), AureliaPalette.TEXT, false);
 		if (row.detail() != null) {
-			context.drawText(textRenderer, OptionList.fitted(textRenderer, row.detail().getString(), room), left, y + 13, on ? AureliaPalette.TEXT : AureliaPalette.TEXT_DIM, false);
+			context.drawText(textRenderer, OptionList.fitted(textRenderer, row.detail().getString(), room), left, y + 13, AureliaPalette.TEXT_DIM, false);
 		}
 	}
 
@@ -272,6 +341,13 @@ public final class PickList<T> extends ClickableWidget {
 				if (row.value() != null) {
 					playDownSound(MinecraftClient.getInstance().getSoundManager());
 					press(row);
+				} else if (folded != null && search.isBlank()) {
+					playDownSound(MinecraftClient.getInstance().getSoundManager());
+					final String name = row.title().getString();
+					if (!folded.remove(name)) {
+						folded.add(name);
+					}
+					filter();
 				}
 				break;
 			}

@@ -5,6 +5,7 @@ import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.Text;
+import org.mtr.aurelia.client.ui.AureliaFont;
 import org.mtr.aurelia.client.MtrBridge;
 import org.mtr.aurelia.client.map.LineMap;
 import org.mtr.aurelia.client.map.MapView;
@@ -56,7 +57,7 @@ final class NetworkCard extends ButtonWidget {
 
 	protected void renderButton(DrawContext context, int mouseX, int mouseY, float delta) {
 		read();
-		final TextRenderer font = MinecraftClient.getInstance().textRenderer;
+		final TextRenderer font = AureliaFont.ui();
 		final int x = getX();
 		final int y = getY();
 		final int foot = 20;

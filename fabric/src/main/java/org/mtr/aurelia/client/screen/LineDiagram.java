@@ -1,5 +1,6 @@
 package org.mtr.aurelia.client.screen;
 
+import org.mtr.aurelia.client.ui.AureliaFont;
 import org.mtr.aurelia.client.MtrBridge;
 import org.mtr.aurelia.client.ui.AureliaChrome;
 import org.mtr.aurelia.client.ui.AureliaPalette;
@@ -154,7 +155,7 @@ public final class LineDiagram extends ClickableWidget {
 			drawRow(context, client, position, rowY, isDragged ? AureliaPalette.TEXT_DISABLED : AureliaPalette.TEXT, active && !dragging && (position == selected || rowAt(mouseY) == position && isMouseOver(mouseX, mouseY)));
 		}
 		if (order.size() == 0) {
-			AureliaChrome.wrapped(context, client.textRenderer, Text.translatable("gui.aurelia.edit.route.no_stops"), left + width / 2, top + 12, width - 16, true, AureliaPalette.CAUTION);
+			AureliaChrome.wrapped(context, AureliaFont.ui(), Text.translatable("gui.aurelia.edit.route.no_stops"), left + width / 2, top + 12, width - 16, true, AureliaPalette.CAUTION);
 		}
 		if (dragging) {
 			final int insertion = StopOrder.insertionIndex(dragY, top - scroll, rowHeight(), order.size());
@@ -175,7 +176,7 @@ public final class LineDiagram extends ClickableWidget {
 
 	private void drawRow(DrawContext context, MinecraftClient client, int position, int rowY, int color, boolean hot) {
 		final Stop stop = stops.get(order.originalIndexAt(position));
-		final TextRenderer font = client.textRenderer;
+		final TextRenderer font = AureliaFont.ui();
 		final int middle = rowY + rowHeight() / 2;
 		final int stroke = getX() + STROKE_X;
 		final boolean end = position == 0 || position == order.size() - 1;

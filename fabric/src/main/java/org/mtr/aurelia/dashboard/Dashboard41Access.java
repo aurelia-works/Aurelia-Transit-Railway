@@ -4,7 +4,6 @@ import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import org.mtr.mod.screen.DashboardListItem;
 
-import javax.annotation.Nullable;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -16,16 +15,13 @@ public interface Dashboard41Access {
 	/** {@link Dashboard41#PINS_NONE} or {@link Dashboard41#PINS_PLACES}. */
 	int atr$pinTab();
 
-	/** Shows ATR's list of the player's places over MTR's list, or MTR's list again with {@link Dashboard41#PINS_NONE}. */
+	/** Puts the player's places in front of MTR's tabs, or the tabs again with {@link Dashboard41#PINS_NONE}. */
 	void atr$setPinTab(int pinTab);
-
-	/** The tabs of the top bar from left to right: MTR's three, then {@code places}. */
-	ClickableWidget[] atr$tabs(ClickableWidget places);
 
 	/** MTR's buttons that are not about the map, for the menu: the system map, operations, the resource pack creator, options. */
 	List<ButtonWidget> atr$menuButtons();
 
-	/** The buttons at the foot of the list: Add for each tab and Done. */
+	/** The buttons at the foot of the panel: Add a station, a line, a depot, then Done for each kind of editing. */
 	List<ClickableWidget> atr$addButtons();
 
 	/** The open tab: {@link Dashboard41#TAB_STATIONS} to {@link Dashboard41#TAB_PLACES}. */
@@ -33,13 +29,6 @@ public interface Dashboard41Access {
 
 	/** Opens a tab as if its button were pressed. */
 	void atr$openTab(int tab);
-
-	/** The button of the open tab when it is one of MTR's, else null. */
-	@Nullable
-	ClickableWidget atr$openTabButton();
-
-	/** Whether MTR shows "Add Station", "Add Route" or "Add Depot" under the list. */
-	boolean atr$hasAddButton();
 
 	/** Whether the map shows the level the player stands on instead of the ground from above. */
 	boolean atr$levelView();

@@ -5,6 +5,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.widget.CheckboxWidget;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.text.Text;
+import org.mtr.aurelia.client.ui.AureliaFont;
 import org.mtr.aurelia.client.ui.AureliaChrome;
 import org.mtr.aurelia.client.ui.AureliaUi;
 import org.spongepowered.asm.mixin.Mixin;
@@ -33,7 +34,7 @@ public abstract class AureliaCheckboxMixin {
 		AureliaChrome.checkbox(context, widget.getX(), widget.getY(), h, this.checked, widget.isHovered() && widget.active, widget.isFocused() && AureliaUi.keyboardNavigation());
 		final Text message = ((AureliaWidgetText) (Object) this).atr$message();
 		if (message != null) {
-			context.drawTextWithShadow(MinecraftClient.getInstance().textRenderer, message, widget.getX() + 24, widget.getY() + (h - 8) / 2, AureliaChrome.labelColor(widget.active));
+			context.drawTextWithShadow(AureliaFont.ui(), message, widget.getX() + 24, widget.getY() + (h - 8) / 2, AureliaChrome.labelColor(widget.active));
 		}
 		ci.cancel();
 	}

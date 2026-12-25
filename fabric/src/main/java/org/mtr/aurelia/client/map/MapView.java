@@ -6,7 +6,10 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.RotationAxis;
+import org.mtr.aurelia.client.ui.AureliaFont;
+import org.mtr.aurelia.client.ui.AureliaChrome;
 import org.mtr.aurelia.client.ui.AureliaMotion;
+import org.mtr.aurelia.client.ui.AureliaPalette;
 import org.mtr.aurelia.map.MapCamera;
 import org.mtr.core.tool.Vector;
 import org.mtr.mod.client.MinecraftClientData;
@@ -22,14 +25,15 @@ import java.util.Map;
  */
 public final class MapView {
 
-	/** What the map shows where nobody has been yet: a dark sheet with squares. */
-	private static final int SHEET = 0xFF0C1119;
-	private static final int GRID = 0xFF151C28;
-	private static final int PLATFORM = 0xFFFFFFFF;
+	/** How much of the paper lies over the ground: the land stays readable under the lines without shouting over them. */
+	private static final float WASH = 0.62F;
+	/** From this zoom in the ground itself is looked at, so the paper thins out. */
+	private static final double CLEAR_FROM = 1;
+	private static final int PLATFORM = AureliaPalette.INK;
 	private static final int SIDING = 0xFF9AA0A6;
 	private static final int BOAT = 0xFF4AA3DF;
 	private static final int RUNWAY = 0xFF6B7078;
-	private static final int OUTLINE = 0xFF000000;
+	private static final int OUTLINE = AureliaPalette.PAPER;
 	/** Station names show from this zoom in. */
 	private static final double LABEL_SCALE = 0.5;
 	/** From this zoom in the track itself shows where the lines go, so the coloured lines make way for it. */
@@ -42,30 +46,31 @@ public final class MapView {
 	}
 
 	/** @param station the station to mark, or 0; {@code mouseX, mouseY} show the name of the one under the pointer */
-	public static void draw(DrawContext context, int left, int top, int width, int height, MapCamera camera, long station, double mouseX, double mouseY) {
+	public static void draw(DrawContext context, int left, int top, int width, int height, int covered, MapCamera camera, long station, double mouseX, double mouseY) {
 		final SeenNetwork network = MapClient.network();
 		final MinecraftClient client = MinecraftClient.getInstance();
 		context.enableScissor(left, top, left + width, top + height);
-		final LineMap.View view = new LineMap.View(left, top, width, height, camera.centerX(), camera.centerZ(), camera.scale(), MapButton.SIZE + 6);
+		final LineMap.View view = new LineMap.View(left, top, width, height, camera.centerX(), camera.centerZ(), camera.scale(), covered, MapButton.SIZE + 6);
 		sheet(context, view);
 		MapGround.draw(context, left, top, width, height, camera.centerX(), camera.centerZ(), camera.scale());
+		wash(context, view);
 		final boolean lines = MapSettings.lines() && camera.scale() < TRACK_SCALE && readLines();
 		if (network != null) {
 			if (MapSettings.stations()) {
-				drawStations(context, client.textRenderer, network, left, top, width, height, camera, false);
+				drawStations(context, AureliaFont.ui(), network, left, top, width, height, camera, false);
 			}
 			if (MapSettings.rails()) {
 				drawRails(context, network, left, top, width, height, camera, 2);
 			}
 			if (MapSettings.stations() && !lines && camera.scale() >= LABEL_SCALE) {
 				// after the rails, and above the middle, where the track usually runs
-				drawStations(context, client.textRenderer, network, left, top, width, height, camera, true);
+				drawStations(context, AureliaFont.ui(), network, left, top, width, height, camera, true);
 			}
 			if (lines) {
 				LINES.draw(context, view, 0, station, mouseX, mouseY, MapSettings.stations() ? LineMap.Detail.FULL : LineMap.Detail.PICTURE);
 			}
 			if (MapSettings.stations() && MapSettings.busy()) {
-				drawBusy(context, client.textRenderer, network, left, top, width, height, camera);
+				drawBusy(context, AureliaFont.ui(), network, left, top, width, height, camera);
 			}
 		}
 		if (MapSettings.trains()) {
@@ -78,20 +83,25 @@ public final class MapView {
 		context.disableScissor();
 	}
 
+	/** Lays the paper thinly over the ground that is already drawn. */
+	public static void wash(DrawContext context, LineMap.View view) {
+		final double close = Math.max(0, Math.min(1, Math.log(view.scale() / CLEAR_FROM) / Math.log(8)));
+		context.fill(view.left(), view.top(), view.left() + view.width(), view.top() + view.height(), AureliaChrome.fade(AureliaPalette.PAPER, (float) (WASH * (1 - 0.75 * close))));
+	}
+
 	/** The empty map: a sheet of squares, so a map nobody has walked yet still shows its size and moves under the hand. */
 	public static void sheet(DrawContext context, LineMap.View view) {
 		final int right = view.left() + view.width();
 		final int bottom = view.top() + view.height();
-		context.fill(view.left(), view.top(), right, bottom, SHEET);
-		// a sheet of squares, so a map nobody has walked yet still shows its size and moves under the hand
+		context.fill(view.left(), view.top(), right, bottom, AureliaPalette.PAPER);
 		final double step = Math.pow(2, Math.ceil(Math.log(40 / view.scale()) / Math.log(2)));
 		for (double x = Math.ceil((view.centerX() - view.width() / 2.0 / view.scale()) / step) * step; view.x(x) < right; x += step) {
 			final int at = (int) Math.round(view.x(x));
-			context.fill(at, view.top(), at + 1, bottom, GRID);
+			context.fill(at, view.top(), at + 1, bottom, AureliaPalette.PAPER_GRID);
 		}
 		for (double z = Math.ceil((view.centerZ() - view.height() / 2.0 / view.scale()) / step) * step; view.y(z) < bottom; z += step) {
 			final int at = (int) Math.round(view.y(z));
-			context.fill(view.left(), at, right, at + 1, GRID);
+			context.fill(view.left(), at, right, at + 1, AureliaPalette.PAPER_GRID);
 		}
 	}
 
@@ -153,7 +163,11 @@ public final class MapView {
 				continue;
 			}
 			if (names) {
-				context.drawCenteredTextWithShadow(text, area.name().split("\\|", 2)[0], (x1 + x2) / 2, Math.max(y1, (y1 + y2) / 2 - 12), 0xFFFFFF);
+				final String name = area.name().split("\\|", 2)[0];
+				final int w = text.getWidth(name) + 6;
+				final int nameY = Math.max(y1, (y1 + y2) / 2 - 12);
+				AureliaChrome.smooth(context, (x1 + x2 - w) / 2, nameY - 2, w, 12, 3, AureliaChrome.fade(AureliaPalette.PAPER, 0.8F));
+				context.drawText(text, name, (x1 + x2 - w) / 2 + 3, nameY, AureliaPalette.INK, false);
 			} else {
 				context.fill(x1, y1, Math.max(x1 + 2, x2), Math.max(y1 + 2, y2), 0x60000000 | area.color() & 0xFFFFFF);
 			}
@@ -187,8 +201,7 @@ public final class MapView {
 				final int pillWidth = text.getWidth(word) + 20;
 				final int pillX = (x1 + x2) / 2 - pillWidth / 2;
 				final int pillY = Math.max(y1, (y1 + y2) / 2 - 4) + 11;
-				context.fill(pillX, pillY, pillX + pillWidth, pillY + 11, 0xC0101317);
-				context.fill(pillX, pillY + 10, pillX + pillWidth, pillY + 11, level.color);
+				AureliaChrome.smooth(context, pillX, pillY, pillWidth, 12, 3, AureliaPalette.INK);
 				for (int bar = 0; bar < 3; bar++) {
 					final int barHeight = 3 + bar * 2;
 					context.fill(pillX + 4 + bar * 3, pillY + 9 - barHeight, pillX + 6 + bar * 3, pillY + 9, bar < level.bars ? level.color : 0x50FFFFFF);
@@ -216,9 +229,9 @@ public final class MapView {
 				continue;
 			}
 			final int routeColor = vehicle.vehicleExtraData.getThisRouteColor() & 0xFFFFFF;
-			final int half = size / 2;
-			context.fill(x - half - 1, y - half - 1, x - half + size + 1, y - half + size + 1, OUTLINE);
-			context.fill(x - half, y - half, x - half + size, y - half + size, 0xFF000000 | (routeColor == 0 ? 0xFFFFFF : routeColor));
+			AureliaChrome.smooth(context, x - size / 2 - 2, y - size / 2 - 2, size + 4, size + 4, 3, OUTLINE);
+			AureliaChrome.smooth(context, x - size / 2 - 1, y - size / 2 - 1, size + 2, size + 2, 2, AureliaPalette.INK);
+			AureliaChrome.smooth(context, x - size / 2, y - size / 2, size, size, 1, 0xFF000000 | (routeColor == 0 ? 0xFFFFFF : routeColor));
 		}
 	}
 
@@ -235,7 +248,7 @@ public final class MapView {
 		}
 		for (int row = 0; row < 5; row++) {
 			final int half = row / 2;
-			context.fill(-half, row - 3, half + 1, row - 2, 0xFFFFFFFF);
+			context.fill(-half, row - 3, half + 1, row - 2, AureliaPalette.INK);
 		}
 		context.getMatrices().pop();
 	}

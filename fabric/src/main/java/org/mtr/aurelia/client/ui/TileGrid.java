@@ -31,9 +31,8 @@ public final class TileGrid extends ClickableWidget {
 		/** A line of text over the tiles that follow it. */
 		public static Tile heading(Text name) {
 			return new Tile(name, Integer.MAX_VALUE, (context, box) -> {
-				final TextRenderer textRenderer = MinecraftClient.getInstance().textRenderer;
+				final TextRenderer textRenderer = AureliaFont.strong();
 				context.drawText(textRenderer, name, box.x() + 3, box.y() + 4, AureliaPalette.TEXT, false);
-				context.fill(box.x() + 8 + textRenderer.getWidth(name), box.y() + 8, box.right() - 2, box.y() + 9, AureliaPalette.LINE);
 			}, () -> false, null);
 		}
 
@@ -99,7 +98,6 @@ public final class TileGrid extends ClickableWidget {
 	}
 
 	protected void renderButton(DrawContext context, int mouseX, int mouseY, float delta) {
-		context.fill(getX(), getY(), getX() + width, getY() + height, AureliaPalette.FIELD);
 		final int offset = scroll.offset();
 		hovered = null;
 		context.enableScissor(getX(), getY(), getX() + width, getY() + height);
@@ -116,22 +114,20 @@ public final class TileGrid extends ClickableWidget {
 			}
 			final boolean over = isHovered() && box.contains(mouseX, mouseY);
 			final boolean keyed = isFocused() && AureliaUi.keyboardNavigation() && i == cursor;
-			context.fill(box.x(), box.y(), box.right(), box.bottom(), over ? AureliaPalette.RAISED : AureliaPalette.SURFACE);
+			AureliaChrome.smooth(context, box.x(), box.y(), box.w(), box.h(), AureliaPalette.RADIUS_SMALL, over ? AureliaPalette.RAISED_HOVER : AureliaPalette.RAISED);
 			tile.painter().draw(context, box);
 			context.draw();
 			if (tile.chosen().getAsBoolean()) {
-				AureliaChrome.frame(context, box.x(), box.y(), box.w(), box.h(), accent);
-				AureliaChrome.frame(context, box.x() + 1, box.y() + 1, box.w() - 2, box.h() - 2, AureliaPalette.TEXT);
-			} else if (over || keyed) {
-				AureliaChrome.frame(context, box.x(), box.y(), box.w(), box.h(), keyed ? AureliaPalette.FOCUS : AureliaPalette.CONTROL_BORDER);
+				AureliaChrome.roundedFrame(context, box.x(), box.y(), box.w(), box.h(), AureliaPalette.RADIUS_SMALL, accent);
+			} else if (keyed) {
+				AureliaChrome.focusRing(context, box.x(), box.y(), box.w(), box.h());
 			}
 			if (over || keyed) {
 				hovered = tile;
 			}
 		}
-		scroll.draw(context, AureliaPalette.FIELD);
+		scroll.draw(context, AureliaPalette.SURFACE);
 		context.disableScissor();
-		AureliaChrome.frame(context, getX(), getY(), width, height, AureliaPalette.LINE);
 	}
 
 	private void press(int index) {

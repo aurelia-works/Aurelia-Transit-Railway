@@ -5,6 +5,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.widget.PressableWidget;
 import net.minecraft.client.gui.widget.TexturedButtonWidget;
 import net.minecraft.text.Text;
+import org.mtr.aurelia.client.ui.AureliaFont;
 import org.mtr.aurelia.client.ui.AureliaChrome;
 import org.mtr.aurelia.client.ui.AureliaMotion;
 import org.mtr.aurelia.client.ui.AureliaSwitch;
@@ -47,9 +48,9 @@ public abstract class AureliaButtonMixin {
 		final Text message = ((AureliaWidgetText) (Object) this).atr$message();
 		final AureliaSwitch.Toggle toggle = AureliaSwitch.read(message);
 		if (toggle != null) {
-			AureliaSwitch.draw(context, MinecraftClient.getInstance().textRenderer, toggle, atr$knob(toggle.on()), x, y, w, h, widget.active);
+			AureliaSwitch.draw(context, AureliaFont.ui(), toggle, atr$knob(toggle.on()), x, y, w, h, widget.active);
 		} else if (message != null) {
-			AureliaWidgetText.atr$drawScrollableText(context, MinecraftClient.getInstance().textRenderer, message, x + 2, y, x + w - 2, y + h, AureliaChrome.labelColor(widget.active));
+			AureliaWidgetText.atr$drawScrollableText(context, AureliaFont.ui(), message, x + 2, y, x + w - 2, y + h, AureliaChrome.labelColor(widget.active));
 		}
 		ci.cancel();
 	}

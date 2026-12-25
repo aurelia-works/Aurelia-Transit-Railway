@@ -5,6 +5,7 @@ import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.Text;
 import org.mtr.aurelia.client.ui.AureliaChrome;
+import org.mtr.aurelia.client.ui.AureliaPalette;
 import org.mtr.aurelia.client.ui.AureliaUi;
 
 import java.util.function.BooleanSupplier;
@@ -42,14 +43,14 @@ public final class MapButton extends ButtonWidget {
 
 	protected void renderButton(DrawContext context, int mouseX, int mouseY, float delta) {
 		final boolean focused = isFocused() && AureliaUi.keyboardNavigation();
-		if (on.getAsBoolean()) {
-			AureliaChrome.accentButton(context, getX(), getY(), width, height, isHovered(), active, focused);
-		} else {
-			AureliaChrome.button(context, getX(), getY(), width, height, isHovered(), active, focused);
+		final boolean lit = on.getAsBoolean();
+		AureliaChrome.smooth(context, getX(), getY(), width, height, AureliaPalette.RADIUS_SMALL, lit ? AureliaPalette.ACCENT : isHovered() && active ? AureliaPalette.RAISED_HOVER : AureliaPalette.SURFACE);
+		if (focused) {
+			AureliaChrome.focusRing(context, getX(), getY(), width, height);
 		}
 		final int left = getX() + (width - SIGN) / 2;
-		final int top = getY() + (height - 1 - SIGN) / 2;
-		final int colour = AureliaChrome.labelColor(active);
+		final int top = getY() + (height - SIGN) / 2;
+		final int colour = lit ? AureliaPalette.ON_ACCENT : AureliaChrome.labelColor(active);
 		for (int row = 0; row < SIGN; row++) {
 			for (int column = 0; column < SIGN; column++) {
 				if (sign[row].charAt(column) == '#') {

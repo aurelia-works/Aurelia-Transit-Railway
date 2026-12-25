@@ -5,6 +5,7 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.OrderedText;
 import net.minecraft.text.Text;
+import org.mtr.aurelia.client.ui.AureliaFont;
 import org.mtr.atr.compat.ClientCompat;
 import org.mtr.atr.compat.CompatScreen;
 import org.mtr.aurelia.client.MtrBridge;
@@ -146,7 +147,7 @@ public final class ConfirmDeleteScreen extends CompatScreen {
 			context.fill(getX(), getY(), getX() + width, getY() + height, AureliaPalette.DANGER);
 			context.fill(getX() + 1, getY() + 1, getX() + width - 1, getY() + height - 2, isHovered() ? 0xFFC42B2B : FACE);
 			context.fill(getX() + 1, getY() + height - 3, getX() + width - 1, getY() + height - 1, 0xFF5E1212);
-			final var font = net.minecraft.client.MinecraftClient.getInstance().textRenderer;
+			final var font = AureliaFont.ui();
 			context.drawCenteredTextWithShadow(font, getMessage(), getX() + width / 2, getY() + (height - 8) / 2, AureliaPalette.TEXT);
 			if (isFocused() && AureliaUi.keyboardNavigation()) {
 				AureliaChrome.focusRing(context, getX(), getY(), width, height);

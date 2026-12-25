@@ -6,6 +6,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.text.Text;
+import org.mtr.aurelia.client.ui.AureliaFont;
 import org.mtr.aurelia.client.ui.AureliaMotion;
 import org.mtr.aurelia.client.ui.AureliaPalette;
 
@@ -26,7 +27,7 @@ final class LineProgress extends ClickableWidget {
 	}
 
 	protected void renderButton(DrawContext context, int mouseX, int mouseY, float delta) {
-		final TextRenderer textRenderer = MinecraftClient.getInstance().textRenderer;
+		final TextRenderer textRenderer = AureliaFont.ui();
 		final int y = getY() + 9;
 		final int each = width / STEPS;
 		context.fill(stop(0), y - 2, stop(STEPS - 1), y + 2, AureliaPalette.OUTLINE);

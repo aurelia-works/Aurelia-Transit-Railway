@@ -100,7 +100,6 @@ final class ScrollArea {
 		}
 		final int bar = barHeight();
 		final int y = view.y() + (int) ((view.h() - bar) * (shown / Math.max(1, content - view.h())));
-		context.fill(view.right() - BAR, view.y(), view.right(), view.bottom(), AureliaPalette.FIELD);
-		context.fill(view.right() - BAR, y, view.right(), y + bar, barHeld ? AureliaPalette.TEXT : AureliaPalette.CONTROL_BORDER);
+		AureliaChrome.smooth(context, view.right() - BAR + 1, y, BAR - 1, bar, BAR / 2, barHeld ? AureliaPalette.TEXT_DIM : AureliaPalette.OUTLINE);
 	}
 }

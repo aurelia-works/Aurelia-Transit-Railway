@@ -100,6 +100,14 @@ public abstract class DashboardMapMixin extends ClickableWidgetExtension impleme
 		return this.atr$pinMenu.isOpen();
 	}
 
+	/** The panel floats over the map: what is on it is not the map's to take. */
+	@Inject(method = "isMouseOver2", at = @At("HEAD"), cancellable = true)
+	private void atr$underPanel(double mouseX, double mouseY, CallbackInfoReturnable<Boolean> cir) {
+		if (NetworkPanel.covers(mouseX, mouseY)) {
+			cir.setReturnValue(false);
+		}
+	}
+
 	/** MTR's words about what to click. ATR's layout writes them on a plate over the network ({@link DashboardMapLayers}). */
 	@Redirect(method = "render", at = @At(value = "INVOKE", target = "Lorg/mtr/mapping/mapper/GraphicsHolder;drawText(Lorg/mtr/mapping/holder/MutableText;IIIZI)V"))
 	private void atr$editHint(GraphicsHolder graphicsHolder, MutableText text, int x, int y, int color, boolean shadow, int light) {
@@ -134,7 +142,7 @@ public abstract class DashboardMapMixin extends ClickableWidgetExtension impleme
 
 	@Unique
 	private LineMap.View atr$view() {
-		return new LineMap.View(this.getX2(), this.getY2(), this.width, this.height, this.centerX, this.centerY, this.scale, Dashboard41.active() ? MapButton.SIZE + 6 : 0);
+		return new LineMap.View(this.getX2(), this.getY2(), this.width, this.height, this.centerX, this.centerY, this.scale, Dashboard41.active() ? Dashboard41.panelBox(this.width, this.height).right() : 0, Dashboard41.active() ? MapButton.SIZE + Dashboard41.MARGIN : 0);
 	}
 
 	@Inject(method = "render", at = @At(value = "INVOKE", target = "Lorg/mtr/mod/screen/WorldMap;forEachTile(Ljava/util/function/Consumer;)V"))

@@ -4,6 +4,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.text.Text;
+import org.mtr.aurelia.client.ui.AureliaFont;
 import org.mtr.aurelia.client.ui.AureliaChrome;
 import org.mtr.aurelia.client.ui.AureliaPalette;
 import org.mtr.aurelia.client.ui.Box;
@@ -36,7 +37,7 @@ public final class PlacePicture {
 	/** The map with a world point in the middle and at least {@code blocks} blocks in view each way. */
 	public void draw(DrawContext context, double x, double z, double blocks) {
 		camera = new MapCamera(x, z, Math.min(3, Math.min(map.w(), map.h()) / Math.max(8, blocks)));
-		MapView.draw(context, map.x(), map.y(), map.w(), map.h(), camera);
+		MapView.draw(context, map.x(), map.y(), map.w(), map.h(), 0, camera, 0, -1, -1);
 	}
 
 	/** The map around the player, for a tool that has nothing to show yet. */
@@ -74,7 +75,7 @@ public final class PlacePicture {
 			context.fill(left, top, right, bottom, colour & 0xFFFFFF | 0x48000000);
 			AureliaChrome.frame(context, left, top, right - left, bottom - top, 0xFF000000 | colour);
 			if (!name.isEmpty()) {
-				final TextRenderer text = MinecraftClient.getInstance().textRenderer;
+				final TextRenderer text = AureliaFont.ui();
 				context.drawText(text, text.trimToWidth(name, map.w() - 8), Math.max(map.x() + 4, Math.min(left + 3, map.right() - 4 - text.getWidth(name))), Math.max(map.y() + 4, top + 3) + nameLine * 10, 0xFF000000 | colour, true);
 			}
 		}
@@ -96,7 +97,7 @@ public final class PlacePicture {
 
 	/** A sign standing at a world point, with a few letters on it. */
 	public void sign(DrawContext context, double worldX, double worldZ, String letters, int colour) {
-		final TextRenderer text = MinecraftClient.getInstance().textRenderer;
+		final TextRenderer text = AureliaFont.ui();
 		final int half = text.getWidth(letters) / 2 + 4;
 		final int x = Math.max(map.x() + half + 2, Math.min(map.right() - half - 2, x(worldX)));
 		final int y = Math.max(map.y() + 22, Math.min(map.bottom() - 2, y(worldZ)));
@@ -108,7 +109,7 @@ public final class PlacePicture {
 
 	/** The one number that matters, large, with up to two short lines beside it. */
 	public void value(DrawContext context, Text large, int colour, Text first, Text second) {
-		final TextRenderer text = MinecraftClient.getInstance().textRenderer;
+		final TextRenderer text = AureliaFont.ui();
 		final int y = strip.y() + 6;
 		context.getMatrices().push();
 		context.getMatrices().translate(strip.x(), y, 0);

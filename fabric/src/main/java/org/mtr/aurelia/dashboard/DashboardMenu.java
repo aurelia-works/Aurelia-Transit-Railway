@@ -1,11 +1,10 @@
 package org.mtr.aurelia.dashboard;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.text.Text;
+import org.mtr.aurelia.client.ui.AureliaFont;
 import org.mtr.aurelia.client.ui.AureliaChrome;
 import org.mtr.aurelia.client.ui.AureliaPalette;
 import org.mtr.aurelia.client.ui.AureliaUi;
@@ -15,13 +14,15 @@ import java.util.List;
 import java.util.function.BooleanSupplier;
 
 /**
- * A button in the dashboard's top bar that opens a short list under it: the kind of transport, and everything that is not
- * about the map. Its rows are buttons of their own, so the keyboard and the narrator reach them.
+ * A button that opens a short list beside it: the kind of transport, what to add, and everything that is not about the map.
+ * Its rows are buttons of their own, so the keyboard and the narrator reach them.
  */
 final class DashboardMenu {
 
 	private static final int ROW = 18;
 	private static final int PAD = 8;
+	/** Between the button and its list. */
+	private static final int GAP = 4;
 	private static final int ARROW = 7;
 
 	private final Head head;
@@ -47,22 +48,36 @@ final class DashboardMenu {
 	}
 
 	int width() {
-		return MinecraftClient.getInstance().textRenderer.getWidth(head.getMessage()) + 2 * PAD + ARROW + 3;
+		return AureliaFont.strong().getWidth(head.getMessage()) + 2 * PAD + ARROW + 3;
 	}
 
-	void place(int x, int screenWidth) {
-		final TextRenderer font = MinecraftClient.getInstance().textRenderer;
+	/** At the top of the map, its list under it and inside the window. */
+	void place(int x, int y, int screenWidth) {
+		wide(x, y, width(), false);
+		final int width = rowWidth();
+		rows.forEach(row -> row.setX(Math.min(x, screenWidth - Dashboard41.MARGIN - width)));
+	}
+
+	/** As wide as its place, its list over it or under it. */
+	void wide(int x, int y, int width, boolean up) {
 		head.setX(x);
-		head.setY(0);
-		head.setWidth(width());
-		final int width = Math.max(width(), rows.stream().mapToInt(row -> font.getWidth(row.getMessage())).max().orElse(0) + 2 * PAD + 6);
-		int y = Dashboard41.BAR;
+		head.setY(y);
+		head.setWidth(width);
+		int rowY = up ? y - GAP - rows.size() * ROW : y + Dashboard41.BAR + GAP;
 		for (final Row row : rows) {
-			row.setX(Math.min(x, screenWidth - width));
-			row.setY(y);
-			row.setWidth(width);
-			y += ROW;
+			row.setX(x);
+			row.setY(rowY);
+			row.setWidth(Math.max(width, rowWidth()));
+			rowY += ROW;
 		}
+	}
+
+	private int rowWidth() {
+		return Math.max(width(), rows.stream().mapToInt(row -> AureliaFont.ui().getWidth(row.getMessage())).max().orElse(0) + 2 * PAD + 6);
+	}
+
+	boolean isEmpty() {
+		return rows.isEmpty();
 	}
 
 	void show(boolean visible, boolean active) {
@@ -111,14 +126,12 @@ final class DashboardMenu {
 		}
 
 		protected void renderButton(DrawContext context, int mouseX, int mouseY, float delta) {
-			if (open || isHovered() && active) {
-				context.fill(getX(), getY(), getX() + width, getY() + height - 1, AureliaPalette.RAISED_HOVER);
-			}
+			AureliaChrome.smooth(context, getX(), getY(), width, height, AureliaPalette.RADIUS_SMALL, open || isHovered() && active ? AureliaPalette.RAISED_HOVER : AureliaPalette.RAISED);
 			final int colour = AureliaChrome.labelColor(active);
-			context.drawText(MinecraftClient.getInstance().textRenderer, getMessage(), getX() + PAD, getY() + 6, colour, false);
+			context.drawText(AureliaFont.strong(), getMessage(), getX() + PAD, getY() + 5, colour, false);
 			final int x = getX() + width - PAD - ARROW;
 			for (int i = 0; i < 4; i++) {
-				final int y = getY() + (open ? 11 - i : 8 + i);
+				final int y = getY() + (open ? 10 - i : 7 + i);
 				context.fill(x + i, y, x + ARROW - i, y + 1, active ? AureliaPalette.TEXT_DIM : colour);
 			}
 			if (isFocused() && AureliaUi.keyboardNavigation()) {
@@ -145,15 +158,17 @@ final class DashboardMenu {
 		}
 
 		protected void renderButton(DrawContext context, int mouseX, int mouseY, float delta) {
-			final boolean last = rows.get(rows.size() - 1) == this;
+			final boolean first = rows.get(0) == this;
 			context.getMatrices().push();
 			context.getMatrices().translate(0, 0, 100);
-			context.fill(getX() - 1, getY(), getX() + width + 1, getY() + height + (last ? 1 : 0), AureliaPalette.OUTLINE);
-			context.fill(getX(), getY(), getX() + width, getY() + height, isHovered() || isFocused() && AureliaUi.keyboardNavigation() ? AureliaPalette.RAISED_HOVER : AureliaPalette.SURFACE);
-			if (chosen.getAsBoolean()) {
-				context.fill(getX(), getY(), getX() + 2, getY() + height, AureliaPalette.LINE_BUILD);
+			if (first) {
+				// one face for the whole list, under its first row
+				AureliaChrome.panel(context, getX() - 2, getY() - 2, width + 4, rows.size() * ROW + 4, AureliaPalette.RAISED);
 			}
-			context.drawText(MinecraftClient.getInstance().textRenderer, getMessage(), getX() + PAD, getY() + 5, AureliaPalette.TEXT, false);
+			if (isHovered() || isFocused() && AureliaUi.keyboardNavigation()) {
+				AureliaChrome.smooth(context, getX(), getY(), width, height, AureliaPalette.RADIUS_SMALL, AureliaPalette.RAISED_HOVER);
+			}
+			context.drawText(AureliaFont.ui(), getMessage(), getX() + PAD, getY() + 5, chosen.getAsBoolean() ? AureliaPalette.ACCENT_LIGHT : AureliaPalette.TEXT, false);
 			context.getMatrices().pop();
 		}
 	}

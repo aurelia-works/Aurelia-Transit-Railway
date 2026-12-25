@@ -1,5 +1,6 @@
 package org.mtr.aurelia.dashboard;
 
+import org.mtr.aurelia.client.ui.AureliaFont;
 import org.mtr.aurelia.client.ClientOperators;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -368,7 +369,7 @@ public final class UnifiedDashboardClient {
 			if (hoverOrFocus) {
 				AureliaChrome.frame(context, getX(), getY(), width, height, AureliaPalette.FOCUS);
 			}
-			final TextRenderer textRenderer = MinecraftClient.getInstance().textRenderer;
+			final TextRenderer textRenderer = AureliaFont.ui();
 			final String shown = textRenderer.trimToWidth(getMessage(), Math.max(4, width - 4)).getString();
 			final int textX = getX() + (width - textRenderer.getWidth(shown)) / 2;
 			final int textY = getY() + (height - 8) / 2;
