@@ -301,15 +301,10 @@ public final class PickList<T> extends ClickableWidget {
 	private static void mark(DrawContext context, State state, int x, int y) {
 		switch (state) {
 			case OK -> context.fill(x + 1, y + 1, x + 6, y + 6, state.colour);
-			case WARNING -> {
-				context.fill(x + 2, y, x + 4, y + 4, state.colour);
-				context.fill(x + 2, y + 5, x + 4, y + 7, state.colour);
-			}
-			case FAULT -> {
-				for (int i = 0; i < 7; i++) {
-					context.fill(x + i, y + i, x + i + 1, y + i + 1, state.colour);
-					context.fill(x + 6 - i, y + i, x + 7 - i, y + i + 1, state.colour);
-				}
+			case WARNING, FAULT -> {
+				AureliaChrome.smooth(context, x - 1, y - 1, 9, 9, 4, state.colour);
+				context.fill(x + 3, y + 1, x + 4, y + 4, AureliaPalette.ON_ACCENT);
+				context.fill(x + 3, y + 5, x + 4, y + 6, AureliaPalette.ON_ACCENT);
 			}
 			default -> {
 			}

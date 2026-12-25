@@ -86,34 +86,29 @@ public final class ConfirmDeleteScreen extends CompatScreen {
 	@Override
 	protected void init() {
 		lines.clear();
-		lines.addAll(textRenderer.wrapLines(question, WIDTH - 40));
+		lines.addAll(AureliaFont.strong().wrapLines(question, WIDTH - 40));
 		questionLines = lines.size();
 		consequences.forEach(text -> lines.addAll(textRenderer.wrapLines(text, WIDTH - 34)));
 		lines.addAll(textRenderer.wrapLines(Text.translatable("gui.aurelia.edit.delete.forever"), WIDTH - 34));
 		final int h = Math.min(height - 8, 58 + lines.size() * LINE);
 		box = new Box((width - WIDTH) / 2, (height - h) / 2, WIDTH, h);
 		final int w = 96;
-		addDrawableChild(new DeleteButton(new Box(box.x() + 10, box.bottom() - 27, w, 18), () -> {
+		addDrawableChild(new DeleteButton(new Box(box.right() - 14 - 2 * w, box.bottom() - 28, w, 18), () -> {
 			delete.run();
 			close();
 		}));
-		setInitialFocus(addDrawableChild(new AureliaButton(new Box(box.right() - 10 - w, box.bottom() - 27, w, 18), Text.translatable("gui.aurelia.edit.delete.keep"), false, this::close)));
+		setInitialFocus(addDrawableChild(new AureliaButton(new Box(box.right() - 10 - w, box.bottom() - 28, w, 18), Text.translatable("gui.aurelia.edit.delete.keep"), false, this::close)));
 	}
 
 	@Override
 	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
 		ClientCompat.renderBackground(this, context, mouseX, mouseY, delta);
-		AureliaChrome.shadow(context, box.x(), box.y(), box.w(), box.h(), 1);
-		context.fill(box.x(), box.y(), box.right(), box.bottom(), AureliaPalette.SURFACE);
-		context.fill(box.x(), box.y(), box.right(), box.y() + 3, AureliaPalette.DANGER);
-		context.fill(box.x(), box.bottom() - 36, box.right(), box.bottom(), AureliaPalette.CHROME);
-		context.fill(box.x(), box.bottom() - 36, box.right(), box.bottom() - 35, AureliaPalette.LINE);
-		AureliaChrome.frame(context, box.x(), box.y(), box.w(), box.h(), AureliaPalette.OUTLINE);
+		AureliaChrome.panel(context, box.x(), box.y(), box.w(), box.h(), AureliaPalette.SURFACE);
 		// the thing's own colour beside its name
-		context.fill(box.x() + 12, box.y() + 12, box.x() + 18, box.y() + 11 + questionLines * LINE, about == null ? AureliaPalette.DANGER : TrainStrip.visible(0xFF000000 | about.getColor()));
+		AureliaChrome.smooth(context, box.x() + 12, box.y() + 12, 4, questionLines * LINE, 2, about == null ? AureliaPalette.DANGER : TrainStrip.visible(0xFF000000 | about.getColor()));
 		int y = box.y() + 12;
 		for (int i = 0; i < lines.size(); i++) {
-			context.drawText(textRenderer, lines.get(i), box.x() + 24, y, i < questionLines ? AureliaPalette.TEXT : AureliaPalette.TEXT_DIM, false);
+			context.drawText(i < questionLines ? AureliaFont.strong() : textRenderer, lines.get(i), box.x() + 22, y, i < questionLines ? AureliaPalette.TEXT : AureliaPalette.TEXT_DIM, false);
 			y += i == questionLines - 1 ? LINE + 5 : LINE;
 		}
 		super.render(context, mouseX, mouseY, delta);
@@ -132,7 +127,8 @@ public final class ConfirmDeleteScreen extends CompatScreen {
 	/** The one red button in the mod: what it does cannot be undone. */
 	private static final class DeleteButton extends ButtonWidget {
 
-		private static final int FACE = 0xFFA32222;
+		private static final int FACE = 0xFFB3382F;
+		private static final int HOVER = 0xFFCB463C;
 
 		private DeleteButton(Box box, Runnable press) {
 			super(box.x(), box.y(), box.w(), box.h(), Text.translatable("gui.aurelia.edit.delete.yes"), button -> press.run(), DEFAULT_NARRATION_SUPPLIER);
@@ -144,11 +140,8 @@ public final class ConfirmDeleteScreen extends CompatScreen {
 		}
 
 		protected void renderButton(DrawContext context, int mouseX, int mouseY, float delta) {
-			context.fill(getX(), getY(), getX() + width, getY() + height, AureliaPalette.DANGER);
-			context.fill(getX() + 1, getY() + 1, getX() + width - 1, getY() + height - 2, isHovered() ? 0xFFC42B2B : FACE);
-			context.fill(getX() + 1, getY() + height - 3, getX() + width - 1, getY() + height - 1, 0xFF5E1212);
-			final var font = AureliaFont.ui();
-			context.drawCenteredTextWithShadow(font, getMessage(), getX() + width / 2, getY() + (height - 8) / 2, AureliaPalette.TEXT);
+			AureliaChrome.smooth(context, getX(), getY(), width, height, AureliaPalette.RADIUS_SMALL, isHovered() ? HOVER : FACE);
+			context.drawCenteredTextWithShadow(AureliaFont.strong(), getMessage(), getX() + width / 2, getY() + (height - 8) / 2, 0xFFFFFFFF);
 			if (isFocused() && AureliaUi.keyboardNavigation()) {
 				AureliaChrome.focusRing(context, getX(), getY(), width, height);
 			}

@@ -55,7 +55,7 @@ public final class LiftEditorScreen extends AureliaFrame {
 	protected void build() {
 		final List<Option> rows = new ArrayList<>();
 		rows.add(Option.action(() -> Text.translatable("gui.mtr.lift_style", RenderLifts.getLiftResource(lift.getStyle()).getName()),
-				() -> MinecraftClient.getInstance().openScreen(new org.mtr.mapping.holder.Screen(LiftStyleSelectorScreen.create(lift, mtrScreen)))).primary());
+				() -> MinecraftClient.getInstance().openScreen(new org.mtr.mapping.holder.Screen(LiftStyleSelectorScreen.create(lift, mtrScreen)))));
 		rows.add(Option.widget(Text::empty, new CabinPlan(lift)).wide());
 		rows.add(Option.heading("gui.aurelia.block.lift.size"));
 		rows.add(size("height", 2, 16, 0.5, lift::getHeight, value -> lift.setDimensions(value, lift.getWidth(), lift.getDepth(), lift.getOffsetX(), lift.getOffsetY(), lift.getOffsetZ())));

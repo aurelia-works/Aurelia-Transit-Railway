@@ -218,6 +218,8 @@ public abstract class AureliaFrame extends CompatScreen {
 		}
 	}
 
+	private int linesEnd;
+
 	private void addLines(List<Line> lines) {
 		int y = window.y() + HEADER + 5;
 		for (final Line line : lines) {
@@ -237,6 +239,7 @@ public abstract class AureliaFrame extends CompatScreen {
 				y += 3;
 			}
 		}
+		linesEnd = y;
 	}
 
 	/** Adds a button to the bottom row, left of those already there. */
@@ -257,7 +260,7 @@ public abstract class AureliaFrame extends CompatScreen {
 			AureliaChrome.panel(context, window.x(), window.y(), window.w(), window.h(), AureliaPalette.CHROME);
 			AureliaChrome.smooth(context, window.x() + navigation, window.y() + INSET, window.w() - navigation - INSET, window.h() - 2 * INSET, AureliaPalette.RADIUS - 1, AureliaPalette.SURFACE);
 			context.drawText(AureliaFont.strong(), OptionList.fitted(AureliaFont.strong(), title.getString(), navigation - PAD - 6), window.x() + PAD + 1, window.y() + 12, AureliaPalette.TEXT_DIM, false);
-			if (help.x() > window.x() + PAD) {
+			if (help.x() > window.x() + PAD && linesEnd < window.bottom() - 22) {
 				context.drawText(textRenderer, corner(), window.x() + PAD + 1, window.bottom() - 18, AureliaPalette.TEXT_DISABLED, false);
 			}
 		} else {

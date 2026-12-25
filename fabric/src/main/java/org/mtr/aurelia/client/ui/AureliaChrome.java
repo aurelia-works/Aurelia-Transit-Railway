@@ -80,7 +80,8 @@ public final class AureliaChrome {
 
 	/** A control that is switched on or chosen: tinted with the accent, so a white label still reads on it. */
 	public static void accentButton(DrawContext context, int x, int y, int w, int h, boolean hovered, boolean active, boolean focused) {
-		face(context, x, y, w, h, !active ? fade(AureliaPalette.RAISED, 0.5F) : mix(AureliaPalette.RAISED, AureliaPalette.ACCENT, hovered ? 0.42F : 0.32F), active && focused);
+		face(context, x, y, w, h, !active ? fade(AureliaPalette.RAISED, 0.5F) : hovered ? AureliaPalette.RAISED_HOVER : AureliaPalette.RAISED, active && focused);
+		roundedFrame(context, x, y, w, h, AureliaPalette.RADIUS_SMALL, active ? AureliaPalette.ACCENT : AureliaPalette.TEXT_DISABLED);
 	}
 
 	private static void face(DrawContext context, int x, int y, int w, int h, int colour, boolean focused) {
@@ -258,8 +259,8 @@ public final class AureliaChrome {
 
 	/** A soft shadow under a panel. */
 	public static void shadow(DrawContext context, int x, int y, int w, int h, int radius) {
-		for (int i = 4; i >= 1; i--) {
-			smooth(context, x - i, y - i + 1, w + 2 * i, h + 2 * i, radius + i, 0x12000000);
+		for (int i = 6; i >= 1; i--) {
+			smooth(context, x - i, y - i + 2, w + 2 * i, h + 2 * i, radius + i, 0x07000000);
 		}
 	}
 

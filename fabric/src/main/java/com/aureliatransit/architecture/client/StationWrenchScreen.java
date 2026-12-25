@@ -781,7 +781,7 @@ public class StationWrenchScreen extends AureliaFrame {
 	@Override
 	protected void drawBody(DrawContext context, int mouseX, int mouseY, float delta) {
 		if (previewBox.w() > 0 && mode == WrenchMode.BRIDGE) {
-			context.fillGradient(previewBox.x(), previewBox.y(), previewBox.right(), previewBox.bottom(), StationPreview.SKY, AureliaPalette.FIELD);
+			context.fillGradient(previewBox.x(), previewBox.y(), previewBox.right(), previewBox.bottom(), StationPreview.SKY, AureliaPalette.STAGE_FLOOR);
 			// eighty blocks fill a narrow window; a wide one shows more of the bridge
 			WrenchPictures.bridge(context, previewBox.x(), previewBox.y() + 2, previewBox.w(), previewBox.h() - 2, bridgePeek == null ? span() : span().withStyle(bridgePeek),
 					Math.max(80, previewBox.w() / 3));

@@ -67,7 +67,7 @@ public final class StationThumbnails {
 			WANTED.add(description);
 		}
 		if (place == null || place < 0) {
-			context.fillGradient(box.x(), box.y(), box.right(), box.bottom(), StationPreview.SKY, AureliaPalette.FIELD);
+			context.fillGradient(box.x(), box.y(), box.right(), box.bottom(), StationPreview.SKY, StationPreview.SKY);
 			return;
 		}
 		context.draw();

@@ -33,11 +33,9 @@ final class TicketMachineFace extends PictureWidget {
 		final int y = getY();
 		final ItemStack coin = new ItemStack(machine.atr$currency());
 		final int purse = machine.atr$count();
-		context.fillGradient(x, y, x + width, y + height, 0xFF31506B, 0xFF1D3145);
-		AureliaChrome.frame(context, x, y, width, height, 0xFF5B84A8);
+		AureliaChrome.smooth(context, x, y, width, height, AureliaPalette.RADIUS, AureliaPalette.CHROME);
 
-		context.fill(x + 6, y + 6, x + width - 6, y + 6 + SCREEN, 0xFF07140F);
-		AureliaChrome.frame(context, x + 5, y + 5, width - 10, SCREEN + 2, 0xFF0B1621);
+		AureliaChrome.smooth(context, x + 6, y + 6, width - 12, SCREEN, AureliaPalette.RADIUS_SMALL, 0xFF07140F);
 		context.drawText(font(), fitted(machine.atr$balance(), width - 24), x + 12, y + 11, GLOW, false);
 		context.drawText(font(), fitted(machine.atr$countText(), width - 24), x + 12, y + 25, AureliaChrome.fade(GLOW, 0.65F), false);
 

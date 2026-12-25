@@ -633,11 +633,13 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 		private void choice(DrawContext context, Box at, String value, boolean hot) {
 			AureliaChrome.button(context, at.x(), at.y(), at.w(), at.h(), hot, active, false);
 			context.drawCenteredTextWithShadow(textRenderer, fitted(textRenderer, value, at.w() - 20), at.x() + at.w() / 2, at.y() + (at.h() - 8) / 2, active && option.colour.getAsInt() != AureliaPalette.TEXT ? option.colour.getAsInt() : AureliaChrome.labelColor(active));
-			// two small marks say that there are more values than this one
+			// an arrow up and one down say that there are more values than this one
 			final int middle = at.y() + at.h() / 2;
-			final int colour = AureliaChrome.labelColor(active);
-			context.fill(at.right() - 9, middle - 3, at.right() - 5, middle - 2, colour);
-			context.fill(at.right() - 9, middle, at.right() - 5, middle + 1, colour);
+			final int colour = active ? AureliaPalette.TEXT_DIM : AureliaPalette.TEXT_DISABLED;
+			for (int i = 0; i < 3; i++) {
+				context.fill(at.right() - 12 + i, middle - 2 - i, at.right() - 7 - i, middle - 1 - i, colour);
+				context.fill(at.right() - 12 + i, middle + 1 + i, at.right() - 7 - i, middle + 2 + i, colour);
+			}
 		}
 
 		private void segments(DrawContext context, Box at, int mouseX, int mouseY) {

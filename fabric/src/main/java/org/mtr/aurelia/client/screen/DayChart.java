@@ -19,8 +19,8 @@ import java.util.function.IntUnaryOperator;
 final class DayChart extends PictureWidget {
 
 	private static final int AXIS = 11;
-	private static final int NIGHT = 0xFF070A12;
-	private static final int DAY = 0xFF131A28;
+	private static final int NIGHT = AureliaPalette.FIELD;
+	private static final int DAY = AureliaChrome.mix(AureliaPalette.FIELD, AureliaPalette.RAISED, 0.55F);
 
 	/** What a drag changes. */
 	interface Change {
@@ -120,7 +120,6 @@ final class DayChart extends PictureWidget {
 				now(context, plot);
 			}
 		}
-		AureliaChrome.frame(context, getX(), getY(), width, height - (height > 40 ? AXIS : 0), pressed || inside && change != null ? AureliaPalette.CONTROL_BORDER : AureliaPalette.LINE);
 	}
 
 	/** Where the world's clock is now. */

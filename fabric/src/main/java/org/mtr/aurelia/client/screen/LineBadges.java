@@ -32,7 +32,7 @@ final class LineBadges extends PictureWidget {
 	protected void paint(DrawContext context, int mouseX, int mouseY) {
 		final Box all = new Box(getX(), getY(), width, height);
 		final boolean hot = place(all, mouseX, mouseY, Text.translatable("gui.aurelia.depot_window.edit_instructions.help"), choose);
-		context.fill(all.x(), all.y(), all.right(), all.bottom(), hot ? AureliaPalette.RAISED_HOVER : AureliaPalette.RAISED);
+		AureliaChrome.smooth(context, all.x(), all.y(), all.w(), all.h(), AureliaPalette.RADIUS_SMALL, hot ? AureliaPalette.RAISED_HOVER : AureliaPalette.RAISED);
 		if (routes.isEmpty()) {
 			context.drawText(font(), fitted(Text.translatable("gui.aurelia.depot_window.lines.add"), width - 10), getX() + 5, getY() + (height - 8) / 2, hot ? AureliaPalette.TEXT : AureliaPalette.CAUTION, false);
 			return;
@@ -79,8 +79,7 @@ final class LineBadges extends PictureWidget {
 	/** A name on its line's colour, in white or black, whichever reads better. */
 	static void badge(DrawContext context, int x, int y, String name, int colour) {
 		final int w = badgeWidth(name);
-		context.fill(x, y, x + w, y + 12, colour);
-		context.fill(x, y, x + w, y + 1, AureliaChrome.mix(colour, 0xFFFFFFFF, 0.3F));
+		AureliaChrome.smooth(context, x, y, w, 12, 3, colour);
 		context.drawText(font(), name, x + 4, y + 2, on(colour), false);
 	}
 

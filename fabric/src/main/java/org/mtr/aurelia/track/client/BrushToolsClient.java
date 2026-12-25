@@ -1,5 +1,6 @@
 package org.mtr.aurelia.track.client;
 
+import org.mtr.aurelia.client.ui.AureliaFont;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -256,7 +257,7 @@ public final class BrushToolsClient {
 		final int x = context.getScaledWindowWidth() / 2 + 12;
 		int y = context.getScaledWindowHeight() / 2 - lines.size() * LINE_HEIGHT / 2;
 		for (final Text line : lines) {
-			context.drawTextWithShadow(client.textRenderer, line, x, y, 0xFFFFFF);
+			context.drawTextWithShadow(AureliaFont.ui(), line, x, y, 0xFFFFFF);
 			y += LINE_HEIGHT;
 		}
 	}

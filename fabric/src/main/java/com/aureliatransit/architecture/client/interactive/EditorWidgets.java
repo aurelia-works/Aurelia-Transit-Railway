@@ -1,5 +1,6 @@
 package com.aureliatransit.architecture.client.interactive;
 
+import org.mtr.aurelia.client.ui.AureliaFont;
 import com.aureliatransit.architecture.AureliaTransitArchitecture;
 import com.aureliatransit.architecture.text.AccentPalette;
 import com.aureliatransit.architecture.text.PanelLayout;
@@ -61,7 +62,7 @@ public final class EditorWidgets {
 	/** Every arrow a sign can have, side by side. */
 	public static Option arrows(Supplier<SignArrow> value, Consumer<SignArrow> change) {
 		final List<SignArrow> values = List.of(SignArrow.values());
-		final TextRenderer textRenderer = MinecraftClient.getInstance().textRenderer;
+		final TextRenderer textRenderer = AureliaFont.ui();
 		return Option.segments(Text.translatable(KEY + "arrow.row"), values.stream().map(each -> Text.empty()).map(Text.class::cast).toList(), () -> values.indexOf(value.get()), index -> change.accept(values.get(index)))
 				.pictures(14, 10, values.stream().map(arrow -> (Option.Picture) (context, x, y) -> {
 					if (arrow == SignArrow.NONE) {

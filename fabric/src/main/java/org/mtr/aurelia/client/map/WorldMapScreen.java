@@ -109,10 +109,10 @@ public final class WorldMapScreen extends CompatScreen {
 		}
 	}
 
-	/** A switch as a small pill: lit while its layer shows. Returns where the next one goes. */
+	/** A switch as a small pill: its dot lit while its layer shows. Returns where the next one goes. */
 	private int layer(int x, String key, String longKey, BooleanSupplier on, Runnable flip) {
 		final Text name = Text.translatable(key);
-		final int w = AureliaFont.strong().getWidth(name) + 12;
+		final int w = AureliaFont.strong().getWidth(name) + 20;
 		final LayerTab tab = addDrawableChild(new LayerTab(new Box(x, MARGIN, w, Dashboard41.BAR), name, on, flip));
 		tab.setTooltip(Tooltip.of(Text.translatable(longKey, ScreenTexts.onOrOff(on.getAsBoolean()))));
 		return x + w + 3;
@@ -302,7 +302,8 @@ public final class WorldMapScreen extends CompatScreen {
 			if (isFocused() && AureliaUi.keyboardNavigation()) {
 				AureliaChrome.focusRing(context, getX(), getY(), width, height);
 			}
-			context.drawText(AureliaFont.strong(), getMessage(), getX() + (width - AureliaFont.strong().getWidth(getMessage())) / 2, getY() + 5, lit ? AureliaPalette.ACCENT_LIGHT : AureliaPalette.TEXT_DISABLED, false);
+			AureliaChrome.smooth(context, getX() + 6, getY() + 7, 4, 4, 2, lit ? AureliaPalette.ACCENT : AureliaPalette.TEXT_DISABLED);
+			context.drawText(AureliaFont.strong(), getMessage(), getX() + 14, getY() + 5, lit ? AureliaPalette.TEXT : AureliaPalette.TEXT_DIM, false);
 		}
 	}
 }

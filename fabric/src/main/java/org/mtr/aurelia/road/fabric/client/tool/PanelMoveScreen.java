@@ -1,5 +1,7 @@
 package org.mtr.aurelia.road.fabric.client.tool;
 
+import org.mtr.aurelia.client.ui.AureliaChrome;
+import org.mtr.aurelia.client.ui.AureliaFont;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.screen.ScreenTexts;
@@ -46,10 +48,10 @@ public final class PanelMoveScreen extends Screen {
         }
         graphics.drawBorder(box.x() - 1, box.y() - 1, box.width() + 2, box.height() + 2, OUTLINE);
         Text help = Text.translatable("stratos.panel_move.help");
-        int textWidth = this.textRenderer.getWidth(help);
+        int textWidth = AureliaFont.ui().getWidth(help);
         int y = this.height / 2;
-        graphics.fill((this.width - textWidth) / 2 - 4, y - 4, (this.width + textWidth) / 2 + 4, y + 12, AureliaPalette.SCRIM);
-        graphics.drawTextWithShadow(this.textRenderer, help, (this.width - textWidth) / 2, y, AureliaPalette.TEXT);
+        AureliaChrome.panel(graphics, (this.width - textWidth) / 2 - 7, y - 5, textWidth + 14, 18, AureliaPalette.SURFACE);
+        graphics.drawTextWithShadow(AureliaFont.ui(), help, (this.width - textWidth) / 2, y, AureliaPalette.TEXT);
         super.render(graphics, mouseX, mouseY, delta);
     }
 

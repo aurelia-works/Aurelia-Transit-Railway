@@ -24,7 +24,7 @@ final class StandingTrain extends PictureWidget {
 		final Box all = new Box(getX(), getY(), width, height);
 		final boolean empty = siding.getVehicleCars().isEmpty();
 		final boolean hot = place(all, mouseX, mouseY, Text.translatable(empty ? "gui.aurelia.edit.siding.hint_empty" : "gui.aurelia.edit.siding.change.help"), choose);
-		context.fillGradient(all.x(), all.y(), all.right(), all.bottom(), hot ? 0xFF243049 : 0xFF182136, AureliaPalette.FIELD);
+		AureliaChrome.smooth(context, all.x(), all.y(), all.w(), all.h(), AureliaPalette.RADIUS_SMALL, hot ? AureliaPalette.RAISED : AureliaPalette.FIELD);
 		final Box track = new Box(all.x() + 5, all.y() + 7, all.w() - 10, all.h() - 11);
 		if (empty) {
 			TrainStrip.track(context, track);
@@ -36,6 +36,5 @@ final class StandingTrain extends PictureWidget {
 		for (final int x : new int[]{track.x() - 2, track.right()}) {
 			context.fill(x, track.bottom() - 7, x + 2, track.bottom() - 1, AureliaPalette.DANGER);
 		}
-		AureliaChrome.frame(context, all.x(), all.y(), all.w(), all.h(), hot ? AureliaPalette.CONTROL_BORDER : AureliaPalette.LINE);
 	}
 }

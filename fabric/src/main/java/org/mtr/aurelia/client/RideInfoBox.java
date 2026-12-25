@@ -432,7 +432,7 @@ public final class RideInfoBox {
 
 	/** Screen pixels per font pixel: the setting, or on Auto one less than the GUI scale. */
 	private static int screenPixels(double guiScale) {
-		return pixelScale == SCALE_AUTO ? Math.max(1, (int) Math.round(guiScale) - 1) : pixelScale;
+		return pixelScale == SCALE_AUTO ? Math.max(Math.min(2, (int) Math.round(guiScale)), (int) Math.round(guiScale) - 1) : pixelScale;
 	}
 
 	public static void setPixelScale(int value) {

@@ -68,6 +68,9 @@ public final class AureliaPalette {
 	/** The squares of the empty sheet. */
 	public static final int PAPER_GRID = 0xFFE6E3DA;
 	/** Names and dots on the paper. */
+	/** Behind a model of a train or a station, from top to bottom: light, so dark ones stand out too. */
+	public static final int STAGE = 0xFFB9BABB;
+	public static final int STAGE_FLOOR = 0xFFDFDEDA;
 	public static final int INK = 0xFF24262A;
 	public static final int INK_DIM = 0xFF77797D;
 

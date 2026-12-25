@@ -1,7 +1,12 @@
 package org.mtr.mod.screen;
 
+import net.minecraft.client.gui.DrawContext;
+import org.mtr.atr.mixin.GraphicsHolderDrawContext;
+import org.mtr.aurelia.client.ui.AureliaChrome;
+import org.mtr.aurelia.client.ui.AureliaFont;
 import org.mtr.aurelia.client.ui.AureliaPalette;
 import org.mtr.aurelia.client.ui.AureliaUi;
+import org.mtr.aurelia.client.ui.OptionList;
 import org.mtr.libraries.it.unimi.dsi.fastutil.ints.Int2ObjectAVLTreeMap;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectSet;
@@ -135,6 +140,11 @@ public class DashboardList implements IGui {
 		buttonPrevPage.setX2(x);
 		buttonNextPage.setX2(x + SQUARE_SIZE * 3);
 		textFieldSearch.setX2(x + SQUARE_SIZE * 4 + TEXT_FIELD_PADDING / 2);
+		textFieldSearch.setWidth2(width - SQUARE_SIZE * 4 - TEXT_FIELD_PADDING);
+		if (AureliaUi.active() && !chromeHidden) {
+			// nothing to look for in a list that is in sight as a whole
+			textFieldSearch.visible = totalPages > 1 || !textFieldSearch.getText2().isEmpty();
+		}
 
 		final String text = textFieldSearch.getText2().toLowerCase(Locale.ENGLISH);
 		dataFiltered.clear();
@@ -188,10 +198,14 @@ public class DashboardList implements IGui {
 				if (styled) {
 					final int rowY = y + drawY - TEXT_PADDING;
 					final boolean hovered = i == hoverIndex && (buttonFind.visible || buttonEdit.visible || buttonAdd.visible || buttonDelete.visible || buttonDrawArea.visible || buttonUp.visible || buttonDown.visible);
-					guiDrawing.drawRectangle(x, rowY, x + width, rowY + SQUARE_SIZE - 1, hovered ? AureliaPalette.RAISED_HOVER : AureliaPalette.RAISED);
+					guiDrawing.finishDrawingRectangle();
+					final DrawContext context = ((GraphicsHolderDrawContext) (Object) graphicsHolder).atr$getDrawContext();
 					if (hovered) {
-						guiDrawing.drawRectangle(x, rowY, x + 2, rowY + SQUARE_SIZE - 1, AureliaPalette.ACCENT_LIGHT);
+						AureliaChrome.smooth(context, x, rowY, width, SQUARE_SIZE, AureliaPalette.RADIUS_SMALL, AureliaPalette.RAISED);
 					}
+					AureliaChrome.smooth(context, x + 4, rowY + 4, 3, SQUARE_SIZE - 8, 1, ARGB_BLACK | data.getColor(formatted));
+					context.drawText(AureliaFont.ui(), OptionList.fitted(AureliaFont.ui(), IGui.formatStationName(data.getName(formatted)), width - 18), x + 13, rowY + 6, AureliaPalette.TEXT, false);
+					continue;
 				}
 				guiDrawing.drawRectangle(x + TEXT_PADDING, y + drawY, x + TEXT_PADDING + TEXT_HEIGHT, y + drawY + TEXT_HEIGHT, ARGB_BLACK | data.getColor(formatted));
 				guiDrawing.finishDrawingRectangle();

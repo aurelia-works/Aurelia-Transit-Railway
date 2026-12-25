@@ -76,7 +76,7 @@ public final class RailCurveScreen extends AureliaFrame {
 		if (rail == null) {
 			rows.add(Option.info(() -> Text.translatable("gui.aurelia.block.rail.gone")).colour(AureliaPalette.DANGER));
 		} else {
-			rows.add(Option.action("gui.aurelia.block.rail.styles", () -> MinecraftClient.getInstance().openScreen(new org.mtr.mapping.holder.Screen(RailStyleSelectorScreen.create(rail)))).primary());
+			rows.add(Option.action("gui.aurelia.block.rail.styles", () -> MinecraftClient.getInstance().openScreen(new org.mtr.mapping.holder.Screen(RailStyleSelectorScreen.create(rail)))));
 			rows.add(Option.action("gui.mtr.flip_styles", this::flip).help("gui.aurelia.block.rail.flip.help"));
 			rows.add(Option.heading("gui.aurelia.block.rail.slope"));
 			rows.add(Option.segments("gui.aurelia.block.rail.shape",

@@ -26,14 +26,14 @@ final class CabinPlan extends PictureWidget {
 		final int d = (int) Math.round(lift.getDepth() * cell);
 		final int x = getX() + (width - w) / 2;
 		final int y = getY() + 4 + (height - 18 - d) / 2;
-		context.fill(x, y, x + w, y + d, 0xFF2A313D);
+		context.fill(x, y, x + w, y + d, 0xFF2C2D31);
 		for (int column = 1; column * cell < w; column++) {
-			context.fill(x + column * cell, y, x + column * cell + 1, y + d, 0xFF39424F);
+			context.fill(x + column * cell, y, x + column * cell + 1, y + d, 0xFF3B3C41);
 		}
 		for (int row = 1; row * cell < d; row++) {
-			context.fill(x, y + row * cell, x + w, y + row * cell + 1, 0xFF39424F);
+			context.fill(x, y + row * cell, x + w, y + row * cell + 1, 0xFF3B3C41);
 		}
-		AureliaChrome.frame(context, x - 2, y - 2, w + 4, d + 4, 0xFF8C97AB);
+		AureliaChrome.frame(context, x - 2, y - 2, w + 4, d + 4, 0xFF97989C);
 		doors(context, x, y + d, w);
 		if (lift.getIsDoubleSided()) {
 			doors(context, x, y - 2, w);

@@ -45,7 +45,7 @@ public final class NetworkRows {
 			return count;
 		}
 		if (first.area != null && last.area != null && first.area != last.area) {
-			return Text.literal(MtrBridge.displayName(first.area.getName()) + " > " + MtrBridge.displayName(last.area.getName()) + " · ").append(count);
+			return Text.literal(MtrBridge.displayName(first.area.getName()) + " → " + MtrBridge.displayName(last.area.getName()) + " · ").append(count);
 		}
 		final Position at = first.getMidPosition();
 		return Text.empty().append(count).append(" · ").append(first.area != null ? MtrBridge.displayName(first.area.getName()) : at.getX() + ", " + at.getZ());

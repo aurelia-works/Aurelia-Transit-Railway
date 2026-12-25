@@ -104,7 +104,8 @@ public final class PlacePicture {
 		context.fill(x, y - 7, x + 1, y, 0xFFFFFFFF);
 		AureliaChrome.rounded(context, x - half - 1, y - 20, 2 * half + 2, 14, 3, 0xFFFFFFFF);
 		AureliaChrome.rounded(context, x - half, y - 19, 2 * half, 12, 2, colour);
-		context.drawText(text, letters, x - text.getWidth(letters) / 2, y - 17, 0xFFFFFFFF, false);
+		final boolean light = (colour >> 16 & 0xFF) * 0.3 + (colour >> 8 & 0xFF) * 0.59 + (colour & 0xFF) * 0.11 > 140;
+		context.drawText(text, letters, x - text.getWidth(letters) / 2, y - 17, light ? AureliaPalette.ON_ACCENT : 0xFFFFFFFF, false);
 	}
 
 	/** The one number that matters, large, with up to two short lines beside it. */

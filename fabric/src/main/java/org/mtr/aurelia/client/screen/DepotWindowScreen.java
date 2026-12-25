@@ -1,5 +1,6 @@
 package org.mtr.aurelia.client.screen;
 
+import org.mtr.aurelia.client.ui.AureliaFont;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.TextFieldWidget;
@@ -366,10 +367,9 @@ public final class DepotWindowScreen extends AureliaFrame {
 	/** The depot's exit signal, with what it means beside it. */
 	private void drawState(DrawContext context, Box at) {
 		final State state = state();
-		context.fill(at.x(), at.y(), at.right(), at.bottom(), AureliaChrome.mix(AureliaPalette.CHROME, state.lamp, 0.14F));
-		AureliaChrome.frame(context, at.x(), at.y(), at.w(), at.h(), AureliaChrome.mix(AureliaPalette.LINE, state.lamp, 0.5F));
+		AureliaChrome.smooth(context, at.x(), at.y(), at.w(), at.h(), AureliaPalette.RADIUS_SMALL, AureliaChrome.mix(AureliaPalette.RAISED, state.lamp, 0.1F));
 		SignalHead.draw(context, at.x() + 6, at.y() + 3, 7, state.lamp);
-		context.drawText(textRenderer, OptionList.fitted(textRenderer, state.name.getString(), at.w() - 28), at.x() + 22, at.y() + 4, AureliaPalette.TEXT, false);
+		context.drawText(AureliaFont.strong(), OptionList.fitted(AureliaFont.strong(), state.name.getString(), at.w() - 28), at.x() + 22, at.y() + 4, AureliaPalette.TEXT, false);
 		context.drawText(textRenderer, OptionList.fitted(textRenderer, state.why.getString(), at.w() - 28), at.x() + 22, at.y() + 15, AureliaPalette.TEXT_DIM, false);
 	}
 

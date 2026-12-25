@@ -170,7 +170,7 @@ public abstract class Dashboard41Mixin implements Dashboard41Access {
 		for (final ButtonWidget button : atr$menuButtons()) {
 			button.visible = visible;
 		}
-		for (final ButtonWidget button : new ButtonWidget[]{buttonMapCurrentY, buttonMapTopView, buttonZoomIn, buttonZoomOut}) {
+		for (final ButtonWidget button : new ButtonWidget[]{buttonTabStations, buttonTabRoutes, buttonTabDepots, buttonMapCurrentY, buttonMapTopView, buttonZoomIn, buttonZoomOut}) {
 			button.visible = visible;
 		}
 	}
@@ -185,7 +185,10 @@ public abstract class Dashboard41Mixin implements Dashboard41Access {
 	private void atr$fitList() {
 		if (Dashboard41.active()) {
 			dashboardList.setChromeHidden(!atr$editing());
-			// the panel's Add menu presses these
+			// the panel has one list for everything, and its Add menu presses these
+			buttonTabStations.visible = false;
+			buttonTabRoutes.visible = false;
+			buttonTabDepots.visible = false;
 			buttonAddStation.visible = false;
 			buttonAddRoute.visible = false;
 			buttonAddDepot.visible = false;

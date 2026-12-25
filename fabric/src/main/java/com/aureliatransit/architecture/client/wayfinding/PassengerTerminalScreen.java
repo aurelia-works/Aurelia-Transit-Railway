@@ -67,6 +67,7 @@ public class PassengerTerminalScreen extends AureliaFrame {
 	private static final int GLASS_EDGE = 0xFF2C5278;
 	/** The next train's card on the home page. */
 	private static final int CARD = 48;
+	/** One picture for each of {@link #TABS}. */
 	private static final int[][] ICONS = {
 			{0b00011000, 0b00111100, 0b01111110, 0b11111111, 0b01100110, 0b01100110, 0b01111110},
 			{0b01111110, 0b10000001, 0b10010001, 0b10010001, 0b10011101, 0b10000001, 0b01111110},
@@ -443,7 +444,7 @@ public class PassengerTerminalScreen extends AureliaFrame {
 	private void drawTab(DrawContext context, Box box, TerminalPage tab, Text name) {
 		final boolean here = page == tab;
 		context.fill(box.x() + 1, box.y() + 1, box.right() - 1, box.bottom() - 1, here ? AureliaChrome.mix(GLASS, TEAL, 0.55F) : GLASS_ROW);
-		final int[] rows = ICONS[tab.ordinal()];
+		final int[] rows = ICONS[TABS.indexOf(tab)];
 		final int left = box.x() + box.w() / 2 - 8;
 		for (int y = 0; y < rows.length; y++) {
 			for (int x = 0; x < 8; x++) {

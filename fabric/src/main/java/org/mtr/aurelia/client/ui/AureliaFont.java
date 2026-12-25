@@ -18,7 +18,7 @@ import java.util.List;
 /**
  * The lettering of ATR's screens: Inter, made for reading at small sizes, in place of Minecraft's pixel letters. It is an
  * ordinary {@link TextRenderer}, so every control that takes one can have it; the drawing itself stays Minecraft's, which is
- * only told to use another font. Each GUI scale has its own font file entry, so a letter lands on whole screen pixels.
+ * only told to use another font. Each GUI scale has its own font file entry, so its letters are drawn for that size, and every letter starts on a whole screen pixel: between two it would blur.
  * Letters Inter does not have (Chinese, Japanese, symbols), and all of them at GUI scale 1, stay Minecraft's.
  */
 public final class AureliaFont extends TextRenderer {
@@ -90,7 +90,11 @@ public final class AureliaFont extends TextRenderer {
 	}
 
 	private Style styled(Style style, int letter) {
-		final int scale = Math.min(LAST_SCALE, (int) MinecraftClient.getInstance().getWindow().getScaleFactor());
+		return styled(style, letter, (int) MinecraftClient.getInstance().getWindow().getScaleFactor());
+	}
+
+	private Style styled(Style style, int letter, int pixels) {
+		final int scale = Math.min(LAST_SCALE, pixels);
 		if (scale < 2 || !has(letter) || !Style.DEFAULT_FONT_ID.equals(style.getFont())) {
 			return style;
 		}
@@ -114,14 +118,10 @@ public final class AureliaFont extends TextRenderer {
 		}
 		float width = widths.get(letter);
 		if (Float.isNaN(width)) {
-			width = vanilla().getTextHandler().getWidth(OrderedText.styled(letter, styled));
+			width = Math.round(vanilla().getTextHandler().getWidth(OrderedText.styled(letter, styled)) * scale) / (float) scale;
 			widths.put(letter, width);
 		}
 		return width;
-	}
-
-	private OrderedText lettered(OrderedText text) {
-		return visitor -> text.accept((index, style, letter) -> visitor.accept(index, styled(style, letter), letter));
 	}
 
 	@Override
@@ -152,12 +152,25 @@ public final class AureliaFont extends TextRenderer {
 	/** Never with a shadow: it belongs to pixel letters and only blurs these. */
 	@Override
 	public int draw(OrderedText text, float x, float y, int color, boolean shadow, Matrix4f matrix, VertexConsumerProvider vertexConsumers, TextLayerType layerType, int backgroundColor, int light) {
-		return vanilla().draw(lettered(text), x, y, color, false, matrix, vertexConsumers, layerType, backgroundColor, light);
+		final TextRenderer vanilla = vanilla();
+		final float[] at = {x};
+		final int gui = (int) MinecraftClient.getInstance().getWindow().getScaleFactor();
+		// enlarged lettering takes the letters made for that size
+		final int pixels = gui < 2 ? gui : Math.max(2, (int) Math.ceil(gui * Math.hypot(matrix.m00(), matrix.m01()) - 0.1));
+		text.accept((index, style, letter) -> {
+			final Style styled = styled(style, letter, pixels);
+			if (letter != ' ' || style.isUnderlined() || style.isStrikethrough()) {
+				vanilla.draw(OrderedText.styled(letter, styled), at[0], y, color, false, matrix, vertexConsumers, layerType, backgroundColor, light);
+			}
+			at[0] += width(letter, style);
+			return true;
+		});
+		return (int) at[0];
 	}
 
 	@Override
 	public void drawWithOutline(OrderedText text, float x, float y, int color, int outlineColor, Matrix4f matrix, VertexConsumerProvider vertexConsumers, int light) {
-		vanilla().drawWithOutline(lettered(text), x, y, color, outlineColor, matrix, vertexConsumers, light);
+		vanilla().drawWithOutline(visitor -> text.accept((index, style, letter) -> visitor.accept(index, styled(style, letter), letter)), x, y, color, outlineColor, matrix, vertexConsumers, light);
 	}
 
 	@Override

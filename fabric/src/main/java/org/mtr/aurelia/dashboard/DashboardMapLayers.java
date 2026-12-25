@@ -25,6 +25,9 @@ import org.mtr.mod.client.MinecraftClientData;
 
 import javax.annotation.Nullable;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * What ATR adds to MTR's dashboard map ({@code WidgetMap}), drawn through {@code DashboardMapMixin}: the explored ground
  * of the whole world under MTR's overlays, in place of MTR's picture of the loaded chunks only; the railway as a
@@ -69,9 +72,11 @@ public final class DashboardMapLayers {
 		final NameColorDataBase picked = NetworkPanel.onMap();
 		context.enableScissor(view.left(), view.top(), view.left() + view.width(), view.top() + view.height());
 		final boolean area = !editing && picked instanceof AreaBase<?, ?>;
-		LINES.draw(context, view, picked instanceof Route ? picked.getId() : 0, area ? picked.getId() : 0, mouseX, mouseY, editing ? LineMap.Detail.EDITING : LineMap.Detail.FULL);
-		if (!editing || !stations) {
-			depots(context, view, picked, mouseX, mouseY);
+		final boolean depots = !editing || !stations;
+		LINES.draw(context, view, picked instanceof Route ? picked.getId() : 0, area ? picked.getId() : 0, mouseX, mouseY, editing ? LineMap.Detail.EDITING : LineMap.Detail.FULL,
+				() -> depots ? depots(context, view, picked) : List.of());
+		if (depots) {
+			depotNames(context, view, picked, mouseX, mouseY);
 		}
 		if (area && AreaBase.validCorners((AreaBase<?, ?>) picked)) {
 			frame(context, view, (AreaBase<?, ?>) picked);
@@ -97,36 +102,56 @@ public final class DashboardMapLayers {
 		context.disableScissor();
 	}
 
-	/** Depots as small ink squares; only the picked one and the one under the pointer say their names. */
-	private static void depots(DrawContext context, LineMap.View view, NameColorDataBase picked, double mouseX, double mouseY) {
-		final TextRenderer font = AureliaFont.ui();
+	/** Depots as small ink squares. Returns where they are, for the names to keep clear of. */
+	private static List<int[]> depots(DrawContext context, LineMap.View view, @Nullable NameColorDataBase picked) {
+		final List<int[]> places = new ArrayList<>();
 		for (final Depot depot : MinecraftClientData.getDashboardInstance().depots) {
 			if (!AreaBase.validCorners(depot)) {
 				continue;
 			}
-			final int x = (int) Math.round(view.x((depot.getMinX() + depot.getMaxX() + 1) / 2.0));
-			final int y = (int) Math.round(view.y((depot.getMinZ() + depot.getMaxZ() + 1) / 2.0));
-			final boolean named = depot == picked || Math.max(Math.abs(mouseX - x), Math.abs(mouseY - y)) < 6;
+			final int x = middleX(view, depot);
+			final int y = middleY(view, depot);
+			places.add(new int[]{x, y, 6});
 			AureliaChrome.smooth(context, x - 6, y - 6, 12, 12, 3, depot == picked ? AureliaPalette.ACCENT : AureliaPalette.PAPER);
 			AureliaChrome.smooth(context, x - 5, y - 5, 10, 10, 2, AureliaPalette.INK);
 			// a shed: a roof over two tracks
 			context.fill(x - 3, y - 2, x + 3, y - 1, 0xFFFFFFFF);
 			context.fill(x - 3, y - 1, x - 2, y + 3, 0xFFFFFFFF);
 			context.fill(x + 2, y - 1, x + 3, y + 3, 0xFFFFFFFF);
-			if (named) {
+		}
+		return places;
+	}
+
+	/** Only the picked depot and the one under the pointer say their names. */
+	private static void depotNames(DrawContext context, LineMap.View view, @Nullable NameColorDataBase picked, double mouseX, double mouseY) {
+		final TextRenderer font = AureliaFont.ui();
+		final Depot pointed = depotAt(view, mouseX, mouseY);
+		for (final Depot depot : MinecraftClientData.getDashboardInstance().depots) {
+			if (AreaBase.validCorners(depot) && (depot == picked || depot == pointed)) {
 				final String name = MtrBridge.displayName(depot.getName());
-				final int width = font.getWidth(name) + 6;
-				AureliaChrome.smooth(context, x - width / 2, y + 8, width, 12, 3, AureliaPalette.INK);
-				context.drawText(font, name, x - width / 2 + 3, y + 10, AureliaPalette.TEXT, false);
+				final int width = font.getWidth(name) + 8;
+				final int left = middleX(view, depot) - width / 2;
+				// under the square, or under its area where that is what shows
+				final int top = Math.max(middleY(view, depot) + 8, Math.min(view.top() + view.height() - 16, (int) Math.ceil(view.y(depot.getMaxZ())) + 5));
+				AureliaChrome.smooth(context, left, top, width, 13, 3, AureliaPalette.INK);
+				context.drawText(font, name, left + 4, top + 2, AureliaPalette.TEXT, false);
 			}
 		}
+	}
+
+	private static int middleX(LineMap.View view, Depot depot) {
+		return (int) Math.round(view.x((depot.getMinX() + depot.getMaxX() + 1) / 2.0));
+	}
+
+	private static int middleY(LineMap.View view, Depot depot) {
+		return (int) Math.round(view.y((depot.getMinZ() + depot.getMaxZ() + 1) / 2.0));
 	}
 
 	/** The depot whose square is at a point of the screen. */
 	@Nullable
 	static Depot depotAt(LineMap.View view, double x, double y) {
 		for (final Depot depot : MinecraftClientData.getDashboardInstance().depots) {
-			if (AreaBase.validCorners(depot) && Math.max(Math.abs(view.x((depot.getMinX() + depot.getMaxX() + 1) / 2.0) - x), Math.abs(view.y((depot.getMinZ() + depot.getMaxZ() + 1) / 2.0) - y)) < 6) {
+			if (AreaBase.validCorners(depot) && Math.max(Math.abs(middleX(view, depot) - x), Math.abs(middleY(view, depot) - y)) <= 6) {
 				return depot;
 			}
 		}

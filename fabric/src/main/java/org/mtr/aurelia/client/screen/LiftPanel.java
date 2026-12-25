@@ -22,8 +22,8 @@ final class LiftPanel extends PictureWidget {
 	private static final int ROW = 24;
 	private static final int BUTTON = 20;
 	private static final int DISPLAY = 24;
-	private static final int STEEL = 0xFF2A313D;
-	private static final int STEEL_LIGHT = 0xFF465063;
+	private static final int STEEL = 0xFF2C2D31;
+	private static final int STEEL_LIGHT = 0xFF46474C;
 	private static final int LIT = 0xFFFFB02E;
 
 	private final long liftId;
@@ -53,7 +53,6 @@ final class LiftPanel extends PictureWidget {
 			return;
 		}
 		context.fillGradient(getX(), getY(), getX() + width, getY() + height, STEEL_LIGHT, STEEL);
-		AureliaChrome.frame(context, getX(), getY(), width, height, 0xFF6A7690);
 		final int here = lift.getFloorIndex(lift.getCurrentFloor().getPosition());
 		final int current = floors.indexOf(Init.positionToBlockPos(lift.getCurrentFloor().getPosition()));
 		display(context, current < 0 ? String.valueOf(here + 1) : number(current), current < 0 ? "" : name(current), lift.getDirection());
@@ -72,7 +71,7 @@ final class LiftPanel extends PictureWidget {
 		final int x = getX() + 5;
 		final int y = getY() + 5;
 		context.fill(x, y, getX() + width - 5, y + DISPLAY, 0xFF0A0705);
-		AureliaChrome.frame(context, x, y, width - 10, DISPLAY, 0xFF11151C);
+		AureliaChrome.frame(context, x, y, width - 10, DISPLAY, 0xFF141416);
 		if (direction != LiftDirection.NONE) {
 			for (int i = 0; i < 5; i++) {
 				final int row = direction == LiftDirection.UP ? i : 4 - i;
@@ -104,8 +103,8 @@ final class LiftPanel extends PictureWidget {
 		if (lit) {
 			AureliaChrome.rounded(context, x - 1, y - 1, size + 2, size + 2, radius + 1, AureliaChrome.fade(LIT, 0.35F));
 		}
-		AureliaChrome.rounded(context, x, y, size, size, radius, lit ? LIT : hot ? 0xFFE8ECF3 : 0xFF8C97AB);
-		AureliaChrome.rounded(context, x + 2, y + 2, size - 4, size - 4, radius - 2, hot ? 0xFF323B4B : 0xFF161B25);
+		AureliaChrome.rounded(context, x, y, size, size, radius, lit ? LIT : hot ? 0xFFE8ECF3 : 0xFF97989C);
+		AureliaChrome.rounded(context, x + 2, y + 2, size - 4, size - 4, radius - 2, hot ? 0xFF3A3B40 : 0xFF17181A);
 		final String shown = fitted(Text.literal(number), size - 5);
 		context.drawText(font(), shown, x + (size - font().getWidth(shown) + 1) / 2, y + (size - 7) / 2, lit ? LIT : 0xFFFFFFFF, false);
 	}

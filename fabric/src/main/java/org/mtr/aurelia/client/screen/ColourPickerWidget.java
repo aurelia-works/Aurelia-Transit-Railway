@@ -1,5 +1,7 @@
 package org.mtr.aurelia.client.screen;
 
+import org.mtr.aurelia.client.ui.AureliaPalette;
+import org.mtr.aurelia.client.ui.AureliaChrome;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
 import net.minecraft.client.gui.screen.narration.NarrationPart;
@@ -91,20 +93,18 @@ public final class ColourPickerWidget extends ClickableWidget {
 			final int left = getX() + i % COLUMNS * SWATCH;
 			final int top = y + i / COLUMNS * (height / 2);
 			final boolean chosen = SWATCHES[i] == colour();
-			context.fill(left, top, left + SWATCH - 2, top + height / 2 - 2, 0xFF000000 | SWATCHES[i]);
 			if (chosen || i == over) {
-				context.drawBorder(left - 1, top - 1, SWATCH, height / 2, chosen ? 0xFFFFFFFF : 0xFF9AA5B8);
+				AureliaChrome.smooth(context, left - 1, top - 1, SWATCH, height / 2, 3, chosen ? 0xFFFFFFFF : AureliaPalette.TEXT_DIM);
 			}
+			AureliaChrome.smooth(context, left, top, SWATCH - 2, height / 2 - 2, 2, 0xFF000000 | SWATCHES[i]);
 		}
 		final int x = squareLeft();
 		final int square = squareWidth();
-		context.fill(x - 1, y - 1, x + square + 1, y + height + 1, active ? 0xFFFFFFFF : 0xFF555555);
 		for (int column = 0; column < square; column++) {
 			final int topColour = MathHelper.hsvToRgb(hue, column / (float) (square - 1), 1);
 			context.fillGradient(x + column, y, x + column + 1, y + height, 0xFF000000 | topColour, 0xFF000000);
 		}
 		final int hueX = x + square + GAP;
-		context.fill(hueX - 1, y - 1, hueX + HUE_WIDTH + 1, y + height + 1, active ? 0xFFFFFFFF : 0xFF555555);
 		for (int row = 0; row < height; row++) {
 			context.fill(hueX, y + row, hueX + HUE_WIDTH, y + row + 1, 0xFF000000 | MathHelper.hsvToRgb(row / (float) height, 1, 1));
 		}

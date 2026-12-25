@@ -1,5 +1,6 @@
 package com.aureliatransit.architecture.client;
 
+import org.mtr.aurelia.client.ui.AureliaFont;
 import com.aureliatransit.architecture.AureliaTransitArchitecture;
 import com.aureliatransit.architecture.station.Heading;
 import com.aureliatransit.architecture.station.LayoutValidator;
@@ -76,7 +77,7 @@ public final class StationPreview {
 	private static final BufferBuilder TRANSLUCENT_BUILDER = new BufferBuilder(1 << 16);
 	private static final Semaphore BUILDERS = new Semaphore(1);
 	/** Behind the station, at the top of its box. */
-	static final int SKY = 0xFF22304A;
+	static final int SKY = AureliaPalette.STAGE;
 	private static final int LIGHT = LightmapTextureManager.MAX_LIGHT_COORDINATE;
 	private static final Direction[] DIRECTIONS = Direction.values();
 	/** The first view: from the street side and the near end, looking down a little, so the building's front faces you. */
@@ -352,8 +353,7 @@ public final class StationPreview {
 	/** Draws the preview into the box, its size and state along the bottom. */
 	public void render(DrawContext context, int x0, int y0, int x1, int y1) {
 		final MinecraftClient client = MinecraftClient.getInstance();
-		context.fillGradient(x0, y0, x1, y1, SKY, AureliaPalette.FIELD);
-		context.drawBorder(x0, y0, x1 - x0, y1 - y0, AureliaPalette.LINE);
+		context.fillGradient(x0, y0, x1, y1, SKY, AureliaPalette.STAGE_FLOOR);
 		if (opaque != null) {
 			context.draw();
 			context.enableScissor(x0 + 1, y0 + 1, x1 - 1, y1 - 1);
@@ -367,7 +367,7 @@ public final class StationPreview {
 		final java.util.List<String> lines = statusLines(client, busy ? "Planning…" : status, room);
 		int lineY = y1 - 2 - lines.size() * 10;
 		for (final String part : lines) {
-			context.drawTextWithShadow(client.textRenderer, fit(client, part, room), x0 + 4, lineY, busy ? AureliaPalette.TEXT_DIM : good ? AureliaPalette.SUCCESS : AureliaPalette.CAUTION);
+			context.drawTextWithShadow(AureliaFont.strong(), fit(client, part, room), x0 + 4, lineY, busy ? AureliaPalette.INK_DIM : good ? AureliaPalette.INK : 0xFF8A2F12);
 			lineY += 10;
 		}
 	}
@@ -417,7 +417,7 @@ public final class StationPreview {
 		String current = "";
 		for (final String part : status.split(" · ")) {
 			final String joined = current.isEmpty() ? part : current + " · " + part;
-			if (current.isEmpty() || client.textRenderer.getWidth(joined) <= room) {
+			if (current.isEmpty() || AureliaFont.strong().getWidth(joined) <= room) {
 				current = joined;
 			} else {
 				lines.add(current);
@@ -430,10 +430,10 @@ public final class StationPreview {
 
 	/** Cuts a line to the box width with an ellipsis, so a narrow preview never draws past its edge. */
 	private static String fit(MinecraftClient client, String text, int room) {
-		if (client.textRenderer.getWidth(text) <= room) {
+		if (AureliaFont.strong().getWidth(text) <= room) {
 			return text;
 		}
-		return client.textRenderer.trimToWidth(text, Math.max(0, room - client.textRenderer.getWidth("…"))) + "…";
+		return AureliaFont.strong().trimToWidth(text, Math.max(0, room - AureliaFont.strong().getWidth("…"))) + "…";
 	}
 
 	/** Left-drag turns the station, right-drag moves it. */

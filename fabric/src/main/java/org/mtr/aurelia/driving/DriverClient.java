@@ -1,5 +1,6 @@
 package org.mtr.aurelia.driving;
 
+import org.mtr.aurelia.client.ui.AureliaFont;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
@@ -340,9 +341,9 @@ public final class DriverClient {
 		}
 		radial(context, centreX, centreY, DriverHudLayout.dialDegrees(Math.min(kilometresPerHour, maxSpeed), maxSpeed), -3, radius - 7, 1, overLimit ? YELLOW : RED);
 		filledCircle(context, centreX, centreY, 3, 0xFFB0B0B0);
-		context.drawCenteredTextWithShadow(client.textRenderer, String.valueOf(Math.round(kilometresPerHour)), centreX, centreY + radius + 2, overLimit ? YELLOW : AureliaPalette.FG);
-		context.drawText(client.textRenderer, "km/h", centreX + 10, centreY + radius + 2, AureliaPalette.FG_LIGHT, false);
-		context.drawText(client.textRenderer, limit > 0 ? "LIMIT " + limit : "LIMIT -", 8, 80, YELLOW, false);
+		context.drawCenteredTextWithShadow(AureliaFont.ui(), String.valueOf(Math.round(kilometresPerHour)), centreX, centreY + radius + 2, overLimit ? YELLOW : AureliaPalette.FG);
+		context.drawText(AureliaFont.ui(), "km/h", centreX + 10, centreY + radius + 2, AureliaPalette.FG_LIGHT, false);
+		context.drawText(AureliaFont.ui(), limit > 0 ? "LIMIT " + limit : "LIMIT -", 8, 80, YELLOW, false);
 	}
 
 	private static void drawPower(DrawContext context, MinecraftClient client) {
@@ -363,7 +364,7 @@ public final class DriverClient {
 			color = AureliaPalette.FG;
 		}
 
-		context.drawText(client.textRenderer, "POWER", 108, 4, AureliaPalette.FG_LIGHT, false);
+		context.drawText(AureliaFont.ui(), "POWER", 108, 4, AureliaPalette.FG_LIGHT, false);
 		context.fill(DriverHudLayout.POWER_X, DriverHudLayout.POWER_TOP, DriverHudLayout.POWER_X + 6, DriverHudLayout.POWER_BOTTOM, TRACK);
 		for (int notch = -8; notch <= 7; notch++) {
 			final int y = powerY(notch);
@@ -380,11 +381,11 @@ public final class DriverClient {
 		context.getMatrices().push();
 		context.getMatrices().translate(126, 28, 0);
 		context.getMatrices().scale(1.6F, 1.6F, 1);
-		context.drawText(client.textRenderer, text, 0, 0, color, false);
+		context.drawText(AureliaFont.ui(), text, 0, 0, color, false);
 		context.getMatrices().pop();
-		context.drawText(client.textRenderer, "P7", 126, 14, AureliaPalette.FG_LIGHT, false);
-		context.drawText(client.textRenderer, "N", 126, 48, AureliaPalette.FG_LIGHT, false);
-		context.drawText(client.textRenderer, "B8", 126, 72, AureliaPalette.FG_LIGHT, false);
+		context.drawText(AureliaFont.ui(), "P7", 126, 14, AureliaPalette.FG_LIGHT, false);
+		context.drawText(AureliaFont.ui(), "N", 126, 48, AureliaPalette.FG_LIGHT, false);
+		context.drawText(AureliaFont.ui(), "B8", 126, 72, AureliaPalette.FG_LIGHT, false);
 	}
 
 	private static int powerY(int notch) {
@@ -393,22 +394,22 @@ public final class DriverClient {
 
 	private static void drawDoors(DrawContext context, MinecraftClient client) {
 		final boolean open = vehicle != null && (vehicle.persistentVehicleData.getDoorValue() > 0.01 || vehicle.vehicleExtraData.getDoorMultiplier() > 0);
-		context.drawText(client.textRenderer, "DOORS", 174, 4, AureliaPalette.FG_LIGHT, false);
-		context.drawText(client.textRenderer, open ? "OPEN" : "CLOSED", 174, 16, open ? GREEN : AureliaPalette.FG, false);
-		context.drawText(client.textRenderer, carsText(vehicle == null ? 0 : vehicle.vehicleExtraData.immutableVehicleCars.size()), 174, 34, AureliaPalette.FG_LIGHT, false);
-		context.drawText(client.textRenderer, (vehicle == null ? 0 : Math.round(vehicle.vehicleExtraData.getTotalVehicleLength())) + " m", 174, 46, AureliaPalette.FG_LIGHT, false);
+		context.drawText(AureliaFont.ui(), "DOORS", 174, 4, AureliaPalette.FG_LIGHT, false);
+		context.drawText(AureliaFont.ui(), open ? "OPEN" : "CLOSED", 174, 16, open ? GREEN : AureliaPalette.FG, false);
+		context.drawText(AureliaFont.ui(), carsText(vehicle == null ? 0 : vehicle.vehicleExtraData.immutableVehicleCars.size()), 174, 34, AureliaPalette.FG_LIGHT, false);
+		context.drawText(AureliaFont.ui(), (vehicle == null ? 0 : Math.round(vehicle.vehicleExtraData.getTotalVehicleLength())) + " m", 174, 46, AureliaPalette.FG_LIGHT, false);
 	}
 
 	private static void drawAws(DrawContext context, MinecraftClient client, Client config) {
 		final boolean warning = config.getDrivingAws() && AWS.isWarning();
 		final boolean brake = config.getDrivingAws() && AWS.isBrakeApplied();
-		context.drawText(client.textRenderer, "AWS", 238, 4, AureliaPalette.FG_LIGHT, false);
+		context.drawText(AureliaFont.ui(), "AWS", 238, 4, AureliaPalette.FG_LIGHT, false);
 		sunflower(context, 240, 16, 16, warning ? YELLOW : LAMP_OFF);
-		context.drawText(client.textRenderer, !config.getDrivingAws() ? "OFF" : warning ? "HORN" : "OK", 260, 18, !config.getDrivingAws() ? AureliaPalette.FG_LIGHT : warning ? YELLOW : GREEN, false);
+		context.drawText(AureliaFont.ui(), !config.getDrivingAws() ? "OFF" : warning ? "HORN" : "OK", 260, 18, !config.getDrivingAws() ? AureliaPalette.FG_LIGHT : warning ? YELLOW : GREEN, false);
 		if (brake) {
-			context.drawText(client.textRenderer, "BRAKE", 260, 32, RED, false);
+			context.drawText(AureliaFont.ui(), "BRAKE", 260, 32, RED, false);
 		} else if (warning) {
-			context.drawText(client.textRenderer, "ACK", 260, 32, YELLOW, false);
+			context.drawText(AureliaFont.ui(), "ACK", 260, 32, YELLOW, false);
 		}
 	}
 
@@ -416,11 +417,11 @@ public final class DriverClient {
 		final boolean enabled = config.getDrivingTpws();
 		final boolean tripped = enabled && TPWS.isBraking();
 		final boolean armed = enabled && tpwsArmed && !tripped;
-		context.drawText(client.textRenderer, "TPWS", 292, 4, AureliaPalette.FG_LIGHT, false);
-		context.drawText(client.textRenderer, !enabled ? "OFF" : tripped ? "TRIP" : armed ? "ARMED" : "OK", 292, 18, !enabled ? AureliaPalette.FG_LIGHT : tripped ? RED : armed ? YELLOW : GREEN, false);
+		context.drawText(AureliaFont.ui(), "TPWS", 292, 4, AureliaPalette.FG_LIGHT, false);
+		context.drawText(AureliaFont.ui(), !enabled ? "OFF" : tripped ? "TRIP" : armed ? "ARMED" : "OK", 292, 18, !enabled ? AureliaPalette.FG_LIGHT : tripped ? RED : armed ? YELLOW : GREEN, false);
 		if (tripped) {
-			context.drawText(client.textRenderer, "STOP", 292, 32, RED, false);
-			context.drawText(client.textRenderer, "RST", 292, 44, RED, false);
+			context.drawText(AureliaFont.ui(), "STOP", 292, 32, RED, false);
+			context.drawText(AureliaFont.ui(), "RST", 292, 44, RED, false);
 		}
 	}
 
@@ -434,16 +435,16 @@ public final class DriverClient {
 	}
 
 	private static void drawSignal(DrawContext context, MinecraftClient client) {
-		context.drawText(client.textRenderer, "NEXT", 334, 4, AureliaPalette.FG_LIGHT, false);
+		context.drawText(AureliaFont.ui(), "NEXT", 334, 4, AureliaPalette.FG_LIGHT, false);
 		lamp(context, 362, 18, nextAspect == SignalAspect.RED, RED);
 		lamp(context, 362, 30, nextAspect == SignalAspect.YELLOW || nextAspect == SignalAspect.DOUBLE_YELLOW, YELLOW);
 		lamp(context, 362, 42, nextAspect == SignalAspect.DOUBLE_YELLOW, YELLOW);
 		lamp(context, 362, 54, nextAspect == SignalAspect.GREEN, GREEN);
 		if (!Double.isNaN(metresToNextSignal)) {
-			context.drawText(client.textRenderer, distanceText(), 334, 68, AureliaPalette.FG, false);
-			context.drawText(client.textRenderer, aspectName(), 334, 80, nextAspect != null && nextAspect.isRestrictive() ? YELLOW : GREEN, false);
+			context.drawText(AureliaFont.ui(), distanceText(), 334, 68, AureliaPalette.FG, false);
+			context.drawText(AureliaFont.ui(), aspectName(), 334, 80, nextAspect != null && nextAspect.isRestrictive() ? YELLOW : GREEN, false);
 		} else {
-			context.drawText(client.textRenderer, "-", 334, 72, AureliaPalette.FG_LIGHT, false);
+			context.drawText(AureliaFont.ui(), "-", 334, 72, AureliaPalette.FG_LIGHT, false);
 		}
 	}
 

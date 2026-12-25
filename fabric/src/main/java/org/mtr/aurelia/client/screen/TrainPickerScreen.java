@@ -338,8 +338,6 @@ public final class TrainPickerScreen extends AureliaFrame {
 	private final class Stage extends ClickableWidget {
 
 		private static final int STRIP = 26;
-		private static final int TOP = 0xFF20262E;
-		private static final int BOTTOM = 0xFF101317;
 
 		private final long openedAt = AureliaMotion.now();
 		private float dragYaw;
@@ -373,8 +371,7 @@ public final class TrainPickerScreen extends AureliaFrame {
 			context.drawText(textRenderer, textRenderer.trimToWidth(count.getString(), w - textRenderer.getWidth(fit) - 6), x, getY() + 1, AureliaPalette.TEXT, false);
 
 			final int stripY = stripY();
-			context.fillGradient(x, stripY, x + w, stripY + STRIP, 0xFF182136, AureliaPalette.FIELD);
-			AureliaChrome.frame(context, x, stripY, w, STRIP, AureliaPalette.LINE);
+			AureliaChrome.smooth(context, x, stripY, w, STRIP, AureliaPalette.RADIUS_SMALL, AureliaPalette.FIELD);
 			overCar = -1;
 			pickedCar = Math.min(pickedCar, cars.size() - 1);
 			final Box track = new Box(x + 2, stripY + 6, w - 4, STRIP - 9);
@@ -396,9 +393,7 @@ public final class TrainPickerScreen extends AureliaFrame {
 		}
 
 		private void view(DrawContext context, int x, int y, int w, int h, List<VehicleCar> cars) {
-			context.fill(x, y, x + w, y + h, BOTTOM);
-			context.fillGradient(x + 1, y + 1, x + w - 1, y + h * 2 / 3, TOP, BOTTOM);
-			AureliaChrome.frame(context, x, y, w, h, AureliaPalette.LINE);
+			context.fillGradient(x, y, x + w, y + h, AureliaPalette.STAGE, AureliaPalette.STAGE_FLOOR);
 			final List<VehicleResource> shown = new ObjectArrayList<>();
 			final int oneCar = overCar >= 0 ? overCar : pickedCar;
 			final VehicleResource car = oneCar < 0 ? null : resource(cars.get(oneCar).getVehicleId());

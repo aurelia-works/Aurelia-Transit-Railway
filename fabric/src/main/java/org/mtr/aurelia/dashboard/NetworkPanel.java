@@ -390,7 +390,7 @@ public final class NetworkPanel {
 			access.atr$openTab(key.tab);
 		}
 		refresh();
-		placeCard();
+		sync();
 		if (goThere) {
 			showOnMap();
 		}
@@ -474,6 +474,12 @@ public final class NetworkPanel {
 		return lines.size() <= 2 ? lines : List.of(lines.get(0), AureliaChrome.ellipsis(AureliaFont.title(), lines.get(1), room));
 	}
 
+	/** At most three lines: Depot health has the whole story, and the lines and buttons need the room. */
+	private static List<OrderedText> lines(Fact fact, int room) {
+		final List<OrderedText> lines = AureliaFont.ui().wrapLines(fact.text(), room);
+		return lines.size() <= 3 ? lines : List.of(lines.get(0), lines.get(1), AureliaChrome.ellipsis(AureliaFont.ui(), lines.get(2), room));
+	}
+
 	/** Lays the card out from the top down, its buttons at its foot; the panel is only as tall as the card needs. */
 	private void placeCard() {
 		final boolean show = open && detail();
@@ -491,7 +497,7 @@ public final class NetworkPanel {
 		go.visible = pinned ? MapPins.canTeleport() : item().data instanceof AreaBase && ClientOperators.isOperator(MinecraftClient.getInstance());
 		int y = full.y() + 25 + title().size() * 15 + 3;
 		for (final Fact fact : facts) {
-			y += AureliaFont.ui().wrapLines(fact.text(), full.w() - 2 * PAD).size() * 11;
+			y += lines(fact, full.w() - 2 * PAD).size() * 11;
 		}
 		final List<AureliaButton> second = Stream.of(shape, go, delete).filter(button -> button.visible).toList();
 		final int buttons = (edit.visible ? BUTTON + 3 : 0) + (second.isEmpty() ? 0 : BUTTON + 3);
@@ -540,7 +546,7 @@ public final class NetworkPanel {
 		}
 		y += 3;
 		for (final Fact fact : facts) {
-			for (final OrderedText line : AureliaFont.ui().wrapLines(fact.text(), box.w() - 2 * PAD)) {
+			for (final OrderedText line : lines(fact, box.w() - 2 * PAD)) {
 				context.drawText(AureliaFont.ui(), line, left, y, fact.colour(), false);
 				y += 11;
 			}
