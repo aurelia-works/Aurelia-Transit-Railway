@@ -3,8 +3,10 @@ package org.mtr.test;
 import org.junit.jupiter.api.Test;
 import org.mtr.mod.render.TrainLod;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mtr.mod.render.TrainLod.Tier.*;
@@ -63,5 +65,39 @@ public class TrainLodTest {
 			throw new IllegalStateException();
 		}));
 		assertFalse(TrainLod.skipInterior());
+	}
+
+	@Test
+	public void nestedVehicleQueuesRestoreTheOuterLodAndNeverTagTheFollowingRail() {
+		assertFalse(TrainLod.queueingVehicle());
+		TrainLod.queue(true, () -> {
+			assertTrue(TrainLod.queueingVehicle());
+			assertThrows(IllegalStateException.class, () -> TrainLod.queue(false, () -> {
+				assertTrue(TrainLod.queueingVehicle());
+				assertFalse(TrainLod.skipInterior());
+				throw new IllegalStateException();
+			}));
+			assertTrue(TrainLod.queueingVehicle());
+			assertTrue(TrainLod.skipInterior());
+		});
+		assertFalse(TrainLod.queueingVehicle());
+		assertFalse(TrainLod.skipInterior());
+	}
+
+	@Test
+	public void doorScopeRetainsIndividualOffsetsAndDoesNotTagAPreviewOrTheNextModel() {
+		final List<Integer> positions = Arrays.asList(7, -7, 11, -11);
+		final List<Integer> seen = new ArrayList<>();
+		TrainLod.forEachMovingPart(true, positions, offset -> {
+			assertTrue(TrainLod.queueingVehicle());
+			assertFalse(TrainLod.skipInterior());
+			seen.add(offset);
+		});
+		assertEquals(positions, seen);
+		TrainLod.forEachMovingPart(false, positions, offset -> assertFalse(TrainLod.queueingVehicle()));
+		assertThrows(IllegalStateException.class, () -> TrainLod.forEachMovingPart(true, positions, offset -> {
+			throw new IllegalStateException();
+		}));
+		assertFalse(TrainLod.queueingVehicle());
 	}
 }

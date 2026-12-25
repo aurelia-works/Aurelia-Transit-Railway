@@ -606,7 +606,7 @@ public final class VehicleResource extends VehicleResourceSchema {
 	}
 
 	// Last in the class: add-ons hook MTR 4.0.5's numbered lambdas, so new lambdas must come after them
-	private static void queueOptimizedModel(StoredMatrixTransformations storedMatrixTransformations, OptimizedModelWrapper optimizedModel, GraphicsHolder graphicsHolder, int light) {
+	static void queueOptimizedModel(StoredMatrixTransformations storedMatrixTransformations, OptimizedModelWrapper optimizedModel, GraphicsHolder graphicsHolder, int light) {
 		TrainLod.queue(storedMatrixTransformations.isWithoutInterior(), () -> CustomResourceLoader.OPTIMIZED_RENDERER_WRAPPER.queue(optimizedModel, graphicsHolder, light));
 	}
 

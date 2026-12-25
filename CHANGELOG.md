@@ -24,6 +24,8 @@
 - After a teleport the game asks for less train data at a time, one request after another (#339).
 - Stations made from a description are laid out from the passenger's way through them: street, hall, gates and platforms are rooms with doors, light and furniture, on the ground, on a viaduct and underground. Stations already built in a world stay as they are; placing a saved description again gives the new building.
 - Platforms under the ground are at least 8 blocks wide; narrower ones are widened, with a warning.
+- GPU instancing: equal parts of many train cars are handed to the graphics card in one call, without a shader pack. In a test scene with ten trains this takes up to 72 % fewer draw calls. It is on by default; "GPU instancing for trains" on the Rendering page turns it off.
+- Rails outside the view, and train parts that are drawn together anyway, no longer cost work every frame.
 - Flat 2D rails, and the coloured track shown while you hold a rail item, are drawn from buffers instead of piece by piece every frame. In a test scene with ten trains, holding a rail item takes up to about 10 % less time per frame, depending on the view.
 
 ### Fixed

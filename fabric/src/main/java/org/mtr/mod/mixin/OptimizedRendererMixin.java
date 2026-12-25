@@ -1,5 +1,6 @@
 package org.mtr.mod.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -7,9 +8,13 @@ import org.mtr.mapping.mapper.OptimizedModel;
 import org.mtr.mapping.mapper.OptimizedRenderer;
 import org.mtr.mapping.render.batch.BatchManager;
 import org.mtr.mapping.render.object.VertexArray;
+import org.mtr.mapping.render.shader.ShaderManager;
 import org.mtr.mapping.render.vertex.VertexAttributeState;
 import org.mtr.mod.render.TrainLod;
+import org.mtr.mod.render.VehicleInstances;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 
@@ -29,11 +34,32 @@ public abstract class OptimizedRendererMixin {
 	@Unique
 	private static final Map<OptimizedModel, List<VertexArray>> ATR$EXTERIOR_PARTS = new WeakHashMap<>();
 
+	@Shadow
+	@Final
+	private ShaderManager shaderManager;
+
+	@Unique
+	private final VehicleInstances atr$instances = new VehicleInstances();
+
 	@WrapOperation(method = "queue", at = @At(value = "INVOKE", target = "Lorg/mtr/mapping/render/batch/BatchManager;queue(Ljava/util/List;Lorg/mtr/mapping/render/vertex/VertexAttributeState;)V"))
 	private void atr$trainInteriorLod(BatchManager batchManager, List<VertexArray> parts, VertexAttributeState state, Operation<Void> original, @Local(argsOnly = true) OptimizedModel model) {
-		original.call(batchManager, TrainLod.skipInterior() ? ATR$EXTERIOR_PARTS.computeIfAbsent(model, key -> TrainLod.withoutInterior(parts, part -> {
+		final List<VertexArray> visible = TrainLod.skipInterior() ? ATR$EXTERIOR_PARTS.computeIfAbsent(model, key -> TrainLod.withoutInterior(parts, part -> {
 			final OptimizedModel.ShaderType shaderType = part.materialProperties.shaderType;
 			return shaderType == OptimizedModel.ShaderType.CUTOUT_BRIGHT || shaderType == OptimizedModel.ShaderType.TRANSLUCENT_BRIGHT;
-		})) : parts, state);
+		})) : parts;
+		if (!atr$instances.queue(batchManager, shaderManager, visible, state)) {
+			original.call(batchManager, visible, state);
+		}
+	}
+
+	// The shader may not be ready, in which case render never calls BatchManager.drawAll.
+	@WrapMethod(method = "render", require = 1)
+	private void atr$releaseInstanceStream(boolean translucent, Operation<Void> original) {
+		try {
+			atr$instances.flush();
+			original.call(translucent);
+		} finally {
+			atr$instances.endPass();
+		}
 	}
 }

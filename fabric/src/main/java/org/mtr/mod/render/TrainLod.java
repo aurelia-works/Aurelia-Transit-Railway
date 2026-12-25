@@ -2,6 +2,7 @@ package org.mtr.mod.render;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 /**
@@ -15,6 +16,7 @@ public final class TrainLod {
 
 	/** Set while one car's batched model is queued without its interior parts (render thread only). */
 	private static boolean skipInterior;
+	private static boolean queueingVehicle;
 
 	private TrainLod() {
 	}
@@ -34,12 +36,30 @@ public final class TrainLod {
 
 	/** Runs {@code queue} with interior parts left out when {@code withoutInterior} is set. */
 	public static void queue(boolean withoutInterior, Runnable queue) {
+		final boolean previousInterior = skipInterior;
+		final boolean previousVehicle = queueingVehicle;
+		queueingVehicle = true;
 		skipInterior = withoutInterior;
 		try {
 			queue.run();
 		} finally {
-			skipInterior = false;
+			skipInterior = previousInterior;
+			queueingVehicle = previousVehicle;
 		}
+	}
+
+	/** Keep MTR's numbered door lambda unchanged. Its existing translations, flips and timing run first. */
+	public static <T> void forEachMovingPart(boolean vehiclePart, Iterable<T> parts, Consumer<T> render) {
+		if (vehiclePart) {
+			queue(false, () -> parts.forEach(render));
+		} else {
+			parts.forEach(render);
+		}
+	}
+
+	/** Includes full-detail cars and bogies. The same renderer also queues rails and other non-vehicle models. */
+	public static boolean queueingVehicle() {
+		return queueingVehicle;
 	}
 
 	public static boolean skipInterior() {
