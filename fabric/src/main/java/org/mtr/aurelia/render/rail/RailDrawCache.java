@@ -54,7 +54,8 @@ import java.util.Map;
  *       inside the render distance; other cells stay on the per-frame path in {@code RenderRails}, which skips the cells
  *       drawn here ({@link RailCellSkip}).</li>
  *   <li>The flat 2D rails (the default style) are kept the same way ({@link #drawFlat}), at every distance the same.</li>
- *   <li>Left per frame: coloured and flashing rails, rails being built, signals and arrows, cable car lines, the far pass,
+ *   <li>So is the coloured line over each rail while the player holds a rail item, in the rail's colour and fully lit.</li>
+ *   <li>Left per frame: flashing rails, rails being built, signals and arrows, cable car lines, the far pass,
  *       Blockbench rail models, models still loading, sparse far tall models, and the flat rails and strips while a shader
  *       pack is on (they would move from Minecraft's entity drawing to MTR's).</li>
  *   <li>Light is read again for a few pieces of each style every frame; a changed light rebuilds that cell.</li>
@@ -92,7 +93,7 @@ public final class RailDrawCache {
 
 	private static final Map<String, Entry> ENTRIES = new HashMap<>();
 	private static final List<RailMeshBuilder.Uploaded> TO_CLOSE = new ArrayList<>();
-	private static final Map<Identifier, MaterialProperties> FLAT_MATERIALS = new HashMap<>();
+	private static final Map<FlatPaint, MaterialProperties> FLAT_MATERIALS = new HashMap<>();
 	@Nullable
 	private static Object world;
 	private static List<Draw> draws = new ArrayList<>();
@@ -223,9 +224,12 @@ public final class RailDrawCache {
 	/**
 	 * Draws the cells of one flat 2D rail that can be drawn from buffers, with the look the per-frame path gives it. Returns
 	 * what {@link #drawModel} does.
+	 *
+	 * @param color      ARGB
+	 * @param fullBright lit as {@code GraphicsHolder.getDefaultLight()} instead of by the world
 	 */
 	@Nullable
-	public static RailCellSkip drawFlat(ClientWorld clientWorld, Rail rail, Identifier texture, double yOffset, float halfWidth, double interval) {
+	public static RailCellSkip drawFlat(ClientWorld clientWorld, Rail rail, Identifier texture, double yOffset, float halfWidth, double interval, int color, boolean fullBright) {
 		if (!enabled || !cacheFlat) {
 			return null;
 		}
@@ -233,16 +237,18 @@ public final class RailDrawCache {
 		try {
 			final Entry entry = entry(rail);
 			Layer layer = entry.flat;
-			if (layer == null || layer.interval != interval || !layer.flat.is(texture, yOffset, halfWidth)) {
+			if (layer == null || layer.interval != interval || !layer.flat.is(texture, yOffset, halfWidth, color, fullBright)) {
 				if (layer != null) {
 					layer.close();
 				}
-				layer = new Layer(clientWorld, rail, null, null, false, interval, false, new FlatLook(texture, yOffset, halfWidth));
+				layer = new Layer(clientWorld, rail, null, null, false, interval, false, new FlatLook(texture, yOffset, halfWidth, color, fullBright));
 				entry.flat = layer;
 			}
 			layer.lastUsed = passMillis;
 			final RailCellSkip railCellSkip = layer.select(clientWorld);
-			layer.refreshLight(clientWorld);
+			if (!fullBright) {
+				layer.refreshLight(clientWorld);
+			}
 			return railCellSkip;
 		} catch (RuntimeException e) {
 			fail(e, drawCount);
@@ -379,9 +385,10 @@ public final class RailDrawCache {
 		}
 	}
 
-	private static MaterialProperties flatMaterial(Identifier texture) {
+	private static MaterialProperties flatMaterial(Identifier texture, int color) {
 		// The same render state as RenderLayer.getEntityCutout, which the per-frame quads use (MoreRenderLayers.getExterior)
-		return FLAT_MATERIALS.computeIfAbsent(texture, newTexture -> new MaterialProperties(OptimizedModel.ShaderType.CUTOUT, newTexture, null));
+		// A material's colour is RGBA
+		return FLAT_MATERIALS.computeIfAbsent(new FlatPaint(texture, color), paint -> new MaterialProperties(OptimizedModel.ShaderType.CUTOUT, paint.texture, paint.color == IGui.ARGB_WHITE ? null : Integer.rotateLeft(paint.color, 8)));
 	}
 
 	private static int light(ClientWorld clientWorld, BlockPos blockPos) {
@@ -391,11 +398,14 @@ public final class RailDrawCache {
 	private record Draw(double x, double y, double z, OptimizedModel model) {
 	}
 
-	/** How {@code RenderRails.renderRailStandard} draws a flat 2D rail. */
-	private record FlatLook(Identifier texture, double yOffset, float halfWidth) {
+	private record FlatPaint(Identifier texture, int color) {
+	}
 
-		private boolean is(Identifier otherTexture, double otherYOffset, float otherHalfWidth) {
-			return yOffset == otherYOffset && halfWidth == otherHalfWidth && (texture == otherTexture || texture.data.equals(otherTexture.data));
+	/** How {@code RenderRails.renderRailStandard} draws a flat 2D rail. */
+	private record FlatLook(Identifier texture, double yOffset, float halfWidth, int color, boolean fullBright) {
+
+		private boolean is(Identifier otherTexture, double otherYOffset, float otherHalfWidth, int otherColor, boolean otherFullBright) {
+			return yOffset == otherYOffset && halfWidth == otherHalfWidth && color == otherColor && fullBright == otherFullBright && (texture == otherTexture || texture.data.equals(otherTexture.data));
 		}
 	}
 
@@ -615,7 +625,7 @@ public final class RailDrawCache {
 						builder.addModel(sourceMeshes, matrix, lights[i]);
 						break;
 					case FLAT:
-						flat(builder, cell, i, x1, z1, x3, z3, y1, y2, lights[i]);
+						flat(builder, cell, i, x1, z1, x3, z3, y1, y2, flat.fullBright() ? GraphicsHolder.getDefaultLight() : lights[i]);
 						break;
 					case STRIP:
 						strip(builder, cell, x1, z1, x3, z3, y1, y2, lights[i]);
@@ -657,7 +667,7 @@ public final class RailDrawCache {
 			final float textureOffset = (((int) (x1 + z1)) % 4) * 0.25F;
 			final float v1 = 0.1875F + textureOffset;
 			final float v2 = 0.3125F + textureOffset;
-			final MaterialProperties material = flatMaterial(flat.texture());
+			final MaterialProperties material = flatMaterial(flat.texture(), flat.color());
 			builder.addQuad(material, new float[]{ax, yStart, az, bx, yStartUp, bz, cx, yEnd, cz, dx, yEndUp, dz}, 0, v1, 1, v2, light);
 			builder.addQuad(material, new float[]{bx, yStartUp, bz, ax, yStart, az, dx, yEndUp, dz, cx, yEnd, cz}, 0, v1, 1, v2, light);
 		}
@@ -683,8 +693,9 @@ public final class RailDrawCache {
 			final float textureOffset = (((int) (x1 + z1)) % 4) * 0.25F;
 			final float v1 = 0.1875F + textureOffset;
 			final float v2 = 0.3125F + textureOffset;
-			builder.addQuad(flatMaterial(RAIL_TEXTURE), new float[]{ax, yStart, az, bx, yStartUp, bz, cx, yEnd, cz, dx, yEndUp, dz}, 0, v1, 1, v2, light);
-			builder.addQuad(flatMaterial(RAIL_TEXTURE), new float[]{bx, yStartUp, bz, ax, yStart, az, dx, yEndUp, dz, cx, yEnd, cz}, 0, v1, 1, v2, light);
+			final MaterialProperties material = flatMaterial(RAIL_TEXTURE, IGui.ARGB_WHITE);
+			builder.addQuad(material, new float[]{ax, yStart, az, bx, yStartUp, bz, cx, yEnd, cz, dx, yEndUp, dz}, 0, v1, 1, v2, light);
+			builder.addQuad(material, new float[]{bx, yStartUp, bz, ax, yStart, az, dx, yEndUp, dz, cx, yEnd, cz}, 0, v1, 1, v2, light);
 		}
 
 		/**

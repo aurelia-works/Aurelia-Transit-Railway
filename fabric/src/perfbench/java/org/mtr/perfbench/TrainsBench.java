@@ -48,7 +48,9 @@ final class TrainsBench {
 	private static final int SETTLE_TICKS = 6 * SECONDS;
 	/** A shader pack switch recompiles the pack; give it longer before measuring. */
 	private static final int SHADER_SETTLE_TICKS = 15 * SECONDS;
-	private static final int SAMPLE_TICKS = 10 * SECONDS;
+	/** {@code -Datr.perfbench.hands=true} compares holding a rail connector with empty hands instead of a shader pack with none. */
+	private static final boolean HANDS = Boolean.getBoolean("atr.perfbench.hands");
+	private static final int SAMPLE_TICKS = (HANDS ? 6 : 10) * SECONDS;
 	private static final String MARKER = "atr_bench_scene.txt";
 
 	/** A camera stop: eye and the point it looks at, relative to the scene anchor. */
@@ -163,6 +165,8 @@ final class TrainsBench {
 			anchorZ = client.world.getLevelProperties().getSpawnZ() + 4000L;
 		}
 		command(client, "gamemode spectator");
+		command(client, "clear @s"); // a rail item in the saved player's hand draws every rail in colour
+		client.player.getInventory().selectedSlot = 0;
 		command(client, "weather clear 1000000");
 		command(client, "time set 6000");
 		command(client, String.format(Locale.ROOT, "forceload add %d %d %d %d", anchorX + BenchScene.WALL_X1, anchorZ + BenchScene.WALL_Z1, anchorX + BenchScene.WALL_X2, anchorZ + BenchScene.WALL_Z2));
@@ -285,9 +289,13 @@ final class TrainsBench {
 		final Step step = steps.get(stepIndex);
 		final boolean switching = stepIndex == 0 || steps.get(stepIndex - 1).shaders() != step.shaders();
 		if (switching) {
-			PerfBench.shaders(step.shaders());
+			if (HANDS) {
+				command(client, step.shaders() ? "item replace entity @s hotbar.0 with mtr:rail_connector_80" : "clear @s");
+			} else {
+				PerfBench.shaders(step.shaders());
+			}
 		}
-		settleTicks = switching ? SHADER_SETTLE_TICKS : SETTLE_TICKS;
+		settleTicks = switching && !HANDS ? SHADER_SETTLE_TICKS : SETTLE_TICKS;
 		stepTicks = 0;
 		command(client, "time set 6000");
 		teleport(client, step.stop());
@@ -340,8 +348,8 @@ final class TrainsBench {
 		}
 		final double worstMillis = nanos.length == 0 ? 0 : worstTotal / Math.min(worst, nanos.length) / 1e6;
 		final int stats = Math.max(1, statCount);
-		return String.format(Locale.ROOT, "shaders %-3s %-5s: %6.2f ms/frame (%6.1f fps), 1%% low %6.2f ms (%6.1f fps), MTR %5.2f ms/frame, %5.0f cars/frame, %6.0f rail pieces/frame, %5.0f MTR draws/frame, %d frames",
-				step.shaders() ? "on" : "off", step.stop().name(), meanMillis, meanMillis == 0 ? 0 : 1000 / meanMillis, worstMillis, worstMillis == 0 ? 0 : 1000 / worstMillis,
+		return String.format(Locale.ROOT, "%-11s %-5s: %6.2f ms/frame (%6.1f fps), 1%% low %6.2f ms (%6.1f fps), MTR %5.2f ms/frame, %5.0f cars/frame, %6.0f rail pieces/frame, %5.0f MTR draws/frame, %d frames",
+				HANDS ? step.shaders() ? "holding" : "empty hands" : step.shaders() ? "shaders on" : "shaders off", step.stop().name(), meanMillis, meanMillis == 0 ? 0 : 1000 / meanMillis, worstMillis, worstMillis == 0 ? 0 : 1000 / worstMillis,
 				mtrSum / stats, carSum / stats, pieceSum / stats, drawSum / stats, nanos.length);
 	}
 

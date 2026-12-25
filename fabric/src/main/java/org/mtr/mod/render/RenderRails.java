@@ -336,8 +336,8 @@ public class RenderRails implements IGui {
 			final int color = renderState.hasColor ? renderState == RenderState.FLASHING ? MainRenderer.getFlashingColor(RailType.getRailColor(rail), 1) : RailType.getRailColor(rail) : ARGB_WHITE;
 
 			final Identifier texture = renderType[1] && !renderType[0] ? IRON_BLOCK_TEXTURE : defaultTexture;
-			// The plain flat rail comes from vertex buffers where RailDrawCache has them; colours, flashes and other textures' coordinates stay here
-			railDrawSkip = renderState.hasColor || renderState == RenderState.FLASHING || u1 >= 0 || v1 >= 0 || u2 >= 0 || v2 >= 0 ? null : RailDrawCache.drawFlat(clientWorld, rail, texture, yOffset, railWidth, 0.5);
+			// The flat rail and its colour come from vertex buffers where RailDrawCache has them; flashes and other texture coordinates stay here
+			railDrawSkip = renderState == RenderState.FLASHING || u1 >= 0 || v1 >= 0 || u2 >= 0 || v2 >= 0 ? null : RailDrawCache.drawFlat(clientWorld, rail, texture, yOffset, railWidth, 0.5, color, renderState.hasColor);
 			try {
 				if (railDrawSkip != RailCellSkip.ALL) {
 					renderWithinRenderDistance(rail, (blockPos, x1, z1, x2, z2, x3, z3, x4, z4, y1, y2) -> {
