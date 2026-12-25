@@ -1,5 +1,6 @@
 package org.mtr.aurelia.client.ui;
 
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.Element;
 import net.minecraft.client.gui.screen.Screen;
@@ -72,6 +73,28 @@ public abstract class AureliaFrame extends CompatScreen {
 		return List.of();
 	}
 
+	/** The widest the window gets; a screen with little to say asks for less. */
+	protected int maxWidth() {
+		return MAX_WIDTH;
+	}
+
+	protected int maxHeight() {
+		return MAX_HEIGHT;
+	}
+
+	/** A text field in the look every screen has, to keep as a member and hand to {@link Option#widget} or place in {@link #body}. */
+	protected static TextFieldWidget field(Text hint, int maxLength) {
+		final TextFieldWidget field = new TextFieldWidget(MinecraftClient.getInstance().textRenderer, 0, 0, 100, 16, hint);
+		field.setPlaceholder(hint.copy().styled(style -> style.withColor(AureliaPalette.TEXT_DIM & 0xFFFFFF)));
+		field.setMaxLength(maxLength);
+		return field;
+	}
+
+	/** Puts the keyboard in the search field, for a screen that is mostly a search. */
+	protected final void focusSearch() {
+		setInitialFocus(search);
+	}
+
 	/** The name on the board. */
 	protected Text board() {
 		return title;
@@ -116,8 +139,8 @@ public abstract class AureliaFrame extends CompatScreen {
 
 	@Override
 	protected final void init() {
-		final int w = Math.min(MAX_WIDTH, width - 8);
-		final int h = Math.min(MAX_HEIGHT, height - 8);
+		final int w = Math.min(maxWidth(), width - 8);
+		final int h = Math.min(maxHeight(), height - 8);
 		window = new Box((width - w) / 2, (height - h) / 2, w, h);
 		final List<Line> lines = lines();
 		navigation = lines.isEmpty() ? 0 : navigationWidth(lines, w);

@@ -1,51 +1,54 @@
 package org.mtr.aurelia.client.map;
 
-import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
+import org.mtr.aurelia.client.ui.AureliaButton;
+import org.mtr.aurelia.client.ui.AureliaFrame;
 
 import javax.annotation.Nullable;
-import org.mtr.atr.compat.ClientCompat;
 
 /** Asks the name of a new landmark, then goes back to the map it was opened from. */
-public final class PinNameScreen extends Screen {
+public final class PinNameScreen extends AureliaFrame {
 
-	@Nullable
-	private final Screen parent;
+	private final TextFieldWidget name = field(Text.translatable("gui.aurelia.map.pin.name_title"), MapPins.MAX_NAME);
 	private final int worldX;
 	private final int worldZ;
-	private TextFieldWidget name;
-	private ButtonWidget add;
+	private AureliaButton add;
 
 	public PinNameScreen(@Nullable Screen parent, int worldX, int worldZ) {
-		super(Text.translatable("gui.aurelia.map.pin.name_title"));
-		this.parent = parent;
+		super(Text.translatable("gui.aurelia.map.pin.name_title"), parent);
 		this.worldX = worldX;
 		this.worldZ = worldZ;
+		// a landmark needs a name: Add stays off while the field is blank
+		name.setChangedListener(text -> add.active = !text.isBlank());
 	}
 
 	@Override
-	protected void init() {
-		name = new TextFieldWidget(textRenderer, width / 2 - 100, height / 2 - 20, 200, 20, title);
-		name.setMaxLength(MapPins.MAX_NAME);
+	protected int maxWidth() {
+		return 260;
+	}
+
+	@Override
+	protected int maxHeight() {
+		return 104;
+	}
+
+	@Override
+	protected Text hint() {
+		return Text.translatable("gui.aurelia.map.pin.at", worldX, worldZ);
+	}
+
+	@Override
+	protected void build() {
+		name.setX(body.x() + 1);
+		name.setY(body.y() + (body.h() - 16) / 2);
+		name.setWidth(body.w() - 2);
 		addDrawableChild(name);
 		setInitialFocus(name);
-		add = addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.map.pin.add"), button -> done()).dimensions(width / 2 - 100, height / 2 + 6, 98, 20).build());
-		// a landmark needs a name: Add stays off while the field is blank
+		add = foot(Text.translatable("gui.aurelia.map.pin.add"), true, this::done);
 		add.active = !name.getText().isBlank();
-		name.setChangedListener(text -> add.active = !text.isBlank());
-		addDrawableChild(ButtonWidget.builder(ScreenTexts.CANCEL, button -> close()).dimensions(width / 2 + 2, height / 2 + 6, 98, 20).build());
-	}
-
-	@Override
-	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-		ClientCompat.renderBackground(this, context, mouseX, mouseY, delta);
-		context.drawCenteredTextWithShadow(textRenderer, title, width / 2, height / 2 - 36, 0xFFFFFF);
-		super.render(context, mouseX, mouseY, delta);
 	}
 
 	@Override
@@ -55,13 +58,6 @@ public final class PinNameScreen extends Screen {
 			return true;
 		}
 		return super.keyPressed(keyCode, scanCode, modifiers);
-	}
-
-	@Override
-	public void close() {
-		if (client != null) {
-			client.setScreen(parent);
-		}
 	}
 
 	@Override

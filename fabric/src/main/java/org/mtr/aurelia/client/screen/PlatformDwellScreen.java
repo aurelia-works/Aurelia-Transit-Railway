@@ -1,20 +1,21 @@
 package org.mtr.aurelia.client.screen;
 
-import org.mtr.atr.compat.ClientCompat;
-import org.mtr.aurelia.client.MtrBridge;
-import org.mtr.aurelia.client.ui.AureliaPalette;
-import org.mtr.aurelia.dwell.DwellTime;
-import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.text.Text;
+import org.mtr.aurelia.client.MtrBridge;
+import org.mtr.aurelia.client.ui.AureliaListFrame;
+import org.mtr.aurelia.client.ui.AureliaPalette;
+import org.mtr.aurelia.client.ui.Option;
+import org.mtr.aurelia.client.ui.PickList;
+import org.mtr.aurelia.dwell.DwellTime;
 import org.mtr.core.data.Depot;
 import org.mtr.core.data.Platform;
 import org.mtr.core.data.Route;
 import org.mtr.core.data.RoutePlatformData;
 import org.mtr.core.data.Station;
 
+import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
@@ -25,158 +26,121 @@ import java.util.Set;
 import java.util.function.LongUnaryOperator;
 
 /** Set the dwell time of many platforms at once: all platforms, one station's, or every stop of one route. */
-public final class PlatformDwellScreen extends Screen {
+public final class PlatformDwellScreen extends AureliaListFrame<Object> {
 
-	private static final int MARGIN = 8;
-	private static final int TOP = 32;
-	private static final int BUTTON_WIDTH = 110;
-	private static final int COLOR_TEXT = AureliaPalette.TEXT;
-	private static final int COLOR_DIM = AureliaPalette.TEXT_DIM;
-	private static final int COLOR_OK = AureliaPalette.SUCCESS;
-	private static final int COLOR_ERROR = AureliaPalette.DANGER;
 	private static final long NUDGE_MILLIS = 5000;
-
-	/** A left-hand list entry: everything, one station, or one route. */
-	private record Scope(String label, Object source) {
-	}
-
+	/** The first row of the list; the others are MTR's stations and routes. */
 	private static final Object ALL = new Object();
 
-	private final Screen parent;
-	private SimpleListWidget<Scope> scopeList;
-	private SimpleListWidget<Platform> platformList;
-	private TextFieldWidget dwellField;
-	private ButtonWidget setButton;
-	private ButtonWidget minusButton;
-	private ButtonWidget plusButton;
-	private ButtonWidget regenerateButton;
-
-	private Scope selectedScope;
-	private final List<Platform> scopePlatforms = new ArrayList<>();
+	private final TextFieldWidget dwell = field(Text.translatable("gui.aurelia.dwell.field"), 10);
+	private final List<Platform> scope = new ArrayList<>();
 	private final Set<Platform> ticked = new LinkedHashSet<>();
 	private final Set<Depot> depotsToRegenerate = new LinkedHashSet<>();
-	private Text status = Text.empty();
-	private int statusColor = COLOR_DIM;
 
 	public PlatformDwellScreen(Screen parent) {
-		super(Text.translatable("gui.aurelia.dwell.title"));
-		this.parent = parent;
+		super(Text.translatable("gui.aurelia.dwell.title"), parent);
 	}
 
 	@Override
-	protected void init() {
-		final int leftWidth = Math.min(180, (width - MARGIN * 3) / 3);
-		final int rightX = MARGIN * 2 + leftWidth;
-		final int rightWidth = width - rightX - MARGIN;
-		final int listBottom = height - 58;
-		final int buttonsX = rightX + rightWidth - BUTTON_WIDTH;
+	protected List<PickList.Row<Object>> rows() {
+		final List<PickList.Row<Object>> rows = new ArrayList<>();
+		rows.add(PickList.Row.of(ALL, Text.translatable("gui.aurelia.dwell.scope_all"), Text.translatable("gui.aurelia.dwell.scope_all.count", MtrBridge.dashboardData().platforms.size())));
+		if (!MtrBridge.dashboardData().stations.isEmpty()) {
+			rows.add(PickList.Row.heading(Text.translatable("gui.aurelia.rows.stations")));
+			MtrBridge.dashboardData().stations.stream().sorted(Comparator.comparing(station -> MtrBridge.displayName(station.getName()).toLowerCase(Locale.ROOT)))
+					.forEach(station -> rows.add(NetworkRows.station(station).as(station)));
+		}
+		if (!MtrBridge.dashboardData().routes.isEmpty()) {
+			rows.add(PickList.Row.heading(Text.translatable("gui.aurelia.rows.lines")));
+			MtrBridge.dashboardData().routes.stream().sorted(Comparator.comparing(route -> MtrBridge.displayName(route.getName()).toLowerCase(Locale.ROOT)))
+					.forEach(route -> rows.add(NetworkRows.route(route).as(route)));
+		}
+		return rows;
+	}
 
-		scopeList = addDrawableChild(new SimpleListWidget<>(client, MARGIN, TOP, leftWidth, listBottom - TOP, this::selectScope));
-		platformList = addDrawableChild(new SimpleListWidget<>(client, rightX, TOP + 14, rightWidth - BUTTON_WIDTH - 6, listBottom - TOP - 14, platform -> {
-			if (platform != null) {
+	@Override
+	protected Text emptyText() {
+		return Text.empty();
+	}
+
+	@Override
+	protected Text pickText() {
+		return Text.translatable("gui.aurelia.dwell.pick_scope");
+	}
+
+	@Override
+	protected void pickedAnother(@Nullable Object before) {
+		scope.clear();
+		ticked.clear();
+		final Set<Platform> platforms = new LinkedHashSet<>();
+		if (picked == ALL) {
+			platforms.addAll(MtrBridge.dashboardData().platforms);
+		} else if (picked instanceof Station station) {
+			platforms.addAll(station.savedRails);
+		} else if (picked instanceof Route route) {
+			// Route order, each platform once.
+			for (final RoutePlatformData data : route.getRoutePlatforms()) {
+				if (data.platform != null) {
+					platforms.add(data.platform);
+				}
+			}
+		}
+		// Cable cars never stop, so MTR ignores their dwell time (MTR issue #1375).
+		platforms.removeIf(platform -> platform.getTransportMode().continuousMovement);
+		scope.addAll(platforms);
+		if (!(picked instanceof Route)) {
+			scope.sort(Comparator.comparing(PlatformDwellScreen::stationName).thenComparing(platform -> platform));
+		}
+		ticked.addAll(scope);
+	}
+
+	@Override
+	protected List<Option> options(Object source) {
+		final List<Option> options = new ArrayList<>();
+		options.add(Option.widget(() -> Text.translatable("gui.aurelia.dwell.wait"), dwell).help("gui.aurelia.dwell.invalid"));
+		options.add(Option.action(() -> Text.translatable("gui.aurelia.dwell.set", ticked.size()), this::set).primary()
+				.enabled(() -> editable() && DwellTime.parseMillis(dwell.getText()).isPresent()));
+		options.add(Option.action("gui.aurelia.dwell.less", () -> apply(millis -> DwellTime.adjust(millis, -NUDGE_MILLIS), "-5 s")).tile().enabled(this::editable));
+		options.add(Option.action("gui.aurelia.dwell.more", () -> apply(millis -> DwellTime.adjust(millis, NUDGE_MILLIS), "+5 s")).tile().enabled(this::editable));
+		if (!depotsToRegenerate.isEmpty()) {
+			options.add(Option.action("gui.aurelia.stops.regenerate", this::regenerate).help("gui.aurelia.stops.regenerate.tooltip").enabled(MtrBridge::canEdit));
+		}
+		options.add(Option.heading(() -> Text.translatable("gui.aurelia.dwell.ticked", ticked.size(), scope.size())));
+		options.add(Option.action("gui.aurelia.dwell.all", () -> {
+			ticked.addAll(scope);
+			refreshDetails();
+		}).tile());
+		options.add(Option.action("gui.aurelia.dwell.none", () -> {
+			ticked.clear();
+			refreshDetails();
+		}).tile());
+		for (final Platform platform : scope) {
+			// the time first: a long station name is cut at its end
+			final Text label = Text.literal(DwellTime.format(platform.getDwellTime()) + "  " + stationName(platform) + " · " + Text.translatable("gui.aurelia.stops.platform", platform.getName()).getString());
+			options.add(Option.toggle(label, () -> ticked.contains(platform), () -> {
 				if (!ticked.remove(platform)) {
 					ticked.add(platform);
 				}
-				refreshPlatforms();
-			}
-		}));
-		addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.dwell.all"), button -> {
-			ticked.addAll(scopePlatforms);
-			refreshPlatforms();
-		}).dimensions(buttonsX, TOP + 14, BUTTON_WIDTH / 2 - 2, 20).build());
-		addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.dwell.none"), button -> {
-			ticked.clear();
-			refreshPlatforms();
-		}).dimensions(buttonsX + BUTTON_WIDTH / 2 + 2, TOP + 14, BUTTON_WIDTH / 2 - 2, 20).build());
-		dwellField = addDrawableChild(new TextFieldWidget(textRenderer, buttonsX + 1, TOP + 44, BUTTON_WIDTH - 2, 16, Text.translatable("gui.aurelia.dwell.field")));
-		dwellField.setMaxLength(10);
-		dwellField.setPlaceholder(Text.translatable("gui.aurelia.dwell.field"));
-		dwellField.setChangedListener(text -> updateButtons());
-		setButton = addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.dwell.set"), button -> setDwell()).dimensions(buttonsX, TOP + 64, BUTTON_WIDTH, 20).build());
-		minusButton = addDrawableChild(ButtonWidget.builder(Text.literal("-5 s"), button -> apply(millis -> DwellTime.adjust(millis, -NUDGE_MILLIS), "-5 s")).dimensions(buttonsX, TOP + 88, BUTTON_WIDTH / 2 - 2, 20).build());
-		plusButton = addDrawableChild(ButtonWidget.builder(Text.literal("+5 s"), button -> apply(millis -> DwellTime.adjust(millis, NUDGE_MILLIS), "+5 s")).dimensions(buttonsX + BUTTON_WIDTH / 2 + 2, TOP + 88, BUTTON_WIDTH / 2 - 2, 20).build());
-		regenerateButton = addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.stops.regenerate"), button -> regenerate()).dimensions(buttonsX, TOP + 116, BUTTON_WIDTH, 20).build());
-		addDrawableChild(ButtonWidget.builder(Text.translatable("gui.done"), button -> close()).dimensions(width / 2 - 75, height - 26, 150, 20).build());
-
-		refreshScopes();
-		refreshPlatforms();
-	}
-
-	private void refreshScopes() {
-		final List<SimpleListWidget.Item<Scope>> items = new ArrayList<>();
-		final Scope all = new Scope(Text.translatable("gui.aurelia.dwell.scope_all").getString(), ALL);
-		items.add(new SimpleListWidget.Item<>(Text.literal(all.label()), COLOR_TEXT, all));
-		final List<Station> stations = new ArrayList<>(MtrBridge.dashboardData().stations);
-		stations.sort(Comparator.comparing(station -> MtrBridge.displayName(station.getName()).toLowerCase(Locale.ROOT)));
-		stations.forEach(station -> items.add(new SimpleListWidget.Item<>(Text.literal("■ " + MtrBridge.displayName(station.getName())), COLOR_TEXT, new Scope(MtrBridge.displayName(station.getName()), station))));
-		final List<Route> routes = new ArrayList<>(MtrBridge.dashboardData().routes);
-		routes.sort(Comparator.comparing(route -> MtrBridge.displayName(route.getName()).toLowerCase(Locale.ROOT)));
-		routes.forEach(route -> items.add(new SimpleListWidget.Item<>(Text.literal("→ " + MtrBridge.displayName(route.getName())), COLOR_DIM, new Scope(MtrBridge.displayName(route.getName()), route))));
-		scopeList.setItems(items, selectedScope);
-	}
-
-	private void selectScope(Scope scope) {
-		selectedScope = scope;
-		scopePlatforms.clear();
-		ticked.clear();
-		if (scope != null) {
-			final Set<Platform> platforms = new LinkedHashSet<>();
-			if (scope.source() == ALL) {
-				platforms.addAll(MtrBridge.dashboardData().platforms);
-			} else if (scope.source() instanceof Station station) {
-				platforms.addAll(station.savedRails);
-			} else if (scope.source() instanceof Route route) {
-				// Route order, each platform once.
-				for (final RoutePlatformData data : route.getRoutePlatforms()) {
-					if (data.platform != null) {
-						platforms.add(data.platform);
-					}
-				}
-			}
-			// Cable cars never stop, so MTR ignores their dwell time (MTR issue #1375).
-			platforms.removeIf(platform -> platform.getTransportMode().continuousMovement);
-			scopePlatforms.addAll(platforms);
-			if (!(scope.source() instanceof Route)) {
-				scopePlatforms.sort(Comparator.comparing(PlatformDwellScreen::stationName).thenComparing(platform -> platform));
-			}
-			ticked.addAll(scopePlatforms);
+			}));
 		}
-		refreshPlatforms();
+		return options;
 	}
 
-	private void refreshPlatforms() {
-		final List<SimpleListWidget.Item<Platform>> items = new ArrayList<>();
-		for (final Platform platform : scopePlatforms) {
-			final boolean isTicked = ticked.contains(platform);
-			// Dwell first: long station names are trimmed at the right edge.
-			final String label = (isTicked ? "[x] " : "[ ] ") + DwellTime.format(platform.getDwellTime()) + "   " + stationName(platform) + "  " + Text.translatable("gui.aurelia.stops.platform", platform.getName()).getString();
-			items.add(new SimpleListWidget.Item<>(Text.literal(label), isTicked ? COLOR_TEXT : COLOR_DIM, platform));
-		}
-		final double scroll = platformList.getScrollAmount();
-		platformList.setItems(items, null);
-		platformList.setScrollAmount(scroll);
-		updateButtons();
+	private boolean editable() {
+		return MtrBridge.canEdit() && !ticked.isEmpty();
 	}
 
-	private void updateButtons() {
-		final boolean canEdit = MtrBridge.canEdit() && !ticked.isEmpty();
-		setButton.active = canEdit && DwellTime.parseMillis(dwellField.getText()).isPresent();
-		minusButton.active = canEdit;
-		plusButton.active = canEdit;
-		regenerateButton.active = MtrBridge.canEdit() && !depotsToRegenerate.isEmpty();
-	}
-
-	private void setDwell() {
-		final OptionalLong millis = DwellTime.parseMillis(dwellField.getText());
+	private void set() {
+		final OptionalLong millis = DwellTime.parseMillis(dwell.getText());
 		if (millis.isEmpty()) {
-			setStatus(Text.translatable("gui.aurelia.dwell.invalid"), COLOR_ERROR);
-			return;
+			say(Text.translatable("gui.aurelia.dwell.invalid"), PickList.State.FAULT);
+		} else {
+			apply(current -> millis.getAsLong(), DwellTime.format(millis.getAsLong()));
 		}
-		apply(current -> millis.getAsLong(), DwellTime.format(millis.getAsLong()));
 	}
 
 	private void apply(LongUnaryOperator change, String description) {
-		if (!MtrBridge.canEdit() || ticked.isEmpty()) {
+		if (!editable()) {
 			return;
 		}
 		final List<Platform> changed = new ArrayList<>();
@@ -188,50 +152,37 @@ public final class PlatformDwellScreen extends Screen {
 			}
 		}
 		if (changed.isEmpty()) {
-			setStatus(Text.translatable("gui.aurelia.dwell.unchanged"), COLOR_DIM);
+			say(Text.translatable("gui.aurelia.dwell.unchanged"), PickList.State.NONE);
 			return;
 		}
 		// One request for all platforms, like MTR's own screens send one per edit.
 		MtrBridge.send(request -> changed.forEach(request::addPlatform));
 		changed.forEach(platform -> platform.routes.forEach(route -> depotsToRegenerate.addAll(route.depots)));
-		setStatus(Text.translatable(depotsToRegenerate.isEmpty() ? "gui.aurelia.dwell.applied_no_depot" : "gui.aurelia.dwell.applied", changed.size(), description), COLOR_OK);
-		refreshPlatforms();
+		say(Text.translatable(depotsToRegenerate.isEmpty() ? "gui.aurelia.dwell.applied_no_depot" : "gui.aurelia.dwell.applied", changed.size(), description), PickList.State.OK);
+		refreshDetails();
 	}
 
 	private void regenerate() {
 		if (!MtrBridge.canEdit() || depotsToRegenerate.isEmpty()) {
 			return;
 		}
-		final int count = MtrBridge.regenerateDepots(depotsToRegenerate);
+		say(Text.translatable("gui.aurelia.stops.regenerating", MtrBridge.regenerateDepots(depotsToRegenerate)), PickList.State.OK);
 		depotsToRegenerate.clear();
-		setStatus(Text.translatable("gui.aurelia.stops.regenerating", count), COLOR_OK);
-		updateButtons();
+		refreshDetails();
 	}
 
 	private static String stationName(Platform platform) {
 		return platform.area == null ? Text.translatable("gui.aurelia.stops.no_station").getString() : MtrBridge.displayName(platform.area.getName());
 	}
 
-	private void setStatus(Text text, int color) {
-		status = text;
-		statusColor = color;
+	@Override
+	protected Text hint() {
+		final Text said = super.hint();
+		return said.getString().isEmpty() && picked != null ? Text.translatable(scope.isEmpty() ? "gui.aurelia.dwell.no_platforms" : "gui.aurelia.dwell.help") : said;
 	}
 
 	@Override
-	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-		ClientCompat.renderBackground(this, context, mouseX, mouseY, delta);
-		super.render(context, mouseX, mouseY, delta);
-		context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 12, COLOR_TEXT);
-		final int leftWidth = Math.min(180, (width - MARGIN * 3) / 3);
-		final int rightX = MARGIN * 2 + leftWidth;
-		context.drawTextWithShadow(textRenderer, selectedScope == null
-				? Text.translatable("gui.aurelia.dwell.pick_scope")
-				: Text.translatable("gui.aurelia.dwell.ticked", ticked.size(), scopePlatforms.size()), rightX, TOP + 2, COLOR_DIM);
-		context.drawCenteredTextWithShadow(textRenderer, status, width / 2, height - 40, statusColor);
-	}
-
-	@Override
-	public void close() {
-		client.setScreen(parent);
+	protected int hintColour() {
+		return super.hint().getString().isEmpty() ? AureliaPalette.TEXT_DIM : super.hintColour();
 	}
 }
