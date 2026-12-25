@@ -19,6 +19,7 @@ import org.mtr.core.data.Depot;
 import org.mtr.core.data.Position;
 import org.mtr.mod.data.DepotOptions;
 import org.mtr.mod.data.DepotSchedulesSync;
+import org.mtr.mod.packet.PacketFetchNetworkData;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -59,6 +60,7 @@ public final class DepotHealthScreen extends Screen {
 	private ButtonWidget pageButton;
 	/** The right side shows the depot's controls instead of its problems. */
 	private boolean controls;
+	private boolean loaded;
 
 	private final Map<Long, List<DepotHealth.Problem>> problems = new LinkedHashMap<>();
 	private DepotHealth.DepotInfo selected;
@@ -107,10 +109,12 @@ public final class DepotHealthScreen extends Screen {
 	}
 
 	private void refresh() {
+		// before the Dashboard was opened this game knows a depot without its routes and sidings, which looks like a fault
+		loaded = PacketFetchNetworkData.ensureLoaded();
 		final long keep = selected == null ? 0 : selected.id();
 		final List<DepotHealth.DepotInfo> depots = new ArrayList<>();
 		final java.util.Map<Long, List<String>> suspendedByDepot = new java.util.HashMap<>();
-		MtrBridge.dashboardData().depots.forEach(depot -> {
+		(loaded ? MtrBridge.dashboardData().depots : List.<Depot>of()).forEach(depot -> {
 			depots.add(MtrBridge.depotInfo(depot));
 			final List<String> hit = new ArrayList<>();
 			for (final String suspended : com.aureliatransit.architecture.client.wayfinding.logic.ClientServiceMessages.suspendedRoutes()) {
@@ -188,6 +192,9 @@ public final class DepotHealthScreen extends Screen {
 
 	@Override
 	public void tick() {
+		if (!loaded && PacketFetchNetworkData.ensureLoaded()) {
+			refresh();
+		}
 		// The switches show what the server last sent, so a change shows once the server has saved it
 		updateButtons();
 	}
@@ -305,7 +312,10 @@ public final class DepotHealthScreen extends Screen {
 		final int half = (width - MARGIN * 3) / 2;
 		final int rightX = MARGIN * 2 + half;
 		if (problems.isEmpty()) {
-			context.drawCenteredTextWithShadow(textRenderer, Text.translatable("gui.aurelia.depots.none"), MARGIN + half / 2, height / 2, COLOR_DIM);
+			context.drawCenteredTextWithShadow(textRenderer, Text.translatable(loaded ? "gui.aurelia.depots.none" : "gui.aurelia.home.loading"), MARGIN + half / 2, height / 2, COLOR_DIM);
+		}
+		if (!loaded) {
+			return;
 		}
 		if (selected == null) {
 			AureliaChrome.wrapped(context, textRenderer, Text.translatable("gui.aurelia.depots.summary", problems.size(), errorDepots), rightX, TOP + 2, width - rightX - MARGIN, false, COLOR_DIM);
