@@ -560,6 +560,7 @@ final class PanelPages {
 				flip("options.mtr.aurelia_block_look", AureliaLookPack::enabled, AureliaLookPack::toggle),
 				flip("options.mtr.brush_hover_info", BrushToolsClient::hoverInfo, BrushToolsClient::toggleHoverInfo),
 				Option.heading("gui.aurelia.graphics.section.speed"),
+				flip("options.mtr.train_instancing", RailDrawSettings::instancing, RailDrawSettings::toggleInstancing),
 				flip("options.mtr.train_lod", config::getTrainLod, config::toggleTrainLod),
 				flip("options.mtr.rail_lod", config::getRailLod, config::toggleRailLod),
 				flip("options.mtr.far_detail", config::getFarDetail, config::toggleFarDetail),

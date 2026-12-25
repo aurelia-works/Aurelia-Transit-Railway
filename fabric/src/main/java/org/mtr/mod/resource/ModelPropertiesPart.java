@@ -22,6 +22,7 @@ import org.mtr.mod.generated.resource.ModelPropertiesPartSchema;
 import org.mtr.mod.render.MainRenderer;
 import org.mtr.mod.render.QueuedRenderLayer;
 import org.mtr.mod.render.StoredMatrixTransformations;
+import org.mtr.mod.render.TrainLod;
 
 import javax.annotation.Nullable;
 import java.util.Comparator;
@@ -243,6 +244,10 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 					}
 					final ObjectIntImmutablePair<QueuedRenderLayer> renderProperties = getRenderProperties(renderStage, light, vehicle);
 					if (OptimizedRenderer.hasOptimizedRendering()) {
+						if (openDoorways.isEmpty() || !isDoor()) {
+							// The batched model already holds this part (see renderNormal), so there is nothing to place
+							break;
+						}
 						MainRenderer.scheduleRender(QueuedRenderLayer.TEXT, (graphicsHolder, offset) -> renderNormal(storedMatrixTransformations, vehicle, renderProperties, openDoorways, light, graphicsHolder, offset));
 					} else {
 						MainRenderer.scheduleRender(texture, false, renderProperties.left(), (graphicsHolder, offset) -> renderNormal(storedMatrixTransformations, vehicle, renderProperties, openDoorways, light, graphicsHolder, offset));
@@ -352,7 +357,7 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 	private void renderNormal(StoredMatrixTransformations storedMatrixTransformations, @Nullable VehicleExtension vehicle, ObjectIntImmutablePair<QueuedRenderLayer> renderProperties, ObjectArrayList<ObjectDoubleImmutablePair<Box>> openDoorways, int light, GraphicsHolder graphicsHolder, Vector3d offset) {
 		storedMatrixTransformations.transform(graphicsHolder, offset);
 		final boolean flashOn = flashOnTime + flashOffTime == 0 || (System.currentTimeMillis() % (flashOnTime + flashOffTime)) > flashOffTime;
-		partDetailsList.forEach(partDetails -> {
+		TrainLod.forEachMovingPart(vehicle != null && isDoor() && !openDoorways.isEmpty(), partDetailsList, partDetails -> {
 			final float x;
 			final float y = flashOn ? (float) partDetails.y : Integer.MAX_VALUE;
 			final float z;
@@ -890,7 +895,8 @@ public final class ModelPropertiesPart extends ModelPropertiesPartSchema impleme
 			}
 			if (OptimizedRenderer.hasOptimizedRendering()) {
 				if (partDetails.optimizedModelDoor != null) {
-					CustomResourceLoader.OPTIMIZED_RENDERER_WRAPPER.queue(partDetails.optimizedModelDoor, graphicsHolder, light);
+					// Reuse the vehicle queue after the car-specific lift, flip and pivot transforms.
+					VehicleResource.queueOptimizedModel(storedMatrixTransformations, partDetails.optimizedModelDoor, graphicsHolder, light);
 				}
 			} else {
 				for (final ModelPartExtension modelPart : partDetails.modelParts) {
