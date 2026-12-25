@@ -112,7 +112,9 @@ abstract class LiveConfigScreen extends AureliaListFrame<Long> {
 	@Override
 	protected List<Option> options(Long station) {
 		final List<Option> options = new ArrayList<>(settings());
-		if (station > AUTO) {
+		if (station == AUTO) {
+			options.add(Option.info(() -> tr("live_auto_hint")).colour(AureliaPalette.TEXT_DIM));
+		} else if (station > AUTO) {
 			options.add(Option.heading(key("live_platforms")));
 			options.add(Option.info(() -> tr("live_platforms_hint")).colour(AureliaPalette.TEXT_DIM));
 			for (final PlatformReference platform : StationData.provider().listPlatforms(station)) {

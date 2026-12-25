@@ -166,11 +166,11 @@ public abstract class AureliaFrame extends CompatScreen {
 		if (hint == null) {
 			return;
 		}
-		final int left = inside.x() + textRenderer.getWidth(board()) + 24;
-		final int w = Math.min(130, inside.right() - left);
+		// a long name on the board gives way: the field stays wide enough to type in
+		final int w = Math.max(70, Math.min(130, inside.right() - inside.x() - textRenderer.getWidth(board()) - 24));
 		if (search == null) {
 			search = new TextFieldWidget(textRenderer, 0, 0, w, 14, hint);
-			search.setPlaceholder(hint.copy().styled(style -> style.withColor(AureliaPalette.TEXT_DIM & 0xFFFFFF)));
+			search.setPlaceholder(Text.literal(textRenderer.trimToWidth(hint.getString(), w - 10)).styled(style -> style.withColor(AureliaPalette.TEXT_DIM & 0xFFFFFF)));
 			search.setMaxLength(40);
 			search.setChangedListener(this::searched);
 		}

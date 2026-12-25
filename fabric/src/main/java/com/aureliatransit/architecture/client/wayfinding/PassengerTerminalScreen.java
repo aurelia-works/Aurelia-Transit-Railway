@@ -128,7 +128,7 @@ public class PassengerTerminalScreen extends AureliaFrame {
 
 	@Override
 	protected Text searchHint() {
-		return page == TerminalPage.PLAN ? Text.translatable(KEY + "live_filter") : null;
+		return page == TerminalPage.PLAN ? Text.translatable("gui.aurelia.kit.search") : null;
 	}
 
 	@Override
@@ -417,7 +417,7 @@ public class PassengerTerminalScreen extends AureliaFrame {
 			}
 			final int destX = body.x() + chipW + 7;
 			final int destEnd = right - statusW - 10 - (platW > 0 ? platW + 4 : 0);
-			context.drawText(textRenderer, textRenderer.trimToWidth(row.destination(), Math.max(0, destEnd - destX)), destX, y + 4, AureliaPalette.TEXT, false);
+			context.drawText(textRenderer, OptionList.fitted(textRenderer, row.destination(), Math.max(0, destEnd - destX)), destX, y + 4, AureliaPalette.TEXT, false);
 		}
 	}
 

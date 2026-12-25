@@ -101,7 +101,8 @@ final class AdScreenScreen extends AureliaListFrame<Integer> {
 
 	@Override
 	protected Text emptyText() {
-		return tr(editable ? "empty" : "read_only");
+		// asked before the first rows
+		return tr(ClientOperators.isOperator(client) ? "empty" : "read_only");
 	}
 
 	@Override

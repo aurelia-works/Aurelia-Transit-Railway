@@ -151,21 +151,26 @@ public final class ExitSettingsScreen extends AureliaListFrame<Integer> {
 			textFields[i].setMaxLength(ExitSetting.MAX_TEXT);
 			textFields[i].setText(text[i]);
 			if (!hint[i].isEmpty()) {
-				textFields[i].setPlaceholder(Text.literal(hint[i]));
+				// the whole of it is under the field
+				textFields[i].setPlaceholder(Text.literal(textRenderer.trimToWidth(hint[i], 90) + "..."));
 			}
 			textFields[i].setChangedListener(value -> {
 				text[i] = value;
 				refresh();
 			});
 		}
-		return List.of(
+		final List<Option> options = new ArrayList<>(List.of(
 				Option.widget(() -> tr("wf_exit"), labelFields[i]),
 				Option.widget(() -> tr("wf_exit_text"), textFields[i]).wide(),
 				EditorWidgets.choice(List.of(SignArrow.values()), () -> arrow[i], EditorWidgets::arrowLabel, value -> arrow[i] = value),
 				Option.toggle(tr("wf_exit_on_board"), () -> !hidden[i], () -> {
 					hidden[i] = !hidden[i];
 					refresh();
-				}));
+				})));
+		if (!hint[i].isEmpty()) {
+			options.add(2, Option.info(() -> tr("wf_exit_blank", hint[i])).colour(AureliaPalette.TEXT_DIM));
+		}
+		return options;
 	}
 
 	private static Text tr(String key, Object... args) {

@@ -77,7 +77,8 @@ final class ScreenShots {
 		shot.accept("42-info", parent -> {
 			final BlockPos pos = here();
 			MinecraftClient.getInstance().world.setBlockState(pos, state("information_case"));
-			return new InfoTextEditScreen(pos, com.aureliatransit.architecture.text.ConfigurableTextData.EMPTY,
+			return new InfoTextEditScreen(pos, new com.aureliatransit.architecture.text.ConfigurableTextData(LONG, List.of("Lifts at both ends", "Tickets on the lower level", LONG),
+					com.aureliatransit.architecture.text.TextAlignment.LEFT, com.aureliatransit.architecture.text.AccentPalette.NONE),
 					((com.aureliatransit.architecture.block.InfoDisplayBlock) state("information_case").getBlock()).getLayout());
 		});
 
@@ -85,6 +86,14 @@ final class ScreenShots {
 		shot.accept("43-pids-station", parent -> row(LiveShots.pids(here(), state("concourse_board")), 1));
 		shot.accept("43-speaker", parent -> LiveShots.speaker(here(), state("wall_speaker")));
 		shot.accept("43-ads", parent -> LiveShots.ads(here(), state("ad_screen")));
+		shot.accept("43-ads-picked", parent -> {
+			final Screen screen = LiveShots.ads(here(), state("ad_screen"));
+			MinecraftClient.getInstance().setScreen(screen);
+			PanelShots.widgets(screen).filter(net.minecraft.client.gui.widget.TextFieldWidget.class::isInstance).findFirst()
+					.ifPresent(field -> ((net.minecraft.client.gui.widget.TextFieldWidget) field).setText("https://example.com/posters/saint-bartholomews-cathedral-summer-festival.png"));
+			press(screen, "screen.aurelia_transit_architecture.ad_screen_add");
+			return row(screen, 1);
+		});
 		shot.accept("43-picker", parent -> row(new StationPickerScreen(parent, here(), StationAssociation.AUTO, () -> true, picked -> {
 		}), 2));
 

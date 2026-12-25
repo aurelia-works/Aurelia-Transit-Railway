@@ -172,7 +172,13 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 					run++;
 				}
 			}
-			final int columns = Math.max(1, Math.min(Math.min(3, run), width() / tileWidth(rows.get(i).option)));
+			// as many tiles side by side as leave every name whole
+			int tile = leastWidth(rows.get(i).option);
+			for (int j = 0; j < run; j++) {
+				tile = Math.max(tile, textWidth(rows.get(i + j).option));
+			}
+			final int columns = Math.max(1, Math.min(Math.min(3, run), width() / tile));
+			int tallest = 0;
 			for (int j = 0; j < run; j++) {
 				final Row row = rows.get(i + j);
 				final int column = j % columns;
@@ -181,8 +187,13 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 				row.y = y;
 				row.text = row.option.text.get().getString();
 				row.h = height(row);
+				tallest = Math.max(tallest, row.h);
 				if (column == columns - 1 || j == run - 1) {
-					y += row.h + (row.option.kind == Option.Kind.HEADING ? 0 : 2);
+					for (int k = j - column; k <= j; k++) {
+						rows.get(i + k).h = tallest;
+					}
+					y += tallest + (row.option.kind == Option.Kind.HEADING ? 0 : 2);
+					tallest = 0;
 				}
 			}
 			i += run;
@@ -190,8 +201,14 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 		scroll.size(box, y);
 	}
 
-	private static int tileWidth(Option option) {
+	private static int leastWidth(Option option) {
 		return option.detail != null ? TILE : option.picture == null ? SHORT_TILE : SHORT_TILE + option.pictureWidth + 30;
+	}
+
+	/** What a tile needs to show its texts whole. */
+	private int textWidth(Option option) {
+		final int text = Math.max(textRenderer.getWidth(option.text.get()), option.detail == null ? 0 : textRenderer.getWidth(option.detail.get()));
+		return text + 3 * PAD + (option.picture == null ? 0 : option.pictureWidth + PAD);
 	}
 
 	private int height(Row row) {
@@ -657,7 +674,7 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 	}
 
 	/** {@code text}, cut with an ellipsis where it is wider than {@code room}. */
-	static String fitted(TextRenderer textRenderer, String text, int room) {
+	public static String fitted(TextRenderer textRenderer, String text, int room) {
 		return textRenderer.getWidth(text) <= room ? text : textRenderer.trimToWidth(text, Math.max(0, room - textRenderer.getWidth("…"))).stripTrailing() + "…";
 	}
 }
