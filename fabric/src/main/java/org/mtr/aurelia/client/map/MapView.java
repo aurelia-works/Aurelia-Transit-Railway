@@ -10,6 +10,7 @@ import org.mtr.aurelia.client.ui.AureliaFont;
 import org.mtr.aurelia.client.ui.AureliaChrome;
 import org.mtr.aurelia.client.ui.AureliaMotion;
 import org.mtr.aurelia.client.ui.AureliaPalette;
+import org.mtr.aurelia.client.ui.Box;
 import org.mtr.aurelia.map.MapCamera;
 import org.mtr.core.tool.Vector;
 import org.mtr.mod.client.MinecraftClientData;
@@ -17,6 +18,8 @@ import org.mtr.mod.data.VehicleExtension;
 import org.mtr.mod.packet.PacketFetchNetworkData;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -25,10 +28,10 @@ import java.util.Map;
  */
 public final class MapView {
 
-	/** How much of the paper lies over the ground: the land stays readable under the lines without shouting over them. */
-	private static final float WASH = 0.62F;
+	/** How much of the paper lies over the ground: just enough for the lines and names to stand out from the real land. */
+	private static final float WASH = 0.3F;
 	/** From this zoom in the ground itself is looked at, so the paper thins out. */
-	private static final double CLEAR_FROM = 1;
+	private static final double CLEAR_FROM = 0.5;
 	private static final int PLATFORM = AureliaPalette.INK;
 	private static final int SIDING = 0xFF9AA0A6;
 	private static final int BOAT = 0xFF4AA3DF;
@@ -46,7 +49,7 @@ public final class MapView {
 	}
 
 	/** @param station the station to mark, or 0; {@code mouseX, mouseY} show the name of the one under the pointer */
-	public static void draw(DrawContext context, int left, int top, int width, int height, int covered, MapCamera camera, long station, double mouseX, double mouseY) {
+	public static void draw(DrawContext context, int left, int top, int width, int height, int covered, MapCamera camera, long station, boolean names, double mouseX, double mouseY) {
 		final SeenNetwork network = MapClient.network();
 		final MinecraftClient client = MinecraftClient.getInstance();
 		context.enableScissor(left, top, left + width, top + height);
@@ -62,12 +65,12 @@ public final class MapView {
 			if (MapSettings.rails()) {
 				drawRails(context, network, left, top, width, height, camera, 2);
 			}
-			if (MapSettings.stations() && !lines && camera.scale() >= LABEL_SCALE) {
+			if (names && MapSettings.stations() && !lines && camera.scale() >= LABEL_SCALE) {
 				// after the rails, and above the middle, where the track usually runs
 				drawStations(context, AureliaFont.ui(), network, left, top, width, height, camera, true);
 			}
 			if (lines) {
-				LINES.draw(context, view, 0, station, mouseX, mouseY, MapSettings.stations() ? LineMap.Detail.FULL : LineMap.Detail.PICTURE);
+				LINES.draw(context, view, 0, station, mouseX, mouseY, names && MapSettings.stations() ? LineMap.Detail.FULL : LineMap.Detail.PICTURE);
 			}
 			if (MapSettings.stations() && MapSettings.busy()) {
 				drawBusy(context, AureliaFont.ui(), network, left, top, width, height, camera);
@@ -86,7 +89,7 @@ public final class MapView {
 	/** Lays the paper thinly over the ground that is already drawn. */
 	public static void wash(DrawContext context, LineMap.View view) {
 		final double close = Math.max(0, Math.min(1, Math.log(view.scale() / CLEAR_FROM) / Math.log(8)));
-		context.fill(view.left(), view.top(), view.left() + view.width(), view.top() + view.height(), AureliaChrome.fade(AureliaPalette.PAPER, (float) (WASH * (1 - 0.75 * close))));
+		context.fill(view.left(), view.top(), view.left() + view.width(), view.top() + view.height(), AureliaChrome.fade(AureliaPalette.PAPER, (float) (WASH * (1 - close))));
 	}
 
 	/** The empty map: a sheet of squares, so a map nobody has walked yet still shows its size and moves under the hand. */
@@ -154,6 +157,7 @@ public final class MapView {
 	}
 
 	private static void drawStations(DrawContext context, TextRenderer text, SeenNetwork network, int left, int top, int width, int height, MapCamera camera, boolean names) {
+		final List<Box> written = new ArrayList<>();
 		for (final SeenNetwork.Area area : network.stations()) {
 			final int x1 = (int) Math.floor(camera.screenX(area.minX(), left, width));
 			final int y1 = (int) Math.floor(camera.screenY(area.minZ(), top, height));
@@ -165,8 +169,18 @@ public final class MapView {
 			if (names) {
 				final String name = area.name().split("\\|", 2)[0];
 				final int w = text.getWidth(name) + 6;
-				final int nameY = Math.max(y1, (y1 + y2) / 2 - 12);
-				AureliaChrome.smooth(context, (x1 + x2 - w) / 2, nameY - 2, w, 12, 3, AureliaChrome.fade(AureliaPalette.PAPER, 0.8F));
+				Box plate = new Box((x1 + x2 - w) / 2, Math.max(y1, (y1 + y2) / 2 - 12) - 2, w, 12);
+				// up past the names of stations that share the place
+				for (int i = 0; i < written.size(); i++) {
+					final Box other = written.get(i);
+					if (plate.x() < other.right() && plate.right() > other.x() && plate.y() < other.bottom() && plate.bottom() > other.y()) {
+						plate = new Box(plate.x(), other.y() - 13, w, 12);
+						i = -1;
+					}
+				}
+				written.add(plate);
+				final int nameY = plate.y() + 2;
+				AureliaChrome.smooth(context, plate.x(), plate.y(), w, 12, 3, AureliaChrome.fade(AureliaPalette.PAPER, 0.8F));
 				context.drawText(text, name, (x1 + x2 - w) / 2 + 3, nameY, AureliaPalette.INK, false);
 			} else {
 				context.fill(x1, y1, Math.max(x1 + 2, x2), Math.max(y1 + 2, y2), 0x60000000 | area.color() & 0xFFFFFF);

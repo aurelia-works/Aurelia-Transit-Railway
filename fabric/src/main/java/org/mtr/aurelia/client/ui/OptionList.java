@@ -609,12 +609,7 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 			}
 			final int nudge = hot ? 1 : 0;
 			final int arrow = option.primary || hot ? colour : AureliaPalette.TEXT_DISABLED;
-			for (int i = 0; i < 4; i++) {
-				final int arrowX = x + width - PAD - 6 + i + nudge;
-				final int middle = y + height / 2 - 1;
-				context.fill(arrowX, middle - 3 + i, arrowX + 1, middle - 2 + i, arrow);
-				context.fill(arrowX, middle + 3 - i, arrowX + 1, middle + 4 - i, arrow);
-			}
+			AureliaChrome.arrowRight(context, x + width - PAD - 4 + nudge, y + height / 2.0, true, arrow);
 		}
 
 		private void slider(DrawContext context, Box at, String value, boolean hot) {
@@ -634,12 +629,9 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 			AureliaChrome.button(context, at.x(), at.y(), at.w(), at.h(), hot, active, false);
 			context.drawCenteredTextWithShadow(textRenderer, fitted(textRenderer, value, at.w() - 20), at.x() + at.w() / 2, at.y() + (at.h() - 8) / 2, active && option.colour.getAsInt() != AureliaPalette.TEXT ? option.colour.getAsInt() : AureliaChrome.labelColor(active));
 			// an arrow up and one down say that there are more values than this one
-			final int middle = at.y() + at.h() / 2;
 			final int colour = active ? AureliaPalette.TEXT_DIM : AureliaPalette.TEXT_DISABLED;
-			for (int i = 0; i < 3; i++) {
-				context.fill(at.right() - 12 + i, middle - 2 - i, at.right() - 7 - i, middle - 1 - i, colour);
-				context.fill(at.right() - 12 + i, middle + 1 + i, at.right() - 7 - i, middle + 2 + i, colour);
-			}
+			AureliaChrome.arrowDown(context, at.right() - 10, at.y() + at.h() / 2.0 - 3, false, colour);
+			AureliaChrome.arrowDown(context, at.right() - 10, at.y() + at.h() / 2.0 + 3, true, colour);
 		}
 
 		private void segments(DrawContext context, Box at, int mouseX, int mouseY) {

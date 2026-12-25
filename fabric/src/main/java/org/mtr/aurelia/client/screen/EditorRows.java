@@ -5,7 +5,6 @@ import org.mtr.aurelia.client.ui.AureliaFont;
 import org.mtr.aurelia.client.ui.AureliaChrome;
 import org.mtr.aurelia.client.ui.Box;
 import java.util.ArrayList;
-import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.text.Text;
 import org.mtr.aurelia.client.ui.AureliaPalette;
@@ -134,10 +133,7 @@ final class EditorRows {
 				AureliaChrome.button(context, all.x(), all.y(), all.w(), all.h(), hot, active, false);
 				context.fill(all.x() + 3, all.y() + 3, all.x() + 23, all.bottom() - 4, 0xFF000000 | colour);
 				context.drawText(font(), hex(colour), all.x() + 28, all.y() + 4, AureliaPalette.TEXT, false);
-				for (int i = 0; i < 4; i++) {
-					final int y = open ? all.y() + 6 + i : all.y() + 9 - i;
-					context.fill(all.right() - 9 - i, y, all.right() - 8 + i, y + 1, AureliaPalette.TEXT_DIM);
-				}
+				AureliaChrome.arrowDown(context, all.right() - 9, all.y() + all.h() / 2.0, !open, AureliaPalette.TEXT_DIM);
 			}
 		}
 	}

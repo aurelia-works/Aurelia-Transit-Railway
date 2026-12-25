@@ -51,7 +51,7 @@ import java.util.List;
 public class PassengerTerminalScreen extends AureliaFrame {
 
 	/** The terminal's own line colour. */
-	private static final int TEAL = 0xFF4FB8B0;
+	private static final int LIT = AureliaPalette.ACCENT;
 	private static final long DEPARTURES_MILLIS = 1000;
 	/** The Plan tab's fare when the server charges no zone fare: a guess, labelled as one. */
 	private static final int ESTIMATE_BASE = 2;
@@ -62,18 +62,18 @@ public class PassengerTerminalScreen extends AureliaFrame {
 	private static final int NOTICE = 24;
 	/** The buttons along the top, and the glass under them. */
 	private static final int TAB = 30;
-	private static final int GLASS = 0xFF0A2038;
-	private static final int GLASS_ROW = 0xFF12304F;
-	private static final int GLASS_EDGE = 0xFF2C5278;
+	private static final int GLASS = AureliaPalette.FIELD;
+	private static final int GLASS_ROW = AureliaPalette.RAISED;
+	private static final int GLASS_EDGE = AureliaPalette.LINE;
 	/** The next train's card on the home page. */
 	private static final int CARD = 48;
-	/** One picture for each of {@link #TABS}. */
-	private static final int[][] ICONS = {
-			{0b00011000, 0b00111100, 0b01111110, 0b11111111, 0b01100110, 0b01100110, 0b01111110},
-			{0b01111110, 0b10000001, 0b10010001, 0b10010001, 0b10011101, 0b10000001, 0b01111110},
-			{0b11000000, 0b11110000, 0b00011000, 0b00011100, 0b00001110, 0b00000111, 0b00000011},
-			{0b00111100, 0b01100110, 0b00011000, 0b00111000, 0b00011000, 0b00011000, 0b00111100},
-			{0b00001000, 0b00001100, 0b11111110, 0b11111111, 0b11111110, 0b00001100, 0b00001000}};
+	/** One picture for each of {@link #TABS}, as lines through points in a square of 14: a house, a clock, a line map, an i, a way there. */
+	private static final double[][][] ICONS = {
+			{{1, 7, 7, 1.5, 13, 7}, {3, 5.5, 3, 12.5, 11, 12.5, 11, 5.5}, {5.5, 12.5, 5.5, 9, 8.5, 9, 8.5, 12.5}},
+			{{4.5, 1.5, 9.5, 1.5, 12.5, 4.5, 12.5, 9.5, 9.5, 12.5, 4.5, 12.5, 1.5, 9.5, 1.5, 4.5, 4.5, 1.5}, {7, 4, 7, 7.5, 9.5, 9}},
+			{{1, 3, 4.5, 3, 9.5, 11, 13, 11}, {1, 11, 4.5, 11, 9.5, 3, 13, 3}},
+			{{4.5, 1.5, 9.5, 1.5, 12.5, 4.5, 12.5, 9.5, 9.5, 12.5, 4.5, 12.5, 1.5, 9.5, 1.5, 4.5, 4.5, 1.5}, {7, 6.5, 7, 10.25}, {7, 3.75, 7, 5}},
+			{{1.5, 7, 12.5, 7}, {8.5, 3, 12.5, 7, 8.5, 11}}};
 	private static final String KEY = "screen." + AureliaTransitArchitecture.MOD_ID + ".";
 
 	private final BlockPos pos;
@@ -120,7 +120,7 @@ public class PassengerTerminalScreen extends AureliaFrame {
 
 	@Override
 	protected int accent() {
-		return TEAL;
+		return LIT;
 	}
 
 	@Override
@@ -156,15 +156,15 @@ public class PassengerTerminalScreen extends AureliaFrame {
 			final Text name = Text.translatable(KEY + "term_tab." + tab.id());
 			tabs.add(new TileGrid.Tile(name, wide, (context, box) -> drawTab(context, box, tab, name), () -> page == tab, () -> select(tab)));
 		}
-		addDrawableChild(new TileGrid(body.top(TAB + 4), TEAL, TAB).set(tabs));
+		addDrawableChild(new TileGrid(body.top(TAB + 4), LIT, TAB).set(tabs));
 		content = body.afterTop(TAB + 8).inset(5);
 		if (page == TerminalPage.PLAN) {
 			final int w = Math.max(96, content.w() * 2 / 5);
-			goals = addDrawableChild(new PickList<String>(content.left(w), TEAL, this::pickGoal).whenEmpty(Text.translatable(KEY + "term_plan_none")));
+			goals = addDrawableChild(new PickList<String>(content.left(w), LIT, this::pickGoal).whenEmpty(Text.translatable(KEY + "term_plan_none")));
 			goals.search(searchText());
-			text = addDrawableChild(new OptionList(content.afterLeft(w + 6), TEAL).face(GLASS));
+			text = addDrawableChild(new OptionList(content.afterLeft(w + 6), LIT).face(GLASS));
 		} else if (page != TerminalPage.HOME && page != TerminalPage.DEPARTURES && page != TerminalPage.MAP) {
-			text = addDrawableChild(new OptionList(content, TEAL).face(GLASS));
+			text = addDrawableChild(new OptionList(content, LIT).face(GLASS));
 		}
 		nextButton = foot(Text.literal(">"), false, () -> turn(1));
 		prevButton = foot(Text.literal("<"), false, () -> turn(-1));
@@ -279,7 +279,7 @@ public class PassengerTerminalScreen extends AureliaFrame {
 				final int perPage = MapLayout.linesPerPage(content.h());
 				pageCount = TerminalPaging.pageCount(map.lines().size(), perPage);
 				subPage = TerminalPaging.clamp(subPage, pageCount);
-				strips = MapLayout.layout(map, subPage, content.w(), content.h(), s -> Math.round(textRenderer.getWidth(s) * 0.75F));
+				strips = MapLayout.layout(map, subPage, content.w(), content.h(), s -> textRenderer.getWidth(s));
 			}
 			case STATION -> {
 				final List<TerminalText.Line> lines = new ArrayList<>(TerminalText.serviceLines(notices));
@@ -356,7 +356,7 @@ public class PassengerTerminalScreen extends AureliaFrame {
 
 	private static int colour(TerminalText.Kind kind) {
 		return switch (kind) {
-			case HEADING -> TEAL;
+			case HEADING -> LIT;
 			case BODY, INFO -> AureliaPalette.TEXT;
 			case DIM -> AureliaPalette.TEXT_DIM;
 			case GOOD -> AureliaPalette.SUCCESS;
@@ -394,7 +394,7 @@ public class PassengerTerminalScreen extends AureliaFrame {
 			context.fill(content.x(), y, content.right(), y + CARD - 22, GLASS_ROW);
 			context.fill(content.x(), y, content.x() + 4, y + CARD - 22, 0xFF000000 | next.routeRgb());
 			final int statusW = textRenderer.getWidth(next.status()) * 2;
-			large(context, next.status(), content.right() - 5 - statusW, y + 6, next.delayed() ? AureliaPalette.DANGER : TEAL);
+			large(context, next.status(), content.right() - 5 - statusW, y + 6, next.delayed() ? AureliaPalette.DANGER : LIT);
 			final int room = content.w() - statusW - 24;
 			final boolean big = textRenderer.getWidth(next.destination()) * 2 <= room;
 			if (big) {
@@ -443,15 +443,14 @@ public class PassengerTerminalScreen extends AureliaFrame {
 
 	private void drawTab(DrawContext context, Box box, TerminalPage tab, Text name) {
 		final boolean here = page == tab;
-		context.fill(box.x() + 1, box.y() + 1, box.right() - 1, box.bottom() - 1, here ? AureliaChrome.mix(GLASS, TEAL, 0.55F) : GLASS_ROW);
-		final int[] rows = ICONS[TABS.indexOf(tab)];
-		final int left = box.x() + box.w() / 2 - 8;
-		for (int y = 0; y < rows.length; y++) {
-			for (int x = 0; x < 8; x++) {
-				if ((rows[y] >> 7 - x & 1) != 0) {
-					context.fill(left + x * 2, box.y() + 3 + y * 2, left + x * 2 + 2, box.y() + 5 + y * 2, here ? AureliaPalette.TEXT : TEAL);
-				}
+		AureliaChrome.smooth(context, box.x(), box.y(), box.w(), box.h(), AureliaPalette.RADIUS_SMALL, here ? AureliaPalette.RAISED_HOVER : GLASS_ROW);
+		final double left = box.x() + box.w() / 2.0 - 7;
+		for (final double[] line : ICONS[TABS.indexOf(tab)]) {
+			final double[] at = new double[line.length];
+			for (int i = 0; i < line.length; i++) {
+				at[i] = line[i] + (i % 2 == 0 ? left : box.y() + 3);
 			}
+			AureliaChrome.line(context, here ? LIT : AureliaPalette.TEXT_DIM, at);
 		}
 		final String shown = OptionList.fitted(textRenderer, name.getString(), box.w() - 2);
 		context.drawText(textRenderer, shown, box.x() + (box.w() - textRenderer.getWidth(shown) + 1) / 2, box.bottom() - 10, here ? AureliaPalette.TEXT : AureliaPalette.TEXT_DIM, false);
@@ -479,7 +478,7 @@ public class PassengerTerminalScreen extends AureliaFrame {
 			context.drawText(textRenderer, route, content.x() + 2 + chipW / 2 - textRenderer.getWidth(route) / 2, y + 4, TerminalFace.contrast(row.routeRgb()), false);
 			final int statusW = textRenderer.getWidth(row.status());
 			final int right = content.right() - 3;
-			context.drawText(textRenderer, row.status(), right - statusW, y + 4, row.delayed() ? AureliaPalette.DANGER : TEAL, false);
+			context.drawText(textRenderer, row.status(), right - statusW, y + 4, row.delayed() ? AureliaPalette.DANGER : LIT, false);
 			final int platW = row.platform().isEmpty() ? 0 : Math.max(14, textRenderer.getWidth(row.platform()) + 6);
 			if (platW > 0) {
 				final int px = right - statusW - 6 - platW;
@@ -513,20 +512,19 @@ public class PassengerTerminalScreen extends AureliaFrame {
 			for (final MapLayout.Dot dot : strip.dots()) {
 				final int dx = x0 + Math.round(dot.x());
 				if (dot.current()) {
-					context.fill(dx - 4, sy - 4, dx + 4, sy + 5, 0xFFFFFFFF);
-					context.fill(dx - 3, sy - 3, dx + 3, sy + 4, TEAL);
+					AureliaChrome.smooth(context, dx - 5, sy - 4, 9, 9, 4, 0xFFFFFFFF);
+					AureliaChrome.smooth(context, dx - 4, sy - 3, 7, 7, 3, LIT);
 				} else if (dot.transfer()) {
-					context.fill(dx - 3, sy - 3, dx + 3, sy + 4, 0xFFFFFFFF);
-					context.fill(dx - 2, sy - 2, dx + 2, sy + 3, AureliaPalette.SURFACE);
+					AureliaChrome.smooth(context, dx - 4, sy - 3, 7, 7, 3, 0xFFFFFFFF);
+					AureliaChrome.smooth(context, dx - 3, sy - 2, 5, 5, 2, AureliaPalette.SURFACE);
 				} else {
-					context.fill(dx - 2, sy - 2, dx + 2, sy + 3, 0xFFDDDDDD);
+					AureliaChrome.smooth(context, dx - 3, sy - 2, 5, 5, 2, 0xFFFFFFFF);
 				}
 				if (dot.label() != null) {
 					matrices.push();
 					final float ly = dot.labelAbove() ? sy - 13 : sy + 6;
 					matrices.translate(x0 + dot.labelLeft(), ly, 0);
-					matrices.scale(0.75F, 0.75F, 1);
-					context.drawText(textRenderer, dot.label(), 0, 0, dot.current() ? TEAL : AureliaPalette.TEXT, false);
+					context.drawText(textRenderer, dot.label(), 0, 0, dot.current() ? LIT : AureliaPalette.TEXT, false);
 					matrices.pop();
 				}
 			}

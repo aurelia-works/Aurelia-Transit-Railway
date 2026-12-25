@@ -1,6 +1,5 @@
 package org.mtr.aurelia.client.ui;
 
-import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.Element;
@@ -33,8 +32,8 @@ public abstract class AureliaFrame extends CompatScreen {
 	private static final int INSET = 3;
 	/** A body this wide has the explanations beside the options instead of under them. */
 	private static final int SIDE_HELP_FROM = 430;
-	/** A body narrower than this gives the explanations the whole width of the window. */
-	private static final int NARROW = 260;
+	/** With less than this beside the buttons, the explanations get the whole width of the window. */
+	private static final int NARROW = 130;
 	private static final long MARKER_MILLIS = 160;
 
 	/** A page of the way around. */
@@ -171,9 +170,11 @@ public abstract class AureliaFrame extends CompatScreen {
 		foot(closeText(), false, this::close);
 		addSearch(inside);
 		build();
-		final int helpLeft = room < NARROW ? window.x() + PAD : inside.x();
-		help = sideHelp ? inside.afterLeft(room - room / 3 + PAD) : new Box(helpLeft, window.bottom() - footer + 4, footerRight - helpLeft - 4, footer - 6);
 		addLines(lines);
+		// where the buttons leave little room, the explanation may start under the way around, if that ends above it
+		final boolean wide = footerRight - inside.x() < NARROW && linesEnd < window.bottom() - footer;
+		final int helpLeft = wide ? window.x() + PAD : inside.x();
+		help = sideHelp ? inside.afterLeft(room - room / 3 + PAD) : new Box(helpLeft, window.bottom() - footer + 4, footerRight - helpLeft - 4, footer - 6);
 	}
 
 	/** As wide as the longest name on the map needs, within reason. */

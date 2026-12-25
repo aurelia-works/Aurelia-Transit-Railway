@@ -66,6 +66,7 @@ public final class WorldMapScreen extends CompatScreen {
 	@Override
 	protected void init() {
 		panel = Dashboard41.panelBox(width, height);
+		layerY = MARGIN;
 		int x = panel.right() + MARGIN;
 		x = layer(x, "gui.aurelia.map.layer.lines", "gui.aurelia.map.lines", MapSettings::lines, MapSettings::toggleLines);
 		x = layer(x, "gui.aurelia.map.layer.rails", "gui.aurelia.map.rails", MapSettings::rails, MapSettings::toggleRails);
@@ -109,11 +110,17 @@ public final class WorldMapScreen extends CompatScreen {
 		}
 	}
 
-	/** A switch as a small pill: its dot lit while its layer shows. Returns where the next one goes. */
+	private int layerY;
+
+	/** A switch as a small pill: its dot lit while its layer shows; on the next row where this one is full. Returns where the next one goes. */
 	private int layer(int x, String key, String longKey, BooleanSupplier on, Runnable flip) {
 		final Text name = Text.translatable(key);
 		final int w = AureliaFont.strong().getWidth(name) + 20;
-		final LayerTab tab = addDrawableChild(new LayerTab(new Box(x, MARGIN, w, Dashboard41.BAR), name, on, flip));
+		if (x + w > width - MARGIN) {
+			x = panel.right() + MARGIN;
+			layerY += Dashboard41.BAR + 3;
+		}
+		final LayerTab tab = addDrawableChild(new LayerTab(new Box(x, layerY, w, Dashboard41.BAR), name, on, flip));
 		tab.setTooltip(Tooltip.of(Text.translatable(longKey, ScreenTexts.onOrOff(on.getAsBoolean()))));
 		return x + w + 3;
 	}
@@ -185,7 +192,7 @@ public final class WorldMapScreen extends CompatScreen {
 		// claims this frame's background, so super.render on 1.20.4 does not dim the map
 		ClientCompat.renderBackground(this, context, mouseX, mouseY, delta);
 		readStations(stations.picked());
-		MapView.draw(context, 0, 0, width, height, panel.right(), camera, stations.picked() == null ? 0 : stations.picked(), mouseX, mouseY);
+		MapView.draw(context, 0, 0, width, height, panel.right(), camera, stations.picked() == null ? 0 : stations.picked(), true, mouseX, mouseY);
 		ServerTiles.askInView(width, height, camera.centerX(), camera.centerZ(), camera.scale());
 		AureliaChrome.panel(context, panel.x(), panel.y(), panel.w(), panel.h(), AureliaPalette.SURFACE);
 		super.render(context, mouseX, mouseY, delta);
@@ -197,7 +204,7 @@ public final class WorldMapScreen extends CompatScreen {
 			cursor = Text.translatable("gui.aurelia.map.cursor", worldX, worldZ);
 		}
 		final Text foot = panel.contains(mouseX, mouseY) ? hint : cursor;
-		context.drawText(textRenderer, foot, panel.right() + MARGIN + 2, height - MARGIN - 9, AureliaPalette.INK_DIM, false);
+		context.drawText(textRenderer, foot, panel.right() + MARGIN + 2, height - MARGIN - 9, AureliaPalette.INK, false);
 		pinMenu.render(context, mouseX, mouseY, width, height);
 	}
 

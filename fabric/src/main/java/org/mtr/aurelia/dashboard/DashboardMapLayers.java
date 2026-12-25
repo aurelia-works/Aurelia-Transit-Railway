@@ -4,6 +4,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.text.OrderedText;
 import net.minecraft.text.Text;
 import org.mtr.aurelia.client.ui.AureliaFont;
 import org.mtr.aurelia.client.MtrBridge;
@@ -13,6 +14,7 @@ import org.mtr.aurelia.client.map.MapPinLayer;
 import org.mtr.aurelia.client.map.MapView;
 import org.mtr.aurelia.client.map.ServerTiles;
 import org.mtr.aurelia.client.ui.AureliaChrome;
+import org.mtr.aurelia.client.ui.AureliaMotion;
 import org.mtr.aurelia.client.ui.AureliaPalette;
 import org.mtr.aurelia.client.ui.OptionList;
 import org.mtr.aurelia.map.MapCamera;
@@ -79,7 +81,11 @@ public final class DashboardMapLayers {
 			depotNames(context, view, picked, mouseX, mouseY);
 		}
 		if (area && AreaBase.validCorners((AreaBase<?, ?>) picked)) {
-			frame(context, view, (AreaBase<?, ?>) picked);
+			frame(context, view, (AreaBase<?, ?>) picked, AureliaPalette.ACCENT);
+		}
+		final AreaBase<?, ?> pointed = editing ? null : NetworkPanel.areaAt(view, mouseX, mouseY);
+		if (pointed != null && pointed != picked) {
+			frame(context, view, pointed, AureliaPalette.INK);
 		}
 		final MapCamera camera = new MapCamera(view.centerX(), view.centerZ(), view.scale());
 		// MapCamera stops at 8 pixels a block; closer in MTR draws the player and the platforms at their real size
@@ -93,11 +99,13 @@ public final class DashboardMapLayers {
 		MapPinLayer.draw(context, view.left(), view.top(), view.width(), view.height(), view.centerX(), view.centerZ(), view.scale());
 		if (editing) {
 			final TextRenderer font = AureliaFont.ui();
-			final Text shown = stations && picked instanceof Route && view.scale() < PLATFORMS_FROM ? Text.translatable("gui.aurelia.network.hint.closer") : hint;
+			final Text shown = stations && picked instanceof Route ? Text.translatable(view.scale() < PLATFORMS_FROM ? "gui.aurelia.network.hint.closer" : "gui.aurelia.network.hint.stops") : hint;
 			final int left = view.left() + view.covered() + 6;
-			final String words = OptionList.fitted(font, shown.getString(), view.left() + view.width() - left - 90);
-			AureliaChrome.panel(context, left, view.top() + 6, font.getWidth(words) + 14, 18, AureliaPalette.SURFACE);
-			context.drawText(font, words, left + 7, view.top() + 11, AureliaPalette.TEXT, false);
+			final List<OrderedText> lines = font.wrapLines(shown, Math.max(60, view.left() + view.width() - left - 90));
+			AureliaChrome.panel(context, left, view.top() + 6, lines.stream().mapToInt(font::getWidth).max().orElse(0) + 14, 8 + 10 * lines.size(), AureliaPalette.SURFACE);
+			for (int i = 0; i < lines.size(); i++) {
+				context.drawText(font, lines.get(i), left + 7, view.top() + 11 + 10 * i, AureliaPalette.TEXT, false);
+			}
 		}
 		context.disableScissor();
 	}
@@ -133,8 +141,12 @@ public final class DashboardMapLayers {
 				final int left = middleX(view, depot) - width / 2;
 				// under the square, or under its area where that is what shows
 				final int top = Math.max(middleY(view, depot) + 8, Math.min(view.top() + view.height() - 16, (int) Math.ceil(view.y(depot.getMaxZ())) + 5));
+				context.getMatrices().push();
+				// over the names of the stations
+				context.getMatrices().translate(0, 0, 1);
 				AureliaChrome.smooth(context, left, top, width, 13, 3, AureliaPalette.INK);
 				context.drawText(font, name, left + 4, top + 2, AureliaPalette.TEXT, false);
+				context.getMatrices().pop();
 			}
 		}
 	}
@@ -159,15 +171,40 @@ public final class DashboardMapLayers {
 	}
 
 	/** A band round a station or depot that is large enough on screen to show as its own area. */
-	private static void frame(DrawContext context, LineMap.View view, AreaBase<?, ?> area) {
-		final int x = (int) Math.floor(view.x(area.getMinX()));
-		final int y = (int) Math.floor(view.y(area.getMinZ()));
-		final int w = (int) Math.ceil((area.getMaxX() - area.getMinX()) * view.scale());
-		final int h = (int) Math.ceil((area.getMaxZ() - area.getMinZ()) * view.scale());
+	private static void frame(DrawContext context, LineMap.View view, AreaBase<?, ?> area, int colour) {
+		frame(context, view, area.getMinX(), area.getMinZ(), area.getMaxX(), area.getMaxZ(), colour);
+	}
+
+	private static void frame(DrawContext context, LineMap.View view, double minX, double minZ, double maxX, double maxZ, int colour) {
+		final int x = (int) Math.floor(view.x(minX));
+		final int y = (int) Math.floor(view.y(minZ));
+		final int w = (int) Math.ceil((maxX - minX) * view.scale());
+		final int h = (int) Math.ceil((maxZ - minZ) * view.scale());
 		if (Math.max(w, h) >= OUTLINE_FROM) {
-			AureliaChrome.roundedFrame(context, x - 2, y - 2, w + 4, h + 4, 3, AureliaPalette.ACCENT);
-			AureliaChrome.roundedFrame(context, x - 1, y - 1, w + 2, h + 2, 2, AureliaPalette.ACCENT);
+			AureliaChrome.roundedFrame(context, x - 2, y - 2, w + 4, h + 4, 3, colour);
+			AureliaChrome.roundedFrame(context, x - 1, y - 1, w + 2, h + 2, 2, colour);
 		}
+	}
+
+	/** The area being drawn: its edge breathes, as in MTR 4.1, and its size in blocks stands over it, where no station name goes first. */
+	public static void drawn(DrawContext context, LineMap.View view, int x1, int z1, int x2, int z2) {
+		final double minX = Math.min(x1, x2);
+		final double minZ = Math.min(z1, z2);
+		final double maxX = Math.max(x1, x2);
+		final double maxZ = Math.max(z1, z2);
+		context.enableScissor(view.left() + view.covered(), view.top(), view.left() + view.width(), view.top() + view.height());
+		frame(context, view, minX, minZ, maxX, maxZ, AureliaChrome.fade(AureliaPalette.ACCENT, (float) (0.7 + 0.3 * Math.sin(AureliaMotion.now() * Math.PI / 1000))));
+		final TextRenderer font = AureliaFont.ui();
+		final String size = (int) (maxX - minX) + " × " + (int) (maxZ - minZ);
+		final int width = font.getWidth(size) + 8;
+		final int left = (int) Math.round(view.x((minX + maxX) / 2)) - width / 2;
+		final int top = Math.max(view.top() + 30, (int) Math.floor(view.y(minZ)) - 18);
+		context.getMatrices().push();
+		context.getMatrices().translate(0, 0, 1);
+		AureliaChrome.smooth(context, left, top, width, 13, 3, AureliaPalette.INK);
+		context.drawText(font, size, left + 4, top + 2, AureliaPalette.TEXT, false);
+		context.getMatrices().pop();
+		context.disableScissor();
 	}
 
 	/** Where the pointer is, small at the foot of the map. */
@@ -178,6 +215,6 @@ public final class DashboardMapLayers {
 		final TextRenderer font = AureliaFont.ui();
 		final String text = (int) Math.floor(view.centerX() + (mouseX - view.left() - view.width() / 2.0) / view.scale()) + ", " + (int) Math.floor(view.centerZ() + (mouseY - view.top() - view.height() / 2.0) / view.scale());
 		final int right = view.left() + view.width() - view.buttons() - 8;
-		context.drawText(font, text, right - font.getWidth(text), view.top() + view.height() - 15, AureliaPalette.INK_DIM, false);
+		context.drawText(font, text, right - font.getWidth(text), view.top() + view.height() - 15, AureliaPalette.INK, false);
 	}
 }

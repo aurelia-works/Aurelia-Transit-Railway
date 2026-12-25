@@ -710,9 +710,9 @@ public final class NetworkPanel {
 	}
 
 	/**
-	 * A click on the map that was not a drag: the home or a landmark, a station's dot, a depot, the smallest station or depot
-	 * area under it, then a coloured line. Clicking a line again goes on to the next one that runs there; clicking the empty
-	 * map closes the card.
+	 * A click on the map that was not a drag: the home or a landmark, a station's dot, a depot, the station and depot areas
+	 * under it from small to large, then the coloured lines. Clicking the same place again goes on to the next thing there, so
+	 * nothing hides under something else; clicking the empty map closes the card.
 	 */
 	private void release(double mouseX, double mouseY, int button) {
 		list.release();
@@ -735,28 +735,24 @@ public final class NetworkPanel {
 			pick(pin == MapPinLayer.HOME ? MapPins.home() : MapPins.landmarks().get(pin), false);
 			return;
 		}
+		final List<Key> under = new ArrayList<>();
 		final Station dot = DashboardMapLayers.lines().stationAt(view, mouseX, mouseY);
 		final Depot square = DashboardMapLayers.depotAt(view, mouseX, mouseY);
-		if (dot == null && square != null) {
-			pick(new Key(Dashboard41.TAB_DEPOTS, square.getId()), false);
-			return;
+		if (dot != null) {
+			under.add(new Key(Dashboard41.TAB_STATIONS, dot.getId()));
 		}
-		final Station station = stationAt(view, mouseX, mouseY);
-		if (station != null) {
-			pick(new Key(Dashboard41.TAB_STATIONS, station.getId()), false);
-			return;
+		if (square != null) {
+			under.add(new Key(Dashboard41.TAB_DEPOTS, square.getId()));
 		}
-		final Depot depot = smallest(MinecraftClientData.getDashboardInstance().depots, worldX(view, mouseX), worldZ(view, mouseY));
-		if (depot != null) {
-			pick(new Key(Dashboard41.TAB_DEPOTS, depot.getId()), false);
-			return;
-		}
-		final List<Long> routes = DashboardMapLayers.lines().routesAt(view, mouseX, mouseY);
-		if (routes.isEmpty()) {
+		areasAt(MinecraftClientData.getDashboardInstance().stations, view, mouseX, mouseY).forEach(area -> under.add(new Key(Dashboard41.TAB_STATIONS, area.getId())));
+		areasAt(MinecraftClientData.getDashboardInstance().depots, view, mouseX, mouseY).forEach(area -> under.add(new Key(Dashboard41.TAB_DEPOTS, area.getId())));
+		DashboardMapLayers.lines().routesAt(view, mouseX, mouseY).forEach(id -> under.add(new Key(Dashboard41.TAB_ROUTES, id)));
+		final List<Key> things = under.stream().distinct().toList();
+		if (things.isEmpty()) {
 			pick(null, false);
 		} else {
-			final int now = picked instanceof Key key && key.tab == Dashboard41.TAB_ROUTES ? routes.indexOf(key.id) : -1;
-			pick(new Key(Dashboard41.TAB_ROUTES, routes.get((now + 1) % routes.size())), false);
+			final int now = picked instanceof Key key ? things.indexOf(new Key(key.tab, key.id)) : -1;
+			pick(things.get((now + 1) % things.size()), false);
 		}
 	}
 
@@ -768,7 +764,11 @@ public final class NetworkPanel {
 	@Nullable
 	private static Station stationAt(LineMap.View view, double x, double y) {
 		final Station dot = DashboardMapLayers.lines().stationAt(view, x, y);
-		return dot == null ? smallest(MinecraftClientData.getDashboardInstance().stations, worldX(view, x), worldZ(view, y)) : dot;
+		if (dot != null) {
+			return dot;
+		}
+		final List<Station> areas = areasAt(MinecraftClientData.getDashboardInstance().stations, view, x, y);
+		return areas.isEmpty() ? null : areas.get(0);
 	}
 
 	private static double worldX(LineMap.View view, double x) {
@@ -779,20 +779,32 @@ public final class NetworkPanel {
 		return (y - view.top() - view.height() / 2.0) / view.scale() + view.centerZ();
 	}
 
-	@Nullable
-	private static <T extends AreaBase<T, S>, S extends SavedRailBase<S, T>> T smallest(Iterable<T> areas, double x, double z) {
-		T best = null;
-		double smallest = Double.MAX_VALUE;
+	/** The areas at a point of the screen, the smallest first. */
+	private static <T extends AreaBase<T, S>, S extends SavedRailBase<S, T>> List<T> areasAt(Iterable<T> areas, LineMap.View view, double x, double y) {
+		final double worldX = worldX(view, x);
+		final double worldZ = worldZ(view, y);
+		final List<T> found = new ArrayList<>();
 		for (final T area : areas) {
-			if (AreaBase.validCorners(area) && x >= area.getMinX() && x <= area.getMaxX() + 1 && z >= area.getMinZ() && z <= area.getMaxZ() + 1) {
-				final double size = (double) (area.getMaxX() - area.getMinX() + 1) * (area.getMaxZ() - area.getMinZ() + 1);
-				if (size < smallest) {
-					smallest = size;
-					best = area;
-				}
+			if (AreaBase.validCorners(area) && worldX >= area.getMinX() && worldX <= area.getMaxX() + 1 && worldZ >= area.getMinZ() && worldZ <= area.getMaxZ() + 1) {
+				found.add(area);
 			}
 		}
-		return best;
+		found.sort(Comparator.comparingDouble(area -> (double) (area.getMaxX() - area.getMinX() + 1) * (area.getMaxZ() - area.getMinZ() + 1)));
+		return found;
+	}
+
+	/** The station or depot area a click at a point of the map would pick, or null. */
+	@Nullable
+	static AreaBase<?, ?> areaAt(LineMap.View view, double x, double y) {
+		if (covers(x, y)) {
+			return null;
+		}
+		final List<Station> stations = areasAt(MinecraftClientData.getDashboardInstance().stations, view, x, y);
+		if (!stations.isEmpty()) {
+			return stations.get(0);
+		}
+		final List<Depot> depots = areasAt(MinecraftClientData.getDashboardInstance().depots, view, x, y);
+		return depots.isEmpty() ? null : depots.get(0);
 	}
 
 	/** Something drawn among the screen's widgets that takes no input of its own. */
@@ -857,10 +869,7 @@ public final class NetworkPanel {
 			final int colour = isHovered() ? AureliaPalette.TEXT : AureliaPalette.TEXT_DIM;
 			final int x = getX() + 5;
 			final int y = getY() + height / 2;
-			for (int i = 0; i < 4; i++) {
-				context.fill(x + i, y - 1 - i, x + i + 1, y - i, colour);
-				context.fill(x + i, y - 1 + i, x + i + 1, y + i, colour);
-			}
+			AureliaChrome.arrowRight(context, x + 1.5, y, false, colour);
 			context.drawText(AureliaFont.ui(), getMessage(), x + 8, getY() + 4, colour, false);
 		}
 	}

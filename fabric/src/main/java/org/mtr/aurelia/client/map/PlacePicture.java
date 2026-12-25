@@ -36,8 +36,13 @@ public final class PlacePicture {
 
 	/** The map with a world point in the middle and at least {@code blocks} blocks in view each way. */
 	public void draw(DrawContext context, double x, double z, double blocks) {
+		draw(context, x, z, blocks, true);
+	}
+
+	/** The same, without the names of the stations when {@link #area} writes them. */
+	public void draw(DrawContext context, double x, double z, double blocks, boolean names) {
 		camera = new MapCamera(x, z, Math.min(3, Math.min(map.w(), map.h()) / Math.max(8, blocks)));
-		MapView.draw(context, map.x(), map.y(), map.w(), map.h(), 0, camera, 0, -1, -1);
+		MapView.draw(context, map.x(), map.y(), map.w(), map.h(), 0, camera, 0, names, -1, -1);
 	}
 
 	/** The map around the player, for a tool that has nothing to show yet. */
@@ -63,7 +68,7 @@ public final class PlacePicture {
 		context.disableScissor();
 	}
 
-	/** An area of the world: filled lightly, with an edge and its name inside. */
+	/** An area of the world: filled lightly, with an edge, and its name in the corner of the picture. */
 	public void area(DrawContext context, double minX, double minZ, double maxX, double maxZ, int colour, String name, int nameLine) {
 		context.enableScissor(map.x() + 1, map.y() + 1, map.right() - 1, map.bottom() - 1);
 		// far edges are pulled in to just outside the picture
@@ -76,7 +81,14 @@ public final class PlacePicture {
 			AureliaChrome.frame(context, left, top, right - left, bottom - top, 0xFF000000 | colour);
 			if (!name.isEmpty()) {
 				final TextRenderer text = AureliaFont.ui();
-				context.drawText(text, text.trimToWidth(name, map.w() - 8), Math.max(map.x() + 4, Math.min(left + 3, map.right() - 4 - text.getWidth(name))), Math.max(map.y() + 4, top + 3) + nameLine * 10, 0xFF000000 | colour, true);
+				final String shown = OptionList.fitted(text, name, map.w() - 24);
+				final int plate = text.getWidth(shown) + 15;
+				// one under the other in the corner, clear of the sign in the middle; the strip of colour says which area it is
+				final int x = map.x() + 4;
+				final int y = map.y() + 4 + nameLine * 16;
+				AureliaChrome.rounded(context, x, y, plate, 14, 3, AureliaPalette.SURFACE);
+				AureliaChrome.rounded(context, x + 4, y + 3, 3, 8, 1, 0xFF000000 | colour);
+				context.drawText(text, shown, x + 11, y + 3, AureliaPalette.TEXT, false);
 			}
 		}
 		context.disableScissor();

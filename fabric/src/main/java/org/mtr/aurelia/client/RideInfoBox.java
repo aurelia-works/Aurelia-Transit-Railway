@@ -305,7 +305,6 @@ public final class RideInfoBox {
 		final int fill = Math.round(opacityPercent * 2.55F * alpha) << 24 | 0x101317;
 		AureliaChrome.shadow(context, 0, 0, card.width, card.height, RADIUS);
 		AureliaChrome.rounded(context, 0, 0, card.width, card.height, RADIUS, fill);
-		AureliaChrome.roundedFrame(context, 0, 0, card.width, card.height, RADIUS, AureliaChrome.fade(0x33FFFFFF, alpha));
 		final int routeColor = 0xFF000000 | (ride.onRoute() ? ride.routeColor() : AureliaPalette.ACCENT_LIGHT);
 		int y = PAD;
 		// top row: the route as a pill in its own colour, the speed on the right

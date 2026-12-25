@@ -130,10 +130,7 @@ final class DashboardMenu {
 			final int colour = AureliaChrome.labelColor(active);
 			context.drawText(AureliaFont.strong(), getMessage(), getX() + PAD, getY() + 5, colour, false);
 			final int x = getX() + width - PAD - ARROW;
-			for (int i = 0; i < 4; i++) {
-				final int y = getY() + (open ? 10 - i : 7 + i);
-				context.fill(x + i, y, x + ARROW - i, y + 1, active ? AureliaPalette.TEXT_DIM : colour);
-			}
+			AureliaChrome.arrowDown(context, x + ARROW / 2.0, getY() + height / 2.0, !open, active ? AureliaPalette.TEXT_DIM : colour);
 			if (isFocused() && AureliaUi.keyboardNavigation()) {
 				AureliaChrome.focusRing(context, getX(), getY(), width, height);
 			}

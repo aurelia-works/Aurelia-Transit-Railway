@@ -30,9 +30,9 @@ public final class PickList<T> extends ClickableWidget {
 	private static final int HEADING = 19;
 	private static final int PAD = 6;
 
-	/** How a thing is doing. */
+	/** How a thing is doing, or whether the things under it show. */
 	public enum State {
-		NONE(0), OK(AureliaPalette.SUCCESS), WARNING(AureliaPalette.CAUTION), FAULT(AureliaPalette.DANGER);
+		NONE(0), OK(AureliaPalette.SUCCESS), WARNING(AureliaPalette.CAUTION), FAULT(AureliaPalette.DANGER), OPEN(AureliaPalette.TEXT_DIM), CLOSED(AureliaPalette.TEXT_DIM);
 
 		public final int colour;
 
@@ -252,12 +252,10 @@ public final class PickList<T> extends ClickableWidget {
 				// a small arrow: down for an open group, to the right for a closed one
 				final boolean closed = isFolded(row);
 				final int colour = hovered ? AureliaPalette.TEXT : AureliaPalette.TEXT_DISABLED;
-				for (int i = 0; i < 3; i++) {
-					if (closed) {
-						context.fill(right2 - 5 + i, y + 8 + i, right2 - 4 + i, y + 13 - i, colour);
-					} else {
-						context.fill(right2 - 6 + i, y + 9 + i, right2 - 1 - i, y + 10 + i, colour);
-					}
+				if (closed) {
+					AureliaChrome.arrowRight(context, right2 - 4, y + 10.5, true, colour);
+				} else {
+					AureliaChrome.arrowDown(context, right2 - 4, y + 10.5, true, colour);
 				}
 			}
 			int room = right2 - x - PAD - (folded == null ? 0 : 10);
@@ -297,18 +295,27 @@ public final class PickList<T> extends ClickableWidget {
 		}
 	}
 
-	/** The states differ in shape as well as colour: a filled square, a bar with a dot, a cross. */
+	/** The states differ in shape as well as colour: a small dot, an exclamation mark, one in a disc. */
 	private static void mark(DrawContext context, State state, int x, int y) {
-		switch (state) {
-			case OK -> context.fill(x + 1, y + 1, x + 6, y + 6, state.colour);
-			case WARNING, FAULT -> {
-				AureliaChrome.smooth(context, x - 1, y - 1, 9, 9, 4, state.colour);
-				context.fill(x + 3, y + 1, x + 4, y + 4, AureliaPalette.ON_ACCENT);
-				context.fill(x + 3, y + 5, x + 4, y + 6, AureliaPalette.ON_ACCENT);
-			}
-			default -> {
-			}
+		if (state == State.OPEN) {
+			AureliaChrome.arrowDown(context, x + 3, y + 3.5, true, state.colour);
+			return;
 		}
+		if (state == State.CLOSED) {
+			AureliaChrome.arrowRight(context, x + 3, y + 3.5, true, state.colour);
+			return;
+		}
+		if (state == State.OK) {
+			AureliaChrome.smooth(context, x + 1, y + 1, 5, 5, 2, state.colour);
+			return;
+		}
+		if (state == State.FAULT) {
+			AureliaChrome.smooth(context, x - 1, y - 1, 9, 9, 4, state.colour);
+		}
+		final int colour = state == State.FAULT ? AureliaPalette.ON_ACCENT : state.colour;
+		final int more = state == State.FAULT ? 0 : 1;
+		context.fill(x + 3, y + 1 - more, x + 4 + more, y + 4, colour);
+		context.fill(x + 3, y + 5, x + 4 + more, y + 6 + more, colour);
 	}
 
 	/** Picks the first row that matches the search, as if the player had. */

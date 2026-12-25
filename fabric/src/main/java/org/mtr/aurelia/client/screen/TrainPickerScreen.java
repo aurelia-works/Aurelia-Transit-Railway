@@ -183,7 +183,7 @@ public final class TrainPickerScreen extends AureliaFrame {
 				}
 				final String family = entry.getKey();
 				final boolean open = OPEN_FAMILIES.contains(family);
-				rows.add(new PickList.Row<>(family, Text.literal((open ? "▼ " : "▶ ") + familyLabel(trains, family)), Text.translatable("gui.aurelia.train_picker.kinds", trains.size()), 0xFF000000 | trains.get(0).getColor(), PickList.State.NONE));
+				rows.add(new PickList.Row<>(family, Text.literal(familyLabel(trains, family)), Text.translatable("gui.aurelia.train_picker.kinds", trains.size()), 0xFF000000 | trains.get(0).getColor(), open ? PickList.State.OPEN : PickList.State.CLOSED));
 				if (open) {
 					trains.forEach(train -> rows.add(row(train, "   ", remaining)));
 				}
@@ -410,18 +410,18 @@ public final class TrainPickerScreen extends AureliaFrame {
 				});
 			}
 			if (shown.isEmpty()) {
-				AureliaChrome.wrapped(context, textRenderer, Text.translatable("gui.aurelia.train_picker.look"), x + w / 2, y + h / 2 - 9, w - 12, true, AureliaPalette.TEXT_DIM);
+				AureliaChrome.wrapped(context, textRenderer, Text.translatable("gui.aurelia.train_picker.look"), x + w / 2, y + h / 2 - 9, w - 12, true, AureliaPalette.INK_DIM);
 				return;
 			}
 			final VehicleResource named = car == null ? looked : car;
 			if (named != null) {
-				context.drawText(textRenderer, OptionList.fitted(textRenderer, (car == null ? "" : oneCar + 1 + ".  ") + named.getName().getString(), w - 8), x + 4, y + 4, AureliaPalette.TEXT, false);
-				context.drawText(textRenderer, Text.translatable("gui.aurelia.train_picker.length", metres(named.getLength())), x + 4, y + 15, AureliaPalette.TEXT_DIM, false);
+				context.drawText(textRenderer, OptionList.fitted(textRenderer, (car == null ? "" : oneCar + 1 + ".  ") + named.getName().getString(), w - 8), x + 5, y + 4, AureliaPalette.INK, false);
+				context.drawText(textRenderer, Text.translatable("gui.aurelia.train_picker.length", metres(named.getLength())), x + 5, y + 15, AureliaPalette.INK_DIM, false);
 			}
 			final float sway = (float) Math.sin((AureliaMotion.now() - openedAt) / 2600.0) * 9;
 			final TrainPreview.State state = TrainPreview.draw(context, shown, x + 1, y + 1, w - 2, h - 2, 68 + (turning ? 0 : sway) + dragYaw, 14);
 			if (state != TrainPreview.State.DRAWN) {
-				context.drawCenteredTextWithShadow(textRenderer, Text.translatable(state == TrainPreview.State.LOADING ? "gui.aurelia.train_picker.loading" : "gui.aurelia.train_picker.no_preview"), x + w / 2, y + h / 2 - 4, AureliaPalette.TEXT_DIM);
+				context.drawCenteredTextWithShadow(textRenderer, Text.translatable(state == TrainPreview.State.LOADING ? "gui.aurelia.train_picker.loading" : "gui.aurelia.train_picker.no_preview"), x + w / 2, y + h / 2 - 4, AureliaPalette.INK_DIM);
 			}
 		}
 

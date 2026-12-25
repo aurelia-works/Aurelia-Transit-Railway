@@ -152,7 +152,7 @@ public final class StationOverlapScreen extends NetworkListFrame<StationOverlapS
 			// the nearest edge of each zone has to be in the picture
 			reach = Math.max(reach, Math.min(Math.min(x - box.minX(), box.maxX() - x), Math.min(z - box.minZ(), box.maxZ() - z)) + 6);
 		}
-		picture.draw(context, x, z, 2 * Math.min(reach, 200));
+		picture.draw(context, x, z, 2 * Math.min(reach, 200), false);
 		for (int i = 0; i < ids.size(); i++) {
 			final long id = ids.get(i);
 			Box box = entry.zones().box(id);

@@ -2,6 +2,7 @@ package org.mtr.atr.mixin;
 
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.text.Text;
@@ -13,6 +14,7 @@ import org.mtr.aurelia.dashboard.Dashboard41Access;
 import org.mtr.aurelia.dashboard.DashboardCameraAccess;
 import org.mtr.aurelia.dashboard.NetworkPanel;
 import org.mtr.aurelia.dashboard.WidgetMapCameraAccess;
+import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import org.mtr.mapping.mapper.ButtonWidgetExtension;
 import org.mtr.mapping.mapper.GraphicsHolder;
 import org.mtr.mapping.mapper.TextFieldWidgetExtension;
@@ -311,5 +313,12 @@ public abstract class Dashboard41Mixin implements Dashboard41Access {
 	@Override
 	public DashboardList atr$dashboardList() {
 		return dashboardList;
+	}
+
+	/** With Shift held a clicked platform becomes the first stop of the line instead of the last, as in MTR 4.1. */
+	@Redirect(method = "onClickAddPlatformToRoute", at = @At(value = "INVOKE", target = "Lorg/mtr/libraries/it/unimi/dsi/fastutil/objects/ObjectArrayList;add(Ljava/lang/Object;)Z"))
+	private boolean atr$addFirst(ObjectArrayList<Object> stops, Object stop) {
+		stops.add(Screen.hasShiftDown() ? 0 : stops.size(), stop);
+		return true;
 	}
 }

@@ -1,5 +1,6 @@
 package org.mtr.aurelia.client.ui;
 
+import net.minecraft.util.math.RotationAxis;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
@@ -10,6 +11,9 @@ import net.minecraft.text.Text;
  * smooth as the window allows, whatever the GUI scale. No outlines, no bevels, no textures. Nothing is allocated per frame.
  */
 public final class AureliaChrome {
+
+	/** In how many steps the edge of a slanting line fades out. */
+	private static final int EDGE = 4;
 
 	private static final int HANDLE = 6;
 	private static final int TICK = 10;
@@ -262,6 +266,86 @@ public final class AureliaChrome {
 		for (int i = 6; i >= 1; i--) {
 			smooth(context, x - i, y - i + 2, w + 2 * i, h + 2 * i, radius + i, 0x07000000);
 		}
+	}
+
+	/** One line of even width through points in screen pixels (x, y, x, y...), {@code aside} pixels to the side of them, with round corners. */
+	public static void stroke(DrawContext context, double[] way, double aside, int width, int colour) {
+		final int points = way.length / 2;
+		final double[] at = new double[way.length];
+		for (int i = 0; i < points; i++) {
+			double nx = 0;
+			double ny = 0;
+			double keep = 1;
+			if (i > 0) {
+				final double length = Math.max(1E-6, Math.hypot(way[i * 2] - way[i * 2 - 2], way[i * 2 + 1] - way[i * 2 - 1]));
+				nx -= (way[i * 2 + 1] - way[i * 2 - 1]) / length;
+				ny += (way[i * 2] - way[i * 2 - 2]) / length;
+			}
+			if (i < points - 1) {
+				final double length = Math.max(1E-6, Math.hypot(way[i * 2 + 2] - way[i * 2], way[i * 2 + 3] - way[i * 2 + 1]));
+				nx -= (way[i * 2 + 3] - way[i * 2 + 1]) / length;
+				ny += (way[i * 2 + 2] - way[i * 2]) / length;
+			}
+			if (i > 0 && i < points - 1) {
+				// the corner of a line beside another lies on the line between both directions
+				keep = 2 / Math.max(0.5, nx * nx + ny * ny);
+			}
+			at[i * 2] = way[i * 2] + nx * aside * keep;
+			at[i * 2 + 1] = way[i * 2 + 1] + ny * aside * keep;
+		}
+		for (int i = 0; i + 1 < points; i++) {
+			final double dx = at[i * 2 + 2] - at[i * 2];
+			final double dy = at[i * 2 + 3] - at[i * 2 + 1];
+			final int length = (int) Math.ceil(Math.hypot(dx, dy));
+			if (length == 0) {
+				continue;
+			}
+			context.getMatrices().push();
+			context.getMatrices().translate(at[i * 2], at[i * 2 + 1], 0);
+			context.getMatrices().multiply(RotationAxis.POSITIVE_Z.rotation((float) Math.atan2(dy, dx)));
+			if (Math.abs(dx) > 1 && Math.abs(dy) > 1) {
+				// its edges fade out over one pixel: each layer is a little narrower and covers its share of what is left
+				for (int layer = 0; layer < EDGE; layer++) {
+					context.getMatrices().push();
+					context.getMatrices().scale(1, width + 1 - 2F * (layer + 0.5F) / EDGE, 1);
+					context.getMatrices().translate(0, -0.5F, 0);
+					context.fill(0, 0, length, 1, fade(colour, 1F / (EDGE - layer)));
+					context.getMatrices().pop();
+				}
+			} else {
+				context.getMatrices().translate(0, -width / 2F, 0);
+				context.fill(0, 0, length, width, colour);
+			}
+			context.getMatrices().pop();
+			if (i > 0) {
+				pixelSmooth(context, (int) Math.round(at[i * 2] - width / 2.0), (int) Math.round(at[i * 2 + 1] - width / 2.0), width, width, width / 2, colour);
+			}
+		}
+	}
+
+	/** A thin line through points in GUI pixels (x, y, x, y...), drawn to the screen pixel: the signs on buttons are made of these. */
+	public static void line(DrawContext context, int colour, double... points) {
+		final int pixels = pixels();
+		final double[] way = new double[points.length];
+		for (int i = 0; i < way.length; i++) {
+			way[i] = points[i] * pixels;
+		}
+		context.getMatrices().push();
+		context.getMatrices().scale(1F / pixels, 1F / pixels, 1);
+		stroke(context, way, 0, Math.max(1, (int) Math.round(1.2 * pixels)), colour);
+		context.getMatrices().pop();
+	}
+
+	/** An arrow head round a point: down when {@code down}, up when not. */
+	public static void arrowDown(DrawContext context, double x, double y, boolean down, int colour) {
+		final double tip = down ? 1.5 : -1.5;
+		line(context, colour, x - 3, y - tip, x, y + tip, x + 3, y - tip);
+	}
+
+	/** An arrow head round a point: right when {@code right}, left when not. */
+	public static void arrowRight(DrawContext context, double x, double y, boolean right, int colour) {
+		final double tip = right ? 1.5 : -1.5;
+		line(context, colour, x - tip, y - 3, x + tip, y, x - tip, y + 3);
 	}
 
 	/** {@code color} with its alpha multiplied by {@code alpha} (0 to 1). */

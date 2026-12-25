@@ -15,6 +15,7 @@ import org.mtr.aurelia.dashboard.DashboardMapState;
 import org.mtr.aurelia.dashboard.NetworkPanel;
 import org.mtr.aurelia.dashboard.WidgetMapCameraAccess;
 import org.mtr.libraries.it.unimi.dsi.fastutil.doubles.DoubleDoubleImmutablePair;
+import org.mtr.libraries.it.unimi.dsi.fastutil.ints.IntIntImmutablePair;
 import org.mtr.mapping.holder.ClientPlayerEntity;
 import org.mtr.mapping.holder.MutableText;
 import org.mtr.mapping.holder.World;
@@ -54,6 +55,12 @@ public abstract class DashboardMapMixin extends ClickableWidgetExtension impleme
 
 	@Shadow
 	private boolean showStations;
+
+	@Shadow
+	private IntIntImmutablePair drawArea1;
+
+	@Shadow
+	private IntIntImmutablePair drawArea2;
 
 	@Unique
 	private final PinMenu atr$pinMenu = new PinMenu();
@@ -176,6 +183,9 @@ public abstract class DashboardMapMixin extends ClickableWidgetExtension impleme
 			NetworkPanel.readForMap();
 		}
 		DashboardMapLayers.network(context, view, this.showStations, !this.atr$editing ? null : Dashboard41.active() ? this.atr$hint : Text.empty(), mouseX, mouseY);
+		if (this.atr$editing && !this.atr$editingRoute && this.drawArea1 != null && this.drawArea2 != null) {
+			DashboardMapLayers.drawn(context, view, this.drawArea1.leftInt(), this.drawArea1.rightInt(), this.drawArea2.leftInt(), this.drawArea2.rightInt());
+		}
 		if (Dashboard41.active()) {
 			DashboardMapLayers.coordinates(context, view, mouseX, mouseY);
 		}

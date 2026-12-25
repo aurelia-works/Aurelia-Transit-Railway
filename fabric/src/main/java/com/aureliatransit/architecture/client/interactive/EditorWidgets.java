@@ -6,7 +6,6 @@ import com.aureliatransit.architecture.text.AccentPalette;
 import com.aureliatransit.architecture.text.PanelLayout;
 import com.aureliatransit.architecture.text.SignArrow;
 import com.aureliatransit.architecture.text.TextAlignment;
-import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.text.Text;

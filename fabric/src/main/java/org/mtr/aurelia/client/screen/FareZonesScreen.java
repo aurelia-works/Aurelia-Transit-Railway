@@ -1,5 +1,7 @@
 package org.mtr.aurelia.client.screen;
 
+import org.mtr.aurelia.client.map.MapView;
+import org.mtr.aurelia.client.map.LineMap;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.text.Text;
 import org.mtr.aurelia.client.FareQuoteClient;
@@ -107,22 +109,23 @@ public final class FareZonesScreen extends AureliaFrame {
 		final double scale = Math.min((mapWidth - 40) / Math.max(1, maxX - minX), (body.h() - 24) / Math.max(1, maxZ - minZ));
 		final double left = body.x() + (mapWidth - (maxX - minX) * scale) / 2 - minX * scale;
 		final double top = body.y() + (body.h() - (maxZ - minZ) * scale) / 2 - minZ * scale;
+		final LineMap.View view = new LineMap.View(body.x(), body.y(), mapWidth, body.h(), (body.x() + mapWidth / 2.0 - left) / scale, (body.y() + body.h() / 2.0 - top) / scale, scale);
+		context.enableScissor(body.x(), body.y(), mapRight, body.bottom());
+		MapView.sheet(context, view);
 		MapGround.draw(context, body.x(), body.y(), mapWidth, body.h(), (body.x() + mapWidth / 2.0 - left) / scale, (body.y() + body.h() / 2.0 - top) / scale, scale);
-		// the ground stays in the background
-		context.fill(body.x(), body.y(), mapRight, body.bottom(), 0x90000000 | AureliaPalette.FIELD & 0xFFFFFF);
+		MapView.wash(context, view);
 		for (final Spot spot : spots) {
 			if (Math.abs(mouseX - (int) Math.round(left + spot.x * scale)) <= 4 && Math.abs(mouseY - (int) Math.round(top + spot.z * scale)) <= 4) {
 				hovered = spot;
 			}
 		}
-		context.enableScissor(body.x(), body.y(), mapRight, body.bottom());
 		for (final Spot spot : spots) {
 			final int x = (int) Math.round(left + spot.x * scale);
 			final int y = (int) Math.round(top + spot.z * scale);
 			final boolean quiet = shown != null && spot.zone1 != shown;
 			final int size = spot == hovered || shown != null && !quiet ? 5 : 4;
-			context.fill(x - size, y - size, x + size + 1, y + size + 1, quiet ? 0x60FFFFFF : 0xFFFFFFFF);
-			context.fill(x - size + 1, y - size + 1, x + size, y + size, quiet ? AureliaPalette.OUTLINE : colour(spot.zone1));
+			AureliaChrome.smooth(context, x - size - 1, y - size - 1, 2 * size + 2, 2 * size + 2, size + 1, quiet ? AureliaPalette.INK_DIM : AureliaPalette.INK);
+			AureliaChrome.smooth(context, x - size + 1, y - size + 1, 2 * size - 2, 2 * size - 2, size - 1, quiet ? AureliaPalette.PAPER : colour(spot.zone1));
 		}
 		drawNames(context, mapRight, left, top, scale);
 		context.disableScissor();
@@ -132,9 +135,9 @@ public final class FareZonesScreen extends AureliaFrame {
 				break;
 			}
 			final boolean pointed = zone.getKey().equals(shown);
-			context.fill(mapRight + 8, y, mapRight + 6 + row, y + row - 2, colour(zone.getKey()));
+			AureliaChrome.smooth(context, mapRight + 8, y, row - 2, row - 2, 3, colour(zone.getKey()));
 			if (pointed) {
-				AureliaChrome.frame(context, mapRight + 7, y - 1, row, row, 0xFFFFFFFF);
+				AureliaChrome.roundedFrame(context, mapRight + 7, y - 1, row, row, 4, AureliaPalette.ACCENT);
 			}
 			final String number = Long.toString(zone.getKey());
 			if (row == ROW) {
@@ -167,7 +170,7 @@ public final class FareZonesScreen extends AureliaFrame {
 				final int middle = y + new int[]{0, 10, -10}[place / 2];
 				final Box box = new Box(at, middle - 5, width, 10);
 				if (box.y() >= body.y() && box.bottom() <= body.bottom() && at >= body.x() && box.right() <= mapRight && taken.stream().noneMatch(other -> box.x() < other.right() && other.x() < box.right() && box.y() < other.bottom() && other.y() < box.bottom())) {
-					context.drawText(textRenderer, label, at, middle - 4, AureliaPalette.TEXT, true);
+					context.drawText(textRenderer, label, at, middle - 4, AureliaPalette.INK, false);
 					taken.add(box);
 					break;
 				}

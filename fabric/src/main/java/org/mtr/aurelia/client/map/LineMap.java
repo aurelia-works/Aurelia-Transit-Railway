@@ -1,10 +1,8 @@
 package org.mtr.aurelia.client.map;
 
 import java.util.function.Supplier;
-import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.util.math.RotationAxis;
 import org.mtr.aurelia.client.ui.AureliaFont;
 import org.mtr.aurelia.client.MtrBridge;
 import org.mtr.aurelia.client.ui.AureliaChrome;
@@ -149,7 +147,8 @@ public final class LineMap {
 	private static final int PLATE_HEIGHT = 12;
 	private static final int MAX_LABELS = 96;
 	private static final int REACH = 7;
-	private static final int EDGE = 4;
+	/** Stations closer together on the screen than this get smaller dots, so the line between them still shows. */
+	private static final double ROOMY = 32;
 	/** Stations this much off one line, as a part of the way between them, are drawn in one line. */
 	private static final double IN_LINE = 0.2;
 
@@ -157,6 +156,8 @@ public final class LineMap {
 	private final List<Link> links = new ArrayList<>();
 	private final int[] labels = new int[MAX_LABELS * 4];
 	private int labelCount;
+	/** The line in front, or 0: names may cover the others, which are faded. */
+	private long front;
 	/** The dots on the screen, as centre and radius: names keep clear of them. */
 	private final List<int[]> dots = new ArrayList<>();
 
@@ -303,6 +304,7 @@ public final class LineMap {
 	public void draw(DrawContext context, View view, long route, long station, double mouseX, double mouseY, Detail detail, Supplier<List<int[]>> signs) {
 		final boolean quiet = detail == Detail.FADED || detail == Detail.EDITING || view.scale >= NEAR && detail == Detail.FULL;
 		labelCount = 0;
+		front = route;
 		dots.clear();
 		context.draw(() -> {
 			for (final Link link : links) {
@@ -362,11 +364,11 @@ public final class LineMap {
 		context.getMatrices().push();
 		context.getMatrices().scale(1F / pixels, 1F / pixels, 1);
 		// the paper shows round a line, so two that cross stay apart
-		stroke(context, way, 0, count * lane + 2 * pixels, AureliaPalette.PAPER);
+		AureliaChrome.stroke(context, way, 0, count * lane + 2 * pixels, AureliaPalette.PAPER);
 		int at = 0;
 		for (final Map.Entry<Integer, Set<Long>> line : link.lines.entrySet()) {
 			final boolean aside = route == 0 ? quiet : !line.getValue().contains(route);
-			stroke(context, way, (at - (count - 1) / 2.0) * lane, lane, aside ? AureliaChrome.mix(AureliaPalette.PAPER, line.getKey(), 0.28F) : onPaper(line.getKey()));
+			AureliaChrome.stroke(context, way, (at - (count - 1) / 2.0) * lane, lane, aside ? AureliaChrome.mix(AureliaPalette.PAPER, line.getKey(), 0.28F) : onPaper(line.getKey()));
 			at++;
 		}
 		context.getMatrices().pop();
@@ -378,61 +380,6 @@ public final class LineMap {
 		return light <= 200 ? colour : AureliaChrome.mix(colour, AureliaPalette.INK, (light - 200) / 110F + 0.08F);
 	}
 
-	/** One line of even width through the points, {@code aside} pixels to the side of them, with round corners. */
-	private static void stroke(DrawContext context, double[] way, double aside, int width, int colour) {
-		final int points = way.length / 2;
-		final double[] at = new double[way.length];
-		for (int i = 0; i < points; i++) {
-			double nx = 0;
-			double ny = 0;
-			double keep = 1;
-			if (i > 0) {
-				final double length = Math.max(1E-6, Math.hypot(way[i * 2] - way[i * 2 - 2], way[i * 2 + 1] - way[i * 2 - 1]));
-				nx -= (way[i * 2 + 1] - way[i * 2 - 1]) / length;
-				ny += (way[i * 2] - way[i * 2 - 2]) / length;
-			}
-			if (i < points - 1) {
-				final double length = Math.max(1E-6, Math.hypot(way[i * 2 + 2] - way[i * 2], way[i * 2 + 3] - way[i * 2 + 1]));
-				nx -= (way[i * 2 + 3] - way[i * 2 + 1]) / length;
-				ny += (way[i * 2 + 2] - way[i * 2]) / length;
-			}
-			if (i > 0 && i < points - 1) {
-				// the corner of a line beside another lies on the line between both directions
-				keep = 2 / Math.max(0.5, nx * nx + ny * ny);
-			}
-			at[i * 2] = way[i * 2] + nx * aside * keep;
-			at[i * 2 + 1] = way[i * 2 + 1] + ny * aside * keep;
-		}
-		for (int i = 0; i + 1 < points; i++) {
-			final double dx = at[i * 2 + 2] - at[i * 2];
-			final double dy = at[i * 2 + 3] - at[i * 2 + 1];
-			final int length = (int) Math.ceil(Math.hypot(dx, dy));
-			if (length == 0) {
-				continue;
-			}
-			context.getMatrices().push();
-			context.getMatrices().translate(at[i * 2], at[i * 2 + 1], 0);
-			context.getMatrices().multiply(RotationAxis.POSITIVE_Z.rotation((float) Math.atan2(dy, dx)));
-			if (Math.abs(dx) > 1 && Math.abs(dy) > 1) {
-				// its edges fade out over one pixel: each layer is a little narrower and covers its share of what is left
-				for (int layer = 0; layer < EDGE; layer++) {
-					context.getMatrices().push();
-					context.getMatrices().scale(1, width + 1 - 2F * (layer + 0.5F) / EDGE, 1);
-					context.getMatrices().translate(0, -0.5F, 0);
-					context.fill(0, 0, length, 1, AureliaChrome.fade(colour, 1F / (EDGE - layer)));
-					context.getMatrices().pop();
-				}
-			} else {
-				context.getMatrices().translate(0, -width / 2F, 0);
-				context.fill(0, 0, length, width, colour);
-			}
-			context.getMatrices().pop();
-			if (i > 0) {
-				AureliaChrome.pixelSmooth(context, (int) Math.round(at[i * 2] - width / 2.0), (int) Math.round(at[i * 2 + 1] - width / 2.0), width, width, width / 2, colour);
-			}
-		}
-	}
-
 	private void dot(DrawContext context, View view, boolean picture, Stop stop, boolean aside, boolean marked) {
 		final int x = (int) Math.round(stop.x(view));
 		final int y = (int) Math.round(stop.y(view));
@@ -441,7 +388,7 @@ public final class LineMap {
 		}
 		final int lines = stop.colours.size();
 		// on the paper only ink and white: the lines have the colour
-		final double size = picture ? 2.5 : lines > 1 ? 5 : lines == 1 ? 3.5 : 2.5;
+		final double size = picture ? 2.5 : (lines > 1 ? 5 : lines == 1 ? 3.5 : 2.5) * Math.max(0.65, Math.min(1, stop.reach * view.scale / ROOMY));
 		dots.add(new int[]{x, y, (int) Math.ceil(size) + 1});
 		if (marked) {
 			disc(context, view, stop, size + 5, AureliaChrome.fade(AureliaPalette.ACCENT, 0.45F));
@@ -451,7 +398,7 @@ public final class LineMap {
 		}
 		disc(context, view, stop, size, aside ? AureliaChrome.mix(AureliaPalette.PAPER, AureliaPalette.INK, 0.4F) : AureliaPalette.INK);
 		if (lines > 0) {
-			disc(context, view, stop, size - (lines > 1 ? 1.75 : 1.25), 0xFFFFFFFF);
+			disc(context, view, stop, size * 0.65, 0xFFFFFFFF);
 		}
 	}
 
@@ -492,7 +439,7 @@ public final class LineMap {
 		for (int i = 0; i < places.length && least > 0; i++) {
 			// on top of the station itself only when that is an area, not a dot
 			if (i < 8 || !dot) {
-				final int crossed = crossed(view, places[i][0], places[i][1], width);
+				final int crossed = crossed(view, places[i][0], places[i][1], width, x, y);
 				if (crossed < least) {
 					least = crossed;
 					best = i;
@@ -516,15 +463,22 @@ public final class LineMap {
 			// over a line only an edge of paper round the letters, so the line goes on between them
 			for (int i = 0; i < 9; i++) {
 				if (i != 4) {
+					context.getMatrices().push();
+					// each a little nearer than the last, or they fight for the same depth
+					context.getMatrices().translate(0, 0, i * 0.01F);
 					context.drawText(font, shown, left + 2 + i % 3, top + 1 + i / 3, AureliaPalette.PAPER, false);
+					context.getMatrices().pop();
 				}
 			}
 		}
+		context.getMatrices().push();
+		context.getMatrices().translate(0, 0, 0.1F);
 		context.drawText(font, shown, left + 3, top + 2, always ? AureliaPalette.TEXT : AureliaPalette.INK, false);
+		context.getMatrices().pop();
 	}
 
 	/** How many lines a name would cover at a place, or {@link Integer#MAX_VALUE} where it cannot stand. */
-	private int crossed(View view, int left, int top, int width) {
+	private int crossed(View view, int left, int top, int width, int ownX, int ownY) {
 		final int right = left + width;
 		final int bottom = top + PLATE_HEIGHT;
 		if (left < view.left + view.covered + 1 || top < view.top + 1 || right > view.left + view.width - view.buttons - 1 || bottom > view.top + view.height - 1) {
@@ -536,12 +490,17 @@ public final class LineMap {
 			}
 		}
 		for (final int[] dot : dots) {
-			if (left < dot[0] + dot[2] && right > dot[0] - dot[2] && top < dot[1] + dot[2] && bottom > dot[1] - dot[2]) {
+			// further from the dot of another station, or it reads as that one's name
+			final int room = dot[2] + (dot[0] == ownX && dot[1] == ownY ? 0 : 3);
+			if (left < dot[0] + room && right > dot[0] - room && top < dot[1] + room && bottom > dot[1] - room) {
 				return Integer.MAX_VALUE;
 			}
 		}
 		int crossed = 0;
 		for (final Link link : links) {
+			if (front != 0 && link.lines.values().stream().noneMatch(routes -> routes.contains(front))) {
+				continue;
+			}
 			for (int i = 0; i + 3 < link.way.length; i += 2) {
 				if (cuts(link.way[i], link.way[i + 1], link.way[i + 2], link.way[i + 3], left - 2, top - 1, right + 2, bottom + 1)) {
 					crossed++;

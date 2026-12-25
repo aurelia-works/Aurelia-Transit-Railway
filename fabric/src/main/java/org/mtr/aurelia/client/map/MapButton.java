@@ -14,22 +14,22 @@ import java.util.function.BooleanSupplier;
 public final class MapButton extends ButtonWidget {
 
 	public static final int SIZE = 18;
-	private static final int SIGN = 9;
+	private static final int SIGN = 10;
 
-	/** Nine rows of nine: {@code #} is drawn. */
-	public static final String[] IN = {"....#....", "....#....", "....#....", "....#....", "#########", "....#....", "....#....", "....#....", "....#...."};
-	public static final String[] OUT = {".........", ".........", ".........", ".........", "#########", ".........", ".........", ".........", "........."};
-	/** Four corners round a dot: everything in view. */
-	public static final String[] WHOLE = {"###...###", "#.......#", "#.......#", "....#....", "...###...", "....#....", "#.......#", "#.......#", "###...###"};
-	/** The arrow that stands for the player on the map. */
-	public static final String[] ME = {"....#....", "....#....", "...###...", "...###...", "..#####..", "..#####..", ".###.###.", ".##...##.", "........."};
+	/** The signs, as lines through points in a square of {@link #SIGN}. */
+	public static final double[][] IN = {{5, 1, 5, 9}, {1, 5, 9, 5}};
+	public static final double[][] OUT = {{1, 5, 9, 5}};
+	/** Four corners: all of it. */
+	public static final double[][] WHOLE = {{1, 3.5, 1, 1, 3.5, 1}, {6.5, 1, 9, 1, 9, 3.5}, {9, 6.5, 9, 9, 6.5, 9}, {3.5, 9, 1, 9, 1, 6.5}};
+	/** The pointer the map draws for the player. */
+	public static final double[][] ME = {{5, 1, 9, 9, 5, 7, 1, 9, 5, 1}};
 	/** Layers: the map of the level the player stands on. */
-	public static final String[] LEVEL = {"....#....", "..#####..", "#########", "..#####..", "#...#...#", "##.....##", "..##.##..", "....#....", "........."};
+	public static final double[][] LEVEL = {{5, 1, 9.5, 3.5, 5, 6, 0.5, 3.5, 5, 1}, {0.5, 6.25, 5, 8.75, 9.5, 6.25}};
 
-	private final String[] sign;
+	private final double[][] sign;
 	private final BooleanSupplier on;
 
-	public MapButton(String[] sign, Text name, BooleanSupplier on, Runnable press) {
+	public MapButton(double[][] sign, Text name, BooleanSupplier on, Runnable press) {
 		super(0, 0, SIZE, SIZE, name, button -> press.run(), DEFAULT_NARRATION_SUPPLIER);
 		this.sign = sign;
 		this.on = on;
@@ -48,15 +48,15 @@ public final class MapButton extends ButtonWidget {
 		if (focused) {
 			AureliaChrome.focusRing(context, getX(), getY(), width, height);
 		}
-		final int left = getX() + (width - SIGN) / 2;
-		final int top = getY() + (height - SIGN) / 2;
+		final double left = getX() + (width - SIGN) / 2.0;
+		final double top = getY() + (height - SIGN) / 2.0;
 		final int colour = lit ? AureliaPalette.ON_ACCENT : AureliaChrome.labelColor(active);
-		for (int row = 0; row < SIGN; row++) {
-			for (int column = 0; column < SIGN; column++) {
-				if (sign[row].charAt(column) == '#') {
-					context.fill(left + column, top + row, left + column + 1, top + row + 1, colour);
-				}
+		for (final double[] line : sign) {
+			final double[] at = new double[line.length];
+			for (int i = 0; i < line.length; i++) {
+				at[i] = line[i] + (i % 2 == 0 ? left : top);
 			}
+			AureliaChrome.line(context, colour, at);
 		}
 	}
 }
