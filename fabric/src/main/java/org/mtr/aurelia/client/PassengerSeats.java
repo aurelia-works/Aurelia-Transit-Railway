@@ -41,6 +41,8 @@ public final class PassengerSeats {
 	/** And its front within this many blocks of the stopping point. */
 	private static final double AT_STOP = 2;
 	private static final int CACHE_MAX = 64;
+	/** Half a seated person across the elbows. */
+	private static final double HALF_ELBOWS = 0.45;
 
 	private static final Map<String, double[]> DOORWAYS = new HashMap<>();
 	/** When each train was last seen standing at a stop. */
@@ -166,6 +168,22 @@ public final class PassengerSeats {
 	 * @param doorways  x, z pairs in car coordinates
 	 */
 	public record Car(List<SeatSpots.Spot> spots, boolean[] usable, double[] doorways, double x, double y, double z, double yaw) {
+
+		/**
+		 * Where someone sits across the car: a seat by the window is nearer the wall than elbows are wide, so they sit in a
+		 * little, with elbows no farther out than the car's outermost seat.
+		 */
+		public double sittingX(SeatSpots.Spot spot) {
+			if (spot.facingZ() == 0) {
+				return spot.x();
+			}
+			double outermost = 0;
+			for (final SeatSpots.Spot other : spots) {
+				outermost = Math.max(outermost, Math.max(-other.minX(), other.maxX()));
+			}
+			final double limit = Math.max(0, outermost - HALF_ELBOWS);
+			return Math.max(-limit, Math.min(limit, spot.x()));
+		}
 
 		/** A point in car coordinates (+Z towards the back) in the world, written as x, z into {@code out}. */
 		public void toWorld(double localX, double localZ, double[] out) {
