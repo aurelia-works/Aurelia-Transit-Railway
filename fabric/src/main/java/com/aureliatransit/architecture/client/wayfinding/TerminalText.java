@@ -16,18 +16,17 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Pure content of the text pages (station, service info, accessibility) as logical lines; the screen wraps and
- * paginates them. Nothing is invented: missing facts produce an explicit "not available" line.
+ * Pure content of the terminal's station page as logical lines; the screen wraps them. Notices come first, then the station,
+ * then what is known about getting around in it. Nothing is invented: a fact nobody entered is left out.
  */
 public final class TerminalText {
 
 	/** Translation keys (under {@link Tr#PREFIX}) of the explicit "not available" lines. */
 	public static final String NO_STATION_KEY = "term_no_station";
 	public static final String NO_NOTICES_KEY = "term_no_notices";
-	public static final String NO_ACCESSIBILITY_KEY = "term_no_accessibility";
 
 	public enum Kind {
-		HEADING, BODY, DIM, INFO, WARNING, DISRUPTION
+		HEADING, BODY, DIM, GOOD, INFO, WARNING, DISRUPTION
 	}
 
 	public record Line(String text, Kind kind) {
@@ -50,17 +49,12 @@ public final class TerminalText {
 			}
 			lines.add(new Line(Tr.t("term_lines", String.join(", ", labels)), Kind.BODY));
 		}
-		if (info.platforms().isEmpty()) {
-			lines.add(new Line(Tr.t("term_no_platforms"), Kind.DIM));
-		} else {
+		if (!info.platforms().isEmpty()) {
 			final List<String> names = new ArrayList<>();
 			for (final PlatformReference platform : info.platforms()) {
 				names.add(platform.name());
 			}
 			lines.add(new Line(Tr.t("term_platforms", String.join(", ", names)), Kind.BODY));
-		}
-		if (info.exits().isEmpty()) {
-			lines.add(new Line(Tr.t("term_no_exits"), Kind.DIM));
 		}
 		for (final ExitInfo exit : info.exits()) {
 			lines.add(new Line(Tr.t("term_exit", exit.label()), Kind.HEADING));
@@ -86,8 +80,8 @@ public final class TerminalText {
 				lines.add(new Line(text, Kind.BODY));
 			}
 		}
-		if (lines.isEmpty()) {
-			lines.add(new Line(Tr.t(NO_ACCESSIBILITY_KEY), Kind.DIM));
+		if (!lines.isEmpty()) {
+			lines.add(0, new Line(Tr.t("term_accessibility"), Kind.HEADING));
 		}
 		return lines;
 	}
@@ -111,7 +105,7 @@ public final class TerminalText {
 			lines.add(new Line(severityPrefix(message.severity()) + message.text(), kind(message.severity())));
 		}
 		if (lines.isEmpty()) {
-			lines.add(new Line(Tr.t(NO_NOTICES_KEY), Kind.DIM));
+			lines.add(new Line(Tr.t(NO_NOTICES_KEY), Kind.GOOD));
 		}
 		return lines;
 	}
