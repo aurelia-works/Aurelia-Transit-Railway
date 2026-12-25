@@ -11,7 +11,6 @@ import org.mtr.aurelia.client.ui.Option;
 import org.mtr.aurelia.client.ui.PickList;
 import org.mtr.aurelia.route.RouteControlStore;
 import org.mtr.aurelia.route.StopOrder;
-import org.mtr.core.data.Platform;
 import org.mtr.core.data.Route;
 import org.mtr.core.data.RoutePlatformData;
 
@@ -23,7 +22,7 @@ import java.util.Locale;
 /** Puts a line's stops in another order by dragging them (or with Move up / Move down), then saves through MTR's update packet. */
 public final class RouteStopsScreen extends AureliaListFrame<Route> {
 
-	private DragListWidget stops;
+	private LineDiagram stops;
 	private AureliaButton save;
 	private StopOrder order = new StopOrder(0);
 
@@ -53,7 +52,7 @@ public final class RouteStopsScreen extends AureliaListFrame<Route> {
 
 	@Override
 	protected void buildDetail(Box top) {
-		stops = new DragListWidget(top.x(), top.y(), top.w(), top.h());
+		stops = new LineDiagram(top.x(), top.y(), top.w(), top.h());
 		if (picked != null) {
 			addDrawableChild(stops);
 			show(order);
@@ -96,7 +95,7 @@ public final class RouteStopsScreen extends AureliaListFrame<Route> {
 	/** Shows an order of the picked line's stops. */
 	private void show(StopOrder next) {
 		order = next;
-		stops.setOrder(order, picked.getColor(), this::stopLabel, this::changed);
+		stops.setOrder(order, picked.getColor(), false, index -> LineDiagram.stop(picked, index), this::changed);
 	}
 
 	private void changed() {
@@ -123,26 +122,6 @@ public final class RouteStopsScreen extends AureliaListFrame<Route> {
 		return said.getString().isEmpty() && picked != null ? Text.translatable("gui.aurelia.stops.hint") : said;
 	}
 
-	private Text stopLabel(int originalIndex) {
-		if (picked == null || originalIndex >= picked.getRoutePlatforms().size()) {
-			return Text.literal("?");
-		}
-		final RoutePlatformData routePlatformData = picked.getRoutePlatforms().get(originalIndex);
-		final Platform platform = routePlatformData.platform;
-		final StringBuilder label = new StringBuilder();
-		if (platform == null) {
-			label.append(Text.translatable("gui.aurelia.stops.missing_platform").getString());
-		} else {
-			final String stationName = platform.area == null ? "" : MtrBridge.displayName(platform.area.getName());
-			label.append(stationName.isEmpty() ? Text.translatable("gui.aurelia.stops.no_station").getString() : stationName);
-			label.append("  ").append(Text.translatable("gui.aurelia.stops.platform", platform.getName()).getString());
-		}
-		final String customDestination = routePlatformData.getCustomDestination();
-		if (customDestination != null && !customDestination.isEmpty()) {
-			label.append("  > ").append(MtrBridge.displayName(customDestination));
-		}
-		return Text.literal(label.toString());
-	}
 	private void save() {
 		if (!canSave()) {
 			return;

@@ -38,6 +38,16 @@ final class SoundScreen extends AureliaFrame {
 	}
 
 	@Override
+	protected int maxWidth() {
+		return 340;
+	}
+
+	@Override
+	protected int maxHeight() {
+		return 300;
+	}
+
+	@Override
 	protected int accent() {
 		return AureliaPalette.LINE_BUILD;
 	}

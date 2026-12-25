@@ -1,5 +1,9 @@
 package org.mtr.aurelia.client.screen;
 
+import net.minecraft.client.gui.DrawContext;
+import org.mtr.aurelia.client.ui.AureliaChrome;
+import org.mtr.aurelia.client.ui.Box;
+import java.util.ArrayList;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.text.Text;
@@ -18,7 +22,7 @@ import java.util.function.Predicate;
 /** The rows the editors share: a text field, and a colour as a square to drag in with its code beside it. */
 final class EditorRows {
 
-	private static final int PICKER_HEIGHT = 56;
+	private static final int PICKER_HEIGHT = 28;
 
 	private EditorRows() {
 	}
@@ -53,10 +57,11 @@ final class EditorRows {
 		return Option.info(() -> text).colour(AureliaPalette.TEXT_DIM);
 	}
 
-	/** A station's, line's or depot's colour. */
+	/** A station's, line's or depot's colour: a swatch with its code; a press opens the colours to choose from. */
 	static final class Colour {
 
 		private int colour;
+		private boolean open;
 		private final ColourPickerWidget picker;
 		private final TextFieldWidget code;
 		private boolean showing;
@@ -97,10 +102,42 @@ final class EditorRows {
 			showing = false;
 		}
 
-		List<Option> rows() {
-			return List.of(
-					row("gui.aurelia.edit.colour", code).help("gui.aurelia.edit.colour.help"),
-					Option.widget(Text::empty, picker).wide());
+		/** @param refill puts the screen's rows in its list again, after the colours have opened or closed */
+		List<Option> rows(Runnable refill) {
+			final List<Option> rows = new ArrayList<>();
+			final Swatch swatch = new Swatch(refill);
+			rows.add(Option.widget(() -> Text.translatable("gui.aurelia.edit.colour"), swatch).help(swatch::help));
+			if (open) {
+				rows.add(Option.widget(Text::empty, picker).wide().help("gui.aurelia.edit.colour.help"));
+				rows.add(row("gui.aurelia.edit.colour.code", code).help("gui.aurelia.edit.colour.help"));
+			}
+			return rows;
+		}
+
+		private final class Swatch extends PictureWidget {
+
+			private final Runnable refill;
+
+			private Swatch(Runnable refill) {
+				super(16, Text.translatable("gui.aurelia.edit.colour"));
+				this.refill = refill;
+			}
+
+			@Override
+			protected void paint(DrawContext context, int mouseX, int mouseY) {
+				final Box all = new Box(getX(), getY(), width, height);
+				final boolean hot = place(all, mouseX, mouseY, Text.translatable(open ? "gui.aurelia.edit.colour.close" : "gui.aurelia.edit.colour.open"), () -> {
+					open = !open;
+					refill.run();
+				});
+				AureliaChrome.button(context, all.x(), all.y(), all.w(), all.h(), hot, active, false);
+				context.fill(all.x() + 3, all.y() + 3, all.x() + 23, all.bottom() - 4, 0xFF000000 | colour);
+				context.drawText(font(), hex(colour), all.x() + 28, all.y() + 4, AureliaPalette.TEXT, false);
+				for (int i = 0; i < 4; i++) {
+					final int y = open ? all.y() + 6 + i : all.y() + 9 - i;
+					context.fill(all.right() - 9 - i, y, all.right() - 8 + i, y + 1, AureliaPalette.TEXT_DIM);
+				}
+			}
 		}
 	}
 }

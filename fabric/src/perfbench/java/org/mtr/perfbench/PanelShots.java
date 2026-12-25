@@ -165,7 +165,7 @@ public final class PanelShots implements ClientModInitializer {
 			final Depot depot = MinecraftClientData.getInstance().depots.stream().findFirst().orElse(null);
 			return depot == null ? null : new EditDepotScreen(depot, TransportMode.TRAIN, null);
 		}));
-		for (final String tab : new String[]{"COLOUR", "TIMETABLE"}) {
+		for (final String tab : new String[]{"TIMETABLE"}) {
 			shots.add(new Shot("25-depot-window-" + tab.toLowerCase(java.util.Locale.ROOT), parent -> {
 				final Depot depot = MinecraftClientData.getInstance().depots.stream().findFirst().orElse(null);
 				org.mtr.aurelia.client.screen.DepotWindowScreen.openOnTabForScreenshots(tab);
@@ -189,6 +189,7 @@ public final class PanelShots implements ClientModInitializer {
 		depotSteps();
 		editorShots();
 		blockShots();
+		drivenShots();
 		final RideInfo sampleRide = new RideInfo("Knobslobbers Central", "Route 1", 0xE2231A, 75, "", "Peckerington",
 				List.of("Haverford Junction", "Marlow Docks", "Knobslobbers Central"), true, 180,
 				List.of(new RideInfo.Change("Route 4", 0x1D6FE0), new RideInfo.Change("Harbour Line", 0x2AA35A)));
@@ -385,7 +386,15 @@ public final class PanelShots implements ClientModInitializer {
 		shots.add(new Shot("56-keys", parent -> new org.mtr.mod.screen.DriverKeyDispenserScreen(blockPos(6), blockEntity(6))));
 		shots.add(new Shot("57-signal", parent -> new org.mtr.mod.screen.SignalColorScreen(blockPos(7), blockEntity(7))));
 		shots.add(new Shot("58-floor", parent -> new org.mtr.mod.screen.LiftTrackFloorScreen(blockPos(8), blockEntity(8))));
-		shots.add(new Shot("59-ticket", parent -> new org.mtr.mod.screen.TicketMachineScreen(125)));
+		shots.add(new Shot("57-signal-picked", parent -> drive(new org.mtr.mod.screen.SignalColorScreen(blockPos(7), blockEntity(7)), "TileGrid", grid -> {
+			press(grid, 15, 15);
+			press(grid, 41, 41);
+		})));
+		shots.add(new Shot("59-ticket", parent -> {
+			// this client's own idea of the purse; the server is told nothing
+			MinecraftClient.getInstance().player.getInventory().setStack(20, new net.minecraft.item.ItemStack(net.minecraft.item.Items.EMERALD, 37));
+			return new org.mtr.mod.screen.TicketMachineScreen(125);
+		}));
 		shots.add(new Shot("60-lift", parent -> MinecraftClientData.getInstance().lifts.stream().findFirst()
 				.map(lift -> (Screen) new org.mtr.mod.screen.LiftCustomizationScreen(lift)).orElse(null)));
 		shots.add(new Shot("60-lift-style", parent -> org.mtr.mod.screen.LiftStyleSelectorScreen.create(new org.mtr.core.data.Lift(MinecraftClientData.getInstance()), null)));
@@ -394,6 +403,113 @@ public final class PanelShots implements ClientModInitializer {
 		shots.add(new Shot("62-rail", parent -> MinecraftClientData.getInstance().rails.stream().findFirst()
 				.map(rail -> (Screen) new org.mtr.mod.screen.RailModifierScreen(rail.getHexId())).orElse(null)));
 		shots.add(new Shot("63-jobs", parent -> new org.mtr.mod.screen.RailActionsScreen((org.mtr.mapping.mapper.ScreenExtension) null)));
+	}
+
+	/** The screens after a player has dragged, pressed and typed in them, on this run's copy of the world. */
+	private void drivenShots() {
+		shots.add(new Shot("70-times-drawn", parent -> drive(hours(), "DayChart", chart -> {
+			final double bottom = chart.getY() + chart.getHeight() - 14;
+			chart.mouseClicked(chart.getX() + chart.getWidth() * 5 / 24D, bottom, 0);
+			for (int i = 1; i <= 6; i++) {
+				chart.mouseDragged(chart.getX() + chart.getWidth() * (5 + i * 2.8) / 24, bottom - Math.sin(i / 6D * Math.PI) * chart.getHeight() * 0.7, 0, 0, 0);
+			}
+			chart.mouseReleased(0, 0, 0);
+		})));
+		for (final String choice : new String[]{"daytime", "rush", "reset"}) {
+			shots.add(new Shot("70-times-" + choice, parent -> {
+				final Screen screen = drive(hours(), "DayChart", chart -> {
+				});
+				press("gui.aurelia.depot_window." + choice);
+				return screen;
+			}));
+		}
+		shots.add(new Shot("70-times-typed", parent -> {
+			final Screen screen = drive(hours(), "DayChart", chart -> press(chart, chart.getWidth() * 12.5 / 24, chart.getHeight() / 2D));
+			widgets(screen).filter(net.minecraft.client.gui.widget.TextFieldWidget.class::isInstance).findFirst().ifPresent(field -> {
+				screen.setFocused(field);
+				field.setFocused(true);
+				((net.minecraft.client.gui.widget.TextFieldWidget) field).setText("");
+				"4.25".chars().forEach(typed -> screen.charTyped((char) typed, 0));
+			});
+			return screen;
+		}));
+		shots.add(new Shot("70-route-held", parent -> drive(longRoute(), "LineDiagram", line -> {
+			line.mouseClicked(line.getX() + 40, line.getY() + 30, 0);
+			line.mouseDragged(line.getX() + 40, line.getY() + 72, 0, 0, 0);
+		})));
+		shots.add(new Shot("70-route-moved", parent -> {
+			final Screen screen = drive(longRoute(), "LineDiagram", line -> {
+				line.mouseClicked(line.getX() + 40, line.getY() + 30, 0);
+				line.mouseDragged(line.getX() + 40, line.getY() + 72, 0, 0, 0);
+				line.mouseReleased(line.getX() + 40, line.getY() + 72, 0);
+			});
+			return screen;
+		}));
+		shots.add(new Shot("70-route-colour", parent -> {
+			final Screen screen = drive(longRoute(), "LineDiagram", line -> {
+			});
+			screen.render(new net.minecraft.client.gui.DrawContext(MinecraftClient.getInstance(), MinecraftClient.getInstance().getBufferBuilders().getEntityVertexConsumers()), 0, 0, 0);
+			drive(screen, "Swatch", swatch -> press(swatch, 10, 5));
+			screen.render(new net.minecraft.client.gui.DrawContext(MinecraftClient.getInstance(), MinecraftClient.getInstance().getBufferBuilders().getEntityVertexConsumers()), 0, 0, 0);
+			drive(screen, "ColourPickerWidget", colours -> press(colours, 32, 5));
+			return screen;
+		}));
+		shots.add(new Shot("70-picker-car", parent -> drive(clickList(trainPicker(), 0, 38), "Stage", stage -> {
+			// a press goes to what the last frame drew under the pointer
+			try {
+				set(stage, "overCar", 1);
+			} catch (ReflectiveOperationException e) {
+				throw new IllegalStateException(e);
+			}
+			stage.mouseClicked(stage.getX() + 60, stage.getY() + 24, 0);
+		})));
+		shots.add(new Shot("70-platform-long-wait", parent -> {
+			final Screen screen = drive(MinecraftClientData.getDashboardInstance().platforms.stream().max(java.util.Comparator.comparingLong(platform -> MinecraftClientData.getDashboardInstance().routes.stream()
+					.filter(route -> route.getRoutePlatforms().stream().anyMatch(stop -> stop.getPlatform().getId() == platform.getId())).count()))
+					.map(platform -> (Screen) new org.mtr.mod.screen.PlatformScreen(platform, TransportMode.TRAIN, null)).orElse(null), "StopsNearby", lines -> {
+			});
+			final String wait = Text.translatable("gui.aurelia.edit.platform.wait", "").getString().replace(":", "").strip();
+			widgets(screen).filter(widget -> widget.getMessage().getString().startsWith(wait)).findFirst().ifPresent(slider -> slider.onClick(slider.getX() + slider.getWidth() * 0.9, slider.getY() + slider.getHeight() / 2D));
+			return screen;
+		}));
+		shots.add(new Shot("70-delete-station", parent -> delete(MinecraftClientData.getDashboardInstance().stations.stream().max(java.util.Comparator.comparingInt(station -> station.savedRails.size())).orElse(null))));
+		shots.add(new Shot("70-delete-route", parent -> delete(MinecraftClientData.getDashboardInstance().routes.stream().max(java.util.Comparator.comparingInt(route -> route.depots.size())).orElse(null))));
+		shots.add(new Shot("70-delete-depot", parent -> delete(MinecraftClientData.getDashboardInstance().depots.stream().max(java.util.Comparator.comparingInt(depot -> depot.getRouteIds().size())).orElse(null))));
+	}
+
+	private static Screen delete(org.mtr.core.data.NameColorDataBase data) {
+		return data == null ? null : new org.mtr.mod.screen.DeleteConfirmationScreen(() -> {
+		}, data.getName(), null).atr$about(data);
+	}
+
+	/** The depot window on its hours, which this client's copy counts in game time. */
+	private static Screen hours() {
+		final Depot depot = MinecraftClientData.getDashboardInstance().depots.stream().max(java.util.Comparator.comparingInt(each -> each.getRouteIds().size())).orElse(null);
+		if (depot == null) {
+			return null;
+		}
+		depot.setUseRealTime(false);
+		for (int hour = 0; hour < 24; hour++) {
+			depot.setFrequency(hour, 8);
+		}
+		org.mtr.aurelia.client.screen.DepotWindowScreen.openOnTabForScreenshots("TIMETABLE");
+		return new EditDepotScreen(depot, TransportMode.TRAIN, null);
+	}
+
+	/** Opens a screen and does something with its first control of the class called {@code name}. */
+	private static Screen drive(Screen wanted, String name, java.util.function.Consumer<net.minecraft.client.gui.widget.ClickableWidget> act) {
+		final MinecraftClient client = MinecraftClient.getInstance();
+		if (client.currentScreen != wanted) {
+			client.setScreen(wanted);
+		}
+		final Screen screen = client.currentScreen;
+		act.accept(widgets(screen).filter(widget -> widget.getClass().getSimpleName().equals(name)).findFirst().orElseThrow(() -> new IllegalStateException("no " + name + " on " + screen)));
+		return screen;
+	}
+
+	private static void press(net.minecraft.client.gui.widget.ClickableWidget widget, double x, double y) {
+		widget.mouseClicked(widget.getX() + x, widget.getY() + y, 0);
+		widget.mouseReleased(widget.getX() + x, widget.getY() + y, 0);
 	}
 
 	private static Screen longRoute() {

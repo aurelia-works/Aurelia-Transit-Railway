@@ -28,6 +28,16 @@ public final class TrackJobsScreen extends AureliaFrame {
 	}
 
 	@Override
+	protected int maxWidth() {
+		return 320;
+	}
+
+	@Override
+	protected int maxHeight() {
+		return 240;
+	}
+
+	@Override
 	protected int accent() {
 		return AureliaPalette.LINE_BUILD;
 	}
