@@ -40,7 +40,8 @@ import java.util.Map;
 /**
  * Lights on trains near the camera: a soft glow after dark round each train model's own lit head and tail lamps (the lamps
  * themselves are part of the model; {@link LampSpots} reads where they are); and a warm ceiling strip in
- * every car that glows at night and in tunnels (low sky light at the car) and is off in daylight. Glow only: flat lit
+ * every car that glows at night and in tunnels (low sky light at the car) and is off in daylight. The strip is for people
+ * looking in: from inside the train it would hide the ceiling and its own lights, so it is not drawn there. Glow only: flat lit
  * quads at full brightness, no light blocks and no lighting of the world. Drawn in the world pass, skipped in a shader
  * pack's shadow pass. Switched by "Head and tail lights" and "Cabin glow" on the panel's Rendering page. Trains too far to
  * draw are not handled here.
@@ -80,6 +81,9 @@ public final class TrainLamps {
 	private static final double CABIN_CAB_GAP = 5;
 	private static final int CABIN_RGB = 0xFFF0D0;
 	private static final int CABIN_ALPHA = 0xF0;
+	/** A car's inside reaches this high above the rail, and this far past its ends into the gangway. */
+	private static final double CAR_HEIGHT = 4;
+	private static final double COUPLING = 0.5;
 
 	private static final int LIGHT = LightmapTextureManager.MAX_LIGHT_COORDINATE;
 
@@ -165,10 +169,11 @@ public final class TrainLamps {
 			}
 			seen.add(vehicle.getId());
 			final int[] carLight = light(vehicle.getId(), cars, world, now);
+			final boolean cabinGlow = cabin() && !inside(cars, cameraVector);
 			for (int car = 0; car < cars.size(); car++) {
 				final boolean first = car == 0;
 				final boolean last = car == cars.size() - 1;
-				final boolean glowInside = cabin() && carLight[car] <= DARK_SKY;
+				final boolean glowInside = cabinGlow && carLight[car] <= DARK_SKY;
 				final double lampStrength = lamps() && (first || last) ? Math.min(1, (GLOW_NO_LIGHT - carLight[car]) / (double) (GLOW_NO_LIGHT - GLOW_FULL_LIGHT)) : 0;
 				if (!glowInside && lampStrength <= 0) {
 					continue;
@@ -210,6 +215,21 @@ public final class TrainLamps {
 		if ((quads != null || !glows.isEmpty()) && consumers instanceof VertexConsumerProvider.Immediate immediate) {
 			immediate.draw();
 		}
+	}
+
+	/** Whether the camera is in one of the train's cars. */
+	private static boolean inside(ObjectArrayList<ObjectObjectImmutablePair<VehicleCar, ObjectArrayList<ObjectObjectImmutablePair<Vector, Vector>>>> cars, Vector camera) {
+		for (final ObjectObjectImmutablePair<VehicleCar, ObjectArrayList<ObjectObjectImmutablePair<Vector, Vector>>> car : cars) {
+			final PositionAndRotation pose = pose(car);
+			if (pose == null) {
+				continue;
+			}
+			final Vector eye = new Vector(camera.x - pose.position.x, camera.y - pose.position.y, camera.z - pose.position.z).rotateY(-pose.yaw).rotateX(-pose.pitch);
+			if (Math.abs(eye.x) <= car.left().getWidth() / 2 && Math.abs(eye.z) <= car.left().getLength() / 2 + COUPLING && eye.y >= 0 && eye.y <= CAR_HEIGHT) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** A soft round glow that always faces the camera and fades out when the lamp points away from it. */
