@@ -18,8 +18,8 @@ import org.mtr.mod.data.VehicleExtension;
 import org.mtr.mod.packet.PacketFetchNetworkData;
 
 import javax.annotation.Nullable;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -41,6 +41,8 @@ public final class MapView {
 	private static final double LABEL_SCALE = 0.5;
 	/** From this zoom in the track itself shows where the lines go, so the coloured lines make way for it. */
 	private static final double TRACK_SCALE = 1;
+	/** Trains carry their number from this zoom in; further out they are dots. */
+	private static final double NUMBER_SCALE = 0.1;
 	private static final LineMap LINES = new LineMap();
 	private static final long LINES_MILLIS = 2000;
 	private static long linesAt = Long.MIN_VALUE / 2;
@@ -50,6 +52,7 @@ public final class MapView {
 
 	/** @param station the station to mark, or 0; {@code mouseX, mouseY} show the name of the one under the pointer */
 	public static void draw(DrawContext context, int left, int top, int width, int height, int covered, MapCamera camera, long station, boolean names, double mouseX, double mouseY) {
+		LiveNetwork.ask();
 		final SeenNetwork network = MapClient.network();
 		final MinecraftClient client = MinecraftClient.getInstance();
 		context.enableScissor(left, top, left + width, top + height);
@@ -157,7 +160,7 @@ public final class MapView {
 	}
 
 	private static void drawStations(DrawContext context, TextRenderer text, SeenNetwork network, int left, int top, int width, int height, MapCamera camera, boolean names) {
-		final List<Box> written = new ArrayList<>();
+		final Map<Box, String> written = new LinkedHashMap<>();
 		for (final SeenNetwork.Area area : network.stations()) {
 			final int x1 = (int) Math.floor(camera.screenX(area.minX(), left, width));
 			final int y1 = (int) Math.floor(camera.screenY(area.minZ(), top, height));
@@ -170,15 +173,16 @@ public final class MapView {
 				final String name = area.name().split("\\|", 2)[0];
 				final int w = text.getWidth(name) + 6;
 				Box plate = new Box((x1 + x2 - w) / 2, Math.max(y1, (y1 + y2) / 2 - 12) - 2, w, 12);
-				// up past the names of stations that share the place
-				for (int i = 0; i < written.size(); i++) {
-					final Box other = written.get(i);
-					if (plate.x() < other.right() && plate.right() > other.x() && plate.y() < other.bottom() && plate.bottom() > other.y()) {
-						plate = new Box(plate.x(), other.y() - 13, w, 12);
-						i = -1;
-					}
+				// up past the names of stations that share the place; the same name there once is enough
+				Box other = under(written, plate);
+				while (other != null && !name.equals(written.get(other))) {
+					plate = new Box(plate.x(), other.y() - 13, w, 12);
+					other = under(written, plate);
 				}
-				written.add(plate);
+				if (other != null) {
+					continue;
+				}
+				written.put(plate, name);
 				final int nameY = plate.y() + 2;
 				AureliaChrome.smooth(context, plate.x(), plate.y(), w, 12, 3, AureliaChrome.fade(AureliaPalette.PAPER, 0.8F));
 				context.drawText(text, name, (x1 + x2 - w) / 2 + 3, nameY, AureliaPalette.INK, false);
@@ -186,6 +190,16 @@ public final class MapView {
 				context.fill(x1, y1, Math.max(x1 + 2, x2), Math.max(y1 + 2, y2), 0x60000000 | area.color() & 0xFFFFFF);
 			}
 		}
+	}
+
+	@Nullable
+	private static Box under(Map<Box, String> written, Box plate) {
+		for (final Box other : written.keySet()) {
+			if (plate.x() < other.right() && plate.right() > other.x() && plate.y() < other.bottom() && plate.bottom() > other.y()) {
+				return other;
+			}
+		}
+		return null;
 	}
 
 	/**
@@ -230,8 +244,39 @@ public final class MapView {
 		});
 	}
 
-	/** The trains this client knows of: those near the player. */
+	/** A train as on AureliaMap: a pill in the colour of its line with its number, ringed in white, or in grey while it stands. */
+	private static void pill(DrawContext context, int left, int top, int width, int height, MapCamera camera, LiveNetwork.Train train) {
+		final int x = (int) Math.round(camera.screenX(train.x(), left, width));
+		final int y = (int) Math.round(camera.screenY(train.z(), top, height));
+		if (!inView(x, y, left, top, width, height)) {
+			return;
+		}
+		final TextRenderer font = AureliaFont.strong();
+		final boolean named = !train.number.isEmpty() && train.number.length() <= 5 && camera.scale() >= NUMBER_SCALE;
+		final int w = named ? Math.max(11, font.getWidth(train.number) + 6) : 6;
+		final int h = named ? 11 : 6;
+		final int x1 = x - w / 2;
+		final int y1 = y - h / 2;
+		context.getMatrices().push();
+		// over the names of the stations
+		context.getMatrices().translate(0, 0, 0.5F);
+		AureliaChrome.smooth(context, x1 - 2, y1 - 2, w + 4, h + 4, h / 2 + 2, AureliaPalette.INK);
+		AureliaChrome.smooth(context, x1 - 1, y1 - 1, w + 2, h + 2, h / 2 + 1, train.moving ? 0xFFFFFFFF : SIDING);
+		AureliaChrome.smooth(context, x1, y1, w, h, h / 2, train.colour);
+		if (named) {
+			final boolean light = (train.colour >> 16 & 0xFF) * 0.3 + (train.colour >> 8 & 0xFF) * 0.59 + (train.colour & 0xFF) * 0.11 > 150;
+			context.drawText(font, train.number, x - font.getWidth(train.number) / 2, y1 + 2, light ? AureliaPalette.INK : 0xFFFFFFFF, false);
+		}
+		context.getMatrices().pop();
+	}
+
+	/** Every train of the dimension where the server tells of them, else those near the player. */
 	public static void drawTrains(DrawContext context, int left, int top, int width, int height, MapCamera camera, int size) {
+		final Collection<LiveNetwork.Train> trains = LiveNetwork.trains();
+		if (trains != null) {
+			trains.forEach(train -> pill(context, left, top, width, height, camera, train));
+			return;
+		}
 		for (final VehicleExtension vehicle : MinecraftClientData.getInstance().vehicles) {
 			final Vector head = vehicle.getHeadPosition();
 			if (head == null) {

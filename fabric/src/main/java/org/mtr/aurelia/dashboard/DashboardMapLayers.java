@@ -9,6 +9,7 @@ import net.minecraft.text.Text;
 import org.mtr.aurelia.client.ui.AureliaFont;
 import org.mtr.aurelia.client.MtrBridge;
 import org.mtr.aurelia.client.map.LineMap;
+import org.mtr.aurelia.client.map.LiveNetwork;
 import org.mtr.aurelia.client.map.MapGround;
 import org.mtr.aurelia.client.map.MapPinLayer;
 import org.mtr.aurelia.client.map.MapView;
@@ -70,6 +71,7 @@ public final class DashboardMapLayers {
 
 	/** Everything over MTR's own drawing: the network, what is picked, trains, the player and the pins. */
 	public static void network(DrawContext context, LineMap.View view, boolean stations, @Nullable Text hint, double mouseX, double mouseY) {
+		LiveNetwork.ask();
 		final boolean editing = hint != null;
 		final NameColorDataBase picked = NetworkPanel.onMap();
 		context.enableScissor(view.left(), view.top(), view.left() + view.width(), view.top() + view.height());

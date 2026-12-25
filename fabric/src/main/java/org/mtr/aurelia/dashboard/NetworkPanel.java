@@ -40,6 +40,9 @@ import org.mtr.core.data.RoutePlatformData;
 import org.mtr.core.data.SavedRailBase;
 import org.mtr.core.data.Station;
 import org.mtr.core.data.TransportMode;
+import org.mtr.core.operation.ArrivalResponse;
+import org.mtr.libraries.it.unimi.dsi.fastutil.longs.LongArrayList;
+import org.mtr.mod.data.ArrivalsCacheClient;
 import org.mtr.mod.client.MinecraftClientData;
 import org.mtr.mod.generated.lang.TranslationProvider;
 import org.mtr.mod.screen.DashboardListItem;
@@ -71,6 +74,7 @@ public final class NetworkPanel {
 	/** How long the map takes to move to a picked thing. */
 	private static final int FLIGHT_MILLIS = 320;
 	private static final int TURN_MILLIS = 180;
+	private static final int NEXT_TRAINS = 3;
 	/** The colours of the player's pins on the map. */
 	private static final int HOME = 0xFFFF7A45;
 	private static final int LANDMARK = 0xFFFFC23D;
@@ -434,6 +438,7 @@ public final class NetworkPanel {
 				facts.add(new Fact(Text.translatable("gui.aurelia.network.no_lines"), AureliaPalette.CAUTION));
 			} else {
 				rows.add(0, PickList.Row.heading(Text.translatable("gui.aurelia.rows.lines")));
+				rows.addAll(0, nextTrains(station));
 			}
 		} else if (item != null && item.data instanceof Route route) {
 			if (route.depots.isEmpty()) {
@@ -464,6 +469,27 @@ public final class NetworkPanel {
 			}
 		}
 		related.set(rows, null);
+	}
+
+	/** The next trains at a station, as AureliaMap's station panel has them: where to, from which platform and in how long. */
+	private static List<PickList.Row<Object>> nextTrains(Station station) {
+		final LongArrayList platforms = new LongArrayList();
+		station.savedRails.forEach(platform -> platforms.add(platform.getId()));
+		final long now = System.currentTimeMillis() + ArrivalsCacheClient.INSTANCE.getMillisOffset();
+		final List<PickList.Row<Object>> rows = new ArrayList<>();
+		ArrivalsCacheClient.INSTANCE.requestArrivals(platforms).stream()
+				.filter(arrival -> !arrival.getIsTerminating() && arrival.getDeparture() > now)
+				.sorted(Comparator.comparingLong(ArrivalResponse::getArrival)).limit(NEXT_TRAINS).forEach(arrival -> {
+					final long minutes = (arrival.getArrival() - now) / 60_000;
+					final Text when = minutes < 1 ? Text.translatable("gui.aurelia.network.due") : Text.translatable("gui.aurelia.network.minutes", minutes);
+					// the place in the list tells it from the line's own row under it
+					rows.add(new PickList.Row<>(new Key(Dashboard41.TAB_ROUTES, arrival.getRouteId(), rows.size() + 1), Text.literal(MtrBridge.displayName(arrival.getDestination())),
+							when.copy().append(" · ").append(Text.translatable("gui.aurelia.network.platform", arrival.getPlatformName())), 0xFF000000 | arrival.getRouteColor(), PickList.State.NONE));
+				});
+		if (!rows.isEmpty()) {
+			rows.add(0, PickList.Row.heading(Text.translatable("gui.aurelia.network.next_trains")));
+		}
+		return rows;
 	}
 
 	private List<OrderedText> title() {

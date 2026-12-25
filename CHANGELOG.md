@@ -16,6 +16,10 @@
 - Depot health says why no train can reach a stop: the track is not joined, is one-way the wrong way, or needs a place to turn round. "Find the break" searches the track and "Go there" takes you to the spot. The screen's problem list also shows in a small window, where it used to stay empty.
 
 ### Changed
+- The dashboard is new. The map fills the window: the land you have explored, with every line in its own colour, running side by side where they share a stretch. One panel floats on it with a search over all lines, stations and depots; picking one, there or on the map, opens it in the same panel. The old tabs and top bar are gone, and everything they did is still there.
+- The dashboard and world map show what AureliaMap shows on the web: lines follow their real rails, each station has the dots of its lines before its name, and every train of the dimension moves along with its number, also those far away. A station's card lists its next trains. On a server with an older ATR the maps keep the simpler drawing.
+- On the dashboard map the station or depot area under the pointer is outlined, an area being drawn shows its size in blocks, clicking the same place again goes on to the next thing there, and Shift-click adds a platform at the start of a line.
+- Every ATR screen has one flat look with a sharp font, and fits small windows: panel, editors, signs, lifts, tickets, the station terminal and the building tools.
 - The Class 802 (GWR and TPE) has a new smooth nose, made in Blender from photos of the real train. The rest of the train, its sounds and its ids are as they were.
 - Head and tail lights have a soft glow after dark round the lamps of each train's own model. It replaces the two white rectangles that stood in front of every train.
 - The Aurelia panel opens on a new Home page and has four groups: Home, Build, World and Settings. In a world with a railway, Home says how many depots need attention, and has the dashboard, the map, a few quick switches and three presets for game speed and detail.
@@ -27,10 +31,10 @@
 - Platforms under the ground are at least 8 blocks wide; narrower ones are widened, with a warning.
 
 ### Fixed
+- "Start my trains" no longer leaves the train in its siding when that siding joins straight onto the platform.
 - A train that runs very late no longer stands at a platform for up to ten minutes with its doors open. It was taken for a train that is early.
 - Trains no longer vanish when the France Addon 2.1 for MTR is installed. A door sound hook of that add-on missed its place in 1.2.0.
 - The depot window's timetable says how many trains run each hour. In 1.2.0 every slider showed the raw name of a missing text.
-- In a small window the dashboard's buttons keep readable names: the bottom ones get short names, and zoom moves onto the map.
 - The cabin glow comes on at night in the open too. The game told it the time of day only when a world was joined.
 - Undo after a rebuild that was cancelled or cut off also takes away the parts of the old station the rebuild had not reached; they used to stay.
 - Saving a station in Station Studio no longer replaces another one whose name gives the same file name, such as two names in Chinese or Japanese characters. Files you already saved keep their names.

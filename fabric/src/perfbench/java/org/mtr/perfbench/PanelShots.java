@@ -104,6 +104,11 @@ public final class PanelShots implements ClientModInitializer {
 			return MinecraftClient.getInstance().currentScreen;
 		}));
 		shots.add(new Shot("02l-line-3-trains", PanelShots::watchLine));
+		// the running line on the maps: its bends, its trains (twice, to see them move) and what comes next at a station
+		shots.add(new Shot("02l-line-4-dashboard", dashboard(LINE, 0, null)));
+		shots.add(new Shot("02l-line-5-later", dashboard(LINE, 0, null)));
+		shots.add(new Shot("02l-line-6-station", dashboard(STATION, 0, null)));
+		shots.add(new Shot("02l-line-7-world-map", picked(parent -> new org.mtr.aurelia.client.map.WorldMapScreen(), 0)));
 		shots.add(new Shot("02b-panel-timetable", parent -> new AureliaPanelScreen(null, AureliaPanelScreen.Tab.TIMETABLE)));
 		shots.add(new Shot("02c-panel-passengers", parent -> new AureliaPanelScreen(null, AureliaPanelScreen.Tab.PASSENGERS)));
 		shots.add(new Shot("02-panel-rendering", parent -> new AureliaPanelScreen(null, AureliaPanelScreen.Tab.RENDERING)));
@@ -578,7 +583,7 @@ public final class PanelShots implements ClientModInitializer {
 		if (watching && screenTicks % 100 == 0) {
 			results.add("trains after " + screenTicks / 20 + " s, " + MinecraftClientData.getInstance().rails.size() + " rails known, at x: " + MinecraftClientData.getInstance().vehicles.stream().map(vehicle -> Math.round(vehicle.getHeadPosition().x())).toList());
 		}
-		if (++screenTicks < (watching ? 60 * 20 : SCREEN_TICKS)) {
+		if (++screenTicks < (watching ? 60 * 20 : shot.name().startsWith("02l-line") ? 5 * 20 : SCREEN_TICKS)) {
 			return;
 		}
 		// a gallery is photographed when the pictures in sight are there
@@ -592,7 +597,7 @@ public final class PanelShots implements ClientModInitializer {
 		final String screenName = client.currentScreen == null ? "none" : client.currentScreen.getClass().getSimpleName();
 		ScreenshotRecorder.saveScreenshot(client.runDirectory, "panel-" + shot.name() + ".png", client.getFramebuffer(), message -> {
 		});
-		results.add(shot.name() + ": open " + screenName + ", canEdit " + MtrBridge.canEdit());
+		results.add(shot.name() + ": open " + screenName + ", canEdit " + MtrBridge.canEdit() + ", " + client.getCurrentFps() + " fps");
 		index++;
 		if (index >= shots.size()) {
 			finish(client);
@@ -634,16 +639,17 @@ public final class PanelShots implements ClientModInitializer {
 		LOGGER.info("Rail Builder started at {} {} {} along +x", x, y, z);
 	}
 
-	/** Two stations, 100 blocks of track between them and nothing else: what a new player has before pressing Start. */
+	/** Two stations, 200 blocks of winding track between them and nothing else: what a new player has before pressing Start. */
 	private static void layFirstLine(net.minecraft.server.world.ServerWorld world, net.minecraft.util.math.BlockPos here) {
 		// high up, clear of everything already built in the test world
 		final int y = here.getY() + 80;
 		final int z = here.getZ() - 12;
-		final int[] xs = {-130, -86, 14, 58};
+		final int[] xs = {-130, -86, 114, 158};
+		final int[] zs = {z, z, z - 90, z - 90};
 		final Position[] nodes = new Position[xs.length];
 		for (int i = 0; i < xs.length; i++) {
-			nodes[i] = new Position(here.getX() + xs[i], y, z);
-			world.setBlockState(new net.minecraft.util.math.BlockPos(here.getX() + xs[i], y, z), org.mtr.mod.Blocks.RAIL_NODE.get().data.getDefaultState());
+			nodes[i] = new Position(here.getX() + xs[i], y, zs[i]);
+			world.setBlockState(new net.minecraft.util.math.BlockPos(here.getX() + xs[i], y, zs[i]), org.mtr.mod.Blocks.RAIL_NODE.get().data.getDefaultState());
 		}
 		lineAt = nodes[1];
 		final MinecraftClientData data = new MinecraftClientData();
@@ -651,7 +657,7 @@ public final class PanelShots implements ClientModInitializer {
 		for (int i = 0; i < 2; i++) {
 			final Station station = new Station(data);
 			station.setName(i == 0 ? "Alder" : "Birch");
-			station.setCorners(new Position(here.getX() + xs[i * 2] - 2, y - 10, z - 5), new Position(here.getX() + xs[i * 2 + 1] + 2, y + 10, z + 5));
+			station.setCorners(new Position(here.getX() + xs[i * 2] - 2, y - 10, zs[i * 2] - 5), new Position(here.getX() + xs[i * 2 + 1] + 2, y + 10, zs[i * 2] + 5));
 			request.addStation(station);
 			request.addRail(Rail.newPlatformRail(nodes[i * 2], Angle.E, nodes[i * 2 + 1], Angle.W, Rail.Shape.QUADRATIC, 0, ObjectArrayList.of("default"), TransportMode.TRAIN));
 		}
