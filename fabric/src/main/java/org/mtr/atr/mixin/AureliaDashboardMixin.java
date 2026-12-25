@@ -2,6 +2,7 @@ package org.mtr.atr.mixin;
 
 import org.mtr.aurelia.client.ui.AureliaPalette;
 import org.mtr.aurelia.client.ui.AureliaUiSettings;
+import org.mtr.aurelia.dashboard.Dashboard41;
 import org.mtr.aurelia.dashboard.DashboardCameraAccess;
 import org.mtr.aurelia.dashboard.DashboardMapState;
 import org.mtr.aurelia.dashboard.DashboardTabBar;
@@ -58,7 +59,8 @@ public abstract class AureliaDashboardMixin implements DashboardCameraAccess {
 	@ModifyArg(method = "render", at = @At(value = "INVOKE", target = "Lorg/mtr/mapping/mapper/GuiDrawing;drawRectangle(DDDDI)V"), index = 4)
 	private int atr$panelColour(int color) {
 		if (color == 0xFF121212 && AureliaUiSettings.enabled(AureliaUiSettings.ScreenId.DASHBOARD)) {
-			return AureliaPalette.BG;
+			// ATR's own layout draws the panel itself, floating (Dashboard41Mixin)
+			return Dashboard41.active() ? 0 : AureliaPalette.BG;
 		}
 		return color;
 	}

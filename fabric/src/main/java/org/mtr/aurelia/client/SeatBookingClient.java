@@ -15,6 +15,7 @@ import net.minecraft.network.PacketByteBuf;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
+import org.mtr.aurelia.client.ui.AureliaFont;
 import org.mtr.aurelia.client.screen.SeatBookingScreen;
 import org.mtr.aurelia.ride.SeatBookingSync;
 import org.mtr.aurelia.ride.SeatBookings;
@@ -148,8 +149,11 @@ public final class SeatBookingClient {
 		}
 		final List<SeatSpots.Spot> spots = RideSeats.spots(vehicle, vehicle.vehicleExtraData.immutableVehicleCars.get(car), car, vehicle.vehicleExtraData.immutableVehicleCars.size());
 		final int[] numbers = SeatNumbers.of(spots);
+		final MinecraftClient client = MinecraftClient.getInstance();
 		for (int i = 0; i < spots.size(); i++) {
-			choices.add(new SeatChoice(spots.get(i).index(), numbers[i], booked.containsKey(new Seat(vehicleId, car, spots.get(i).index()))));
+			final SeatSpots.Spot spot = spots.get(i);
+			final Held held = booked.get(new Seat(vehicleId, car, spot.index()));
+			choices.add(new SeatChoice(spot.index(), numbers[i], held != null, held != null && client.player != null && held.holder.equals(client.player.getUuid()), spot.x(), spot.z(), spot.facingX(), spot.facingZ()));
 		}
 		choices.sort(Comparator.comparingInt(SeatChoice::number));
 		return choices;
@@ -211,7 +215,7 @@ public final class SeatBookingClient {
 			return;
 		}
 		final Vec3d camera = context.camera().getPos();
-		final TextRenderer textRenderer = MinecraftClient.getInstance().textRenderer;
+		final TextRenderer textRenderer = AureliaFont.ui();
 		final MatrixStack matrices = context.matrixStack();
 		final double[] at = new double[2];
 		for (final VehicleExtension vehicle : MinecraftClientData.getInstance().vehicles) {
@@ -323,7 +327,8 @@ public final class SeatBookingClient {
 	public record Train(long vehicleId, String lineKey, String line, String destination, long etaMillis, int cars) {
 	}
 
-	public record SeatChoice(int index, int number, boolean booked) {
+	/** A seat with its place in the coach: {@code x} across, {@code z} towards the back, and the way it faces. */
+	public record SeatChoice(int index, int number, boolean booked, boolean mine, double x, double z, double facingX, double facingZ) {
 	}
 
 	private record Seat(long vehicleId, int car, int seat) {

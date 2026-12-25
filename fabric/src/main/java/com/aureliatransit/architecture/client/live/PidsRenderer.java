@@ -2,6 +2,7 @@ package com.aureliatransit.architecture.client.live;
 
 import com.aureliatransit.architecture.AureliaTransitArchitecture;
 import com.aureliatransit.architecture.client.FreePlacementRender;
+import com.aureliatransit.architecture.live.DisplayConfig;
 import com.aureliatransit.architecture.live.LiveDebug;
 import com.aureliatransit.architecture.live.NearestPlatformProvider;
 import com.aureliatransit.architecture.live.PidsBlock;
@@ -159,12 +160,25 @@ public final class PidsRenderer implements BlockEntityRenderer<PidsBlockEntity> 
 		cache.configVersion = entity.configVersion();
 		cache.width = block.width(world, entity.getPos(), state);
 		cache.height = block.height(world, entity.getPos(), state);
-		final var config = entity.config();
+		layout(cache.model, metrics, widths, entity, block, entity.config(), now);
+		cache.nextRebuild = now + (cache.model.stripScroll ? MessageRotation.STEP_MILLIS : cache.model.marquee ? REBUILD_MARQUEE_MILLIS : REBUILD_MILLIS);
+		if (cache.model.seconds) {
+			// a clock with seconds ticks on the second, like the real board
+			cache.nextRebuild = Math.min(cache.nextRebuild, (now / 1000 + 1) * 1000);
+		}
+	}
+
+	/** What {@code entity} would show with {@code config}: its own settings, or ones still being chosen on its screen. */
+	static void layout(BoardModel model, BoardBuilder.Metrics metrics, WidthCache widths, PidsBlockEntity entity, PidsBlock block, DisplayConfig config, long now) {
+		final World world = MinecraftClient.getInstance().world;
+		final BlockState state = entity.getCachedState();
+		final int width = block.width(world, entity.getPos(), state);
+		final int height = block.height(world, entity.getPos(), state);
 		final StationDataProvider provider = StationData.provider();
 		List<Long> here = List.of();
 		if (provider instanceof NearestPlatformProvider nearestProvider && (!block.kind().stationWide() || config.summary())) {
 			// from the middle of the screen: a wide board's owner block sits at its end, nearer one face of an island
-			final BlockPos middle = entity.getPos().offset(PidsBlock.viewerRight(state.get(PidsBlock.FACING)), (cache.width - 1) / 2);
+			final BlockPos middle = entity.getPos().offset(PidsBlock.viewerRight(state.get(PidsBlock.FACING)), (width - 1) / 2);
 			here = nearestProvider.platformIdsHere(middle, config.association());
 		}
 		StationSnapshot snapshot = null;
@@ -183,12 +197,7 @@ public final class PidsRenderer implements BlockEntityRenderer<PidsBlockEntity> 
 		if (snapshot == null) {
 			snapshot = provider.resolve(entity.getPos(), config.association(), true, config.callingTimes() && config.callingAt());
 		}
-		BoardBuilder.build(cache.model, metrics, widths, block.kind(), config, snapshot, here, cache.width, cache.height, block.topInsetPixels(), now);
-		cache.nextRebuild = now + (cache.model.stripScroll ? MessageRotation.STEP_MILLIS : cache.model.marquee ? REBUILD_MARQUEE_MILLIS : REBUILD_MILLIS);
-		if (cache.model.seconds) {
-			// a clock with seconds ticks on the second, like the real board
-			cache.nextRebuild = Math.min(cache.nextRebuild, (now / 1000 + 1) * 1000);
-		}
+		BoardBuilder.build(model, metrics, widths, block.kind(), config, snapshot, here, width, height, block.topInsetPixels(), now);
 	}
 
 	private void drawFace(MatrixStack matrices, VertexConsumerProvider vertexConsumers, BoardModel model, float left, float top, float frontZ, long now) {

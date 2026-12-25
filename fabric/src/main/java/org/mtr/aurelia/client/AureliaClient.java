@@ -34,7 +34,7 @@ public final class AureliaClient implements ClientModInitializer {
 	public static final Logger LOGGER = LoggerFactory.getLogger("ATR Aurelia");
 
 	// 20x20 logo button; the texture holds the normal state on top and the hovered state below it.
-	private static final Identifier DASHBOARD_BUTTON_TEXTURE = new Identifier(MOD_ID, "textures/gui/dashboard_button.png");
+	private static final Identifier DASHBOARD_BUTTON_TEXTURE = new Identifier(MOD_ID, "textures/gui/dashboard_tools.png");
 	// MAGIC (mod id "jme") puts its own 20x20 menu button 6px inside the map's top-left corner, so ours goes under it.
 	private static final boolean MAGIC_LOADED = FabricLoader.getInstance().isModLoaded("jme");
 	private static final int DASHBOARD_BUTTON_Y = DashboardLayout.iconButtonY(MAGIC_LOADED);
@@ -107,6 +107,7 @@ public final class AureliaClient implements ClientModInitializer {
 		PassengerClient.register();
 		EngineClient.register();
 		TrackGapClient.register();
+		LineStarterClient.register();
 		PassengerDrawSettings.load(FabricLoader.getInstance().getConfigDir());
 		org.mtr.aurelia.client.ui.AureliaUiSettings.load(FabricLoader.getInstance().getConfigDir());
 		// settings.json is written a second after the last change, so a dragged slider writes it once; and again as the game stops

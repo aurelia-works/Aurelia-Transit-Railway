@@ -1,120 +1,200 @@
 package org.mtr.aurelia.client.map;
 
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.screen.ScreenTexts;
-import net.minecraft.text.OrderedText;
 import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
+import org.mtr.aurelia.client.ui.AureliaFont;
 import org.mtr.atr.compat.ClientCompat;
 import org.mtr.atr.compat.CompatScreen;
+import org.mtr.aurelia.client.MtrBridge;
+import org.mtr.aurelia.client.ui.AureliaChrome;
 import org.mtr.aurelia.client.ui.AureliaPalette;
+import org.mtr.aurelia.client.ui.AureliaUi;
+import org.mtr.aurelia.client.ui.Box;
+import org.mtr.aurelia.client.ui.PickList;
+import org.mtr.aurelia.client.screen.NetworkRows;
+import org.mtr.aurelia.dashboard.Dashboard41;
 import org.mtr.aurelia.map.MapCamera;
+import org.mtr.core.data.Station;
 
+import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 /**
  * The full-screen map: drag to move, scroll to zoom about the cursor, C to come back to the player, right-click to set
- * home, add a landmark or remove a pin. The controls sit in the corners, Xaero's World Map style: the rail, station,
- * train and busy switches (the same as the panel's Map tab) top left, zoom and centre bottom right, the cursor's
- * coordinates bottom left, and a station list down the right side that a click on a name centres the map on, filtered by
- * the field above it. The world keeps running behind it.
+ * home, add a landmark or remove a pin. Laid out like the dashboard: the map in the whole window, the stations seen so far
+ * in a searchable list on a panel floating over it, where a pick moves the map there, its switches (the same as the panel's
+ * Map tab) at the top, its buttons at the right and the place under the cursor at the foot. The world keeps running behind it.
  */
 public final class WorldMapScreen extends CompatScreen {
 
-	private static final int MARGIN = 4;
-	private static final int BUTTON = 18;
-	private static final Text HINT = Text.translatable("gui.aurelia.map.hint");
+	private static final int MARGIN = Dashboard41.MARGIN;
+	private static final int PAD = 8;
+	private static final int FIELD = 16;
 	private static double lastScale = 1;
 	private static String lastFilter = "";
 
 	private final MapCamera camera;
 	private final PinMenu pinMenu = new PinMenu();
-	private final StationList stations = new StationList();
+	private PickList<Long> stations;
 	private TextFieldWidget filter;
+	@Nullable
+	private SeenNetwork network;
+	private int version;
+	private Box panel;
 	private boolean dragging;
 	private int cursorX = Integer.MIN_VALUE;
 	private int cursorZ = Integer.MIN_VALUE;
 	private Text cursor = Text.empty();
-	/** The hint wrapped to the room left of the station list, made again on resize. */
-	private List<OrderedText> hint = List.of();
+	/** How to use the map, as far as the foot of it has room. */
+	private Text hint = Text.empty();
 
 	public WorldMapScreen() {
 		super(Text.translatable("gui.aurelia.map.title"));
-		final var player = net.minecraft.client.MinecraftClient.getInstance().player;
+		final var player = MinecraftClient.getInstance().player;
 		camera = new MapCamera(player == null ? 0 : player.getX(), player == null ? 0 : player.getZ(), lastScale);
 	}
 
 	@Override
 	protected void init() {
-		int y = MARGIN;
-		y = toggle(y, "gui.aurelia.map.rails", MapSettings::rails, MapSettings::toggleRails);
-		y = toggle(y, "gui.aurelia.map.stations", MapSettings::stations, MapSettings::toggleStations);
-		y = toggle(y, "gui.aurelia.map.trains", MapSettings::trains, MapSettings::toggleTrains);
-		toggle(y, "gui.aurelia.map.busy", MapSettings::busy, MapSettings::toggleBusy);
+		panel = Dashboard41.panelBox(width, height);
+		layerY = MARGIN;
+		int x = panel.right() + MARGIN;
+		x = layer(x, "gui.aurelia.map.layer.lines", "gui.aurelia.map.lines", MapSettings::lines, MapSettings::toggleLines);
+		x = layer(x, "gui.aurelia.map.layer.rails", "gui.aurelia.map.rails", MapSettings::rails, MapSettings::toggleRails);
+		x = layer(x, "gui.aurelia.map.layer.stations", "gui.aurelia.map.stations", MapSettings::stations, MapSettings::toggleStations);
+		x = layer(x, "gui.aurelia.map.layer.trains", "gui.aurelia.map.trains", MapSettings::trains, MapSettings::toggleTrains);
+		layer(x, "gui.aurelia.map.layer.busy", "gui.aurelia.map.busy", MapSettings::busy, MapSettings::toggleBusy);
 
-		final int bottom = height - MARGIN - BUTTON;
-		final int centreX = width - MARGIN - 70;
-		addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.map.centre"), b -> centre()).dimensions(centreX, bottom, 70, BUTTON).build());
-		addDrawableChild(ButtonWidget.builder(Text.literal("+"), b -> zoom(1.25)).dimensions(centreX - 2 - BUTTON, bottom, BUTTON, BUTTON).build());
-		addDrawableChild(ButtonWidget.builder(Text.literal("-"), b -> zoom(0.8)).dimensions(centreX - 4 - BUTTON * 2, bottom, BUTTON, BUTTON).build());
+		final MapButton[] buttons = {
+				new MapButton(MapButton.IN, Text.translatable("gui.aurelia.network.zoom_in"), () -> false, () -> zoom(1.6)),
+				new MapButton(MapButton.OUT, Text.translatable("gui.aurelia.network.zoom_out"), () -> false, () -> zoom(0.625)),
+				new MapButton(MapButton.WHOLE, Text.translatable("gui.aurelia.network.whole"), () -> false, this::whole),
+				new MapButton(MapButton.ME, Text.translatable("gui.aurelia.network.me"), () -> false, this::centre)
+		};
+		int y = height - MARGIN - buttons.length * (MapButton.SIZE + 1);
+		for (final MapButton button : buttons) {
+			button.setX(width - MARGIN - MapButton.SIZE);
+			button.setY(y);
+			addDrawableChild(button);
+			y += MapButton.SIZE + 1;
+		}
 
-		filter = addDrawableChild(new TextFieldWidget(textRenderer, listLeft() + MARGIN, MARGIN + MARGIN, StationList.WIDTH - MARGIN * 2, StationList.FIELD, Text.translatable("gui.aurelia.map.find_station")));
-		filter.setPlaceholder(Text.translatable("gui.aurelia.map.find_station"));
+		filter = addDrawableChild(new TextFieldWidget(textRenderer, panel.x() + PAD - 1, panel.y() + PAD - 1, panel.w() - 2 * PAD + 2, FIELD, Text.translatable("gui.aurelia.map.find_station")));
 		filter.setMaxLength(64);
+		filter.setText(lastFilter);
+		final Long picked = stations == null ? null : stations.picked();
+		stations = addDrawableChild(new PickList<Long>(new Box(panel.x() + 3, panel.y() + 26, panel.w() - 5, panel.h() - 30), AureliaPalette.ACCENT, this::goTo).whenEmpty(Text.translatable("gui.aurelia.map.stations_none")));
+		stations.search(lastFilter);
+		network = null;
+		readStations(picked);
 		filter.setChangedListener(text -> {
 			lastFilter = text;
-			stations.setFilter(text);
+			stations.search(text);
 		});
-		filter.setText(lastFilter);
-		stations.setFilter(lastFilter);
-		hint = textRenderer.wrapLines(HINT, Math.max(40, listLeft() - MARGIN * 3));
+		final int room = width - panel.right() - 90;
+		hint = Text.translatable("gui.aurelia.map.hint");
+		if (textRenderer.getWidth(hint) > room) {
+			hint = Text.translatable("gui.aurelia.map.hint.short");
+		}
+		if (textRenderer.getWidth(hint) > room) {
+			hint = Text.empty();
+		}
 	}
 
-	private int toggle(int y, String key, java.util.function.BooleanSupplier get, Runnable flip) {
-		addDrawableChild(ButtonWidget.builder(label(key, get.getAsBoolean()), b -> {
-			flip.run();
-			b.setMessage(label(key, get.getAsBoolean()));
-		}).dimensions(MARGIN, y, 80, BUTTON).build());
-		return y + BUTTON + 2;
+	private int layerY;
+
+	/** A switch as a small pill: its dot lit while its layer shows; on the next row where this one is full. Returns where the next one goes. */
+	private int layer(int x, String key, String longKey, BooleanSupplier on, Runnable flip) {
+		final Text name = Text.translatable(key);
+		final int w = AureliaFont.strong().getWidth(name) + 20;
+		if (x + w > width - MARGIN) {
+			x = panel.right() + MARGIN;
+			layerY += Dashboard41.BAR + 3;
+		}
+		final LayerTab tab = addDrawableChild(new LayerTab(new Box(x, layerY, w, Dashboard41.BAR), name, on, flip));
+		tab.setTooltip(Tooltip.of(Text.translatable(longKey, ScreenTexts.onOrOff(on.getAsBoolean()))));
+		return x + w + 3;
 	}
 
-	private static Text label(String key, boolean on) {
-		return Text.translatable(key, ScreenTexts.onOrOff(on));
+	/** Reads the list again when the map has seen another station. */
+	private void readStations(@Nullable Long picked) {
+		final SeenNetwork now = MapClient.network();
+		if (now == network && (now == null || now.stationsVersion() == version)) {
+			return;
+		}
+		network = now;
+		version = now == null ? 0 : now.stationsVersion();
+		final List<PickList.Row<Long>> rows = new ArrayList<>();
+		if (now != null) {
+			// a station the server no longer has is not offered, once the server's list for this world is in
+			final var known = MtrBridge.dashboardData().stationIdMap;
+			final boolean listed = now.stationsById().keySet().stream().anyMatch(id -> known.containsKey((long) id));
+			now.stationsById().entrySet().stream().filter(entry -> !listed || known.containsKey((long) entry.getKey())).forEach(entry -> {
+				final long id = entry.getKey();
+				final SeenNetwork.Area area = entry.getValue();
+				rows.add(new PickList.Row<>(id, Text.literal(MtrBridge.displayName(area.name())),
+					detail(id, area), 0xFF000000 | area.color(), PickList.State.NONE));
+			});
+		}
+		rows.sort(Comparator.comparing(row -> row.title().getString(), String.CASE_INSENSITIVE_ORDER));
+		stations.set(rows, picked);
+		filter.setPlaceholder(Text.translatable("gui.aurelia.network.search.stations", rows.size()).styled(style -> style.withColor(AureliaPalette.TEXT_DIM & 0xFFFFFF)));
+	}
+
+	/** The lines that call there, once the server has sent them; until then where it is. */
+	private static Text detail(long id, SeenNetwork.Area area) {
+		final Station station = MtrBridge.dashboardData().stationIdMap.get(id);
+		return station == null ? Text.translatable("gui.aurelia.map.cursor", (area.minX() + area.maxX()) / 2, (area.minZ() + area.maxZ()) / 2) : NetworkRows.station(station).detail();
+	}
+
+	private void goTo(@Nullable Long id) {
+		final SeenNetwork.Area area = network == null || id == null ? null : network.stationsById().get(id);
+		if (area != null) {
+			centre((area.minX() + area.maxX() + 1) / 2.0, (area.minZ() + area.maxZ() + 1) / 2.0);
+		}
 	}
 
 	private void centre() {
 		if (client != null && client.player != null) {
-			camera.center(client.player.getX(), client.player.getZ());
+			centre(client.player.getX(), client.player.getZ());
+		}
+	}
+
+	/** Puts a place in the middle of what the panel leaves free. */
+	private void centre(double x, double z) {
+		camera.center(x - panel.right() / 2.0 / camera.scale(), z);
+	}
+
+	private void whole() {
+		final double[] box = MapView.network();
+		if (box != null) {
+			zoom(Math.min(1, Math.min((width - panel.right() - 90) / Math.max(1, box[2] - box[0]), (height - 60) / Math.max(1, box[3] - box[1]))) / camera.scale());
+			centre((box[0] + box[2]) / 2, (box[1] + box[3]) / 2);
 		}
 	}
 
 	private void zoom(double factor) {
-		camera.zoomAt(factor, width / 2.0, height / 2.0, 0, 0, width, height);
+		camera.zoomAt(factor, (panel.right() + width) / 2.0, height / 2.0, 0, 0, width, height);
 		lastScale = camera.scale();
-	}
-
-	private int listLeft() {
-		return width - MARGIN - StationList.WIDTH;
-	}
-
-	/** The list runs from the top margin down to just above the bottom-right buttons. */
-	private int listHeight() {
-		return height - MARGIN * 3 - BUTTON;
-	}
-
-	private boolean overList(double mouseX, double mouseY) {
-		return stations.contains(mouseX, mouseY, listLeft(), MARGIN, listHeight());
 	}
 
 	@Override
 	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
 		// claims this frame's background, so super.render on 1.20.4 does not dim the map
 		ClientCompat.renderBackground(this, context, mouseX, mouseY, delta);
-		MapView.draw(context, 0, 0, width, height, camera);
+		readStations(stations.picked());
+		MapView.draw(context, 0, 0, width, height, panel.right(), camera, stations.picked() == null ? 0 : stations.picked(), true, mouseX, mouseY);
 		ServerTiles.askInView(width, height, camera.centerX(), camera.centerZ(), camera.scale());
-		stations.draw(context, listLeft(), MARGIN, listHeight(), mouseX, mouseY);
+		AureliaChrome.panel(context, panel.x(), panel.y(), panel.w(), panel.h(), AureliaPalette.SURFACE);
 		super.render(context, mouseX, mouseY, delta);
 		final int worldX = (int) Math.floor(camera.worldX(mouseX, 0, width));
 		final int worldZ = (int) Math.floor(camera.worldZ(mouseY, 0, height));
@@ -123,13 +203,8 @@ public final class WorldMapScreen extends CompatScreen {
 			cursorZ = worldZ;
 			cursor = Text.translatable("gui.aurelia.map.cursor", worldX, worldZ);
 		}
-		// bottom left: the cursor's coordinates on the bottom row, beside the zoom buttons, and the hint above, wrapped
-		// so it never runs under the buttons or the station list
-		final int cursorY = height - MARGIN - 13;
-		context.drawTextWithShadow(textRenderer, cursor, MARGIN + 2, cursorY, AureliaPalette.FG);
-		for (int i = 0; i < hint.size(); i++) {
-			context.drawTextWithShadow(textRenderer, hint.get(i), MARGIN + 2, cursorY - 11 * (hint.size() - i), AureliaPalette.TEXT_DIM);
-		}
+		final Text foot = panel.contains(mouseX, mouseY) ? hint : cursor;
+		context.drawText(textRenderer, foot, panel.right() + MARGIN + 2, height - MARGIN - 9, AureliaPalette.INK, false);
 		pinMenu.render(context, mouseX, mouseY, width, height);
 	}
 
@@ -141,14 +216,7 @@ public final class WorldMapScreen extends CompatScreen {
 		if (super.mouseClicked(mouseX, mouseY, button)) {
 			return true;
 		}
-		if (overList(mouseX, mouseY)) {
-			final SeenNetwork.Area station = stations.click(mouseX, mouseY, listLeft(), MARGIN, listHeight());
-			if (station != null && button == 0) {
-				centreOn(station);
-			}
-			return true;
-		}
-		if (hoveredElement(mouseX, mouseY).isPresent()) {
+		if (panel.contains(mouseX, mouseY) || hoveredElement(mouseX, mouseY).isPresent()) {
 			return false;
 		}
 		setFocused(null);
@@ -162,13 +230,10 @@ public final class WorldMapScreen extends CompatScreen {
 		return dragging;
 	}
 
-	private void centreOn(SeenNetwork.Area station) {
-		camera.center((station.minX() + station.maxX() + 1) / 2.0, (station.minZ() + station.maxZ() + 1) / 2.0);
-	}
-
 	@Override
 	public boolean mouseReleased(double mouseX, double mouseY, int button) {
 		dragging = false;
+		stations.release();
 		return super.mouseReleased(mouseX, mouseY, button);
 	}
 
@@ -183,9 +248,8 @@ public final class WorldMapScreen extends CompatScreen {
 
 	@Override
 	protected boolean onMouseScrolled(double mouseX, double mouseY, double amount) {
-		if (overList(mouseX, mouseY)) {
-			stations.scroll(amount, MARGIN, listHeight());
-			return true;
+		if (panel.contains(mouseX, mouseY)) {
+			return stations.mouseScrolled(mouseX, mouseY, amount);
 		}
 		camera.zoomAt(amount > 0 ? 1.25 : 0.8, mouseX, mouseY, 0, 0, width, height);
 		lastScale = camera.scale();
@@ -199,13 +263,13 @@ public final class WorldMapScreen extends CompatScreen {
 			return true;
 		}
 		if (filter.isFocused()) {
-			// typing goes to the filter; Enter centres on the first match
+			// typing goes to the filter; Enter goes to the first match, the arrows through the matches
 			if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
-				final SeenNetwork.Area first = stations.first();
-				if (first != null) {
-					centreOn(first);
-				}
+				stations.pickFirst();
 				return true;
+			}
+			if (keyCode == GLFW.GLFW_KEY_DOWN || keyCode == GLFW.GLFW_KEY_UP) {
+				return stations.keyPressed(keyCode, scanCode, modifiers);
 			}
 			return super.keyPressed(keyCode, scanCode, modifiers);
 		}
@@ -223,5 +287,30 @@ public final class WorldMapScreen extends CompatScreen {
 	@Override
 	public boolean shouldPause() {
 		return false;
+	}
+
+	private static final class LayerTab extends ButtonWidget {
+
+		private final BooleanSupplier on;
+
+		private LayerTab(Box box, Text name, BooleanSupplier on, Runnable flip) {
+			super(box.x(), box.y(), box.w(), box.h(), name, button -> flip.run(), DEFAULT_NARRATION_SUPPLIER);
+			this.on = on;
+		}
+
+		/** Minecraft 1.20.4's name for {@link #renderButton}; nothing calls it on 1.20.1. */
+		protected void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
+			renderButton(context, mouseX, mouseY, delta);
+		}
+
+		protected void renderButton(DrawContext context, int mouseX, int mouseY, float delta) {
+			final boolean lit = on.getAsBoolean();
+			AureliaChrome.smooth(context, getX(), getY(), width, height, AureliaPalette.RADIUS_SMALL, isHovered() ? AureliaPalette.RAISED_HOVER : AureliaPalette.SURFACE);
+			if (isFocused() && AureliaUi.keyboardNavigation()) {
+				AureliaChrome.focusRing(context, getX(), getY(), width, height);
+			}
+			AureliaChrome.smooth(context, getX() + 6, getY() + 7, 4, 4, 2, lit ? AureliaPalette.ACCENT : AureliaPalette.TEXT_DISABLED);
+			context.drawText(AureliaFont.strong(), getMessage(), getX() + 14, getY() + 5, lit ? AureliaPalette.TEXT : AureliaPalette.TEXT_DIM, false);
+		}
 	}
 }

@@ -1,6 +1,5 @@
 package org.mtr.perfbench;
 
-import com.aureliatransit.architecture.client.AirportWrenchScreen;
 import com.aureliatransit.architecture.client.StationStudioClient;
 import com.aureliatransit.architecture.client.StationWrenchScreen;
 import com.aureliatransit.architecture.station.StationRecipe;
@@ -202,7 +201,7 @@ public final class DevScreenshots implements ClientModInitializer {
 			}
 			com.aureliatransit.architecture.fare.TransitCardItem.openScreen.accept(card);
 		} else if (content.contains("open=airport_wrench")) {
-			AirportWrenchScreen.open(Hand.MAIN_HAND);
+			StationWrenchScreen.openAirport(Hand.MAIN_HAND);
 		} else if (content.contains("open=book")) {
 			final ItemStack stack = client.player.getMainHandStack();
 			if (!stack.isOf(Items.WRITTEN_BOOK)) {

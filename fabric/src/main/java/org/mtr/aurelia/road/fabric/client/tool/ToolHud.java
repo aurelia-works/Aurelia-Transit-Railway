@@ -4,6 +4,9 @@
  */
 package org.mtr.aurelia.road.fabric.client.tool;
 
+import org.mtr.aurelia.client.ui.AureliaPalette;
+import org.mtr.aurelia.client.ui.AureliaFont;
+import org.mtr.aurelia.client.ui.AureliaChrome;
 import net.minecraft.client.util.InputUtil;
 import java.util.ArrayList;
 import java.util.List;
@@ -32,7 +35,6 @@ import org.mtr.aurelia.road.fabric.client.editor.StratosEditorClient;
 import org.mtr.aurelia.road.fabric.client.ui.RoadPicture;
 import org.mtr.aurelia.road.fabric.client.nodes.StratosNodes;
 import org.mtr.aurelia.road.fabric.client.ui.RoadColours;
-import org.mtr.aurelia.road.fabric.client.hub.HubScreen;
 import org.mtr.aurelia.road.fabric.client.ui.HubIcon;
 import org.mtr.aurelia.road.fabric.client.ui.UiText;
 
@@ -51,12 +53,10 @@ import org.mtr.aurelia.road.fabric.client.ui.UiText;
  *       dimmed. A tool has only the rows it uses ({@code Tool.keys()}).</li>
  * </ol>
  * The latest server answer, or else the tool's notice, shows in a strip just below the panel, with a bar and an icon:
- * the accent for news, red for a refusal, orange for a warning. Where there is no room below it (the toolbar is open, or
- * the text is long) the strip sits to the panel's left. While no tool is in hand the same panel, without mouse and key
+ * the accent for news, red for a refusal, orange for a warning. Where there is no room below it (the text is long) the strip sits to the panel's left. While no tool is in hand the same panel, without mouse and key
  * rows, shows the node aids ("Lane nodes", {@link StratosNodes#panel()}). The panel sits below the potion-effect icons
- * when there are any, but moves up over them rather than reach the hotbar, the resting strip or the toolbar. It shows
- * beside the toolbar (G), except while the hub's Settings covers its place (UI-1c), and hides with F1 or while any other
- * screen is open. In ATR the panel wears ATR's colours and the game's font.
+ * when there are any, but moves up over them rather than reach the hotbar or the resting strip. It hides with
+ * F1 or while a screen is open (the hub included). In ATR the panel wears ATR's colours and the game's font.
  */
 public final class ToolHud {
     /** The panel's width, in GUI pixels. */
@@ -89,8 +89,6 @@ public final class ToolHud {
     private static final int EFFECT_ROW = 26;
     /** {@code bg-mid}, nearly opaque. */
     private static final int PANEL = (0xF0 << 24) | (RoadColours.BG_MID & 0xFFFFFF);
-    /** The header bar: {@code accent-dark}, nearly opaque. */
-    private static final int HEADER_FILL = (0xF2 << 24) | (RoadColours.ACCENT_DARK & 0xFFFFFF);
     /** The panel's edge and dividers, and a chip's edge: white at 8%. */
     private static final int EDGE = 0x14FFFFFF;
     /** A chip: white at 6%. */
@@ -144,10 +142,6 @@ public final class ToolHud {
         public int bottom() {
             return this.y + this.height;
         }
-
-        public boolean overlaps(Box other) {
-            return this.x < other.x + other.width && other.x < this.x + this.width && this.y < other.bottom() && other.y < bottom();
-        }
     }
 
     private static long framesDrawn;
@@ -192,18 +186,11 @@ public final class ToolHud {
         panelBox = null;
         messageBox = null;
         MinecraftClient minecraft = MinecraftClient.getInstance();
-        boolean hub = minecraft.currentScreen instanceof HubScreen;
         boolean moving = minecraft.currentScreen instanceof PanelMoveScreen;
-        if (minecraft.options.hudHidden || minecraft.currentScreen != null && !hub && !moving || StratosTools.session() == null) {
+        if (minecraft.options.hudHidden || minecraft.currentScreen != null && !moving || StratosTools.session() == null) {
             return;
         }
-        // UI-1c: while Settings covers the panel's place (GUI scales 3 and 4), the panel and its messages hide.
         int x = place.moved() ? place.left(graphics.getScaledWindowWidth(), WIDTH, MARGIN) : graphics.getScaledWindowWidth() - MARGIN - WIDTH;
-        Box column = new Box(x, MARGIN, WIDTH,
-                StrictMath.max(0, HubScreen.top(graphics.getScaledWindowHeight()) - MARGIN));
-        if (minecraft.currentScreen instanceof HubScreen screen && screen.settingsArea().filter(column::overlaps).isPresent()) {
-            return;
-        }
         Optional<Tool> tool = StratosTools.session().active();
         Optional<HudModel> model = StratosTools.session().hud();
         if (model.isPresent() && tool.isPresent()) {
@@ -215,9 +202,9 @@ public final class ToolHud {
                 panelFramesDrawn++;
             }
         }
-        TextRenderer font = minecraft.textRenderer;
-        // Clear of the hub's bar while it's open, else of the hotbar.
-        int bottom = (hub ? HubScreen.top(graphics.getScaledWindowHeight()) : graphics.getScaledWindowHeight() - HOTBAR) - GAP;
+        TextRenderer font = AureliaFont.ui();
+        // Clear of the hotbar.
+        int bottom = graphics.getScaledWindowHeight() - HOTBAR - GAP;
         int y = MARGIN + effectRows(minecraft) * EFFECT_ROW;
         int stripX = x;
         int stripY = y;
@@ -302,13 +289,10 @@ public final class ToolHud {
     private static void draw(DrawContext graphics, MinecraftClient minecraft, TextRenderer font, HudModel hud, Optional<Tool> tool, int x, int y, int height,
             List<OrderedText> state, List<Value> values, List<HudModel.Action> mouseRows, List<List<Group>> keyRows, Set<HudModel.Action> keys) {
         // The panel and its header bar: the tool's icon and name, and a dot for each step (filled up to this one).
-        graphics.fill(x, y, x + WIDTH, y + height, PANEL);
-        graphics.drawBorder(x, y, WIDTH, height, EDGE);
-        graphics.fill(x, y, x + WIDTH, y + HEADER, HEADER_FILL);
-        graphics.fill(x, y, x + 2, y + HEADER, RoadColours.ACCENT);
+        AureliaChrome.smooth(graphics, x, y, WIDTH, height, AureliaPalette.RADIUS, PANEL);
         HubIcon icon = tool.map(Tool::id).map(HubIcon::forTool).orElse(HubIcon.LANE_NODES);
         icon.draw(graphics, x + 6, y + (HEADER - HubIcon.SMALL) / 2, HubIcon.SMALL, icon.picture() ? 0xFFFFFFFF : RoadColours.TEXT_MAIN);
-        graphics.drawText(font, Text.translatable(hud.titleKey()), x + 6 + HubIcon.SMALL + 4, y + (HEADER - font.fontHeight) / 2 + 1,
+        graphics.drawText(AureliaFont.strong(), Text.translatable(hud.titleKey()), x + 6 + HubIcon.SMALL + 4, y + (HEADER - font.fontHeight) / 2 + 1,
                 RoadColours.TEXT_MAIN, false);
         for (int i = 0; i < hud.steps(); i++) {
             int dotX = x + WIDTH - PAD - (hud.steps() - i) * (STEP_DOT + 2) + 2;
@@ -552,8 +536,7 @@ public final class ToolHud {
     private static int chip(DrawContext graphics, TextRenderer font, Text key, boolean live, int x, int y) {
         MutableText name = UiText.of(key, live ? RoadColours.ACCENT_SOFT : OFF);
         int width = font.getWidth(name) + 6;
-        graphics.fill(x, y, x + width, y + CHIP, CHIP_FILL);
-        graphics.drawBorder(x, y, width, CHIP, EDGE);
+        AureliaChrome.smooth(graphics, x, y, width, CHIP, 3, CHIP_FILL);
         graphics.drawText(font, name, x + 3, y + 1, 0xFFFFFFFF, false);
         return width;
     }
@@ -570,9 +553,8 @@ public final class ToolHud {
     private static Box drawStrip(DrawContext graphics, TextRenderer font, int x, int y, Strip strip) {
         List<OrderedText> lines = stripLines(font, strip.text());
         int height = lines.size() * ROW + 6;
-        graphics.fill(x, y, x + WIDTH, y + height, PANEL);
-        graphics.drawBorder(x, y, WIDTH, height, EDGE);
-        graphics.fill(x, y, x + 2, y + height, strip.colour());
+        AureliaChrome.smooth(graphics, x, y, WIDTH, height, AureliaPalette.RADIUS, PANEL);
+        AureliaChrome.smooth(graphics, x + 2, y + 3, 2, height - 6, 1, strip.colour());
         strip.icon().draw(graphics, x + 6, y + 4, HubIcon.TINY, 0xFFFFFFFF);
         int lineY = y + 4;
         for (OrderedText line : lines) {

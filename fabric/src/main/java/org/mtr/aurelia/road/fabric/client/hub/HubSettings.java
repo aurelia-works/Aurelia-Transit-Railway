@@ -27,8 +27,8 @@ import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
 /**
- * The pages of the hub's Settings, the gear's pop-up: the Preview page first, then any another part of ATR adds
- * ({@link #add}). A page is a list of rows the hub draws in one style: choices, switches, a note, a measurement. Rows read
+ * The pages of the hub's Settings: the Preview page first, then any another part of ATR adds
+ * ({@link #add}). A page is a list of rows the hub shows in one style: choices, switches, a note, a measurement. Rows read
  * their values every frame and change them at once; the page is asked for its rows each time it is shown.
  */
 public final class HubSettings {
@@ -111,8 +111,9 @@ public final class HubSettings {
             drawn.add(Text.translatable(key));
             drawnTips.add(Text.translatable(key + "_tip"));
         }
-        rows.add(new Choice("shaderFaces", Text.translatable("stratos.hub.settings.shader_faces"), shaderFacesTip(), drawn, drawnTips,
+        rows.add(new Choice("shaderFaces", Text.translatable("stratos.hub.settings.shader_faces"), Text.translatable("stratos.hub.settings.shader_faces_tip"), drawn, drawnTips,
                 () -> StratosPreview.shaderFaces().ordinal(), chosen -> StratosPreview.setShaderFaces(ShaderFaces.values()[chosen])));
+        rows.add(new Note("shaderFacesNow", shaderFacesNow()));
         rows.add(new Note("shaderFacesNote", Text.translatable("stratos.hub.settings.shader_faces_note")));
         rows.add(new Toggle("rings", Text.translatable("stratos.hub.settings.rings"), Text.translatable("stratos.hub.settings.rings_tip"),
                 StratosPreview::rings, StratosPreview::setRings));
@@ -133,18 +134,14 @@ public final class HubSettings {
         return rows;
     }
 
-    /** What the row does, and what it does with the pack in use now. */
-    private static Text shaderFacesTip() {
-        Text now;
-        if (IrisCompat.shaderPackInUse()) {
-            String pack = Objects.requireNonNullElse(IrisCompat.shaderPackName(), "?");
-            boolean once = StratosPreview.shaderFaces().once(pack);
-            now = Text.translatable("stratos.hub.settings.shader_faces.now", pack,
-                    Text.translatable(once ? "stratos.hub.settings.shader_faces.once" : "stratos.hub.settings.shader_faces.twice"));
-        } else {
-            now = Text.translatable("stratos.hub.settings.shader_faces.no_pack");
+    /** What the faces setting does with the pack in use now. */
+    private static Text shaderFacesNow() {
+        if (!IrisCompat.shaderPackInUse()) {
+            return Text.translatable("stratos.hub.settings.shader_faces.no_pack");
         }
-        return Text.translatable("stratos.hub.settings.shader_faces_tip").append("\n").append(now);
+        String pack = Objects.requireNonNullElse(IrisCompat.shaderPackName(), "?");
+        return Text.translatable("stratos.hub.settings.shader_faces.now", pack,
+                Text.translatable(StratosPreview.shaderFaces().once(pack) ? "stratos.hub.settings.shader_faces.once" : "stratos.hub.settings.shader_faces.twice"));
     }
 
     /** The draw time Measure found, or how far it has got. */

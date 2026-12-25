@@ -1,5 +1,8 @@
 package org.mtr.aurelia.client.map;
 
+import org.mtr.aurelia.client.ui.AureliaChrome;
+import org.mtr.aurelia.client.ui.AureliaFont;
+import org.mtr.aurelia.client.ui.AureliaPalette;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
@@ -14,9 +17,6 @@ public final class PinMenu {
 
 	private static final int ROW = 12;
 	private static final int PAD = 4;
-	private static final int BACKGROUND = 0xF0101418;
-	private static final int BORDER = 0xFF3A4048;
-	private static final int HOVER = 0xFF2A3440;
 	private static final int SET_HOME = 0;
 	private static final int ADD_LANDMARK = 1;
 	private static final int REMOVE = 2;
@@ -58,7 +58,7 @@ public final class PinMenu {
 			}
 			add(REMOVE, Text.translatable("gui.aurelia.map.pin.remove", pinName));
 		}
-		final TextRenderer text = MinecraftClient.getInstance().textRenderer;
+		final TextRenderer text = AureliaFont.ui();
 		menuWidth = 0;
 		for (int i = 0; i < count; i++) {
 			menuWidth = Math.max(menuWidth, text.getWidth(labels[i]) + PAD * 2);
@@ -94,15 +94,14 @@ public final class PinMenu {
 		this.bottomInset = Math.max(0, bottomInset);
 		menuX = Math.max(0, Math.min(menuX, screenWidth - menuWidth));
 		menuY = clampedTop(menuY, count, screenHeight, this.bottomInset);
-		final TextRenderer text = MinecraftClient.getInstance().textRenderer;
+		final TextRenderer text = AureliaFont.ui();
 		context.getMatrices().push();
 		context.getMatrices().translate(0, 0, 400);
-		context.fill(menuX - 1, menuY - 1, menuX + menuWidth + 1, menuY + count * ROW + 1, BORDER);
-		context.fill(menuX, menuY, menuX + menuWidth, menuY + count * ROW, BACKGROUND);
+		AureliaChrome.panel(context, menuX - 2, menuY - 2, menuWidth + 4, count * ROW + 4, AureliaPalette.RAISED);
 		for (int i = 0; i < count; i++) {
 			final int rowY = menuY + i * ROW;
 			if (mouseX >= menuX && mouseX < menuX + menuWidth && mouseY >= rowY && mouseY < rowY + ROW) {
-				context.fill(menuX, rowY, menuX + menuWidth, rowY + ROW, HOVER);
+				AureliaChrome.smooth(context, menuX, rowY, menuWidth, ROW, AureliaPalette.RADIUS_SMALL, AureliaPalette.RAISED_HOVER);
 			}
 			context.drawTextWithShadow(text, labels[i], menuX + PAD, rowY + 2, 0xFFFFFFFF);
 		}

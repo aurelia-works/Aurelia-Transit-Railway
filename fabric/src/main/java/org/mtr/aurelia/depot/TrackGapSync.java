@@ -61,7 +61,7 @@ public final class TrackGapSync {
 		if (!buf.readBoolean()) {
 			return null;
 		}
-		return new Answer(depotId, buf.readString(), new TrackGap.Result(buf.readEnumConstant(TrackGap.Kind.class), readPosition(buf), readPosition(buf)));
+		return new Answer(depotId, buf.readString(), readGap(buf));
 	}
 
 	private static void write(PacketByteBuf buf, long depotId, @Nullable Answer answer) {
@@ -69,10 +69,18 @@ public final class TrackGapSync {
 		buf.writeBoolean(answer != null);
 		if (answer != null) {
 			buf.writeString(answer.siding);
-			buf.writeEnumConstant(answer.gap.kind());
-			writePosition(buf, answer.gap.from());
-			writePosition(buf, answer.gap.to());
+			writeGap(buf, answer.gap);
 		}
+	}
+
+	static void writeGap(PacketByteBuf buf, TrackGap.Result gap) {
+		buf.writeEnumConstant(gap.kind());
+		writePosition(buf, gap.from());
+		writePosition(buf, gap.to());
+	}
+
+	static TrackGap.Result readGap(PacketByteBuf buf) {
+		return new TrackGap.Result(buf.readEnumConstant(TrackGap.Kind.class), readPosition(buf), readPosition(buf));
 	}
 
 	private static void answer(ServerPlayerEntity player, long depotId) {

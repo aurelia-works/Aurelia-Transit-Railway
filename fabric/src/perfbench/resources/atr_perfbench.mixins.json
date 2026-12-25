@@ -1,0 +1,12 @@
+{
+	"required": true,
+	"package": "org.mtr.perfbench.mixin",
+	"compatibilityLevel": "JAVA_17",
+	"client": [
+		"QuietCursorMixin",
+		"QuietWindowMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

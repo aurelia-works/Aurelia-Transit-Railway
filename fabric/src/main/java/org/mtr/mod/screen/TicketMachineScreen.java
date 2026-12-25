@@ -115,4 +115,27 @@ public class TicketMachineScreen extends MTRScreenBase implements IGui {
 		}
 		return TranslationProvider.GUI_MTR_ADD_BALANCE_FOR_CURRENCY.getMutableText(PacketAddBalance.getAddAmount(index), cost, name);
 	}
+
+	/** For ATR's screen in this one's place. */
+	public net.minecraft.text.Text atr$balance() {
+		return balanceText.data;
+	}
+
+	/** What the machine takes. */
+	public net.minecraft.item.Item atr$currency() {
+		final Item item = TicketRules.DEFAULT_CURRENCY_ID.equals(currencyId) ? Items.getEmeraldMapped() : TicketCurrency.item(currencyId);
+		return item == null ? net.minecraft.item.Items.BARRIER : item.data;
+	}
+
+	public int atr$count() {
+		return getEmeraldCount();
+	}
+
+	public net.minecraft.text.Text atr$countText() {
+		return currencyCountText(getEmeraldCount()).data;
+	}
+
+	public net.minecraft.text.Text atr$offer(int index) {
+		return addBalanceText(index).data;
+	}
 }
