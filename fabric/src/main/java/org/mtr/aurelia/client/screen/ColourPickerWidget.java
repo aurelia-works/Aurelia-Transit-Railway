@@ -31,6 +31,11 @@ public final class ColourPickerWidget extends ClickableWidget {
 		super(x, y, width, height, Text.empty());
 		this.preview = preview;
 		this.commit = commit;
+		setColour(colour);
+	}
+
+	/** Shows another colour, without telling the listeners. */
+	public void setColour(int colour) {
 		final float red = (colour >> 16 & 0xFF) / 255F;
 		final float green = (colour >> 8 & 0xFF) / 255F;
 		final float blue = (colour & 0xFF) / 255F;

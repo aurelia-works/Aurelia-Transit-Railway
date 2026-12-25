@@ -101,6 +101,11 @@ public abstract class AureliaFrame extends CompatScreen {
 		return Text.empty();
 	}
 
+	/** A narrow window at the left edge with the world in sight, for settings the player watches take shape. */
+	protected boolean docked() {
+		return false;
+	}
+
 	protected int hintColour() {
 		return AureliaPalette.TEXT_DIM;
 	}
@@ -116,9 +121,9 @@ public abstract class AureliaFrame extends CompatScreen {
 
 	@Override
 	protected final void init() {
-		final int w = Math.min(MAX_WIDTH, width - 8);
+		final int w = docked() ? Math.min(width - 8, Math.max(190, Math.min(230, width / 2))) : Math.min(MAX_WIDTH, width - 8);
 		final int h = Math.min(MAX_HEIGHT, height - 8);
-		window = new Box((width - w) / 2, (height - h) / 2, w, h);
+		window = new Box(docked() ? 4 : (width - w) / 2, (height - h) / 2, w, h);
 		final List<Line> lines = lines();
 		navigation = lines.isEmpty() ? 0 : navigationWidth(lines, w);
 		final int room = w - navigation - 2 * PAD;
@@ -153,7 +158,8 @@ public abstract class AureliaFrame extends CompatScreen {
 			return;
 		}
 		final int left = inside.x() + textRenderer.getWidth(board()) + 24;
-		final int w = Math.min(130, inside.right() - left);
+		// a long name gives way to the search, not the other way round
+		final int w = Math.max(70, Math.min(130, inside.right() - left));
 		if (search == null) {
 			search = new TextFieldWidget(textRenderer, 0, 0, w, 14, hint);
 			search.setPlaceholder(hint.copy().styled(style -> style.withColor(AureliaPalette.TEXT_DIM & 0xFFFFFF)));
@@ -209,7 +215,9 @@ public abstract class AureliaFrame extends CompatScreen {
 
 	@Override
 	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-		ClientCompat.renderBackground(this, context, mouseX, mouseY, delta);
+		if (!docked()) {
+			ClientCompat.renderBackground(this, context, mouseX, mouseY, delta);
+		}
 		AureliaChrome.shadow(context, window.x(), window.y(), window.w(), window.h(), 1);
 		context.fill(window.x(), window.y(), window.right(), window.bottom(), AureliaPalette.SURFACE);
 		context.fill(window.x(), window.y(), window.right(), window.y() + HEADER, AureliaPalette.CHROME);
@@ -249,6 +257,8 @@ public abstract class AureliaFrame extends CompatScreen {
 			if (child instanceof OptionList list && list.help() != null) {
 				text = list.help();
 				name = list.helpTitle();
+			} else if (child instanceof TileGrid grid && grid.help() != null) {
+				text = grid.help();
 			}
 		}
 		int colour = AureliaPalette.TEXT_DIM;
@@ -303,6 +313,12 @@ public abstract class AureliaFrame extends CompatScreen {
 	@Override
 	public void close() {
 		client.setScreen(parent);
+	}
+
+	/** Every one of these screens reads or changes a running world, which a paused single player server would not answer. */
+	@Override
+	public boolean shouldPause() {
+		return false;
 	}
 
 	/** A line or a stop on the map. */

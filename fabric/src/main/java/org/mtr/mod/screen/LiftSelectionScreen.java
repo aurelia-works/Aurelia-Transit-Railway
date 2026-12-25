@@ -116,4 +116,17 @@ public class LiftSelectionScreen extends MTRScreenBase implements IGui {
 		InitClient.REGISTRY_CLIENT.sendPacketToServer(new PacketPressLiftButton(pressLift));
 		onClose2();
 	}
+
+	/** For ATR's screen in this one's place. */
+	public long atr$liftId() {
+		return liftId;
+	}
+
+	public ObjectArrayList<BlockPos> atr$floors() {
+		return floorLevels;
+	}
+
+	public ObjectArrayList<String> atr$descriptions() {
+		return floorDescriptions;
+	}
 }

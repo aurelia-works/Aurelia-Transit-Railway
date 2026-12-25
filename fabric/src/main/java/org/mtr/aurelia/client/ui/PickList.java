@@ -6,6 +6,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
 import net.minecraft.client.gui.screen.narration.NarrationPart;
 import net.minecraft.client.gui.widget.ClickableWidget;
+import net.minecraft.client.input.KeyCodes;
 import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
 
@@ -14,6 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 /**
@@ -64,6 +66,8 @@ public final class PickList<T> extends ClickableWidget {
 	@Nullable
 	private T picked;
 	private boolean revealPicked;
+	@Nullable
+	private BiConsumer<T, Boolean> onPress;
 
 	public PickList(Box box, int accent, Consumer<T> onPick) {
 		super(box.x(), box.y(), box.w(), box.h(), Text.empty());
@@ -74,6 +78,15 @@ public final class PickList<T> extends ClickableWidget {
 	/** Shown while there is nothing in the list at all. */
 	public PickList<T> whenEmpty(Text empty) {
 		this.empty = empty;
+		return this;
+	}
+
+	/**
+	 * Told when the player presses a row (a click, or Enter), after it is picked; the arrow keys only pick. For lists where
+	 * a press does something. The second value is whether the row was already the picked one.
+	 */
+	public PickList<T> onPress(BiConsumer<T, Boolean> onPress) {
+		this.onPress = onPress;
 		return this;
 	}
 
@@ -246,13 +259,21 @@ public final class PickList<T> extends ClickableWidget {
 			if (mouseY >= y && mouseY < y + h) {
 				if (row.value() != null) {
 					playDownSound(MinecraftClient.getInstance().getSoundManager());
-					pick(row);
+					press(row);
 				}
 				break;
 			}
 			y += h;
 		}
 		return true;
+	}
+
+	private void press(Row<T> row) {
+		final boolean again = row.value().equals(picked);
+		pick(row);
+		if (onPress != null) {
+			onPress.accept(picked, again);
+		}
 	}
 
 	@Override
@@ -278,6 +299,10 @@ public final class PickList<T> extends ClickableWidget {
 	public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
 		final int way = keyCode == GLFW.GLFW_KEY_DOWN ? 1 : keyCode == GLFW.GLFW_KEY_UP ? -1 : 0;
 		if (way == 0) {
+			if (onPress != null && KeyCodes.isToggle(keyCode)) {
+				shown.stream().filter(row -> row.value() != null && row.value().equals(picked)).findFirst().ifPresent(this::press);
+				return true;
+			}
 			return false;
 		}
 		int at = -1;

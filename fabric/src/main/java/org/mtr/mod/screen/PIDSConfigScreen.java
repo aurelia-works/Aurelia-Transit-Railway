@@ -233,4 +233,13 @@ public class PIDSConfigScreen extends ScreenExtension implements IGui {
 		), 0)));
 		return new ObjectImmutableList<>(platformsForList);
 	}
+
+	/** For ATR's screen in this one's place. */
+	public BlockPos atr$pos() {
+		return blockPos;
+	}
+
+	public int atr$rows() {
+		return maxArrivals;
+	}
 }

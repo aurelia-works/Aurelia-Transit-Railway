@@ -178,6 +178,8 @@ public final class PanelShots implements ClientModInitializer {
 			org.mtr.aurelia.client.screen.DepotWindowScreen.openOnTabForScreenshots("TIMETABLE");
 			return new EditDepotScreen(depot, TransportMode.TRAIN, null);
 		}));
+		editorShots();
+		blockShots();
 		final RideInfo sampleRide = new RideInfo("Knobslobbers Central", "Route 1", 0xE2231A, 75, "", "Peckerington",
 				List.of("Haverford Junction", "Marlow Docks", "Knobslobbers Central"), true, 180,
 				List.of(new RideInfo.Change("Route 4", 0x1D6FE0), new RideInfo.Change("Harbour Line", 0x2AA35A)));
@@ -214,6 +216,154 @@ public final class PanelShots implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(this::tick);
 	}
 
+	/** The editors that stand in for MTR's screens. Names and exits are changed on this client's copy only; nothing is sent. */
+	private void editorShots() {
+		shots.add(new Shot("40-station-exit", parent -> {
+			final Station station = MinecraftClientData.getInstance().stations.stream().findFirst().orElse(null);
+			if (station == null) {
+				return null;
+			}
+			if (station.getExits().isEmpty()) {
+				for (final String name : new String[]{"A1", "A2", "B1"}) {
+					final org.mtr.core.data.StationExit exit = new org.mtr.core.data.StationExit();
+					exit.setName(name);
+					if (!name.equals("B1")) {
+						exit.getDestinations().add("High Street and the Old Market Square");
+						exit.getDestinations().add("Museum of Transport");
+					}
+					station.getExits().add(exit);
+				}
+			}
+			return clickList(new EditStationScreen(station, null), 0, 50);
+		}));
+		shots.add(new Shot("41-platform", parent -> MinecraftClientData.getDashboardInstance().platforms.stream()
+				.filter(platform -> MinecraftClientData.getDashboardInstance().routes.stream().anyMatch(route -> route.getRoutePlatforms().stream().anyMatch(stop -> stop.getPlatform().getId() == platform.getId())))
+				.findFirst().map(platform -> (Screen) new org.mtr.mod.screen.PlatformScreen(platform, TransportMode.TRAIN, null)).orElse(null)));
+		shots.add(new Shot("42-departures-picked", picked(DepartureEditorScreen::new, 0)));
+		shots.add(new Shot("43-train-picker", parent -> trainPicker()));
+		shots.add(new Shot("43-train-picker-picked", parent -> clickList(trainPicker(), 0, 38)));
+		shots.add(new Shot("44-selector", parent -> {
+			final Depot depot = MinecraftClientData.getDashboardInstance().depots.stream().findFirst().orElse(null);
+			final ObjectArrayList<org.mtr.mod.screen.DashboardListItem> routes = new ObjectArrayList<>();
+			MinecraftClientData.getDashboardInstance().routes.forEach(route -> routes.add(new org.mtr.mod.screen.DashboardListItem(route)));
+			return depot == null ? null : new org.mtr.mod.screen.DashboardListSelectorScreen(new org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectImmutableList<>(routes),
+					new org.mtr.libraries.it.unimi.dsi.fastutil.longs.LongArrayList(depot.getRouteIds()), false, true, null);
+		}));
+		shots.add(new Shot("45-delete", parent -> new org.mtr.mod.screen.DeleteConfirmationScreen(() -> {
+		}, "Knobslobbers Central and Haverford Junction Interchange", null)));
+		shots.add(new Shot("47-long-route", parent -> longRoute()));
+		shots.add(new Shot("46-long-station", parent -> {
+			final Station station = MinecraftClientData.getInstance().stations.stream().findFirst().orElse(null);
+			if (station == null) {
+				return null;
+			}
+			station.setName("Llanfairpwllgwyngyll Central Interchange for the Northern and Western Lines");
+			return new EditStationScreen(station, null);
+		}));
+	}
+
+	/** Where the first of the blocks for the block screens stands; the others follow it two apart along +x. */
+	private static volatile net.minecraft.util.math.BlockPos blocksAt;
+
+	private static final org.mtr.mapping.registry.BlockRegistryObject[] BLOCKS = {
+			org.mtr.mod.Blocks.TRAIN_REDSTONE_SENSOR, org.mtr.mod.Blocks.TRAIN_SCHEDULE_SENSOR, org.mtr.mod.Blocks.TRAIN_ANNOUNCER,
+			org.mtr.mod.Blocks.ARRIVAL_PROJECTOR_1_SMALL, org.mtr.mod.Blocks.EYE_CANDY, org.mtr.mod.Blocks.RAILWAY_SIGN_4_EVEN,
+			org.mtr.mod.Blocks.DRIVER_KEY_DISPENSER, org.mtr.mod.Blocks.SIGNAL_LIGHT_2_ASPECT_1, org.mtr.mod.Blocks.LIFT_TRACK_FLOOR_1,
+	};
+
+	private static void placeBlocks(net.minecraft.server.world.ServerWorld world, net.minecraft.util.math.BlockPos here) {
+		final net.minecraft.util.math.BlockPos first = here.add(-8, 3, -6);
+		for (int i = 0; i < BLOCKS.length; i++) {
+			world.setBlockState(first.add(i * 2, 0, 0), BLOCKS[i].get().data.getDefaultState());
+		}
+		blocksAt = first;
+		// a real lift from that floor up six blocks, so the lift screens have the server's own to show
+		final net.minecraft.util.math.BlockPos floor = first.add((BLOCKS.length - 1) * 2, 0, 0);
+		world.setBlockState(floor.up(6), BLOCKS[BLOCKS.length - 1].get().data.getDefaultState());
+		final org.mtr.core.data.Lift lift = new org.mtr.core.data.Lift(new MinecraftClientData());
+		lift.setFloors(ObjectArrayList.of(
+				new org.mtr.core.data.LiftFloor(new Position(floor.getX(), floor.getY(), floor.getZ())),
+				new org.mtr.core.data.LiftFloor(new Position(floor.getX(), floor.getY() + 6, floor.getZ()))));
+		lift.setDimensions(3, 3, 3, 0, 0, 0);
+		final org.mtr.core.operation.UpdateDataRequest request = new org.mtr.core.operation.UpdateDataRequest(new MinecraftClientData());
+		request.addLift(lift);
+		Init.sendMessageC2S("update_data", new org.mtr.mapping.holder.MinecraftServer(world.getServer()), new org.mtr.mapping.holder.World(world), request, response ->
+				org.mtr.mod.packet.PacketUpdateData.sendDirectlyToClientDepotUpdate(new org.mtr.mapping.holder.ServerWorld(world), response), org.mtr.core.operation.UpdateDataResponse.class);
+	}
+
+	private static org.mtr.mapping.holder.BlockPos blockPos(int index) {
+		return new org.mtr.mapping.holder.BlockPos(blocksAt.getX() + index * 2, blocksAt.getY(), blocksAt.getZ());
+	}
+
+	@SuppressWarnings("unchecked")
+	private static <T> T blockEntity(int index) {
+		return (T) (Object) MinecraftClient.getInstance().world.getBlockEntity(blocksAt.add(index * 2, 0, 0));
+	}
+
+	private void blockShots() {
+		shots.add(new Shot("50-sensor", parent -> {
+			final org.mtr.mod.block.BlockTrainSensorBase.BlockEntityBase sensor = blockEntity(0);
+			MinecraftClientData.getInstance().simplifiedRoutes.stream().limit(3).forEach(route -> sensor.getRouteIds().add(route.getId()));
+			return new org.mtr.mod.screen.TrainBasicSensorScreen(blockPos(0));
+		}));
+		shots.add(new Shot("51-schedule-sensor", parent -> new org.mtr.mod.screen.TrainScheduleSensorScreen(blockPos(1), blockEntity(1))));
+		shots.add(new Shot("52-announcer", parent -> new org.mtr.mod.screen.TrainAnnouncerScreen(blockPos(2), blockEntity(2))));
+		shots.add(new Shot("52-announcer-sound", parent -> {
+			try {
+				final java.lang.reflect.Constructor<?> constructor = Class.forName("org.mtr.aurelia.client.screen.SoundScreen").getDeclaredConstructors()[0];
+				constructor.setAccessible(true);
+				return (Screen) constructor.newInstance(parent, blockPos(2), new net.minecraft.client.gui.widget.TextFieldWidget(MinecraftClient.getInstance().textRenderer, 0, 0, 100, 16, net.minecraft.text.Text.empty()));
+			} catch (ReflectiveOperationException e) {
+				throw new IllegalStateException(e);
+			}
+		}));
+		shots.add(new Shot("53-board", parent -> new org.mtr.mod.screen.PIDSConfigScreen(blockPos(3), 4)));
+		shots.add(new Shot("54-scenery", parent -> new org.mtr.mod.screen.EyeCandyScreen(blockPos(4), blockEntity(4))));
+		shots.add(new Shot("55-sign", parent -> {
+			final org.mtr.mod.block.BlockRailwaySign.BlockEntity sign = blockEntity(5);
+			sign.getSignIds()[0] = "platform";
+			sign.getSignIds()[1] = "exit_letter";
+			sign.getSignIds()[2] = "arrow_left";
+			return new org.mtr.mod.screen.RailwaySignScreen(blockPos(5));
+		}));
+		shots.add(new Shot("56-keys", parent -> new org.mtr.mod.screen.DriverKeyDispenserScreen(blockPos(6), blockEntity(6))));
+		shots.add(new Shot("57-signal", parent -> new org.mtr.mod.screen.SignalColorScreen(blockPos(7), blockEntity(7))));
+		shots.add(new Shot("58-floor", parent -> new org.mtr.mod.screen.LiftTrackFloorScreen(blockPos(8), blockEntity(8))));
+		shots.add(new Shot("59-ticket", parent -> new org.mtr.mod.screen.TicketMachineScreen(125)));
+		shots.add(new Shot("60-lift", parent -> MinecraftClientData.getInstance().lifts.stream().findFirst()
+				.map(lift -> (Screen) new org.mtr.mod.screen.LiftCustomizationScreen(lift)).orElse(null)));
+		shots.add(new Shot("60-lift-style", parent -> org.mtr.mod.screen.LiftStyleSelectorScreen.create(new org.mtr.core.data.Lift(MinecraftClientData.getInstance()), null)));
+		shots.add(new Shot("61-floors", parent -> MinecraftClientData.getInstance().lifts.stream().findFirst()
+				.map(lift -> (Screen) new org.mtr.mod.screen.LiftSelectionScreen(lift.getId())).orElse(null)));
+		shots.add(new Shot("62-rail", parent -> MinecraftClientData.getInstance().rails.stream().findFirst()
+				.map(rail -> (Screen) new org.mtr.mod.screen.RailModifierScreen(rail.getHexId())).orElse(null)));
+		shots.add(new Shot("63-jobs", parent -> new org.mtr.mod.screen.RailActionsScreen((org.mtr.mapping.mapper.ScreenExtension) null)));
+	}
+
+	private static Screen longRoute() {
+		final org.mtr.core.data.Route route = MinecraftClientData.getDashboardInstance().routes.stream()
+				.max(java.util.Comparator.comparingInt(each -> each.getRoutePlatforms().size())).orElse(null);
+		if (route == null) {
+			return null;
+		}
+		route.setName("Haverford Junction and Old Market Square Express||Northbound");
+		return new org.mtr.mod.screen.EditRouteScreen(route, null);
+	}
+
+	private static Screen trainPicker() {
+		final Siding siding = MinecraftClientData.getDashboardInstance().sidings.stream().findFirst().orElse(null);
+		return siding == null ? null : new org.mtr.mod.screen.VehicleSelectorScreen(siding, new SidingScreen(siding, TransportMode.TRAIN, null));
+	}
+
+	/** Opens a screen (or what ATR opens in its place) and presses its list {@code down} pixels below the top. */
+	private static Screen clickList(Screen wanted, int index, int down) {
+		final MinecraftClient client = MinecraftClient.getInstance();
+		client.setScreen(wanted);
+		final Screen screen = client.currentScreen;
+		widgets(screen).filter(org.mtr.aurelia.client.ui.PickList.class::isInstance).skip(index).findFirst().ifPresent(list -> list.mouseClicked(list.getX() + 20, list.getY() + 1 + down, 0));
+		return screen;
+	}
+
 	private void tick(MinecraftClient client) {
 		if (client.player == null || client.world == null) {
 			return;
@@ -228,6 +378,9 @@ public final class PanelShots implements ClientModInitializer {
 					if (player != null) {
 						player.changeGameMode(GameMode.CREATIVE);
 						startRailBuilder(player);
+						if (shots.stream().anyMatch(shot -> shot.name().startsWith("5"))) {
+							placeBlocks((net.minecraft.server.world.ServerWorld) player.getWorld(), player.getBlockPos());
+						}
 					}
 				});
 			}

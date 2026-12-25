@@ -174,4 +174,9 @@ public class RailModifierScreen extends MTRScreenBase implements IGui {
 			InitClient.REGISTRY_CLIENT.sendPacketToServer(new PacketUpdateData(new UpdateDataRequest(MinecraftClientData.getInstance()).addRail(Rail.copy(rail, shape, radius))));
 		}
 	}
+
+	/** For ATR's screen in this one's place; null when the rail is gone. */
+	public Rail atr$rail() {
+		return rail;
+	}
 }

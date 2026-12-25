@@ -1,253 +1,231 @@
 package org.mtr.aurelia.client.screen;
 
-import org.mtr.atr.compat.ClientCompat;
-import org.mtr.aurelia.client.MtrBridge;
-import org.mtr.aurelia.client.ui.AureliaPalette;
-import org.mtr.aurelia.timetable.Timetable;
-import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.text.Text;
+import org.mtr.aurelia.client.MtrBridge;
+import org.mtr.aurelia.client.ui.AureliaButton;
+import org.mtr.aurelia.client.ui.AureliaListFrame;
+import org.mtr.aurelia.client.ui.AureliaPalette;
+import org.mtr.aurelia.client.ui.Option;
+import org.mtr.aurelia.client.ui.PickList;
+import org.mtr.aurelia.timetable.Timetable;
 import org.mtr.core.data.Depot;
 
+import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.OptionalLong;
 
 /**
- * Builds a depot's departures in bulk, in three tabs: timed departures (even service, rest periods, shifting, a
- * "times at the first station" helper), MTR's trains-per-hour mode (a gap for a range of hours), and loops that
- * "repeat infinitely" (trains spread evenly round the loop). Nothing is sent until Save.
+ * Builds a depot's departures in bulk, three ways: clock times (even service, rest periods, shifting, "times at the first
+ * station"), MTR's trains-per-hour mode (a gap for a range of hours), and loops that "repeat indefinitely" (trains spread
+ * evenly round the loop). Nothing is sent until Save.
  */
-public final class DepartureEditorScreen extends Screen {
+public final class DepartureEditorScreen extends AureliaListFrame<Depot> {
 
-	private static final int MARGIN = 8;
-	private static final int TOP = 30;
-	private static final int ROW = 22;
-	private static final int GAP = 4;
-	private static final int TIME_FIELD = 38;
-	private static final int NUMBER_FIELD = 26;
-	private static final int COLOR_TEXT = AureliaPalette.TEXT;
-	private static final int COLOR_DIM = AureliaPalette.TEXT_DIM;
-	private static final int COLOR_OK = AureliaPalette.SUCCESS;
-	private static final int COLOR_WARN = AureliaPalette.CAUTION;
-	private static final int COLOR_ERROR = AureliaPalette.DANGER;
+	private enum Way {TIMED, HOURLY, LOOP}
 
-	private enum Tab {TIMED, HOURLY, LOOP}
+	private final TextFieldWidget firstField = time("06:00");
+	private final TextFieldWidget lastField = time("23:30");
+	private final TextFieldWidget gapField = count("10");
+	private final TextFieldWidget travelField = count("0");
+	private final TextFieldWidget restFromField = time("01:00");
+	private final TextFieldWidget restToField = time("05:00");
+	private final TextFieldWidget shiftField = count("5");
+	private final TextFieldWidget hourFromField = time("06:00");
+	private final TextFieldWidget hourToField = time("23:00");
+	private final TextFieldWidget hourGapField = count("15");
+	private final TextFieldWidget loopFirstField = time("06:00");
+	private final TextFieldWidget trainsField = count("3");
+	private final TextFieldWidget roundTripField = count("24");
+	private AureliaButton save;
 
-	private record Label(Tab tab, Text text, int x, int y) {
-	}
-
-	private final Screen parent;
-	private SimpleListWidget<Depot> depotList;
-	private final Map<Tab, List<ClickableWidget>> tabWidgets = new EnumMap<>(Tab.class);
-	private final List<Label> labels = new ArrayList<>();
-	private final List<ButtonWidget> editButtons = new ArrayList<>();
-	private final Map<Tab, ButtonWidget> tabButtons = new EnumMap<>(Tab.class);
-	private TextFieldWidget firstField;
-	private TextFieldWidget lastField;
-	private TextFieldWidget gapField;
-	private TextFieldWidget travelField;
-	private TextFieldWidget restFromField;
-	private TextFieldWidget restToField;
-	private TextFieldWidget shiftField;
-	private TextFieldWidget hourFromField;
-	private TextFieldWidget hourToField;
-	private TextFieldWidget hourGapField;
-	private TextFieldWidget loopFirstField;
-	private TextFieldWidget trainsField;
-	private TextFieldWidget roundTripField;
-	private ButtonWidget saveTimedButton;
-	private ButtonWidget saveHourlyButton;
-
-	private Tab tab = Tab.TIMED;
-	private Depot selected;
+	private Way way = Way.TIMED;
 	private List<Long> pending = new ArrayList<>();
 	private int[] pendingFrequencies = new int[24];
 	private boolean dirty;
-	private Text status = Text.empty();
-	private int statusColor = COLOR_DIM;
-
-	/** Lays widgets left to right on one row and records the labels drawn between them. */
-	private final class RowLayout {
-
-		private final Tab rowTab;
-		private final int y;
-		private int x;
-
-		private RowLayout(Tab rowTab, int x, int y) {
-			this.rowTab = rowTab;
-			this.x = x;
-			this.y = y;
-		}
-
-		private RowLayout label(String key) {
-			final Text text = Text.translatable("gui.aurelia.departures.label." + key);
-			labels.add(new Label(rowTab, text, x, y + 6));
-			x += textRenderer.getWidth(text) + GAP;
-			return this;
-		}
-
-		private TextFieldWidget field(int width, String value) {
-			final TextFieldWidget field = new TextFieldWidget(textRenderer, x, y + 2, width, 16, Text.empty());
-			field.setMaxLength(8);
-			field.setText(value);
-			add(field);
-			x += width + GAP;
-			return field;
-		}
-
-		private ButtonWidget button(String key, Runnable action) {
-			final Text text = Text.translatable("gui.aurelia.departures." + key);
-			final int width = textRenderer.getWidth(text) + 10;
-			final ButtonWidget button = ButtonWidget.builder(text, b -> action.run()).dimensions(x, y, width, 20).build();
-			add(button);
-			editButtons.add(button);
-			x += width + GAP;
-			return button;
-		}
-
-		private void add(ClickableWidget widget) {
-			addDrawableChild(widget);
-			tabWidgets.get(rowTab).add(widget);
-		}
-	}
 
 	public DepartureEditorScreen(Screen parent) {
-		super(Text.translatable("gui.aurelia.departures.title"));
-		this.parent = parent;
+		super(Text.translatable("gui.aurelia.departures.title"), parent);
 	}
 
-	private int leftWidth() {
-		return Math.min(140, (width - MARGIN * 3) / 4);
+	/** Opened from a depot: that depot is picked. */
+	public DepartureEditorScreen(Screen parent, Depot depot) {
+		this(parent);
+		picked = depot;
+		load();
 	}
 
-	private int contentX() {
-		return MARGIN * 2 + leftWidth();
+	private static TextFieldWidget time(String value) {
+		return EditorRows.field(value, 8, text -> {
+		});
+	}
+
+	private static TextFieldWidget count(String value) {
+		return EditorRows.field(value, 4, text -> {
+		});
 	}
 
 	@Override
-	protected void init() {
-		labels.clear();
-		editButtons.clear();
-		tabButtons.clear();
-		for (final Tab each : Tab.values()) {
-			tabWidgets.put(each, new ArrayList<>());
-		}
-		final int x = contentX();
-		final int rightWidth = width - x - MARGIN;
-		final int listBottom = height - 52;
-		depotList = addDrawableChild(new SimpleListWidget<>(client, MARGIN, TOP, leftWidth(), listBottom - TOP, this::selectDepot));
-
-		// Tabs.
-		final int tabWidth = (rightWidth - 2 * GAP) / 3;
-		for (final Tab each : Tab.values()) {
-			final ButtonWidget button = addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.departures.tab." + each.name().toLowerCase(Locale.ROOT)), b -> showTab(each))
-					.dimensions(x + each.ordinal() * (tabWidth + GAP), TOP + 12, tabWidth, 20).build());
-			tabButtons.put(each, button);
-		}
-
-		final int firstRow = TOP + 38;
-		// Timed tab.
-		RowLayout row = new RowLayout(Tab.TIMED, x, firstRow).label("from");
-		firstField = row.field(TIME_FIELD, "06:00");
-		row.label("to");
-		lastField = row.field(TIME_FIELD, "23:30");
-		row.label("every");
-		gapField = row.field(NUMBER_FIELD, "10");
-		row.label("min");
-		row = new RowLayout(Tab.TIMED, x, firstRow + ROW).label("travel");
-		travelField = row.field(NUMBER_FIELD, "0");
-		row.label("min");
-		row.button("add", () -> generate(false));
-		row.button("replace", () -> generate(true));
-		row = new RowLayout(Tab.TIMED, x, firstRow + ROW * 2).label("rest");
-		restFromField = row.field(TIME_FIELD, "01:00");
-		row.label("to");
-		restToField = row.field(TIME_FIELD, "05:00");
-		row.button("rest", this::rest);
-		row = new RowLayout(Tab.TIMED, x, firstRow + ROW * 3).label("shift");
-		shiftField = row.field(NUMBER_FIELD, "5");
-		row.label("min");
-		row.button("later", () -> shift(1));
-		row.button("earlier", () -> shift(-1));
-
-		// Trains-per-hour tab.
-		row = new RowLayout(Tab.HOURLY, x, firstRow).label("hours");
-		hourFromField = row.field(TIME_FIELD, "06:00");
-		row.label("to");
-		hourToField = row.field(TIME_FIELD, "23:00");
-		row.label("every");
-		hourGapField = row.field(NUMBER_FIELD, "15");
-		row.label("min");
-		row = new RowLayout(Tab.HOURLY, x, firstRow + ROW);
-		row.button("hourly", this::setHours);
-		row.button("no_trains", this::clearHours);
-
-		// Loop tab.
-		row = new RowLayout(Tab.LOOP, x, firstRow).label("from");
-		loopFirstField = row.field(TIME_FIELD, "06:00");
-		row.label("trains");
-		trainsField = row.field(NUMBER_FIELD, "3");
-		row = new RowLayout(Tab.LOOP, x, firstRow + ROW).label("round_trip");
-		roundTripField = row.field(NUMBER_FIELD, "24");
-		row.label("min");
-		row.button("space", this::spaceEvenly);
-
-		saveTimedButton = addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.departures.save_timed"), b -> saveTimed()).dimensions(x, listBottom - 20, rightWidth, 20).build());
-		saveHourlyButton = addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.departures.save_hourly"), b -> saveHourly()).dimensions(x, listBottom - 20, rightWidth, 20).build());
-		addDrawableChild(ButtonWidget.builder(Text.translatable("gui.done"), b -> close()).dimensions(width / 2 - 75, height - 24, 150, 20).build());
-
-		final List<Depot> depots = new ArrayList<>(MtrBridge.dashboardData().depots);
-		depots.removeIf(depot -> depot.getTransportMode().continuousMovement);
-		depots.sort(Comparator.comparing(depot -> MtrBridge.displayName(depot.getName()).toLowerCase(Locale.ROOT)));
-		final List<SimpleListWidget.Item<Depot>> items = new ArrayList<>();
-		depots.forEach(depot -> items.add(new SimpleListWidget.Item<>(Text.literal(MtrBridge.displayName(depot.getName())), COLOR_TEXT, depot)));
-		depotList.setItems(items, selected);
-		showTab(tab);
+	protected List<PickList.Row<Depot>> rows() {
+		return MtrBridge.dashboardData().depots.stream()
+				.filter(depot -> !depot.getTransportMode().continuousMovement)
+				.sorted(Comparator.comparing(depot -> MtrBridge.displayName(depot.getName()).toLowerCase(Locale.ROOT)))
+				.map(NetworkRows::depot).toList();
 	}
 
-	private void showTab(Tab newTab) {
-		tab = newTab;
-		tabWidgets.forEach((each, widgets) -> widgets.forEach(widget -> widget.visible = each == tab && selected != null));
-		tabButtons.forEach((each, button) -> button.active = each != tab);
-		updateButtons();
+	@Override
+	protected Text emptyText() {
+		return Text.translatable("gui.aurelia.departures.no_depots");
 	}
 
-	private void selectDepot(Depot depot) {
-		selected = depot;
+	@Override
+	protected Text pickText() {
+		return Text.translatable("gui.aurelia.departures.pick");
+	}
+
+	@Override
+	protected void pickedAnother(@Nullable Depot before) {
+		final boolean lost = dirty && before != null;
+		load();
+		if (lost) {
+			say(Text.translatable("gui.aurelia.departures.discarded", MtrBridge.displayName(before.getName())), PickList.State.WARNING);
+		}
+	}
+
+	/** Reads how the picked depot runs now and opens on that way. */
+	private void load() {
 		dirty = false;
-		pending = depot == null ? new ArrayList<>() : MtrBridge.localDepartures(depot);
+		pending = picked == null ? new ArrayList<>() : MtrBridge.localDepartures(picked);
 		pendingFrequencies = new int[24];
-		if (depot != null) {
+		if (picked != null) {
 			for (int hour = 0; hour < 24; hour++) {
-				pendingFrequencies[hour] = (int) depot.getFrequency(hour);
+				pendingFrequencies[hour] = (int) picked.getFrequency(hour);
 			}
-			// Open on the tab that matches how the depot runs now.
-			tab = depot.getRepeatInfinitely() ? Tab.LOOP : depot.getUseRealTime() ? Tab.TIMED : Tab.HOURLY;
+			way = picked.getRepeatInfinitely() ? Way.LOOP : picked.getUseRealTime() ? Way.TIMED : Way.HOURLY;
 		}
-		setStatus(Text.empty(), COLOR_DIM);
-		showTab(tab);
 	}
 
-	private void updateButtons() {
-		final boolean ok = MtrBridge.canEdit() && selected != null;
-		editButtons.forEach(button -> button.active = ok);
-		saveTimedButton.visible = selected != null && tab != Tab.HOURLY;
-		saveHourlyButton.visible = selected != null && tab == Tab.HOURLY;
-		saveTimedButton.active = ok && (dirty || !selected.getUseRealTime());
-		saveHourlyButton.active = ok && (dirty || selected.getUseRealTime());
+	@Override
+	protected void buildFooter() {
+		save = foot(Text.translatable("gui.aurelia.departures.save"), true, this::save);
+		save.active = canSave();
 	}
 
-	private boolean invalid() {
-		setStatus(Text.translatable("gui.aurelia.departures.invalid"), COLOR_ERROR);
-		return false;
+	@Override
+	public void tick() {
+		super.tick();
+		save.active = canSave();
+	}
+
+	private boolean canSave() {
+		return picked != null && MtrBridge.canEdit() && (dirty || (way == Way.HOURLY) == picked.getUseRealTime());
+	}
+
+	@Override
+	protected List<Option> options(Depot depot) {
+		final List<Option> options = new ArrayList<>();
+		options.add(Option.segments("gui.aurelia.departures.way",
+				List.of(Text.translatable("gui.aurelia.departures.tab.timed"), Text.translatable("gui.aurelia.departures.tab.hourly"), Text.translatable("gui.aurelia.departures.tab.loop")),
+				() -> way.ordinal(), pick -> {
+			way = Way.values()[pick];
+			refreshDetails();
+		}).help("gui.aurelia.departures.way.help"));
+		options.add(Option.info(() -> Text.translatable(depot.getRepeatInfinitely() ? "gui.aurelia.departures.mode_loop" : depot.getUseRealTime() ? "gui.aurelia.departures.mode_timed" : "gui.aurelia.departures.mode_hourly"))
+				.colour(AureliaPalette.TEXT_DIM));
+		options.add(Option.info(this::summary).colour(() -> dirty ? AureliaPalette.CAUTION : AureliaPalette.TEXT));
+		switch (way) {
+			case TIMED -> timed(options);
+			case HOURLY -> hourly(options);
+			case LOOP -> loop(options);
+		}
+		if (way != Way.HOURLY && !pending.isEmpty()) {
+			options.add(Option.heading("gui.aurelia.departures.times"));
+			final StringBuilder times = new StringBuilder();
+			for (int i = 0; i < pending.size() && i < 120; i++) {
+				times.append(Timetable.format(pending.get(i))).append("   ");
+			}
+			options.add(Option.info(() -> Text.literal(times.toString().strip())).colour(AureliaPalette.TEXT_DIM));
+		}
+		return options;
+	}
+
+	private static Option field(String label, TextFieldWidget field) {
+		return EditorRows.row("gui.aurelia.departures.label." + label, field);
+	}
+
+	private Option edit(String key, Runnable press) {
+		return Option.action("gui.aurelia.departures." + key, () -> {
+			press.run();
+			refreshDetails();
+		}).enabled(MtrBridge::canEdit);
+	}
+
+	private void timed(List<Option> options) {
+		options.add(Option.heading("gui.aurelia.departures.add_heading"));
+		options.add(field("from", firstField).help("gui.aurelia.departures.time.help"));
+		options.add(field("to", lastField).help("gui.aurelia.departures.time.help"));
+		options.add(field("every", gapField));
+		options.add(field("travel", travelField).help("gui.aurelia.departures.travel.help"));
+		options.add(edit("add", () -> generate(false)).tile());
+		options.add(edit("replace", () -> generate(true)).tile());
+		options.add(Option.heading("gui.aurelia.departures.rest_heading"));
+		options.add(field("from", restFromField));
+		options.add(field("to", restToField));
+		options.add(edit("rest", this::rest));
+		options.add(Option.heading("gui.aurelia.departures.shift_heading"));
+		options.add(field("shift", shiftField));
+		options.add(edit("earlier", () -> shift(-1)).tile());
+		options.add(edit("later", () -> shift(1)).tile());
+	}
+
+	private void hourly(List<Option> options) {
+		options.add(Option.heading("gui.aurelia.departures.hourly_heading"));
+		options.add(field("from", hourFromField));
+		options.add(field("to", hourToField));
+		options.add(field("every", hourGapField).help("gui.aurelia.departures.hourly.help"));
+		options.add(edit("hourly", this::setHours).tile());
+		options.add(edit("no_trains", this::clearHours).tile());
+		options.add(Option.heading("gui.aurelia.departures.times"));
+		for (int line = 0; line < 8; line++) {
+			final int first = line * 3;
+			options.add(Option.info(() -> {
+				final StringBuilder text = new StringBuilder();
+				for (int hour = first; hour < first + 3; hour++) {
+					final long gap = Timetable.gapForFrequency(pendingFrequencies[hour]);
+					text.append(String.format(Locale.ROOT, "%02dh %-7s", hour, gap == 0 ? "—" : Math.round(gap / 60000.0) + " min"));
+				}
+				return Text.literal(text.toString());
+			}).colour(AureliaPalette.TEXT_DIM));
+		}
+	}
+
+	private void loop(List<Option> options) {
+		options.add(Option.heading("gui.aurelia.departures.loop_heading"));
+		options.add(field("first", loopFirstField).help("gui.aurelia.departures.time.help"));
+		options.add(field("trains", trainsField));
+		options.add(field("round_trip", roundTripField).help("gui.aurelia.departures.round_trip.help"));
+		options.add(edit("space", this::spaceEvenly));
+	}
+
+	/** What Save would send. */
+	private Text summary() {
+		if (way == Way.HOURLY) {
+			int hours = 0;
+			for (final int frequency : pendingFrequencies) {
+				hours += frequency > 0 ? 1 : 0;
+			}
+			return Text.translatable("gui.aurelia.departures.hours_running", hours);
+		}
+		return pending.isEmpty() ? Text.translatable("gui.aurelia.departures.none")
+				: Text.translatable("gui.aurelia.departures.summary", pending.size(), Timetable.format(pending.get(0)), Timetable.format(pending.get(pending.size() - 1)), minutesText(Timetable.longestGap(pending)));
+	}
+
+	private void invalid() {
+		say(Text.translatable("gui.aurelia.departures.invalid"), PickList.State.FAULT);
 	}
 
 	private void generate(boolean replace) {
@@ -363,94 +341,21 @@ public final class DepartureEditorScreen extends Screen {
 
 	private void changed(Text message) {
 		dirty = true;
-		setStatus(message, COLOR_OK);
-		updateButtons();
+		say(message, PickList.State.OK);
 	}
 
-	private void saveTimed() {
-		if (!MtrBridge.canEdit() || selected == null) {
+	private void save() {
+		if (!canSave()) {
 			return;
 		}
-		MtrBridge.saveDepartures(selected, pending);
+		if (way == Way.HOURLY) {
+			MtrBridge.saveFrequencies(picked, pendingFrequencies);
+			say(Text.translatable("gui.aurelia.departures.saved_hourly"), PickList.State.OK);
+		} else {
+			MtrBridge.saveDepartures(picked, pending);
+			say(Text.translatable("gui.aurelia.departures.saved_timed", pending.size()), PickList.State.OK);
+		}
 		dirty = false;
-		setStatus(Text.translatable("gui.aurelia.departures.saved_timed", pending.size()), COLOR_OK);
-		updateButtons();
-	}
-
-	private void saveHourly() {
-		if (!MtrBridge.canEdit() || selected == null) {
-			return;
-		}
-		MtrBridge.saveFrequencies(selected, pendingFrequencies);
-		dirty = false;
-		setStatus(Text.translatable("gui.aurelia.departures.saved_hourly"), COLOR_OK);
-		updateButtons();
-	}
-
-	private void setStatus(Text text, int color) {
-		status = text;
-		statusColor = color;
-	}
-
-	@Override
-	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-		ClientCompat.renderBackground(this, context, mouseX, mouseY, delta);
-		super.render(context, mouseX, mouseY, delta);
-		context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 10, COLOR_TEXT);
-		final int x = contentX();
-		final int rightWidth = width - x - MARGIN;
-		final int listBottom = height - 52;
-		context.drawCenteredTextWithShadow(textRenderer, status, width / 2, height - 34, statusColor);
-		if (selected == null) {
-			context.drawTextWithShadow(textRenderer, Text.translatable("gui.aurelia.departures.pick"), x, TOP, COLOR_DIM);
-			return;
-		}
-		final String mode = Text.translatable(selected.getRepeatInfinitely() ? "gui.aurelia.departures.mode_loop" : selected.getUseRealTime() ? "gui.aurelia.departures.mode_timed" : "gui.aurelia.departures.mode_hourly").getString();
-		final Text heading = Text.literal(MtrBridge.displayName(selected.getName()) + " — " + mode + (dirty ? " — " + Text.translatable("gui.aurelia.departures.unsaved").getString() : ""));
-		context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(heading, rightWidth).getString(), x, TOP, dirty ? COLOR_WARN : COLOR_TEXT);
-		labels.forEach(label -> {
-			if (label.tab() == tab) {
-				context.drawTextWithShadow(textRenderer, label.text(), label.x(), label.y(), COLOR_DIM);
-			}
-		});
-
-		// What Save would send, under the tab's rows and above the Save button.
-		final int rows = tab == Tab.TIMED ? 4 : 2;
-		int y = TOP + 38 + ROW * rows + 2;
-		final int bottom = listBottom - 24;
-		if (tab == Tab.HOURLY) {
-			for (int line = 0; line < 4 && y + 9 <= bottom; line++, y += 10) {
-				final StringBuilder text = new StringBuilder();
-				for (int hour = line * 6; hour < line * 6 + 6; hour++) {
-					final long gap = Timetable.gapForFrequency(pendingFrequencies[hour]);
-					text.append(String.format(Locale.ROOT, "%02dh %-5s", hour, gap == 0 ? "—" : Math.round(gap / 60000.0) + "m"));
-				}
-				context.drawText(textRenderer, textRenderer.trimToWidth(Text.literal(text.toString()), rightWidth).getString(), x, y, COLOR_DIM, true);
-			}
-			return;
-		}
-		if (pending.isEmpty()) {
-			context.drawTextWithShadow(textRenderer, Text.translatable("gui.aurelia.departures.none"), x, y, COLOR_DIM);
-			return;
-		}
-		final Text summary = Text.translatable("gui.aurelia.departures.summary", pending.size(), Timetable.format(pending.get(0)), Timetable.format(pending.get(pending.size() - 1)), minutesText(Timetable.longestGap(pending)));
-		context.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(summary, rightWidth).getString(), x, y, COLOR_TEXT);
-		y += 11;
-		final StringBuilder line = new StringBuilder();
-		for (int i = 0; i < pending.size() && i < 120; i++) {
-			line.append(Timetable.format(pending.get(i))).append("  ");
-		}
-		for (final var wrapped : textRenderer.wrapLines(Text.literal(line.toString()), rightWidth)) {
-			if (y + 9 > bottom) {
-				break;
-			}
-			context.drawTextWithShadow(textRenderer, wrapped, x, y, COLOR_DIM);
-			y += 10;
-		}
-	}
-
-	@Override
-	public void close() {
-		client.setScreen(parent);
+		refresh();
 	}
 }
