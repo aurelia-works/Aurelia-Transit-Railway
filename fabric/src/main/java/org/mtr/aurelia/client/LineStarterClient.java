@@ -4,7 +4,9 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import org.mtr.aurelia.depot.LineStarter;
 import org.mtr.core.data.TransportMode;
 import org.mtr.core.data.VehicleCar;
+import org.mtr.mod.InitClient;
 import org.mtr.mod.client.CustomResourceLoader;
+import org.mtr.mod.packet.PacketFetchNetworkData;
 import org.mtr.mod.resource.VehicleResource;
 
 import javax.annotation.Nullable;
@@ -32,6 +34,10 @@ public final class LineStarterClient {
 			client.execute(() -> {
 				waiting = false;
 				answer = read;
+				if (read.outcome() == LineStarter.Outcome.STARTED) {
+					// the Dashboard's copy does not know the new line yet
+					InitClient.REGISTRY_CLIENT.sendPacketToServer(PacketFetchNetworkData.create());
+				}
 			});
 		});
 		ServerLeft.register(LineStarterClient::forget);

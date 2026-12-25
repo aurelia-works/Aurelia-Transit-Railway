@@ -71,8 +71,8 @@ public final class PanelWindow {
 		return rects;
 	}
 
-	/** Draws the window body, top chrome bar, brand square, right-aligned clock pill, and footer bar. */
-	public static void draw(DrawContext context, TextRenderer textRenderer, MinecraftClient client, Frame f) {
+	/** Draws the window body, top chrome bar, brand square, right-aligned clock pill where the tabs leave room, and footer bar. */
+	public static void draw(DrawContext context, TextRenderer textRenderer, MinecraftClient client, Frame f, boolean clockFits) {
 		AureliaChrome.shadow(context, f.x(), f.y(), f.w(), f.h(), 1);
 		context.fill(f.x(), f.y(), f.x() + f.w(), f.y() + f.h(), AureliaPalette.SURFACE);
 		// Top chrome bar
@@ -83,10 +83,12 @@ public final class PanelWindow {
 		context.fill(f.x() + PAD, f.y() + 14, f.x() + PAD + 6, f.y() + 15, AureliaPalette.ACCENT_EDGE);
 		context.drawText(textRenderer, Text.translatable("gui.aurelia.panel.title"), f.x() + PAD + 10, f.y() + 7, AureliaPalette.TEXT, false);
 		// Right-aligned clock pill
-		final String clock = clockText(client);
-		final int pillW = textRenderer.getWidth(clock) + 10;
-		AureliaChrome.pill(context, textRenderer, f.x() + f.w() - PAD - pillW, f.y() + 4, Text.literal(clock),
-				0xFF0C2416, 0xFF166534, 0xFF4ADE80);
+		if (clockFits) {
+			final String clock = clockText(client);
+			final int pillW = textRenderer.getWidth(clock) + 10;
+			AureliaChrome.pill(context, textRenderer, f.x() + f.w() - PAD - pillW, f.y() + 4, Text.literal(clock),
+					0xFF0C2416, 0xFF166534, 0xFF4ADE80);
+		}
 		// Footer chrome bar
 		final int footerTop = f.y() + f.h() - FOOTER;
 		context.fill(f.x() + 1, footerTop, f.x() + f.w() - 1, f.y() + f.h() - 1, AureliaPalette.CHROME);

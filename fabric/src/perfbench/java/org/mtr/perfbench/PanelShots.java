@@ -219,6 +219,9 @@ public final class PanelShots implements ClientModInitializer {
 				final net.minecraft.util.math.BlockPos here = client.player.getBlockPos();
 				client.getServer().execute(() -> layFirstLine(client.getServer().getOverworld(), here));
 			}
+			if (ticks == START_TICKS - 10 * 20) {
+				org.mtr.mod.packet.PacketFetchNetworkData.ensureLoaded();
+			}
 			if (ticks >= START_TICKS) {
 				index = 0;
 				open(client);
@@ -331,12 +334,15 @@ public final class PanelShots implements ClientModInitializer {
 		ServerRails.<String>withSimulator(client.getServer(), Init.getWorldId(new org.mtr.mapping.holder.World(client.world)), simulator -> {
 			for (final Depot depot : simulator.depots) {
 				final var path = depot.getPath();
-				if (path.size() > 4) {
-					final Rail rail = path.get(path.size() / 2).getRail();
-					simulator.rails.remove(rail);
-					simulator.sync();
-					Depot.generateDepots(simulator, ObjectArrayList.of(depot));
-					return depot.getName() + ": " + path.get(path.size() / 2).getOrderedPosition1();
+				for (int i = path.size() / 3; i < path.size(); i++) {
+					final Rail rail = path.get(i).getRail();
+					if (!rail.isPlatform() && !rail.isSiding() && !rail.canTurnBack()) {
+						final String broken = depot.getName() + ": " + path.get(i).getOrderedPosition1();
+						simulator.rails.remove(rail);
+						simulator.sync();
+						Depot.generateDepots(simulator, ObjectArrayList.of(depot));
+						return broken;
+					}
 				}
 			}
 			return "no depot with a path";
