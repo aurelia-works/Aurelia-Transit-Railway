@@ -2,6 +2,7 @@ package org.mtr.mod.render;
 
 import com.logisticscraft.occlusionculling.OcclusionCullingInstance;
 import com.logisticscraft.occlusionculling.util.Vec3d;
+import org.mtr.aurelia.client.RailAdviceClient;
 import org.mtr.aurelia.render.FarView;
 import org.mtr.aurelia.render.NodeSections;
 import org.mtr.aurelia.render.ViewCulling;
@@ -172,6 +173,7 @@ public class RenderRails implements IGui {
 							renderRailStats(posStart, posEnd, railLength, railRadii.leftDouble(), railRadii.rightDouble());
 							renderRailStats(posEnd, posStart, railLength, railRadii.rightDouble(), railRadii.leftDouble());
 						}
+						RailAdviceClient.advise((ItemRailModifier) item.data, rail, ItemNodeModifierBase.getTransportMode(compoundTag), blockStateEnd, posEnd, blockStateStart, posStart, clientWorld, clientPlayerEntity);
 					}
 				}
 			}
