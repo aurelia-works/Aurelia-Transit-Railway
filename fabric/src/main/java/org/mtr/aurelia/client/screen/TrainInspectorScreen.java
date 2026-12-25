@@ -1,15 +1,24 @@
 package org.mtr.aurelia.client.screen;
 
+import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.text.Text;
 import org.mtr.aurelia.announce.StationName;
 import org.mtr.aurelia.client.ClientOperators;
 import org.mtr.aurelia.client.MtrBridge;
 import org.mtr.aurelia.client.TrainView;
+import org.mtr.aurelia.client.ui.AureliaButton;
+import org.mtr.aurelia.client.ui.AureliaChrome;
 import org.mtr.aurelia.client.ui.AureliaListFrame;
+import org.mtr.aurelia.client.map.PlacePicture;
 import org.mtr.aurelia.client.ui.AureliaPalette;
+import org.mtr.aurelia.client.ui.Box;
 import org.mtr.aurelia.client.ui.Option;
 import org.mtr.aurelia.client.ui.PickList;
+import org.mtr.core.tool.Vector;
+import org.mtr.mod.client.MinecraftClientData;
+import org.mtr.mod.data.VehicleExtension;
 
 import javax.annotation.Nullable;
 import java.util.List;
@@ -29,6 +38,8 @@ public final class TrainInspectorScreen extends AureliaListFrame<Long> {
 
 	private List<TrainView> trains = List.of();
 	private int ticks;
+	private PlacePicture picture;
+	private AureliaButton go;
 
 	public TrainInspectorScreen(Screen parent) {
 		super(Text.translatable("gui.aurelia.trains.title"), parent);
@@ -89,14 +100,8 @@ public final class TrainInspectorScreen extends AureliaListFrame<Long> {
 	@Override
 	protected List<Option> options(Long id) {
 		return List.of(
-				Option.action("gui.aurelia.jump.go", this::jump).primary()
-						.help(() -> Text.translatable(canTeleport() ? "gui.aurelia.trains.jump.tooltip" : "gui.aurelia.jump.no_permission"))
-						.enabled(() -> train(id) != null && !train(id).riding() && canTeleport()),
-				Option.info(() -> about(train(id))),
-				Option.info(() -> timing(train(id))).colour(() -> {
-					final TrainView train = train(id);
-					return train == null || train.delaySeconds() == null || Math.abs(train.delaySeconds()) < ON_TIME_SECONDS ? AureliaPalette.SUCCESS : AureliaPalette.CAUTION;
-				}));
+				Option.info(() -> timing(train(id))).colour(() -> timingColour(train(id))),
+				Option.info(() -> about(train(id))));
 	}
 
 	/** One fact a line. */
@@ -112,12 +117,53 @@ public final class TrainInspectorScreen extends AureliaListFrame<Long> {
 		if (!name(train.nextStation()).isEmpty()) {
 			lines.add(Text.translatable("gui.aurelia.trains.next_station", name(train.nextStation())).getString());
 		}
-		final String state = train.doorsOpen() ? "doors" : train.manual() ? "manual" : train.onRoute() ? "running" : "depot";
-		lines.add(Text.translatable("gui.aurelia.trains.state." + state).getString());
-		lines.add(Text.translatable("gui.aurelia.trains.speed", train.speedKmh(), train.limitKmh()).getString());
 		lines.add(Text.translatable("gui.aurelia.trains.cars", train.cars(), Math.round(train.length())).getString());
 		lines.add(Text.translatable("gui.aurelia.trains.depot", train.depot().isEmpty() ? "?" : MtrBridge.displayName(train.depot()), train.siding().isEmpty() ? "?" : train.siding()).getString());
 		return Text.literal(lines.toString());
+	}
+
+	@Override
+	protected int detailTop(Box detail) {
+		return PlacePicture.room(detail);
+	}
+
+	@Override
+	protected void buildDetail(Box top) {
+		picture = new PlacePicture(top);
+	}
+
+	/** The map moves along with the train, which has its route's colour. */
+	@Override
+	protected void drawBody(DrawContext context, int mouseX, int mouseY, float delta) {
+		final TrainView train = train(picked);
+		go.active = train != null && !train.riding() && canTeleport();
+		if (train == null) {
+			picture.drawHere(context);
+			return;
+		}
+		double x = train.x();
+		double z = train.z();
+		for (final VehicleExtension vehicle : MinecraftClientData.getInstance().vehicles) {
+			final Vector head = vehicle.getId() == train.id() ? vehicle.getHeadPosition() : null;
+			if (head != null) {
+				x = head.x;
+				z = head.z;
+			}
+		}
+		picture.draw(context, x, z, 120);
+		picture.sign(context, x, z, Text.translatable("gui.aurelia.trains.here").getString(), train.routeColor() == 0 ? AureliaPalette.LINE_HOME : AureliaChrome.mix(0xFF000000 | train.routeColor(), 0xFF000000, 0.25F));
+		final String state = train.doorsOpen() ? "doors" : train.manual() ? "manual" : train.onRoute() ? "running" : "depot";
+		picture.value(context, Text.literal(train.speedKmh() + " km/h"), AureliaPalette.TEXT, Text.translatable("gui.aurelia.trains.state." + state), Text.translatable("gui.aurelia.trains.limit", train.limitKmh()));
+	}
+
+	@Override
+	protected void buildFooter() {
+		go = foot(Text.translatable("gui.aurelia.jump.go"), true, this::jump);
+		go.setTooltip(Tooltip.of(Text.translatable(canTeleport() ? "gui.aurelia.trains.jump.tooltip" : "gui.aurelia.jump.no_permission")));
+	}
+
+	private static int timingColour(@Nullable TrainView train) {
+		return train == null || train.delaySeconds() == null || Math.abs(train.delaySeconds()) < ON_TIME_SECONDS ? AureliaPalette.SUCCESS : AureliaPalette.CAUTION;
 	}
 
 	private static Text timing(@Nullable TrainView train) {

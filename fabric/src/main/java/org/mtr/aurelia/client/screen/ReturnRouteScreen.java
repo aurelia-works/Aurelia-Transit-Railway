@@ -95,7 +95,7 @@ public final class ReturnRouteScreen extends NetworkListFrame<Route> {
 			refreshDetails();
 		}).detail(() -> Text.literal(ofPlatforms(detail.toString(), choice.options().indexOf(choice.platformId()) + 1, choice.options().size()))).enabled(() -> others)
 				.colour(choice.moved() ? AureliaPalette.SUCCESS : AureliaPalette.TEXT)
-				.help(others ? "gui.aurelia.return.cycle.tooltip" : "gui.aurelia.return.one_platform");
+				.help(others ? "gui.aurelia.control.cycle.tooltip" : "gui.aurelia.return.one_platform");
 	}
 
 	private boolean canCreate() {
