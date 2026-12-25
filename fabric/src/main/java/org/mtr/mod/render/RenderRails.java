@@ -642,6 +642,9 @@ public class RenderRails implements IGui {
 	 * frustum; otherwise (switch off, or a shadow pass) MTR's own test is kept: the piece's start is in front of the camera.
 	 */
 	private static boolean pieceInView(Camera camera, double x1, double z1, double x2, double z2, double x3, double z3, double x4, double z4, double y1, double y2) {
+		if (railDrawSkip != null && railDrawSkip.skips(x1, z1)) {
+			return false;
+		}
 		if (ViewCulling.active()) {
 			return !ViewCulling.railPieceOffScreen(x1, z1, x2, z2, x3, z3, x4, z4, y1, y2);
 		}

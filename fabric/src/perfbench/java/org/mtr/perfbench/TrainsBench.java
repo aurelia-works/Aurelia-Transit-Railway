@@ -72,6 +72,13 @@ final class TrainsBench {
 			new Stop("east", 0, 6, -24, 300, 2, -24),
 			new Stop("high", 0, 80, -60, 60, 0, 20)
 	);
+	/** Bare track close by, only for pictures: a bend that climbs, from above, from below and along it. */
+	private static final List<Stop> TRACK_STOPS = List.of(
+			new Stop("track-above", 8, 16, -84, 24, 3, -98),
+			new Stop("track-below", 20, -8, -84, 24, 3, -100),
+			new Stop("track-along", -6, 3, -90, 20, 2, -92),
+			new Stop("track-far", -20, 30, -50, 24, 3, -100)
+	);
 
 	private enum Phase {START, WALL, BUILD, PARK, STEPS, DONE}
 
@@ -102,6 +109,11 @@ final class TrainsBench {
 		for (final boolean shaders : new boolean[]{true, false}) {
 			for (final Stop stop : STOPS) {
 				steps.add(new Step(shaders, stop));
+			}
+			if (PICTURES) {
+				for (final Stop stop : TRACK_STOPS) {
+					steps.add(new Step(shaders, stop));
+				}
 			}
 		}
 		WorldRenderEvents.END.register(context -> {
