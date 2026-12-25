@@ -10,10 +10,15 @@ import net.minecraft.text.TextColor;
 /** A button in an {@link AureliaFrame}: plain, or the green one for the thing to do. A message with a colour of its own keeps it (red for what cannot be undone). */
 public final class AureliaButton extends ButtonWidget {
 
-	private final boolean primary;
+	private boolean primary;
 
 	public AureliaButton(Box box, Text message, boolean primary, Runnable press) {
 		super(box.x(), box.y(), box.w(), box.h(), message, button -> press.run(), DEFAULT_NARRATION_SUPPLIER);
+		this.primary = primary;
+	}
+
+	/** Makes it the green one or a plain one, for a screen whose first action changes. */
+	public void primary(boolean primary) {
 		this.primary = primary;
 	}
 

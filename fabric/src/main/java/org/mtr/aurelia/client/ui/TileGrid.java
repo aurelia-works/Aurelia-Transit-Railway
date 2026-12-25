@@ -1,6 +1,7 @@
 package org.mtr.aurelia.client.ui;
 
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
 import net.minecraft.client.gui.screen.narration.NarrationPart;
@@ -18,6 +19,7 @@ import java.util.function.BooleanSupplier;
 public final class TileGrid extends ClickableWidget {
 
 	private static final int GAP = 2;
+	private static final int HEADING = 15;
 
 	/** Draws one tile's picture inside {@code box}. */
 	public interface Painter {
@@ -25,6 +27,19 @@ public final class TileGrid extends ClickableWidget {
 	}
 
 	public record Tile(Text name, int width, Painter painter, BooleanSupplier chosen, Runnable press) {
+
+		/** A line of text over the tiles that follow it. */
+		public static Tile heading(Text name) {
+			return new Tile(name, Integer.MAX_VALUE, (context, box) -> {
+				final TextRenderer textRenderer = MinecraftClient.getInstance().textRenderer;
+				context.drawText(textRenderer, name, box.x() + 3, box.y() + 4, AureliaPalette.TEXT, false);
+				context.fill(box.x() + 8 + textRenderer.getWidth(name), box.y() + 8, box.right() - 2, box.y() + 9, AureliaPalette.LINE);
+			}, () -> false, null);
+		}
+
+		private boolean isHeading() {
+			return press == null;
+		}
 	}
 
 	private final ScrollArea scroll = new ScrollArea();
@@ -51,15 +66,25 @@ public final class TileGrid extends ClickableWidget {
 		int y = GAP;
 		for (final Tile tile : tiles) {
 			final int w = Math.min(room, tile.width());
-			if (x + w > room + GAP && x > GAP) {
+			if (x > GAP && (tile.isHeading() || x + w > room + GAP)) {
 				x = GAP;
 				y += tileHeight + GAP;
 			}
-			places.add(new Box(x, y, w, tileHeight));
-			x += w + GAP;
+			places.add(new Box(x, y, w, tile.isHeading() ? HEADING : tileHeight));
+			if (tile.isHeading()) {
+				y += HEADING;
+			} else {
+				x += w + GAP;
+			}
 		}
-		scroll.size(new Box(getX(), getY(), width, height), tiles.isEmpty() ? 0 : y + tileHeight + GAP);
+		scroll.size(new Box(getX(), getY(), width, height), tiles.isEmpty() ? 0 : x > GAP ? y + tileHeight + GAP : y);
 		return this;
+	}
+
+	/** The tile under the pointer or the arrow keys, so a screen can show more of it. */
+	@Nullable
+	public Tile pointed() {
+		return hovered;
 	}
 
 	/** The name of the tile being looked at, for the screen's help place. */
@@ -85,6 +110,10 @@ public final class TileGrid extends ClickableWidget {
 				continue;
 			}
 			final Tile tile = tiles.get(i);
+			if (tile.isHeading()) {
+				tile.painter().draw(context, box);
+				continue;
+			}
 			final boolean over = isHovered() && box.contains(mouseX, mouseY);
 			final boolean keyed = isFocused() && AureliaUi.keyboardNavigation() && i == cursor;
 			context.fill(box.x(), box.y(), box.right(), box.bottom(), over ? AureliaPalette.RAISED : AureliaPalette.SURFACE);
@@ -123,7 +152,7 @@ public final class TileGrid extends ClickableWidget {
 		final double x = mouseX - getX();
 		final double y = mouseY - getY() + scroll.offset();
 		for (int i = 0; i < places.size(); i++) {
-			if (places.get(i).contains(x, y)) {
+			if (!tiles.get(i).isHeading() && places.get(i).contains(x, y)) {
 				press(i);
 				break;
 			}
@@ -165,7 +194,14 @@ public final class TileGrid extends ClickableWidget {
 		if (way == 0) {
 			return false;
 		}
-		cursor = Math.max(0, Math.min(tiles.size() - 1, cursor + way));
+		int next = cursor + way;
+		while (next >= 0 && next < tiles.size() && tiles.get(next).isHeading()) {
+			next += way;
+		}
+		if (next < 0 || next >= tiles.size()) {
+			return true;
+		}
+		cursor = next;
 		final Box place = places.get(cursor);
 		scroll.reveal(place.y() - GAP, place.bottom() + GAP);
 		return true;
