@@ -24,7 +24,7 @@
 - After a teleport the game asks for less train data at a time, one request after another (#339).
 - Stations made from a description are laid out from the passenger's way through them: street, hall, gates and platforms are rooms with doors, light and furniture, on the ground, on a viaduct and underground. Stations already built in a world stay as they are; placing a saved description again gives the new building.
 - Platforms under the ground are at least 8 blocks wide; narrower ones are widened, with a warning.
-- Flat 2D rails, and the coloured track shown while you hold a rail item, are drawn from buffers instead of piece by piece every frame. In a test scene with ten trains, holding a rail item takes about 4 to 10 % less time per frame.
+- Flat 2D rails, and the coloured track shown while you hold a rail item, are drawn from buffers instead of piece by piece every frame. In a test scene with ten trains, holding a rail item takes up to about 10 % less time per frame, depending on the view.
 
 ### Fixed
 - A train that runs very late no longer stands at a platform for up to ten minutes with its doors open. It was taken for a train that is early.

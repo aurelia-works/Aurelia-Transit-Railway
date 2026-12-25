@@ -9,6 +9,7 @@ import org.mtr.aurelia.render.rail.FarRailDrawCache;
 import org.mtr.aurelia.render.rail.RailCellSkip;
 import org.mtr.aurelia.render.rail.RailDrawCache;
 import org.mtr.core.data.Rail;
+import org.mtr.core.data.RailMath;
 import org.mtr.core.data.TransportMode;
 import org.mtr.core.tool.Angle;
 import org.mtr.core.tool.Utilities;
@@ -82,6 +83,8 @@ public class RenderRails implements IGui {
 	 */
 	@Nullable
 	private static RailCellSkip railDrawSkip;
+	/** The rails that flash this frame: the one being built or under the brush. */
+	private static final ObjectArrayList<Rail> FLASHING_RAILS = new ObjectArrayList<>();
 
 	public static void render() {
 		final MinecraftClient minecraftClient = MinecraftClient.getInstance();
@@ -174,6 +177,8 @@ public class RenderRails implements IGui {
 			}
 		}
 
+		FLASHING_RAILS.clear();
+		FLASHING_RAILS.addAll(hoverRails);
 		railsToRender.forEach(rail -> {
 			final RenderState renderState = holdingRailRelated ? hoverRails.contains(rail) ? RenderState.FLASHING : RenderState.COLORED : RenderState.NORMAL;
 			switch (rail.getTransportMode()) {
@@ -336,8 +341,9 @@ public class RenderRails implements IGui {
 			final int color = renderState.hasColor ? renderState == RenderState.FLASHING ? MainRenderer.getFlashingColor(RailType.getRailColor(rail), 1) : RailType.getRailColor(rail) : ARGB_WHITE;
 
 			final Identifier texture = renderType[1] && !renderType[0] ? IRON_BLOCK_TEXTURE : defaultTexture;
-			// The flat rail and its colour come from vertex buffers where RailDrawCache has them; flashes and other texture coordinates stay here
-			railDrawSkip = renderState == RenderState.FLASHING || u1 >= 0 || v1 >= 0 || u2 >= 0 || v2 >= 0 ? null : RailDrawCache.drawFlat(clientWorld, rail, texture, yOffset, railWidth, 0.5, color, renderState.hasColor);
+			// The flat rail and its colour come from vertex buffers where RailDrawCache has them; flashes and other texture coordinates stay here.
+			// Buffers are drawn after everything else, so a rail that may lie under a flashing one stays here too, or it would cover the flash.
+			railDrawSkip = renderState == RenderState.FLASHING || mayTouchFlashingRail(rail) || u1 >= 0 || v1 >= 0 || u2 >= 0 || v2 >= 0 ? null : RailDrawCache.drawFlat(clientWorld, rail, texture, yOffset, railWidth, 0.5, color, renderState.hasColor);
 			try {
 				if (railDrawSkip != RailCellSkip.ALL) {
 					renderWithinRenderDistance(rail, (blockPos, x1, z1, x2, z2, x3, z3, x4, z4, y1, y2) -> {
@@ -622,6 +628,18 @@ public class RenderRails implements IGui {
 	/** A whole rail outside the view ("Skip off-screen trains and tracks"); false whenever that culling does not apply. */
 	private static boolean railOffScreen(MinecraftClientData.RailWrapper railWrapper) {
 		return ViewCulling.railOffScreen(railWrapper.startVector.x, railWrapper.startVector.y, railWrapper.startVector.z, railWrapper.endVector.x, railWrapper.endVector.y, railWrapper.endVector.z);
+	}
+
+	/** Whether a rail comes near enough to a flashing one to lie under it. */
+	private static boolean mayTouchFlashingRail(Rail rail) {
+		for (int i = 0; i < FLASHING_RAILS.size(); i++) {
+			final RailMath flashing = FLASHING_RAILS.get(i).railMath;
+			final RailMath railMath = rail.railMath;
+			if (railMath.minX <= flashing.maxX + 1 && railMath.maxX + 1 >= flashing.minX && railMath.minZ <= flashing.maxZ + 1 && railMath.maxZ + 1 >= flashing.minZ && railMath.minY <= flashing.maxY + 1 && railMath.maxY + 1 >= flashing.minY) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** Takes the rails wholly outside the view out of the list; does nothing when that culling does not apply. */

@@ -131,6 +131,13 @@ final class BenchScene {
 			rails.addRail(speeds(Rail.newPlatformRail(position(beyondStart, z), Angle.E, position(beyondEnd, z), Angle.W, Rail.Shape.QUADRATIC, 0, styles(), TransportMode.TRAIN), false));
 			rails.addRail(speeds(Rail.newTurnBackRail(position(beyondEnd, z), Angle.E, position(beyondEnd + TURN_BACK_LENGTH, z), Angle.W, Rail.Shape.QUADRATIC, 0, styles(), TransportMode.TRAIN), true));
 		}
+		if (Boolean.getBoolean("atr.perfbench.pictures")) {
+			// Bare track for close pictures: two bends that climb, at different speeds, and a level one-way rail
+			for (int i = 0; i < 2; i++) {
+				rails.addRail(Rail.newRail(new Position(anchorX, TRACK_Y, anchorZ - 90 - i * 5), Angle.E, new Position(anchorX + 40 - i * 5, TRACK_Y + 8, anchorZ - 130), Angle.S, Rail.Shape.QUADRATIC, 0, styles(), i == 0 ? 40 : 200, i == 0 ? 40 : 200, false, false, true, false, true, TransportMode.TRAIN));
+			}
+			rails.addRail(Rail.newRail(position(anchorX, anchorZ - 84), Angle.E, position(anchorX + 40, anchorZ - 84), Angle.W, Rail.Shape.QUADRATIC, 0, styles(), 80, 0, false, false, true, false, true, TransportMode.TRAIN));
+		}
 		LOGGER.info("Bench scene: sending {} rails, {} m trains", LINES * 6, trainLength);
 		Init.sendMessageC2S("update_data", server, mtrWorld, rails, (UpdateDataResponse response) -> {
 			PacketUpdateData.sendDirectlyToClientDepotUpdate(serverWorld, response);

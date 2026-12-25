@@ -72,6 +72,21 @@ final class TrainsBench {
 			new Stop("east", 0, 6, -24, 300, 2, -24),
 			new Stop("high", 0, 80, -60, 60, 0, 20)
 	);
+	/** Bare track close by, only for pictures: a bend that climbs, from above, from below and along it. */
+	private static final List<Stop> TRACK_STOPS = List.of(
+			new Stop("track-above", 8, 16, -84, 24, 3, -98),
+			new Stop("track-below", 20, -8, -84, 24, 3, -100),
+			new Stop("track-along", -6, 3, -90, 20, 2, -92),
+			new Stop("track-far", -20, 30, -50, 24, 3, -100)
+	);
+	/** Eyes above the first node of the one-way rail, looking at it with its other node picked: the flashing preview lies over that rail. Three pictures, for three moments of the flash. */
+	private static final List<Stop> PREVIEW_STOPS = List.of(
+			new Stop("preview-1", -2, 0.88, -83.5, 0.5, -1.57, -83.5),
+			new Stop("preview-2", -2, 0.88, -83.5, 0.5, -1.57, -83.5),
+			new Stop("preview-3", -2, 0.88, -83.5, 0.5, -1.57, -83.5)
+	);
+	/** {@code -Datr.perfbench.stops=preview} keeps only the stops whose name starts so. */
+	private static final String ONLY_STOPS = System.getProperty("atr.perfbench.stops", "");
 
 	private enum Phase {START, WALL, BUILD, PARK, STEPS, DONE}
 
@@ -103,7 +118,18 @@ final class TrainsBench {
 			for (final Stop stop : STOPS) {
 				steps.add(new Step(shaders, stop));
 			}
+			if (PICTURES) {
+				for (final Stop stop : TRACK_STOPS) {
+					steps.add(new Step(shaders, stop));
+				}
+				if (HANDS && shaders) {
+					for (final Stop stop : PREVIEW_STOPS) {
+						steps.add(new Step(true, stop));
+					}
+				}
+			}
 		}
+		steps.removeIf(step -> !step.stop().name().startsWith(ONLY_STOPS));
 		WorldRenderEvents.END.register(context -> {
 			final long now = System.nanoTime();
 			if (sampling && lastFrame != 0) {
@@ -296,6 +322,12 @@ final class TrainsBench {
 			} else {
 				PerfBench.shaders(step.shaders());
 			}
+		}
+		if (step.stop().name().startsWith("preview")) {
+			for (final long x : new long[]{anchorX, anchorX + 40}) {
+				command(client, String.format(Locale.ROOT, "setblock %d %d %d mtr:rail[facing=false,is_connected=true]", x, BenchScene.TRACK_Y, anchorZ - 84));
+			}
+			command(client, String.format(Locale.ROOT, "item replace entity @s hotbar.0 with mtr:rail_connector_160{pos:%dL,transport_mode:\"TRAIN\"}", net.minecraft.util.math.BlockPos.asLong((int) anchorX + 40, BenchScene.TRACK_Y, (int) anchorZ - 84)));
 		}
 		settleTicks = switching && !HANDS ? SHADER_SETTLE_TICKS : SETTLE_TICKS;
 		stepTicks = 0;
