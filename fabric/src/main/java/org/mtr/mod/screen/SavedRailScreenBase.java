@@ -1,14 +1,11 @@
 package org.mtr.mod.screen;
 
-import org.mtr.aurelia.client.ui.AureliaPalette;
-import org.mtr.aurelia.client.ui.AureliaUi;
 import org.mtr.core.data.AreaBase;
 import org.mtr.core.data.SavedRailBase;
 import org.mtr.core.data.TransportMode;
 import org.mtr.mapping.holder.ClickableWidget;
 import org.mtr.mapping.holder.MutableText;
 import org.mtr.mapping.mapper.GraphicsHolder;
-import org.mtr.mapping.mapper.GuiDrawing;
 import org.mtr.mapping.mapper.ScreenExtension;
 import org.mtr.mapping.mapper.TextFieldWidgetExtension;
 import org.mtr.mapping.tool.TextCase;
@@ -57,9 +54,6 @@ public abstract class SavedRailScreenBase<T extends SavedRailBase<T, U>, U exten
 		super.init2();
 
 		controlWidth = width - textWidth - SQUARE_SIZE * 2;
-		if (AureliaUi.active()) {
-			controlWidth = Math.min(300, controlWidth);
-		}
 		IDrawing.setPositionAndWidth(textFieldSavedRailNumber, SQUARE_SIZE + textWidth + TEXT_FIELD_PADDING / 2, SQUARE_SIZE + TEXT_FIELD_PADDING / 2, controlWidth - TEXT_FIELD_PADDING);
 		textFieldSavedRailNumber.setText2(savedRailBase.getName());
 		textFieldSavedRailNumber.setChangedListener2(text -> savedRailBase.setName(textFieldSavedRailNumber.getText2()));
@@ -98,17 +92,6 @@ public abstract class SavedRailScreenBase<T extends SavedRailBase<T, U>, U exten
 	public void render(GraphicsHolder graphicsHolder, int mouseX, int mouseY, float delta) {
 		try {
 			renderBackground(graphicsHolder);
-			if (AureliaUi.active()) {
-				final int right = SQUARE_SIZE + textWidth + controlWidth;
-				final GuiDrawing rows = new GuiDrawing(graphicsHolder);
-				rows.beginDrawingRectangle();
-				rows.drawRectangle(SQUARE_SIZE - 6, SQUARE_SIZE, right, SQUARE_SIZE * 2 + TEXT_FIELD_PADDING, AureliaPalette.RAISED);
-				rows.drawRectangle(SQUARE_SIZE - 6, SQUARE_SIZE, SQUARE_SIZE - 4, SQUARE_SIZE * 2 + TEXT_FIELD_PADDING, AureliaPalette.ACCENT_LIGHT);
-				if (showScheduleControls && this instanceof SidingScreen siding) {
-					siding.drawSliderRows(rows, right);
-				}
-				rows.finishDrawingRectangle();
-			}
 			graphicsHolder.drawText(savedRailNumberText, SQUARE_SIZE, SQUARE_SIZE + TEXT_FIELD_PADDING / 2 + TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
 			super.render(graphicsHolder, mouseX, mouseY, delta);
 		} catch (Exception e) {

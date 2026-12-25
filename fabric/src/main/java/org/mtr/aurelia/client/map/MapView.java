@@ -39,10 +39,14 @@ public final class MapView {
 		MapGround.draw(context, left, top, width, height, camera.centerX(), camera.centerZ(), camera.scale());
 		if (network != null) {
 			if (MapSettings.stations()) {
-				drawStations(context, client.textRenderer, network, left, top, width, height, camera);
+				drawStations(context, client.textRenderer, network, left, top, width, height, camera, false);
 			}
 			if (MapSettings.rails()) {
 				drawRails(context, network, left, top, width, height, camera, 2);
+			}
+			if (MapSettings.stations() && camera.scale() >= LABEL_SCALE) {
+				// after the rails, and above the middle, where the track usually runs
+				drawStations(context, client.textRenderer, network, left, top, width, height, camera, true);
 			}
 			if (MapSettings.stations() && MapSettings.busy()) {
 				drawBusy(context, client.textRenderer, network, left, top, width, height, camera);
@@ -90,7 +94,7 @@ public final class MapView {
 		}
 	}
 
-	private static void drawStations(DrawContext context, TextRenderer text, SeenNetwork network, int left, int top, int width, int height, MapCamera camera) {
+	private static void drawStations(DrawContext context, TextRenderer text, SeenNetwork network, int left, int top, int width, int height, MapCamera camera, boolean names) {
 		for (final SeenNetwork.Area area : network.stations()) {
 			final int x1 = (int) Math.floor(camera.screenX(area.minX(), left, width));
 			final int y1 = (int) Math.floor(camera.screenY(area.minZ(), top, height));
@@ -99,10 +103,10 @@ public final class MapView {
 			if (x2 < left || y2 < top || x1 > left + width || y1 > top + height) {
 				continue;
 			}
-			context.fill(x1, y1, Math.max(x1 + 2, x2), Math.max(y1 + 2, y2), 0x60000000 | area.color() & 0xFFFFFF);
-			if (camera.scale() >= LABEL_SCALE) {
-				final String name = area.name().split("\\|", 2)[0];
-				context.drawCenteredTextWithShadow(text, name, (x1 + x2) / 2, Math.max(y1, (y1 + y2) / 2 - 4), 0xFFFFFF);
+			if (names) {
+				context.drawCenteredTextWithShadow(text, area.name().split("\\|", 2)[0], (x1 + x2) / 2, Math.max(y1, (y1 + y2) / 2 - 12), 0xFFFFFF);
+			} else {
+				context.fill(x1, y1, Math.max(x1 + 2, x2), Math.max(y1 + 2, y2), 0x60000000 | area.color() & 0xFFFFFF);
 			}
 		}
 	}

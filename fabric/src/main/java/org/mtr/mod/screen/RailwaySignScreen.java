@@ -325,4 +325,45 @@ public class RailwaySignScreen extends ScreenExtension implements IGui {
 	private interface LoopSignsCallback {
 		void loopSignsCallback(int index, int x, int y, boolean isBig);
 	}
+
+	/** For ATR's screen in this one's place, which is only for signs: other boards open the platform chooser directly. */
+	public boolean atr$isSign() {
+		return isRailwaySign;
+	}
+
+	public BlockPos atr$pos() {
+		return signPos;
+	}
+
+	public String[] atr$signIds() {
+		return signIds;
+	}
+
+	public LongAVLTreeSet atr$selectedIds() {
+		return selectedIds;
+	}
+
+	public ObjectArrayList<String> atr$allSignIds() {
+		return allSignIds;
+	}
+
+	/** What a platform, line, station or exit sign chooses from, or null for any other sign. */
+	@Nullable
+	public ObjectImmutableList<DashboardListItem> atr$choices(@Nullable String signId) {
+		if (signId == null) {
+			return null;
+		}
+		switch (signId.replace("_flipped", "")) {
+			case "exit_letter":
+				return exitsForList;
+			case "platform":
+				return platformsForList;
+			case "line":
+				return new ObjectImmutableList<>(routesForList);
+			case "station":
+				return new ObjectImmutableList<>(stationsForList);
+			default:
+				return null;
+		}
+	}
 }

@@ -57,4 +57,13 @@ public class DeleteConfirmationScreen extends MTRScreenBase implements IGui {
 	private void onNo() {
 		onClose2();
 	}
+
+	/** For ATR's screen in this one's place. */
+	public Runnable atr$deleteCallback() {
+		return deleteCallback;
+	}
+
+	public String atr$name() {
+		return name;
+	}
 }

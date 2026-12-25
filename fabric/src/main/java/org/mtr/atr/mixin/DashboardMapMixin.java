@@ -83,6 +83,11 @@ public abstract class DashboardMapMixin extends ClickableWidgetExtension impleme
 		this.scale = clamped.scale();
 	}
 
+	@Override
+	public boolean atr$menuOpen() {
+		return this.atr$pinMenu.isOpen();
+	}
+
 	@ModifyArg(
 			method = "render",
 			at = @At(value = "INVOKE", target = "Lorg/mtr/mapping/mapper/GraphicsHolder;drawText(Lorg/mtr/mapping/holder/MutableText;IIIZI)V"),
@@ -99,7 +104,8 @@ public abstract class DashboardMapMixin extends ClickableWidgetExtension impleme
 			index = 2
 	)
 	private int atr$offsetMousePositionBelowBar(int y) {
-		return Dashboard41.active() ? y : this.getY2() + DashboardLayout.MOUSE_COORDS_Y;
+		// while editing, MTR's hint has the first line, and both don't fit beside each other in a small window
+		return Dashboard41.active() ? this.atr$editing ? y + 12 : y : this.getY2() + DashboardLayout.MOUSE_COORDS_Y;
 	}
 
 	@Inject(method = "render", at = @At(value = "INVOKE", target = "Lorg/mtr/mod/screen/WorldMap;forEachTile(Ljava/util/function/Consumer;)V"))
@@ -129,6 +135,9 @@ public abstract class DashboardMapMixin extends ClickableWidgetExtension impleme
 		final DrawContext context = ((GraphicsHolderDrawContext) (Object) graphicsHolder).atr$getDrawContext();
 		if (this.showStations) {
 			DashboardMapLayers.farStations(context, this.getX2(), this.getY2(), this.width, this.height, this.centerX, this.centerY, this.scale);
+		}
+		if (Dashboard41.active() && !this.atr$editing) {
+			DashboardMapLayers.picked(context, this.getX2(), this.getY2(), this.width, this.height, this.centerX, this.centerY, this.scale);
 		}
 		DashboardMapLayers.pins(context, this.getX2(), this.getY2(), this.width, this.height, this.centerX, this.centerY, this.scale);
 	}

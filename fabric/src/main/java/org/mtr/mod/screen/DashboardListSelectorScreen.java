@@ -141,4 +141,26 @@ public class DashboardListSelectorScreen extends MTRScreenBase implements IGui {
 		}
 		updateList();
 	}
+
+	/** For ATR's screen in this one's place. */
+	public ObjectImmutableList<DashboardListItem> atr$allData() {
+		return allData;
+	}
+
+	public LongCollection atr$selectedIds() {
+		return selectedIds;
+	}
+
+	public boolean atr$single() {
+		return isSingleSelect;
+	}
+
+	public boolean atr$repeat() {
+		return canRepeat;
+	}
+
+	/** What this screen, or a subclass, does when the selection changes. */
+	public void atr$changed() {
+		updateList();
+	}
 }

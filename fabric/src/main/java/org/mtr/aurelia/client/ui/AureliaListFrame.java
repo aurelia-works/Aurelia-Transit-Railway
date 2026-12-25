@@ -97,9 +97,11 @@ public abstract class AureliaListFrame<T> extends AureliaFrame {
 		refresh();
 	}
 
-	/** Reads only the rows again, for a list that changes while its options read their own live values. */
+	/** Reads only the rows again, for a list that changes while its options read their own live values. Does nothing before the list is there. */
 	protected final void refreshList() {
-		list.set(rows(), picked);
+		if (list != null) {
+			list.set(rows(), picked);
+		}
 	}
 
 	/** Reads the rows and the options again; what is picked stays picked. */

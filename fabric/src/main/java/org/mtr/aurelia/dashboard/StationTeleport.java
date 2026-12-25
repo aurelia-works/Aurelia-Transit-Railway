@@ -8,6 +8,7 @@ import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.Text;
 import org.mtr.aurelia.client.ClientOperators;
 import org.mtr.aurelia.client.screen.JumpScreen;
+import org.mtr.core.data.AreaBase;
 import org.mtr.core.data.Station;
 import org.mtr.mod.data.IGui;
 import org.mtr.mod.screen.DashboardList;
@@ -55,12 +56,18 @@ public final class StationTeleport {
 	}
 
 	private static void teleport(DashboardList list) {
-		final MinecraftClient client = MinecraftClient.getInstance();
 		final Station station = hoveredStation(list);
-		if (station == null || client.player == null || !ClientOperators.isOperator(client)) {
+		if (station != null) {
+			teleport(station);
+		}
+	}
+
+	static void teleport(AreaBase<?, ?> area) {
+		final MinecraftClient client = MinecraftClient.getInstance();
+		if (client.player == null || !ClientOperators.isOperator(client)) {
 			return;
 		}
-		JumpScreen.areaCommand(station).ifPresent(command -> {
+		JumpScreen.areaCommand(area).ifPresent(command -> {
 			client.player.networkHandler.sendCommand(command);
 			client.setScreen(null);
 		});

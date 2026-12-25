@@ -5,6 +5,7 @@ import org.mtr.aurelia.client.MtrBridge;
 import org.mtr.aurelia.client.ui.PickList;
 import org.mtr.core.data.AreaBase;
 import org.mtr.core.data.Depot;
+import org.mtr.core.data.NameColorDataBase;
 import org.mtr.core.data.Platform;
 import org.mtr.core.data.Position;
 import org.mtr.core.data.Route;
@@ -14,12 +15,12 @@ import org.mtr.core.data.Station;
 import java.util.List;
 
 /** How a line, a station and a depot read in every list: the name, its own colour, and what tells it apart from others of that name. */
-final class NetworkRows {
+public final class NetworkRows {
 
 	private NetworkRows() {
 	}
 
-	static PickList.Row<Route> route(Route route) {
+	public static PickList.Row<Route> route(Route route) {
 		return new PickList.Row<>(route, name(route.getName(), route.getRouteNumber()), stops(route), 0xFF000000 | route.getColor(), PickList.State.NONE);
 	}
 
@@ -38,12 +39,17 @@ final class NetworkRows {
 		return Text.empty().append(count).append(way);
 	}
 
-	static PickList.Row<Station> station(Station station) {
+	public static PickList.Row<Station> station(Station station) {
 		return new PickList.Row<>(station, name(station.getName(), ""), Text.translatable(station.savedRails.size() == 1 ? "gui.aurelia.rows.platform" : "gui.aurelia.rows.platforms", station.savedRails.size(), where(station)), 0xFF000000 | station.getColor(), PickList.State.NONE);
 	}
 
-	static PickList.Row<Depot> depot(Depot depot) {
+	public static PickList.Row<Depot> depot(Depot depot) {
 		return new PickList.Row<>(depot, name(depot.getName(), ""), Text.translatable(depot.savedRails.size() == 1 ? "gui.aurelia.rows.siding" : "gui.aurelia.rows.sidings", depot.savedRails.size(), where(depot)), 0xFF000000 | depot.getColor(), PickList.State.NONE);
+	}
+
+	/** What a list or a card calls a station, line or depot. */
+	public static Text title(NameColorDataBase data) {
+		return name(data.getName(), data instanceof Route route ? route.getRouteNumber() : "");
 	}
 
 	private static Text name(String name, String number) {
