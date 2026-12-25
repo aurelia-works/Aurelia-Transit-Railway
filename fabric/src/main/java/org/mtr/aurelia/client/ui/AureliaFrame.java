@@ -163,7 +163,7 @@ public abstract class AureliaFrame extends CompatScreen {
 		navigation = lines.isEmpty() ? 0 : navigationWidth(lines, w);
 		final int room = w - navigation - 2 * PAD;
 		sideHelp = helpBeside() && room >= SIDE_HELP_FROM;
-		footer = sideHelp ? 26 : 38;
+		footer = sideHelp ? 26 : 30;
 		final Box inside = new Box(window.x() + navigation + PAD, window.y() + HEADER + 5, room, h - HEADER - footer - 9);
 		body = sideHelp ? inside.left(room - room / 3) : inside;
 		footerRight = window.right() - PAD;

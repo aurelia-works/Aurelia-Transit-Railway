@@ -23,6 +23,7 @@ public final class MapSettings {
 	public static final int SCAN_MIN = 1;
 	public static final int SCAN_MAX = 16;
 
+	private static boolean lines = true;
 	private static boolean rails = true;
 	private static boolean stations = true;
 	private static boolean trains = true;
@@ -52,6 +53,7 @@ public final class MapSettings {
 	/** Missing keys keep the defaults. Extra keys are ignored. */
 	private static void apply(JsonObject json) {
 		defaults();
+		lines = json.has("lines") ? json.get("lines").getAsBoolean() : lines;
 		rails = json.has("rails") ? json.get("rails").getAsBoolean() : rails;
 		stations = json.has("stations") ? json.get("stations").getAsBoolean() : stations;
 		trains = json.has("trains") ? json.get("trains").getAsBoolean() : trains;
@@ -61,12 +63,18 @@ public final class MapSettings {
 	}
 
 	private static void defaults() {
+		lines = true;
 		rails = true;
 		stations = true;
 		trains = true;
 		busy = true;
 		railHue = 210;
 		scanPerTick = 4;
+	}
+
+	/** The coloured lines of the network, while the map is too far out to follow the track itself. */
+	public static boolean lines() {
+		return lines;
 	}
 
 	public static boolean rails() {
@@ -97,6 +105,11 @@ public final class MapSettings {
 	/** The rail colour, from the hue slider. */
 	public static int railColor() {
 		return 0xFF000000 | Color.HSBtoRGB(railHue / (float) HUE_MAX, 0.45F, 0.95F) & 0xFFFFFF;
+	}
+
+	public static void toggleLines() {
+		lines = !lines;
+		save();
 	}
 
 	public static void toggleRails() {
@@ -135,6 +148,7 @@ public final class MapSettings {
 
 	private static JsonObject toJson() {
 		final JsonObject json = new JsonObject();
+		json.addProperty("lines", lines);
 		json.addProperty("rails", rails);
 		json.addProperty("stations", stations);
 		json.addProperty("trains", trains);

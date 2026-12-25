@@ -11,14 +11,15 @@ import org.lwjgl.glfw.GLFW;
 import org.mtr.atr.compat.ClientCompat;
 import org.mtr.atr.compat.CompatScreen;
 import org.mtr.aurelia.client.MtrBridge;
-import org.mtr.aurelia.client.ui.AureliaButton;
 import org.mtr.aurelia.client.ui.AureliaChrome;
 import org.mtr.aurelia.client.ui.AureliaPalette;
 import org.mtr.aurelia.client.ui.AureliaUi;
 import org.mtr.aurelia.client.ui.Box;
 import org.mtr.aurelia.client.ui.PickList;
-import org.mtr.aurelia.dashboard.DashboardLayout;
+import org.mtr.aurelia.client.screen.NetworkRows;
+import org.mtr.aurelia.dashboard.Dashboard41;
 import org.mtr.aurelia.map.MapCamera;
+import org.mtr.core.data.Station;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -29,16 +30,13 @@ import java.util.function.BooleanSupplier;
 /**
  * The full-screen map: drag to move, scroll to zoom about the cursor, C to come back to the player, right-click to set
  * home, add a landmark or remove a pin. Laid out like the dashboard: the stations seen so far in a searchable list down the
- * left, where a pick moves the map there, and the map beside it with its switches (the same as the panel's Map tab) at the
- * top, and a bar at the bottom with the cursor's coordinates, the zoom and the way back to the player. The world keeps running behind it.
+ * left, where a pick moves the map there, and the map in all the rest of the window with its switches (the same as the
+ * panel's Map tab) at the top, its buttons at the right and the place under the cursor in the corner. The world keeps running behind it.
  */
 public final class WorldMapScreen extends CompatScreen {
 
 	private static final int MARGIN = 4;
-	private static final int BUTTON = 18;
-	/** The bar at the bottom with the coordinates, the hint and the zoom. */
-	private static final int BAR = BUTTON + 4;
-	private static final int PANEL = DashboardLayout.PANEL_WIDTH;
+	private static final int PLATE = 0xC00A0D13;
 	private static final int FIELD = 14;
 	private static double lastScale = 1;
 	private static String lastFilter = "";
@@ -50,11 +48,12 @@ public final class WorldMapScreen extends CompatScreen {
 	@Nullable
 	private SeenNetwork network;
 	private int version;
+	private int panel;
 	private boolean dragging;
 	private int cursorX = Integer.MIN_VALUE;
 	private int cursorZ = Integer.MIN_VALUE;
 	private Text cursor = Text.empty();
-	/** How to use the map, as far as the bottom bar has room for it. */
+	/** How to use the map, as far as the foot of it has room. */
 	private Text hint = Text.empty();
 
 	public WorldMapScreen() {
@@ -65,24 +64,33 @@ public final class WorldMapScreen extends CompatScreen {
 
 	@Override
 	protected void init() {
-		int x = PANEL + MARGIN;
+		panel = Dashboard41.panel(width);
+		int x = panel + MARGIN;
+		x = layer(x, "gui.aurelia.map.layer.lines", "gui.aurelia.map.lines", MapSettings::lines, MapSettings::toggleLines);
 		x = layer(x, "gui.aurelia.map.layer.rails", "gui.aurelia.map.rails", MapSettings::rails, MapSettings::toggleRails);
 		x = layer(x, "gui.aurelia.map.layer.stations", "gui.aurelia.map.stations", MapSettings::stations, MapSettings::toggleStations);
 		x = layer(x, "gui.aurelia.map.layer.trains", "gui.aurelia.map.trains", MapSettings::trains, MapSettings::toggleTrains);
 		layer(x, "gui.aurelia.map.layer.busy", "gui.aurelia.map.busy", MapSettings::busy, MapSettings::toggleBusy);
 
-		final int bottom = height - 1 - BUTTON;
-		final Text centre = Text.translatable("gui.aurelia.map.centre");
-		final int centreX = width - MARGIN - textRenderer.getWidth(centre) - 12;
-		addDrawableChild(new AureliaButton(new Box(centreX, bottom, width - MARGIN - centreX, BUTTON), centre, false, this::centre));
-		addDrawableChild(new AureliaButton(new Box(centreX - 2 - BUTTON, bottom, BUTTON, BUTTON), Text.literal("+"), false, () -> zoom(1.25)));
-		addDrawableChild(new AureliaButton(new Box(centreX - 4 - BUTTON * 2, bottom, BUTTON, BUTTON), Text.literal("-"), false, () -> zoom(0.8)));
+		final MapButton[] buttons = {
+				new MapButton(MapButton.IN, Text.translatable("gui.aurelia.network.zoom_in"), () -> false, () -> zoom(1.6)),
+				new MapButton(MapButton.OUT, Text.translatable("gui.aurelia.network.zoom_out"), () -> false, () -> zoom(0.625)),
+				new MapButton(MapButton.WHOLE, Text.translatable("gui.aurelia.network.whole"), () -> false, this::whole),
+				new MapButton(MapButton.ME, Text.translatable("gui.aurelia.network.me"), () -> false, this::centre)
+		};
+		int y = height - MARGIN - buttons.length * (MapButton.SIZE + 1);
+		for (final MapButton button : buttons) {
+			button.setX(width - MARGIN - MapButton.SIZE);
+			button.setY(y);
+			addDrawableChild(button);
+			y += MapButton.SIZE + 1;
+		}
 
-		filter = addDrawableChild(new TextFieldWidget(textRenderer, 2, 3, PANEL - 5, FIELD, Text.translatable("gui.aurelia.map.find_station")));
+		filter = addDrawableChild(new TextFieldWidget(textRenderer, 2, 3, panel - 5, FIELD, Text.translatable("gui.aurelia.map.find_station")));
 		filter.setMaxLength(64);
 		filter.setText(lastFilter);
 		final Long picked = stations == null ? null : stations.picked();
-		stations = addDrawableChild(new PickList<Long>(new Box(0, FIELD + 6, PANEL - 1, height - FIELD - 6), AureliaPalette.LINE_WORLD, this::goTo).whenEmpty(Text.translatable("gui.aurelia.map.stations_none")));
+		stations = addDrawableChild(new PickList<Long>(new Box(0, FIELD + 6, panel - 1, height - FIELD - 6), AureliaPalette.LINE_WORLD, this::goTo).whenEmpty(Text.translatable("gui.aurelia.map.stations_none")));
 		stations.search(lastFilter);
 		network = null;
 		readStations(picked);
@@ -90,7 +98,7 @@ public final class WorldMapScreen extends CompatScreen {
 			lastFilter = text;
 			stations.search(text);
 		});
-		final int room = centreX - 4 - BUTTON * 2 - PANEL - 100;
+		final int room = width - panel - 130;
 		hint = Text.translatable("gui.aurelia.map.hint");
 		if (textRenderer.getWidth(hint) > room) {
 			hint = Text.translatable("gui.aurelia.map.hint.short");
@@ -104,7 +112,7 @@ public final class WorldMapScreen extends CompatScreen {
 	private int layer(int x, String key, String longKey, BooleanSupplier on, Runnable flip) {
 		final Text name = Text.translatable(key);
 		final int w = textRenderer.getWidth(name) + 8;
-		final LayerTab tab = addDrawableChild(new LayerTab(new Box(x, MARGIN, w, BUTTON - 2), name, on, flip));
+		final LayerTab tab = addDrawableChild(new LayerTab(new Box(x, MARGIN, w, 16), name, on, flip));
 		tab.setTooltip(Tooltip.of(Text.translatable(longKey, ScreenTexts.onOrOff(on.getAsBoolean()))));
 		return x + w + 2;
 	}
@@ -119,12 +127,25 @@ public final class WorldMapScreen extends CompatScreen {
 		version = now == null ? 0 : now.stationsVersion();
 		final List<PickList.Row<Long>> rows = new ArrayList<>();
 		if (now != null) {
-			now.stationsById().forEach((id, area) -> rows.add(new PickList.Row<>(id, Text.literal(MtrBridge.displayName(area.name())),
-					Text.translatable("gui.aurelia.map.cursor", (area.minX() + area.maxX()) / 2, (area.minZ() + area.maxZ()) / 2), 0xFF000000 | area.color(), PickList.State.NONE)));
+			// a station the server no longer has is not offered, once the server's list for this world is in
+			final var known = MtrBridge.dashboardData().stationIdMap;
+			final boolean listed = now.stationsById().keySet().stream().anyMatch(id -> known.containsKey((long) id));
+			now.stationsById().entrySet().stream().filter(entry -> !listed || known.containsKey((long) entry.getKey())).forEach(entry -> {
+				final long id = entry.getKey();
+				final SeenNetwork.Area area = entry.getValue();
+				rows.add(new PickList.Row<>(id, Text.literal(MtrBridge.displayName(area.name())),
+					detail(id, area), 0xFF000000 | area.color(), PickList.State.NONE));
+			});
 		}
 		rows.sort(Comparator.comparing(row -> row.title().getString(), String.CASE_INSENSITIVE_ORDER));
 		stations.set(rows, picked);
 		filter.setPlaceholder(Text.translatable("gui.aurelia.network.search.stations", rows.size()).styled(style -> style.withColor(AureliaPalette.TEXT_DIM & 0xFFFFFF)));
+	}
+
+	/** The lines that call there, once the server has sent them; until then where it is. */
+	private static Text detail(long id, SeenNetwork.Area area) {
+		final Station station = MtrBridge.dashboardData().stationIdMap.get(id);
+		return station == null ? Text.translatable("gui.aurelia.map.cursor", (area.minX() + area.maxX()) / 2, (area.minZ() + area.maxZ()) / 2) : NetworkRows.station(station).detail();
 	}
 
 	private void goTo(@Nullable Long id) {
@@ -140,13 +161,21 @@ public final class WorldMapScreen extends CompatScreen {
 		}
 	}
 
+	private void whole() {
+		final double[] box = MapView.network();
+		if (box != null) {
+			camera.center((box[0] + box[2]) / 2, (box[1] + box[3]) / 2);
+			zoom(Math.min(1, Math.min((mapWidth() - 90) / Math.max(1, box[2] - box[0]), (height - 60) / Math.max(1, box[3] - box[1]))) / camera.scale());
+		}
+	}
+
 	private void zoom(double factor) {
-		camera.zoomAt(factor, PANEL + mapWidth() / 2.0, height / 2.0, PANEL, 0, mapWidth(), height);
+		camera.zoomAt(factor, panel + mapWidth() / 2.0, height / 2.0, panel, 0, mapWidth(), height);
 		lastScale = camera.scale();
 	}
 
 	private int mapWidth() {
-		return width - PANEL;
+		return width - panel;
 	}
 
 	@Override
@@ -154,23 +183,29 @@ public final class WorldMapScreen extends CompatScreen {
 		// claims this frame's background, so super.render on 1.20.4 does not dim the map
 		ClientCompat.renderBackground(this, context, mouseX, mouseY, delta);
 		readStations(stations.picked());
-		MapView.draw(context, PANEL, 0, mapWidth(), height, camera);
+		MapView.draw(context, panel, 0, mapWidth(), height, camera, stations.picked() == null ? 0 : stations.picked(), mouseX, mouseY);
 		ServerTiles.askInView(mapWidth(), height, camera.centerX(), camera.centerZ(), camera.scale());
-		context.fill(0, 0, PANEL, height, AureliaPalette.SURFACE);
-		context.fill(PANEL - 1, 0, PANEL, height, AureliaPalette.LINE);
-		context.fill(PANEL, height - BAR, width, height, AureliaPalette.SURFACE);
-		context.fill(PANEL, height - BAR, width, height - BAR + 1, AureliaPalette.LINE);
+		context.fill(0, 0, panel, height, AureliaPalette.SURFACE);
+		context.fill(panel - 1, 0, panel, height, AureliaPalette.LINE);
 		super.render(context, mouseX, mouseY, delta);
-		final int worldX = (int) Math.floor(camera.worldX(mouseX, PANEL, mapWidth()));
+		final int worldX = (int) Math.floor(camera.worldX(mouseX, panel, mapWidth()));
 		final int worldZ = (int) Math.floor(camera.worldZ(mouseY, 0, height));
 		if (worldX != cursorX || worldZ != cursorZ) {
 			cursorX = worldX;
 			cursorZ = worldZ;
 			cursor = Text.translatable("gui.aurelia.map.cursor", worldX, worldZ);
 		}
-		context.drawText(textRenderer, cursor, PANEL + MARGIN + 2, height - BAR + 7, AureliaPalette.TEXT, false);
-		context.drawText(textRenderer, hint, PANEL + 96, height - BAR + 7, AureliaPalette.TEXT_DIM, false);
+		if (mouseX >= panel) {
+			plate(context, cursor, panel + MARGIN, AureliaPalette.TEXT);
+		} else if (!hint.getString().isEmpty()) {
+			plate(context, hint, panel + MARGIN, AureliaPalette.TEXT_DIM);
+		}
 		pinMenu.render(context, mouseX, mouseY, width, height);
+	}
+
+	private void plate(DrawContext context, Text text, int x, int colour) {
+		context.fill(x, height - 16, x + textRenderer.getWidth(text) + 8, height - 4, PLATE);
+		context.drawText(textRenderer, text, x + 4, height - 14, colour, false);
 	}
 
 	@Override
@@ -181,14 +216,14 @@ public final class WorldMapScreen extends CompatScreen {
 		if (super.mouseClicked(mouseX, mouseY, button)) {
 			return true;
 		}
-		if (mouseX < PANEL || mouseY >= height - BAR || hoveredElement(mouseX, mouseY).isPresent()) {
+		if (mouseX < panel || hoveredElement(mouseX, mouseY).isPresent()) {
 			return false;
 		}
 		setFocused(null);
 		if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
-			final int worldX = (int) Math.floor(camera.worldX(mouseX, PANEL, mapWidth()));
+			final int worldX = (int) Math.floor(camera.worldX(mouseX, panel, mapWidth()));
 			final int worldZ = (int) Math.floor(camera.worldZ(mouseY, 0, height));
-			pinMenu.open((int) mouseX, (int) mouseY, worldX, worldZ, MapPinLayer.hit(mouseX, mouseY, PANEL, 0, mapWidth(), height, camera.centerX(), camera.centerZ(), camera.scale()));
+			pinMenu.open((int) mouseX, (int) mouseY, worldX, worldZ, MapPinLayer.hit(mouseX, mouseY, panel, 0, mapWidth(), height, camera.centerX(), camera.centerZ(), camera.scale()));
 			return true;
 		}
 		dragging = button == 0;
@@ -213,10 +248,10 @@ public final class WorldMapScreen extends CompatScreen {
 
 	@Override
 	protected boolean onMouseScrolled(double mouseX, double mouseY, double amount) {
-		if (mouseX < PANEL) {
+		if (mouseX < panel) {
 			return stations.mouseScrolled(mouseX, mouseY, amount);
 		}
-		camera.zoomAt(amount > 0 ? 1.25 : 0.8, mouseX, mouseY, PANEL, 0, mapWidth(), height);
+		camera.zoomAt(amount > 0 ? 1.25 : 0.8, mouseX, mouseY, panel, 0, mapWidth(), height);
 		lastScale = camera.scale();
 		return true;
 	}

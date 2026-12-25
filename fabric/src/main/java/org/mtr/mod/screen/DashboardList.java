@@ -174,7 +174,9 @@ public class DashboardList implements IGui {
 
 	public void render(GraphicsHolder graphicsHolder, boolean formatted) {
 		final boolean styled = !chromeHidden && AureliaUi.active();
-		graphicsHolder.drawCenteredText(String.format("%s/%s", page + 1, totalPages), x + SQUARE_SIZE * 2, y + TEXT_PADDING + TEXT_FIELD_PADDING / 2, styled ? AureliaPalette.TEXT_DIM : ARGB_WHITE);
+		if (!styled || totalPages > 1) {
+			graphicsHolder.drawCenteredText(String.format("%s/%s", page + 1, totalPages), x + SQUARE_SIZE * 2, y + TEXT_PADDING + TEXT_FIELD_PADDING / 2, styled ? AureliaPalette.TEXT_DIM : ARGB_WHITE);
+		}
 		final int itemsToShow = itemsToShow();
 		for (int i = 0; i < itemsToShow; i++) {
 			if (i + itemsToShow * page < dataFiltered.size()) {
@@ -207,6 +209,11 @@ public class DashboardList implements IGui {
 				graphicsHolder.pop();
 			}
 		}
+	}
+
+	/** ATR: whether everything fits, so there is no page number in the corner. */
+	public boolean isOnePage() {
+		return totalPages <= 1;
 	}
 
 	/** Hides the search box, pager and row buttons, or shows the search box and pager again. */

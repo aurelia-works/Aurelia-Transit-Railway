@@ -2,15 +2,21 @@ package org.mtr.atr.mixin;
 
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.text.Text;
 import org.mtr.aurelia.client.AureliaClient;
+import org.mtr.aurelia.client.map.LineMap;
+import org.mtr.aurelia.client.map.MapButton;
 import org.mtr.aurelia.client.map.MapPinLayer;
 import org.mtr.aurelia.client.map.PinMenu;
 import org.mtr.aurelia.dashboard.Dashboard41;
 import org.mtr.aurelia.dashboard.DashboardLayout;
 import org.mtr.aurelia.dashboard.DashboardMapLayers;
 import org.mtr.aurelia.dashboard.DashboardMapState;
+import org.mtr.aurelia.dashboard.NetworkPanel;
 import org.mtr.aurelia.dashboard.WidgetMapCameraAccess;
+import org.mtr.libraries.it.unimi.dsi.fastutil.doubles.DoubleDoubleImmutablePair;
 import org.mtr.mapping.holder.ClientPlayerEntity;
+import org.mtr.mapping.holder.MutableText;
 import org.mtr.mapping.holder.World;
 import org.mtr.mapping.mapper.ClickableWidgetExtension;
 import org.mtr.mapping.mapper.GraphicsHolder;
@@ -56,6 +62,12 @@ public abstract class DashboardMapMixin extends ClickableWidgetExtension impleme
 	@Unique
 	private boolean atr$editing;
 
+	@Unique
+	private boolean atr$editingRoute;
+
+	@Unique
+	private Text atr$hint;
+
 	protected DashboardMapMixin(int x, int y, int width, int height) {
 		super(x, y, width, height);
 	}
@@ -88,14 +100,19 @@ public abstract class DashboardMapMixin extends ClickableWidgetExtension impleme
 		return this.atr$pinMenu.isOpen();
 	}
 
-	@ModifyArg(
-			method = "render",
-			at = @At(value = "INVOKE", target = "Lorg/mtr/mapping/mapper/GraphicsHolder;drawText(Lorg/mtr/mapping/holder/MutableText;IIIZI)V"),
-			index = 2
-	)
-	private int atr$offsetEditHintBelowButtons(int y) {
-		// the 4.1 layout keeps ATR's buttons out of the map, so MTR's own spot is clear
-		return Dashboard41.active() ? y : this.getY2() + DashboardLayout.editHintY(AureliaClient.isMagicLoaded());
+	/** MTR's words about what to click. ATR's layout writes them on a plate over the network ({@link DashboardMapLayers}). */
+	@Redirect(method = "render", at = @At(value = "INVOKE", target = "Lorg/mtr/mapping/mapper/GraphicsHolder;drawText(Lorg/mtr/mapping/holder/MutableText;IIIZI)V"))
+	private void atr$editHint(GraphicsHolder graphicsHolder, MutableText text, int x, int y, int color, boolean shadow, int light) {
+		this.atr$hint = text.data;
+		if (!Dashboard41.active()) {
+			graphicsHolder.drawText(text, x, this.getY2() + DashboardLayout.editHintY(AureliaClient.isMagicLoaded()), color, shadow, light);
+		}
+	}
+
+	/** {@link LineMap} names the stations, where the name covers nothing. */
+	@Inject(method = "drawAreas", at = @At("HEAD"), cancellable = true)
+	private void atr$namesFromLineMap(CallbackInfo ci) {
+		ci.cancel();
 	}
 
 	@ModifyArg(
@@ -104,14 +121,26 @@ public abstract class DashboardMapMixin extends ClickableWidgetExtension impleme
 			index = 2
 	)
 	private int atr$offsetMousePositionBelowBar(int y) {
-		// while editing, MTR's hint has the first line, and both don't fit beside each other in a small window
-		return Dashboard41.active() ? this.atr$editing ? y + 12 : y : this.getY2() + DashboardLayout.MOUSE_COORDS_Y;
+		return this.getY2() + DashboardLayout.MOUSE_COORDS_Y;
+	}
+
+	/** ATR's own layout writes them at the foot of the map, on a plate that reads on any ground. */
+	@Inject(method = "drawMousePositionText", at = @At("HEAD"), cancellable = true)
+	private void atr$noCoordinates(GraphicsHolder graphicsHolder, DoubleDoubleImmutablePair mouseWorldPos, CallbackInfo ci) {
+		if (Dashboard41.active()) {
+			ci.cancel();
+		}
+	}
+
+	@Unique
+	private LineMap.View atr$view() {
+		return new LineMap.View(this.getX2(), this.getY2(), this.width, this.height, this.centerX, this.centerY, this.scale, Dashboard41.active() ? MapButton.SIZE + 6 : 0);
 	}
 
 	@Inject(method = "render", at = @At(value = "INVOKE", target = "Lorg/mtr/mod/screen/WorldMap;forEachTile(Ljava/util/function/Consumer;)V"))
 	private void atr$drawExploredGround(GraphicsHolder graphicsHolder, int mouseX, int mouseY, float delta, CallbackInfo ci) {
 		final DrawContext context = ((GraphicsHolderDrawContext) (Object) graphicsHolder).atr$getDrawContext();
-		DashboardMapLayers.ground(context, this.getX2(), this.getY2(), this.width, this.height, this.centerX, this.centerY, this.scale);
+		DashboardMapLayers.ground(context, this.atr$view());
 	}
 
 	@Redirect(method = "render", at = @At(value = "INVOKE", target = "Lorg/mtr/mod/screen/WorldMap;tick(Lorg/mtr/mapping/holder/World;Lorg/mtr/mapping/holder/ClientPlayerEntity;F)V"))
@@ -131,15 +160,17 @@ public abstract class DashboardMapMixin extends ClickableWidgetExtension impleme
 	}
 
 	@Inject(method = "render", at = @At(value = "INVOKE", target = "Lorg/mtr/mod/screen/WidgetMap;drawMousePositionText(Lorg/mtr/mapping/mapper/GraphicsHolder;Lorg/mtr/libraries/it/unimi/dsi/fastutil/doubles/DoubleDoubleImmutablePair;)V"))
-	private void atr$drawFarStationsAndPins(GraphicsHolder graphicsHolder, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+	private void atr$drawNetwork(GraphicsHolder graphicsHolder, int mouseX, int mouseY, float delta, CallbackInfo ci) {
 		final DrawContext context = ((GraphicsHolderDrawContext) (Object) graphicsHolder).atr$getDrawContext();
-		if (this.showStations) {
-			DashboardMapLayers.farStations(context, this.getX2(), this.getY2(), this.width, this.height, this.centerX, this.centerY, this.scale);
+		final LineMap.View view = this.atr$view();
+		// under MTR's other layout nobody else reads the network for the map
+		if (!Dashboard41.active()) {
+			NetworkPanel.readForMap();
 		}
-		if (Dashboard41.active() && !this.atr$editing) {
-			DashboardMapLayers.picked(context, this.getX2(), this.getY2(), this.width, this.height, this.centerX, this.centerY, this.scale);
+		DashboardMapLayers.network(context, view, this.showStations, !this.atr$editing ? null : Dashboard41.active() ? this.atr$hint : Text.empty(), mouseX, mouseY);
+		if (Dashboard41.active()) {
+			DashboardMapLayers.coordinates(context, view, mouseX, mouseY);
 		}
-		DashboardMapLayers.pins(context, this.getX2(), this.getY2(), this.width, this.height, this.centerX, this.centerY, this.scale);
 	}
 
 	@Inject(method = "render", at = @At("RETURN"))
@@ -147,8 +178,7 @@ public abstract class DashboardMapMixin extends ClickableWidgetExtension impleme
 		if (this.atr$pinMenu.isOpen()) {
 			final DrawContext context = ((GraphicsHolderDrawContext) (Object) graphicsHolder).atr$getDrawContext();
 			final MinecraftClient client = MinecraftClient.getInstance();
-			final int inset = Dashboard41.active() ? Dashboard41.BAR : 0;
-			this.atr$pinMenu.render(context, mouseX, mouseY, client.getWindow().getScaledWidth(), client.getWindow().getScaledHeight(), inset);
+			this.atr$pinMenu.render(context, mouseX, mouseY, client.getWindow().getScaledWidth(), client.getWindow().getScaledHeight());
 		}
 	}
 
@@ -156,6 +186,16 @@ public abstract class DashboardMapMixin extends ClickableWidgetExtension impleme
 	private void atr$startEditing(CallbackInfo ci) {
 		this.atr$editing = true;
 		this.atr$pinMenu.close();
+	}
+
+	@Inject(method = "startEditingRoute", at = @At("HEAD"))
+	private void atr$startEditingRoute(CallbackInfo ci) {
+		this.atr$editingRoute = true;
+	}
+
+	@Inject(method = "startEditingArea", at = @At("HEAD"))
+	private void atr$startEditingArea(CallbackInfo ci) {
+		this.atr$editingRoute = false;
 	}
 
 	@Inject(method = "stopEditing", at = @At("HEAD"))
@@ -167,6 +207,10 @@ public abstract class DashboardMapMixin extends ClickableWidgetExtension impleme
 	@Inject(method = "mouseClicked2", at = @At("HEAD"), cancellable = true)
 	private void atr$pinMenuClick(double mouseX, double mouseY, int button, CallbackInfoReturnable<Boolean> cir) {
 		if (this.atr$editing) {
+			if (Dashboard41.active() && this.atr$editingRoute && this.scale < DashboardMapLayers.PLATFORMS_FROM && this.isMouseOver2(mouseX, mouseY)) {
+				// too far out to aim at a platform: the click moves in on the station ({@code NetworkPanel})
+				cir.setReturnValue(true);
+			}
 			return;
 		}
 		if (this.atr$pinMenu.click(mouseX, mouseY)) {
@@ -175,6 +219,9 @@ public abstract class DashboardMapMixin extends ClickableWidgetExtension impleme
 			final int worldX = (int) Math.floor((mouseX - this.getX2() - this.width / 2.0) / this.scale + this.centerX);
 			final int worldZ = (int) Math.floor((mouseY - this.getY2() - this.height / 2.0) / this.scale + this.centerY);
 			this.atr$pinMenu.open((int) mouseX, (int) mouseY, worldX, worldZ, MapPinLayer.hit(mouseX, mouseY, this.getX2(), this.getY2(), this.width, this.height, this.centerX, this.centerY, this.scale));
+			cir.setReturnValue(true);
+		} else if (button == 0 && Dashboard41.active() && this.scale < DashboardMapLayers.PLATFORMS_FROM && this.isMouseOver2(mouseX, mouseY)) {
+			// a platform is smaller than the pointer here: the click is for the station or line ({@code NetworkPanel}), not for its editor
 			cir.setReturnValue(true);
 		}
 	}

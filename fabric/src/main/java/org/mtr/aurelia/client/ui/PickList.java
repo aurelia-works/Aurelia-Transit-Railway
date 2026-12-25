@@ -179,7 +179,9 @@ public final class PickList<T> extends ClickableWidget {
 	protected void renderButton(DrawContext context, int mouseX, int mouseY, float delta) {
 		final Box box = box();
 		context.fill(getX(), getY(), getX() + width, getY() + height, AureliaPalette.FIELD);
-		AureliaChrome.frame(context, getX(), getY(), width, height, isFocused() && AureliaUi.keyboardNavigation() ? AureliaPalette.FOCUS : AureliaPalette.LINE);
+		if (isFocused() && AureliaUi.keyboardNavigation()) {
+			AureliaChrome.frame(context, getX(), getY(), width, height, AureliaPalette.FOCUS);
+		}
 		final int offset = scroll.offset();
 		final int right = box.right() - (scroll.scrolls() ? ScrollArea.BAR + 2 : 0);
 		context.enableScissor(box.x(), box.y(), box.right(), box.bottom());
@@ -205,14 +207,14 @@ public final class PickList<T> extends ClickableWidget {
 		}
 		final boolean on = row.value().equals(picked);
 		if (on || hovered) {
-			context.fill(x, y, right, y + h, on ? AureliaChrome.mix(AureliaPalette.FIELD, accent, 0.35F) : AureliaPalette.RAISED);
+			context.fill(x, y, right, y + h, on ? AureliaPalette.RAISED_HOVER : AureliaPalette.RAISED);
 		}
 		if (on) {
 			context.fill(x, y, x + 2, y + h, accent);
 		}
 		int left = x + PAD;
 		if (row.colour() != 0) {
-			context.fill(left, y + 3, left + 3, y + h - 3, 0xFF000000 | row.colour());
+			context.fill(left, y + 3, left + 3, y + h - 3, AureliaPalette.visible(row.colour()));
 			left += 7;
 		}
 		int room = right - left - PAD;

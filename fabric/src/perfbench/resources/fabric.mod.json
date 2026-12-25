@@ -15,6 +15,9 @@
 			"org.mtr.perfbench.DevStratos"
 		]
 	},
+	"mixins": [
+		"atr_perfbench.mixins.json"
+	],
 	"depends": {
 		"mtr": "*"
 	}

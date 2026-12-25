@@ -399,9 +399,11 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 				return;
 			}
 			final boolean under = option.wide || stacked(this);
-			widget.setX(under ? x + PAD : x + width() - controlWidth() - 1);
+			// one without a label is a tile of its own and lines up with the rows round it
+			final int inset = text.isEmpty() ? 0 : PAD;
+			widget.setX(under ? x + inset : x + width() - controlWidth() - 1);
 			widget.setY(under ? top + underLabel(this) : top + (h - widget.getHeight()) / 2);
-			widget.setWidth(under ? width() - 2 * PAD : controlWidth());
+			widget.setWidth(under ? width() - 2 * inset : controlWidth());
 			widget.active = option.enabled.getAsBoolean();
 		}
 

@@ -6,11 +6,14 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.RotationAxis;
+import org.mtr.aurelia.client.ui.AureliaMotion;
 import org.mtr.aurelia.map.MapCamera;
 import org.mtr.core.tool.Vector;
 import org.mtr.mod.client.MinecraftClientData;
 import org.mtr.mod.data.VehicleExtension;
+import org.mtr.mod.packet.PacketFetchNetworkData;
 
+import javax.annotation.Nullable;
 import java.util.Map;
 
 /**
@@ -19,7 +22,9 @@ import java.util.Map;
  */
 public final class MapView {
 
-	private static final int BACKGROUND = 0xFF111111;
+	/** What the map shows where nobody has been yet: a dark sheet with squares. */
+	private static final int SHEET = 0xFF0C1119;
+	private static final int GRID = 0xFF151C28;
 	private static final int PLATFORM = 0xFFFFFFFF;
 	private static final int SIDING = 0xFF9AA0A6;
 	private static final int BOAT = 0xFF4AA3DF;
@@ -27,16 +32,24 @@ public final class MapView {
 	private static final int OUTLINE = 0xFF000000;
 	/** Station names show from this zoom in. */
 	private static final double LABEL_SCALE = 0.5;
+	/** From this zoom in the track itself shows where the lines go, so the coloured lines make way for it. */
+	private static final double TRACK_SCALE = 1;
+	private static final LineMap LINES = new LineMap();
+	private static final long LINES_MILLIS = 2000;
+	private static long linesAt = Long.MIN_VALUE / 2;
 
 	private MapView() {
 	}
 
-	public static void draw(DrawContext context, int left, int top, int width, int height, MapCamera camera) {
+	/** @param station the station to mark, or 0; {@code mouseX, mouseY} show the name of the one under the pointer */
+	public static void draw(DrawContext context, int left, int top, int width, int height, MapCamera camera, long station, double mouseX, double mouseY) {
 		final SeenNetwork network = MapClient.network();
 		final MinecraftClient client = MinecraftClient.getInstance();
 		context.enableScissor(left, top, left + width, top + height);
-		context.fill(left, top, left + width, top + height, BACKGROUND);
+		final LineMap.View view = new LineMap.View(left, top, width, height, camera.centerX(), camera.centerZ(), camera.scale(), MapButton.SIZE + 6);
+		sheet(context, view);
 		MapGround.draw(context, left, top, width, height, camera.centerX(), camera.centerZ(), camera.scale());
+		final boolean lines = MapSettings.lines() && camera.scale() < TRACK_SCALE && readLines();
 		if (network != null) {
 			if (MapSettings.stations()) {
 				drawStations(context, client.textRenderer, network, left, top, width, height, camera, false);
@@ -44,9 +57,12 @@ public final class MapView {
 			if (MapSettings.rails()) {
 				drawRails(context, network, left, top, width, height, camera, 2);
 			}
-			if (MapSettings.stations() && camera.scale() >= LABEL_SCALE) {
+			if (MapSettings.stations() && !lines && camera.scale() >= LABEL_SCALE) {
 				// after the rails, and above the middle, where the track usually runs
 				drawStations(context, client.textRenderer, network, left, top, width, height, camera, true);
+			}
+			if (lines) {
+				LINES.draw(context, view, 0, station, mouseX, mouseY, MapSettings.stations() ? LineMap.Detail.FULL : LineMap.Detail.PICTURE);
 			}
 			if (MapSettings.stations() && MapSettings.busy()) {
 				drawBusy(context, client.textRenderer, network, left, top, width, height, camera);
@@ -60,6 +76,39 @@ public final class MapView {
 			drawPlayer(context, client.player, camera, left, top, width, height);
 		}
 		context.disableScissor();
+	}
+
+	/** The empty map: a sheet of squares, so a map nobody has walked yet still shows its size and moves under the hand. */
+	public static void sheet(DrawContext context, LineMap.View view) {
+		final int right = view.left() + view.width();
+		final int bottom = view.top() + view.height();
+		context.fill(view.left(), view.top(), right, bottom, SHEET);
+		// a sheet of squares, so a map nobody has walked yet still shows its size and moves under the hand
+		final double step = Math.pow(2, Math.ceil(Math.log(40 / view.scale()) / Math.log(2)));
+		for (double x = Math.ceil((view.centerX() - view.width() / 2.0 / view.scale()) / step) * step; view.x(x) < right; x += step) {
+			final int at = (int) Math.round(view.x(x));
+			context.fill(at, view.top(), at + 1, bottom, GRID);
+		}
+		for (double z = Math.ceil((view.centerZ() - view.height() / 2.0 / view.scale()) / step) * step; view.y(z) < bottom; z += step) {
+			final int at = (int) Math.round(view.y(z));
+			context.fill(view.left(), at, right, at + 1, GRID);
+		}
+	}
+
+	/** The whole railway as {@code minX, minZ, maxX, maxZ}, or null while there is none. */
+	@Nullable
+	static double[] network() {
+		return readLines() ? LINES.bounds() : null;
+	}
+
+	/** The lines from the network the server sent, read again every two seconds; false while there are none. */
+	private static boolean readLines() {
+		if (AureliaMotion.now() - linesAt > LINES_MILLIS) {
+			linesAt = AureliaMotion.now();
+			PacketFetchNetworkData.ensureLoaded();
+			LINES.read(MinecraftClientData.getDashboardInstance(), null);
+		}
+		return !LINES.isEmpty();
 	}
 
 	private static void drawRails(DrawContext context, SeenNetwork network, int left, int top, int width, int height, MapCamera camera, int thickness) {
@@ -154,7 +203,8 @@ public final class MapView {
 		});
 	}
 
-	private static void drawTrains(DrawContext context, int left, int top, int width, int height, MapCamera camera, int size) {
+	/** The trains this client knows of: those near the player. */
+	public static void drawTrains(DrawContext context, int left, int top, int width, int height, MapCamera camera, int size) {
 		for (final VehicleExtension vehicle : MinecraftClientData.getInstance().vehicles) {
 			final Vector head = vehicle.getHeadPosition();
 			if (head == null) {
@@ -173,7 +223,7 @@ public final class MapView {
 	}
 
 	/** An arrow pointing where the player looks; north is up. */
-	private static void drawPlayer(DrawContext context, ClientPlayerEntity player, MapCamera camera, int left, int top, int width, int height) {
+	public static void drawPlayer(DrawContext context, ClientPlayerEntity player, MapCamera camera, int left, int top, int width, int height) {
 		final double x = camera.screenX(player.getX(), left, width);
 		final double y = camera.screenY(player.getZ(), top, height);
 		context.getMatrices().push();

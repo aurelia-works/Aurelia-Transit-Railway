@@ -95,6 +95,15 @@ public final class AureliaPalette {
 	/** {@link #DANGER}. */
 	public static final int WARN = DANGER;
 
+	/** A line's or station's own colour, lifted when it is so dark that it would vanish on a dark face or against its own outline. */
+	public static int visible(int colour) {
+		final int red = colour >> 16 & 0xFF;
+		final int green = colour >> 8 & 0xFF;
+		final int blue = colour & 0xFF;
+		final int light = (red * 3 + green * 6 + blue) / 10;
+		return light >= 80 ? 0xFF000000 | colour : AureliaChrome.mix(0xFF000000 | colour, TEXT, (80 - light) / 140F + 0.05F);
+	}
+
 	private AureliaPalette() {
 	}
 }

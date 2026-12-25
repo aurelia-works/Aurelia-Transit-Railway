@@ -1,62 +1,53 @@
 package org.mtr.aurelia.dashboard;
 
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
-import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.fabric.api.event.Event;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.text.Text;
 import net.minecraft.text.TranslatableTextContent;
+import net.minecraft.util.Identifier;
+import org.lwjgl.glfw.GLFW;
 import org.mtr.aurelia.client.AureliaClient;
 import org.mtr.aurelia.client.ui.AureliaPalette;
 import org.mtr.aurelia.client.ui.AureliaUiSettings;
 import org.mtr.aurelia.client.ui.Box;
+import org.mtr.aurelia.client.ui.OptionList;
 import org.mtr.mod.screen.DashboardScreen;
 
+import javax.annotation.Nullable;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 /**
- * MTR 4.1's dashboard layout, behind the Look switch "Dashboard layout". {@code Dashboard41Mixin} moves MTR's own widgets;
- * this class adds ATR's Homes and Landmarks tabs, draws the two bars, adds the list and the card about the picked thing ({@link NetworkPanel}), and puts ATR's buttons (the mode
- * tabs and the panel and architecture icons) into the bottom bar. With MAGIC loaded the classic layout stays, because
- * MAGIC places its own button in the old top row.
+ * ATR's dashboard, behind the Look switch "Dashboard layout": the map from the top bar down to the foot of the window, the
+ * list beside it, and one bar on top with what the list shows, the kind of transport and a menu for everything that is not
+ * about the map. {@code Dashboard41Mixin} moves MTR's own widgets; the buttons this layout replaces stay on the screen,
+ * hidden, and the new ones press them. {@link NetworkPanel} is the list, the card about the picked thing and the map's buttons.
  */
 public final class Dashboard41 {
 
-	/** Height of the top and bottom bars. */
+	/** Height of the top bar and of the button under the list. */
 	public static final int BAR = 20;
 	public static final int PINS_NONE = 0;
-	public static final int PINS_HOMES = 1;
-	public static final int PINS_LANDMARKS = 2;
+	/** The player's home and landmarks. */
+	public static final int PINS_PLACES = 1;
 	public static final int TAB_STATIONS = 0;
 	public static final int TAB_ROUTES = 1;
 	public static final int TAB_DEPOTS = 2;
-	public static final int TAB_HOMES = 3;
-	public static final int TAB_LANDMARKS = 4;
+	public static final int TAB_PLACES = 3;
 
-	private static final int PANEL = DashboardLayout.PANEL_WIDTH;
 	private static final int PAD = 6;
-	/** Below this width the bottom bar has room for its names only with less space round them. */
-	private static final int TIGHT = 400;
+	private static final int MAX_PANEL = 200;
 	private static final String PANEL_BUTTON_KEY = "gui.aurelia.dashboard_button";
 	private static final String ARCHITECTURE_BUTTON_KEY = "gui.aurelia.panel.tab.architecture";
-	/** The bottom bar's buttons from left to right: the system map, operations, the resource pack creator, options. */
-	private static final String[] BOTTOM_NAMES = {"gui.mtr.transport_system_map", "gui.mtr.rail_actions_button", "gui.mtr.resource_pack_creator", "menu.options"};
-	private static final String[] BOTTOM_SHORT_NAMES = {"gui.aurelia.dashboard41.map", "gui.aurelia.dashboard41.operations", "gui.aurelia.dashboard41.packs", "gui.aurelia.dashboard41.options"};
-
-	/** Last bottom-bar placement. The next frame skips font measurement when these still match. */
-	private static Screen placedScreen;
-	private static int placedLimit = Integer.MIN_VALUE;
-	private static int placedHeight = Integer.MIN_VALUE;
-	private static int placedButtons = Integer.MIN_VALUE;
-	private static String placedLanguage = "";
 
 	private Dashboard41() {
 	}
@@ -65,146 +56,192 @@ public final class Dashboard41 {
 		return AureliaUiSettings.enabled(AureliaUiSettings.ScreenId.DASHBOARD_LAYOUT);
 	}
 
-	public static void register() {
-		ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
-			if (!(screen instanceof DashboardScreen) || !(screen instanceof Dashboard41Access access) || !active()) {
-				return;
-			}
-			// a re-init makes new buttons and MAGIC puts its button back on the map, so the bottom bar is placed again
-			placedScreen = null;
-			final ButtonWidget homes = pinTab(access, PINS_HOMES, "gui.aurelia.dashboard41.homes", 0);
-			final ButtonWidget landmarks = pinTab(access, PINS_LANDMARKS, "gui.aurelia.dashboard41.landmarks", 0);
-			Screens.getButtons(screen).add(homes);
-			Screens.getButtons(screen).add(landmarks);
-			access.atr$placeTopTabs(homes, landmarks);
-			NetworkPanel.add(screen, access);
-			// over the tabs: MTR greys the open one out, which reads as "not available"
-			final NetworkPanel.Canvas openTab = new NetworkPanel.Canvas(Dashboard41::drawOpenTab);
-			Screens.getButtons(screen).add(openTab);
+	/** Width of the list: MTR's, and wider where the window has room for longer names. */
+	public static int panel(int screenWidth) {
+		return Math.max(DashboardLayout.PANEL_WIDTH, Math.min(MAX_PANEL, screenWidth * 3 / 10));
+	}
 
-			ScreenEvents.beforeRender(screen).register((renderedScreen, context, mouseX, mouseY, delta) -> {
-				final boolean editing = renderedScreen instanceof DashboardCameraAccess camera && camera.atr$isEditing();
-				homes.active = !editing && access.atr$pinTab() != PINS_HOMES;
-				landmarks.active = !editing && access.atr$pinTab() != PINS_LANDMARKS;
-				final ClickableWidget tab = access.atr$openTabButton() != null ? access.atr$openTabButton() : access.atr$pinTab() == PINS_HOMES ? homes : landmarks;
-				openTab.place(new Box(tab.getX(), 0, tab.getWidth(), BAR));
-				openTab.setMessage(tab.getMessage());
-				placeBottomLeft(renderedScreen, access.atr$bottomRight());
-			});
+	public static void register() {
+		// after everyone who adds a button to MTR's dashboard, so the menu finds them all
+		final Identifier last = new Identifier(AureliaClient.MOD_ID, "dashboard");
+		ScreenEvents.AFTER_INIT.addPhaseOrdering(Event.DEFAULT_PHASE, last);
+		ScreenEvents.AFTER_INIT.register(last, (client, screen, scaledWidth, scaledHeight) -> {
+			if (screen instanceof DashboardScreen && screen instanceof Dashboard41Access access && screen instanceof DashboardCameraAccess camera && active()) {
+				new Bar(screen, access, camera);
+			}
 		});
 	}
 
-	private static ButtonWidget pinTab(Dashboard41Access access, int tab, String key, int x) {
-		final Text label = Text.translatable(key);
-		return ButtonWidget.builder(label, button -> access.atr$setPinTab(tab))
-				.dimensions(x, 0, textWidth(label) + PAD * 2, BAR)
-				.build();
-	}
+	/** The top bar of one opened dashboard. */
+	private static final class Bar {
 
-	/**
-	 * The mode tabs, then the panel and architecture icons and MAGIC's menu button, from the left of the bottom bar up to
-	 * MTR's buttons. MAGIC opens its menu above its button.
-	 */
-	private static void placeBottomLeft(Screen screen, int limit) {
-		final List<ClickableWidget> buttons = Screens.getButtons(screen);
-		final String language = MinecraftClient.getInstance().getLanguageManager().getLanguage();
-		if (screen == placedScreen && limit == placedLimit && screen.height == placedHeight
-				&& buttons.size() == placedButtons && language != null && language.equals(placedLanguage)) {
-			return;
+		private final Screen screen;
+		private final Dashboard41Access access;
+		private final DashboardCameraAccess camera;
+		private final ButtonWidget places;
+		private final ClickableWidget[] tabs;
+		private final DashboardMode now;
+		private final NetworkPanel.Canvas bar = new NetworkPanel.Canvas(this::drawTabs);
+		private final List<ClickableWidget> modes = new ArrayList<>();
+		private final DashboardMenu mode;
+		private final DashboardMenu more = new DashboardMenu(Text.translatable("gui.aurelia.dashboard41.more"));
+		/** Whether the kinds of transport stand in the bar as tabs; in a small window they are a list. */
+		private final boolean modeTabs;
+
+		private Bar(Screen screen, Dashboard41Access access, DashboardCameraAccess camera) {
+			this.screen = screen;
+			this.access = access;
+			this.camera = camera;
+			places = ButtonWidget.builder(Text.translatable("gui.aurelia.dashboard41.places"), button -> access.atr$setPinTab(PINS_PLACES)).dimensions(0, 0, BAR, BAR).build();
+
+			now = UnifiedDashboardClient.modeOfDashboardScreen(screen);
+			mode = new DashboardMenu(Text.translatable(now.labelKey()));
+			for (final Object raw : camera.atr$modeTabs()) {
+				if (raw instanceof UnifiedDashboardClient.ModeTabButton tab) {
+					modes.add(tab);
+					mode.row(tab.getMessage(), () -> tab.mode() == now, tab::onPress);
+				}
+			}
+			final List<ClickableWidget> buttons = Screens.getButtons(screen);
+			replaced(find(buttons, PANEL_BUTTON_KEY), "gui.aurelia.dashboard41.tools");
+			replaced(find(buttons, ARCHITECTURE_BUTTON_KEY), ARCHITECTURE_BUTTON_KEY);
+			final List<ButtonWidget> mtr = access.atr$menuButtons();
+			for (final ButtonWidget button : mtr) {
+				more.row(button.getMessage(), () -> false, button::onPress);
+				button.visible = false;
+			}
+
+			tabs = access.atr$tabs(places);
+			int wanted = more.width();
+			for (final ClickableWidget tab : tabs) {
+				wanted += labelWidth(tab);
+			}
+			final int modesWidth = modes.stream().mapToInt(Dashboard41::labelWidth).sum();
+			modeTabs = wanted + modesWidth + 3 * BAR <= screen.width;
+			more.place(screen.width - more.width(), screen.width);
+			int right = screen.width - more.width();
+			if (modeTabs) {
+				int x = right - modesWidth;
+				right = x;
+				for (final ClickableWidget tab : modes) {
+					Dashboard41.place(tab, x, labelWidth(tab));
+					x += labelWidth(tab);
+				}
+			} else {
+				modes.forEach(tab -> tab.visible = false);
+				right -= mode.width();
+				mode.place(right, screen.width);
+			}
+			placeTop(right, tabs);
+			placeMagic();
+
+			buttons.add(places);
+			menusFirst(screen, more, mode);
+			NetworkPanel.add(screen, access);
+			// over the tabs, which keep taking the clicks
+			bar.place(new Box(0, 0, screen.width, BAR));
+			buttons.add(bar);
+			buttons.addAll(more.widgets());
+			buttons.addAll(mode.widgets());
+			sync();
+
+			ScreenEvents.beforeRender(screen).register((shown, context, mouseX, mouseY, delta) -> sync());
+			ScreenKeyboardEvents.allowKeyPress(screen).register((shown, key, scancode, modifiers) -> {
+				if (key == GLFW.GLFW_KEY_ESCAPE && (more.isOpen() || mode.isOpen())) {
+					more.open(false);
+					mode.open(false);
+					return false;
+				}
+				return true;
+			});
 		}
-		final List<ClickableWidget> modes = new ArrayList<>();
-		final List<ClickableWidget> icons = new ArrayList<>();
-		for (final ClickableWidget widget : buttons) {
-			if (widget instanceof UnifiedDashboardClient.ModeTabButton) {
-				modes.add(widget);
-			} else if (hasKey(widget, PANEL_BUTTON_KEY) || hasKey(widget, ARCHITECTURE_BUTTON_KEY)) {
-				icons.add(widget);
+
+		/** The menu's own row for a button that had only a picture. */
+		private void replaced(@Nullable ClickableWidget button, String key) {
+			if (button instanceof ButtonWidget pressed) {
+				more.row(Text.translatable(key), () -> false, pressed::onPress);
+				pressed.visible = false;
 			}
 		}
-		final ClickableWidget magic = AureliaClient.magicMenuButton(screen);
-		if (magic != null) {
-			icons.add(magic);
-		}
-		final int y = screen.height - BAR;
-		final int[] ideal = new int[modes.size()];
-		for (int i = 0; i < ideal.length; i++) {
-			ideal[i] = textWidth(modes.get(i).getMessage()) + 2 * bottomPad(screen.width);
-		}
-		final int[] widths = fit(Math.max(0, limit - icons.size() * BAR), ideal);
-		int x = 0;
-		for (int i = 0; i < widths.length; i++) {
-			place(modes.get(i), x, y, widths[i]);
-			x += widths[i];
-		}
-		for (final ClickableWidget icon : icons) {
-			place(icon, x, y, BAR);
-			x += BAR;
-		}
-		placedScreen = screen;
-		placedLimit = limit;
-		placedHeight = screen.height;
-		placedButtons = buttons.size();
-		placedLanguage = language == null ? "" : language;
-	}
 
-	private static int bottomPad(int screenWidth) {
-		return screenWidth < TIGHT ? 3 : PAD;
-	}
-
-	/** Gives the bottom bar's buttons, in the order of {@link #BOTTOM_NAMES}, MTR's own names. */
-	public static void nameBottom(ClickableWidget... buttons) {
-		for (int i = 0; i < buttons.length; i++) {
-			buttons[i].setMessage(Text.translatable(BOTTOM_NAMES[i]));
-			buttons[i].setTooltip(null);
-		}
-	}
-
-	/** Widths for the bottom bar's buttons. When MTR's names don't fit they get short ones, with the full name on hover. */
-	public static int[] fitBottom(int screenWidth, ClickableWidget... buttons) {
-		final int budget = screenWidth / 2;
-		nameBottom(buttons);
-		if (Arrays.stream(buttons).mapToInt(Dashboard41::labelWidth).sum() > budget) {
-			for (int i = 0; i < buttons.length; i++) {
-				buttons[i].setTooltip(Tooltip.of(buttons[i].getMessage()));
-				buttons[i].setMessage(Text.translatable(screenWidth < TIGHT && i == 1 ? "gui.aurelia.dashboard41.operations_tiny" : BOTTOM_SHORT_NAMES[i]));
+		/** MAGIC opens its menu above its button, so that one stands at the foot of the list, beside the button that adds things. */
+		private void placeMagic() {
+			final ClickableWidget magic = AureliaClient.magicMenuButton(screen);
+			if (magic != null) {
+				final int x = panel(screen.width) - BAR;
+				magic.setX(x);
+				magic.setY(screen.height - BAR);
+				magic.setWidth(BAR);
+				access.atr$addButtons().forEach(button -> button.setWidth(x));
 			}
 		}
-		return fit(budget, Arrays.stream(buttons).mapToInt(button -> textWidth(button.getMessage()) + 2 * bottomPad(screenWidth)).toArray());
+
+		private void sync() {
+			final boolean editing = camera.atr$isEditing();
+			places.active = !editing && access.atr$pinTab() == PINS_NONE;
+			final boolean free = !AureliaClient.isMagicMenuOpen(screen);
+			mode.show(!modeTabs, !editing && free);
+			more.show(true, free);
+		}
+
+		private void drawTabs(DrawContext context, Box box, Text name, int mouseX, int mouseY) {
+			final ClickableWidget open = access.atr$openTabButton() != null ? access.atr$openTabButton() : places;
+			final boolean editing = camera.atr$isEditing();
+			// in front of the tabs' own faces, whichever is drawn first
+			context.getMatrices().push();
+			context.getMatrices().translate(0, 0, 10);
+			for (final ClickableWidget tab : tabs) {
+				drawTab(context, new Box(tab.getX(), 0, tab.getWidth(), BAR), tab.getMessage(), tab == open, tab.active && !(editing && tab == places), true, mouseX, mouseY);
+			}
+			if (modeTabs) {
+				for (final ClickableWidget tab : modes) {
+					drawTab(context, new Box(tab.getX(), 0, tab.getWidth(), BAR), tab.getMessage(), tab instanceof UnifiedDashboardClient.ModeTabButton button && button.mode() == now, tab.active, false, mouseX, mouseY);
+				}
+			}
+			context.getMatrices().pop();
+		}
 	}
 
-	/** Width left for the top tabs once the map controls have taken theirs. */
-	private static int topBudget(int screenWidth, int controls) {
-		return Math.max(0, screenWidth - BAR * controls);
+	/** A menu that is open takes the click before anything under it. */
+	static void menusFirst(Screen screen, DashboardMenu... menus) {
+		ScreenMouseEvents.allowMouseClick(screen).register((shown, mouseX, mouseY, button) -> {
+			for (final DashboardMenu menu : menus) {
+				if (menu.click(mouseX, mouseY, button)) {
+					for (final DashboardMenu other : menus) {
+						if (other != menu) {
+							other.open(false);
+						}
+					}
+					return false;
+				}
+			}
+			return true;
+		});
 	}
 
-	/** Whether the tabs' names fit beside all four map controls. */
-	public static boolean topFits(int screenWidth, ClickableWidget... tabs) {
-		return Arrays.stream(tabs).mapToInt(Dashboard41::labelWidth).sum() <= topBudget(screenWidth, 4);
+	@Nullable
+	private static ClickableWidget find(List<ClickableWidget> widgets, String key) {
+		return widgets.stream().filter(widget -> widget.getMessage().getContent() instanceof TranslatableTextContent content && key.equals(content.getKey())).findFirst().orElse(null);
 	}
 
-	/** Places {@code tabs} from the left edge up to the map controls and returns the right edge. */
-	public static int placeTop(int screenWidth, int controls, ClickableWidget... tabs) {
+	/** Places the tabs from the left edge, up to {@code room} wide. */
+	private static void placeTop(int room, ClickableWidget... tabs) {
 		final int[] ideal = new int[tabs.length];
 		for (int i = 0; i < tabs.length; i++) {
 			ideal[i] = labelWidth(tabs[i]);
 		}
-		final int[] widths = fit(topBudget(screenWidth, controls), ideal);
+		final int[] widths = fit(room, ideal);
 		int x = 0;
 		for (int i = 0; i < tabs.length; i++) {
-			place(tabs[i], x, 0, widths[i]);
+			place(tabs[i], x, widths[i]);
 			x += widths[i];
 		}
-		return x;
 	}
 
-	private static void place(ClickableWidget widget, int x, int y, int width) {
+	private static void place(ClickableWidget widget, int x, int width) {
 		widget.setX(x);
-		widget.setY(y);
+		widget.setY(0);
 		widget.setWidth(width);
-	}
-
-	private static boolean hasKey(ClickableWidget widget, String key) {
-		return widget.getMessage().getContent() instanceof TranslatableTextContent content && key.equals(content.getKey());
 	}
 
 	/**
@@ -296,43 +333,28 @@ public final class Dashboard41 {
 	}
 
 	public static int labelWidth(ClickableWidget widget) {
-		return textWidth(widget.getMessage()) + PAD * 2;
+		return MinecraftClient.getInstance().textRenderer.getWidth(widget.getMessage()) + PAD * 2;
 	}
 
-	private static int textWidth(Text text) {
-		return MinecraftClient.getInstance().textRenderer.getWidth(text);
+	/** The top bar and the panel's own face, which can be wider than MTR's. */
+	public static void drawBars(DrawContext context, Screen screen) {
+		final int panel = panel(screen.width);
+		context.fill(0, BAR, panel, screen.height, AureliaPalette.SURFACE);
+		context.fill(0, 0, screen.width, BAR, AureliaPalette.CHROME);
+		context.fill(0, BAR - 1, screen.width, BAR, AureliaPalette.LINE);
+		context.fill(panel - 1, BAR, panel, screen.height, AureliaPalette.LINE);
 	}
 
-	/** Both bars, and the version where the top bar has room for it. */
-	public static void drawBars(DrawContext context, Screen screen, int tabsEnd) {
+	/** One tab of the bar: a word, lit under the pointer; the open one is marked. Buttons with borders would make the bar louder than the map. */
+	private static void drawTab(DrawContext context, Box box, Text name, boolean open, boolean usable, boolean marked, int mouseX, int mouseY) {
 		final TextRenderer font = MinecraftClient.getInstance().textRenderer;
-		final int width = screen.width;
-		final int height = screen.height;
-		context.fill(0, 0, width, BAR, AureliaPalette.SURFACE);
-		context.fill(0, BAR - 1, width, BAR, AureliaPalette.LINE);
-		context.fill(0, height - BAR, width, height, AureliaPalette.SURFACE);
-		context.fill(0, height - BAR, width, height - BAR + 1, AureliaPalette.LINE);
-		context.fill(PANEL - 1, BAR, PANEL, height - BAR, AureliaPalette.LINE);
-
-		final Text version = Text.translatable("gui.aurelia.dashboard41.version", version());
-		final int versionX = width - BAR * 4 - PAD - textWidth(version);
-		if (versionX > tabsEnd + PAD) {
-			context.drawTextWithShadow(font, version, versionX, (BAR - 8) / 2, AureliaPalette.TEXT_DIM);
+		final boolean hovered = usable && !open && box.contains(mouseX, mouseY);
+		context.fill(box.x(), box.y(), box.right(), box.bottom() - 1, open || hovered ? AureliaPalette.RAISED_HOVER : AureliaPalette.CHROME);
+		context.fill(box.x(), box.bottom() - 1, box.right(), box.bottom(), AureliaPalette.LINE);
+		if (open && marked) {
+			context.fill(box.x(), box.bottom() - 2, box.right(), box.bottom(), AureliaPalette.LINE_BUILD);
 		}
-	}
-
-	private static String version() {
-		return FabricLoader.getInstance().getModContainer("mtr").map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse("");
-	}
-
-	private static void drawOpenTab(DrawContext context, Box box, Text name) {
-		final TextRenderer font = MinecraftClient.getInstance().textRenderer;
-		// in front of the tab's own label, whichever of the two is drawn first
-		context.getMatrices().push();
-		context.getMatrices().translate(0, 0, 10);
-		context.fill(box.x(), box.y(), box.right(), box.bottom(), AureliaPalette.RAISED_HOVER);
-		context.fill(box.x(), box.bottom() - 2, box.right(), box.bottom(), AureliaPalette.LINE_BUILD);
-		context.drawText(font, name, box.x() + (box.w() - font.getWidth(name)) / 2, box.y() + (BAR - 8) / 2, AureliaPalette.TEXT, false);
-		context.getMatrices().pop();
+		final int colour = open || hovered ? AureliaPalette.TEXT : usable ? AureliaPalette.TEXT_DIM : AureliaPalette.TEXT_DISABLED;
+		context.drawText(font, OptionList.fitted(font, name.getString(), box.w() - 4), box.x() + Math.max(2, (box.w() - font.getWidth(name)) / 2), box.y() + (BAR - 8) / 2, colour, false);
 	}
 }

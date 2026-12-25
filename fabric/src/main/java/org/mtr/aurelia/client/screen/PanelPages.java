@@ -153,10 +153,11 @@ final class PanelPages {
 			options.add(Option.action(() -> Text.translatable(broken == 1 ? "gui.aurelia.home.alert.one" : "gui.aurelia.home.alert.many", broken), () -> client.setScreen(new DepotHealthScreen(panel)))
 					.detail("gui.aurelia.home.alert.sub").colour(AureliaPalette.CAUTION).tile(Items.REDSTONE_TORCH));
 		}
+		if (canDashboard) {
+			options.add(Option.widget(Text::empty, new NetworkCard(Text.translatable("gui.aurelia.home.card.dashboard"), () -> UnifiedDashboardClient.requestOpen(null))).wide());
+		}
 		options.add(Option.heading(passengerOnly ? "gui.aurelia.home.section.passenger" : "gui.aurelia.home.section.railway"));
 		if (!passengerOnly) {
-			options.add(Option.action("gui.aurelia.home.card.dashboard", () -> UnifiedDashboardClient.requestOpen(null))
-					.detail("gui.aurelia.home.card.dashboard.sub").enabled(() -> canDashboard).tile(org.mtr.mod.Items.RAILWAY_DASHBOARD.get().data));
 			options.add(Option.action("gui.aurelia.home.card.build", this::openStationBuilder)
 					.detail("gui.aurelia.home.card.build.sub").enabled(() -> canBuild).tile(ModItems.STATION_WRENCH));
 		}
@@ -393,6 +394,7 @@ final class PanelPages {
 		final List<Option> options = new ArrayList<>();
 		options.add(openMap("gui.aurelia.map.open").detail("gui.aurelia.home.card.map.sub").tile(Items.FILLED_MAP));
 		options.add(Option.heading("gui.aurelia.map.section"));
+		options.add(flip("gui.aurelia.map.lines", MapSettings::lines, MapSettings::toggleLines));
 		options.add(flip("gui.aurelia.map.rails", MapSettings::rails, MapSettings::toggleRails));
 		options.add(flip("gui.aurelia.map.stations", MapSettings::stations, MapSettings::toggleStations));
 		options.add(flip("gui.aurelia.map.trains", MapSettings::trains, MapSettings::toggleTrains));

@@ -84,7 +84,7 @@ public final class PanelShots implements ClientModInitializer {
 		shots.add(new Shot("00-dashboard", parent -> new DashboardScreen(TransportMode.TRAIN)));
 		shots.add(new Shot("00b-dashboard-landmarks", parent -> {
 			final DashboardScreen screen = new DashboardScreen(TransportMode.TRAIN);
-			((org.mtr.aurelia.dashboard.Dashboard41Access) (Object) screen).atr$setPinTab(org.mtr.aurelia.dashboard.Dashboard41.PINS_LANDMARKS);
+			((org.mtr.aurelia.dashboard.Dashboard41Access) (Object) screen).atr$setPinTab(org.mtr.aurelia.dashboard.Dashboard41.PINS_PLACES);
 			return screen;
 		}));
 		shots.add(new Shot("00c-dashboard-station", dashboard(null, 0, null)));
@@ -93,6 +93,7 @@ public final class PanelShots implements ClientModInitializer {
 		// the card's buttons lie over the map, which would take the click first
 		shots.add(new Shot("00f-dashboard-redraw", dashboard(null, 0, "gui.aurelia.network.area")));
 		shots.add(new Shot("00g-dashboard-stops", dashboard("gui.mtr.routes", 0, "gui.aurelia.network.stops")));
+		networkShots();
 		shots.add(new Shot("00m-world-map", picked(parent -> new org.mtr.aurelia.client.map.WorldMapScreen(), 0)));
 		shots.add(new Shot("01-mtr-options", parent -> new ConfigScreen(null)));
 		shots.add(new Shot("02a-panel-home", parent -> new AureliaPanelScreen(null)));
@@ -523,13 +524,142 @@ public final class PanelShots implements ClientModInitializer {
 				press(tab);
 			}
 			client.send(() -> {
-				widgets(screen).filter(org.mtr.aurelia.client.ui.PickList.class::isInstance).findFirst().ifPresent(list -> list.mouseClicked(list.getX() + 20, list.getY() + 12 + row * 24, 0));
+				widgets(screen).filter(widget -> row >= 0 && widget instanceof org.mtr.aurelia.client.ui.PickList).findFirst().ifPresent(list -> list.mouseClicked(list.getX() + 20, list.getY() + 12 + row * 24, 0));
 				if (button != null) {
 					client.send(() -> widgets(screen).filter(widget -> widget.visible && widget.getMessage().getString().equals(Text.translatable(button).getString())).findFirst().ifPresent(widget -> click(screen, widget.getX() + 5, widget.getY() + 5)));
 				}
 			});
 			return screen;
 		};
+	}
+
+	/** The dashboard over a made-up city network, only in this client's copy of the data: nothing is sent. */
+	private void networkShots() {
+		network("a-whole", null, -1, null);
+		network("b-station", null, 4, null);
+		network("c-long-name", null, 16, null);
+		network("d-route", "gui.mtr.routes", 2, null);
+		network("e-depot", "gui.mtr.depots", 0, null);
+		network("f-more", null, -1, "gui.aurelia.dashboard41.more");
+		network("g-mode", null, -1, "gui.aurelia.dashboard.mode.train");
+		// Grand Central's dot, then the first line on its card
+		shots.add(new Shot("00n-h-line-from-station", parent -> network(parent, null, 4, null, true)));
+		shots.add(new Shot("00n-z-gone", parent -> {
+			CITY.remove();
+			return new DashboardScreen(TransportMode.TRAIN);
+		}));
+	}
+
+	private void network(String name, String tab, int row, String button) {
+		shots.add(new Shot("00n-" + name, parent -> network(parent, tab, row, button, false)));
+	}
+
+	private static Screen network(Screen parent, String tab, int row, String button, boolean chip) {
+		CITY.add();
+		final Screen screen = dashboard(tab, row, null).apply(parent);
+		final MinecraftClient client = MinecraftClient.getInstance();
+		client.send(() -> client.send(() -> client.send(() -> {
+			if (button != null) {
+				widgets(screen).filter(widget -> widget.visible && widget.getY() == 0 && widget.getMessage().getString().equals(Text.translatable(button).getString())).reduce((a, b) -> b).ifPresent(widget -> click(screen, widget.getX() + 5, widget.getY() + 5));
+			}
+			if (chip) {
+				// the coloured names stand right above the card's buttons
+				widgets(screen).filter(widget -> widget.visible && widget.getMessage().getString().equals(Text.translatable("gui.aurelia.network.edit").getString())).findFirst().ifPresent(widget -> click(screen, widget.getX() + 10, widget.getY() - 10));
+			}
+		})));
+		return screen;
+	}
+
+	private static final City CITY = new City();
+
+	private static final class City {
+
+		private final List<Station> stations = new ArrayList<>();
+		private final List<org.mtr.core.data.Platform> platforms = new ArrayList<>();
+		private final List<org.mtr.core.data.Route> routes = new ArrayList<>();
+		private final List<org.mtr.core.data.Depot> depots = new ArrayList<>();
+		private final java.util.Map<String, Station> byName = new java.util.HashMap<>();
+
+		private void add() {
+			if (!stations.isEmpty()) {
+				return;
+			}
+			final MinecraftClientData data = MtrBridge.dashboardData();
+			station(data, "West Harbour", -1400, 0);
+			station(data, "Mill Lane", -1000, 0);
+			station(data, "Parkside", -650, -60);
+			station(data, "Grand Central", -200, 0);
+			station(data, "Market Cross", 200, 60);
+			station(data, "Eastgate", 650, 60);
+			station(data, "Airport Terminal 2", 1300, -250);
+			station(data, "Museum Quarter", -60, -380);
+			station(data, "Kings Reach", 350, -400);
+			station(data, "Riverside", 420, 420);
+			station(data, "Old Docks", -60, 460);
+			station(data, "High Barnet Road", -150, -1100);
+			station(data, "Hillcrest", -120, -740);
+			station(data, "South Junction", -20, 900);
+			station(data, "Saint Bartholomew-upon-the-Marshes Central Interchange", -1700, -700);
+			station(data, "Fern Hollow", -1100, 420);
+			station(data, "Stadium", 900, 500);
+			station(data, "Fairfield", 900, -800);
+			line(data, "Central Line", 0xDC241F, "West Harbour", "Mill Lane", "Parkside", "Grand Central", "Market Cross", "Eastgate", "Airport Terminal 2");
+			line(data, "Circle Line", 0xFFD300, "Grand Central", "Museum Quarter", "Kings Reach", "Eastgate", "Riverside", "Old Docks", "Grand Central");
+			line(data, "Northern Line", 0x101010, "High Barnet Road", "Hillcrest", "Museum Quarter", "Grand Central", "Old Docks", "South Junction");
+			line(data, "Coast Express", 0x2B8FE0, "Saint Bartholomew-upon-the-Marshes Central Interchange", "Parkside", "Grand Central", "Market Cross", "Eastgate");
+			line(data, "Valley Line", 0x2FA84F, "West Harbour", "Fern Hollow", "Old Docks", "Riverside", "Stadium");
+			for (int i = 0; i < 2; i++) {
+				final org.mtr.core.data.Depot depot = new org.mtr.core.data.Depot(TransportMode.TRAIN, data);
+				depot.setName(i == 0 ? "Harbour Depot" : "Stadium Yard");
+				depot.setColor(i == 0 ? 0x083A34 : 0xE07B2B);
+				depot.setCorners(new Position(i == 0 ? -1650 : 1050, 0, i == 0 ? 3060 : 3560), new Position(i == 0 ? -1480 : 1190, 90, i == 0 ? 3110 : 3610));
+				depots.add(depot);
+			}
+			data.stations.addAll(stations);
+			data.platforms.addAll(platforms);
+			data.routes.addAll(routes);
+			data.depots.addAll(depots);
+			data.sync();
+		}
+
+		private void remove() {
+			final MinecraftClientData data = MtrBridge.dashboardData();
+			stations.forEach(data.stations::remove);
+			platforms.forEach(data.platforms::remove);
+			routes.forEach(data.routes::remove);
+			depots.forEach(data.depots::remove);
+			data.sync();
+			stations.clear();
+			platforms.clear();
+			routes.clear();
+			depots.clear();
+		}
+
+		private void station(MinecraftClientData data, String name, int x, int z) {
+			final Station station = new Station(data);
+			station.setName(name);
+			station.setColor(0x3E6B8F);
+			// away from the world's own stations
+			station.setCorners(new Position(x - 30, 60, z + 3000 - 10), new Position(x + 30, 80, z + 3000 + 10));
+			stations.add(station);
+			byName.put(name, station);
+			for (int i = 0; i < 2; i++) {
+				platforms.add(new org.mtr.core.data.Platform(new Position(x - 25, 64, z + 3000 - 4 + i * 8), new Position(x + 25, 64, z + 3000 - 4 + i * 8), TransportMode.TRAIN, data));
+			}
+		}
+
+		private void line(MinecraftClientData data, String name, int colour, String... stops) {
+			for (int way = 0; way < 2; way++) {
+				final org.mtr.core.data.Route route = new org.mtr.core.data.Route(TransportMode.TRAIN, data);
+				route.setName(name);
+				route.setColor(colour);
+				for (int i = 0; i < stops.length; i++) {
+					final int at = stations.indexOf(byName.get(stops[way == 0 ? i : stops.length - 1 - i]));
+					route.getRoutePlatforms().add(new org.mtr.core.data.RoutePlatformData(platforms.get(at * 2 + way).getId()));
+				}
+				routes.add(route);
+			}
+		}
 	}
 
 	/** A click the way the game sends one: Fabric's listeners first, then the screen. */
