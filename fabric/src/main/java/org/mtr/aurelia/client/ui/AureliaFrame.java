@@ -29,6 +29,8 @@ public abstract class AureliaFrame extends CompatScreen {
 	private static final int STOP_ROW = 13;
 	/** A body this wide has the explanations beside the options instead of under them. */
 	private static final int SIDE_HELP_FROM = 430;
+	/** A body narrower than this gives the explanations the whole width of the window. */
+	private static final int NARROW = 260;
 	private static final int BOARD = 0xFFF1EEE2;
 	private static final int BOARD_TEXT = 0xFF12161E;
 	private static final long MARKER_MILLIS = 160;
@@ -118,7 +120,7 @@ public abstract class AureliaFrame extends CompatScreen {
 		final int h = Math.min(MAX_HEIGHT, height - 8);
 		window = new Box((width - w) / 2, (height - h) / 2, w, h);
 		final List<Line> lines = lines();
-		navigation = lines.isEmpty() ? 0 : Math.max(80, Math.min(112, w / 5));
+		navigation = lines.isEmpty() ? 0 : navigationWidth(lines, w);
 		final int room = w - navigation - 2 * PAD;
 		sideHelp = helpBeside() && room >= SIDE_HELP_FROM;
 		footer = sideHelp ? 26 : 38;
@@ -128,8 +130,21 @@ public abstract class AureliaFrame extends CompatScreen {
 		foot(parent == null ? ScreenTexts.DONE : ScreenTexts.BACK, false, this::close);
 		addSearch(inside);
 		build();
-		help = sideHelp ? inside.afterLeft(room - room / 3 + PAD) : new Box(inside.x(), window.bottom() - footer + 4, footerRight - inside.x() - 4, footer - 6);
+		final int helpLeft = room < NARROW ? window.x() + PAD : inside.x();
+		help = sideHelp ? inside.afterLeft(room - room / 3 + PAD) : new Box(helpLeft, window.bottom() - footer + 4, footerRight - helpLeft - 4, footer - 6);
 		addLines(lines);
+	}
+
+	/** As wide as the longest name on the map needs, within reason. */
+	private int navigationWidth(List<Line> lines, int w) {
+		int widest = 0;
+		for (final Line line : lines) {
+			widest = Math.max(widest, textRenderer.getWidth(line.name()));
+			for (final Stop stop : line.stops()) {
+				widest = Math.max(widest, textRenderer.getWidth(stop.name()));
+			}
+		}
+		return Math.max(w / 6, Math.min(w * 3 / 10, widest + PAD + 18));
 	}
 
 	private void addSearch(Box inside) {
@@ -203,7 +218,9 @@ public abstract class AureliaFrame extends CompatScreen {
 			context.fill(window.x(), window.y() + HEADER, window.x() + navigation, window.bottom() - footer, AureliaPalette.CHROME);
 			context.fill(window.x() + navigation, window.y() + HEADER, window.x() + navigation + 1, window.bottom() - footer, AureliaPalette.LINE);
 			context.drawText(textRenderer, OptionList.fitted(textRenderer, title.getString(), navigation - PAD - 2), window.x() + PAD, window.y() + 9, AureliaPalette.TEXT_DIM, false);
-			context.drawText(textRenderer, corner(), window.x() + PAD, window.bottom() - footer + (footer - 8) / 2, AureliaPalette.TEXT_DIM, false);
+			if (help.x() > window.x() + PAD) {
+				context.drawText(textRenderer, corner(), window.x() + PAD, window.bottom() - footer + (footer - 8) / 2, AureliaPalette.TEXT_DIM, false);
+			}
 		}
 		// the line this screen is on runs along the whole window
 		context.fill(window.x(), window.y() + HEADER, window.right(), window.y() + HEADER + 2, accent());

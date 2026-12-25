@@ -17,8 +17,10 @@ import org.mtr.mod.packet.PacketFetchNetworkData;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * ATR's main menu: a line map of pages on the left, the open page's options beside it, and a search over all of them.
@@ -84,7 +86,7 @@ public final class AureliaPanelScreen extends AureliaFrame implements DashboardP
 	}
 
 	public AureliaPanelScreen(@Nullable Screen parent, Tab tab) {
-		super(Text.translatable("gui.aurelia.panel.title"), parent);
+		super(Text.translatable("gui.aurelia.panel.short"), parent);
 		this.tab = tab;
 	}
 
@@ -137,10 +139,12 @@ public final class AureliaPanelScreen extends AureliaFrame implements DashboardP
 			return;
 		}
 		final List<Option> all = new ArrayList<>();
+		// some settings are on two pages; one of them is enough here
+		final Set<String> names = new HashSet<>();
 		for (final Tab each : Tab.values()) {
 			if (each != Tab.HOME) {
 				all.add(Option.heading(key(each)));
-				pages.of(each).stream().filter(option -> !option.isHeading()).forEach(all::add);
+				pages.of(each).stream().filter(option -> !option.isHeading() && names.add(option.name())).forEach(all::add);
 			}
 		}
 		list.set(all);
@@ -177,6 +181,9 @@ public final class AureliaPanelScreen extends AureliaFrame implements DashboardP
 
 	@Override
 	protected Text board() {
+		if (!searchText().isBlank()) {
+			return Text.translatable("gui.aurelia.kit.search");
+		}
 		return Text.translatable(tab == Tab.HOME && firstLine ? "gui.aurelia.home.new.title" : key(tab));
 	}
 
@@ -187,6 +194,9 @@ public final class AureliaPanelScreen extends AureliaFrame implements DashboardP
 
 	@Override
 	protected Text hint() {
+		if (!searchText().isBlank()) {
+			return Text.translatable("gui.aurelia.panel.search.hint");
+		}
 		return Text.translatable(tab == Tab.HOME && firstLine ? "gui.aurelia.home.new.hint" : key(tab) + ".about");
 	}
 

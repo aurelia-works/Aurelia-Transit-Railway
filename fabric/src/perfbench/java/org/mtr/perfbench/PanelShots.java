@@ -59,7 +59,7 @@ public final class PanelShots implements ClientModInitializer {
 	static final boolean ACTIVE = Boolean.getBoolean("atr.panelshots");
 
 	private static final Logger LOGGER = LoggerFactory.getLogger("ATR panel shots");
-	private static final int START_TICKS = 30 * 20;
+	private static final int START_TICKS = 20 * 20;
 	private static final int SCREEN_TICKS = 2 * 20;
 
 	private record Shot(String name, Function<Screen, Screen> open, @org.jetbrains.annotations.Nullable String size) {
@@ -103,6 +103,7 @@ public final class PanelShots implements ClientModInitializer {
 		shots.add(new Shot("04-panel-tools", parent -> panel = new AureliaPanelScreen(null, AureliaPanelScreen.Tab.TOOLS)));
 		shots.add(new Shot("05-presets", TrainPresetScreen::new));
 		shots.add(new Shot("06-stops", RouteStopsScreen::new));
+		shots.add(new Shot("06-stops-picked", picked(RouteStopsScreen::new, 3)));
 		shots.add(new Shot("07-return", ReturnRouteScreen::new));
 		shots.add(new Shot("08-dwell", PlatformDwellScreen::new));
 		shots.add(new Shot("09-departures", DepartureEditorScreen::new));
@@ -188,13 +189,14 @@ public final class PanelShots implements ClientModInitializer {
 			RideInfoBox.previewForScreenshots(sampleRide, false);
 			return null;
 		}));
-		// -Datr.panelshots.only=<text> takes only the shots whose names contain it
+		// -Datr.panelshots.only=<text>+<text> takes only the shots whose names contain one of these
 		final String only = System.getProperty("atr.panelshots.only", "");
 		if (!only.startsWith("02l")) {
 			shots.removeIf(shot -> shot.name().startsWith("02l")); // changes the world, so only on request
 		}
 		if (!only.isEmpty()) {
-			shots.removeIf(shot -> !shot.name().contains(only));
+			final List<String> wanted = List.of(only.split("\\+"));
+			shots.removeIf(shot -> wanted.stream().noneMatch(shot.name()::contains));
 		}
 		// -Datr.panelshots.sizes=1280x800,1920x1080/2 shoots every shot at each window size in pixels, "/n" for GUI scale n
 		// (none: automatic); the names get "@1280x800" or "@1920x1080-gui2"
@@ -338,6 +340,16 @@ public final class PanelShots implements ClientModInitializer {
 	}
 
 	/** Presses the control with this text on the open screen, also one inside a list. */
+	/** Opens a list screen and clicks the row that many two-line rows down in its list. */
+	private static Function<Screen, Screen> picked(Function<Screen, Screen> open, int row) {
+		return parent -> {
+			final Screen screen = open.apply(parent);
+			MinecraftClient.getInstance().setScreen(screen);
+			widgets(screen).filter(org.mtr.aurelia.client.ui.PickList.class::isInstance).findFirst().ifPresent(list -> list.mouseClicked(list.getX() + 20, list.getY() + 12 + row * 24, 0));
+			return screen;
+		};
+	}
+
 	private static void press(String key) {
 		final Screen screen = MinecraftClient.getInstance().currentScreen;
 		if (screen != null) {
@@ -397,7 +409,11 @@ public final class PanelShots implements ClientModInitializer {
 			resize(client, shot.size());
 		}
 		try {
-			client.setScreen(shot.open().apply(panel));
+			final Screen screen = shot.open().apply(panel);
+			// a shot that has already opened and clicked its screen keeps what the click did
+			if (screen == null || screen != client.currentScreen) {
+				client.setScreen(screen);
+			}
 		} catch (RuntimeException e) {
 			LOGGER.error("Could not open {}", shot.name(), e);
 			results.add(shot.name() + ": FAILED " + e);

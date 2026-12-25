@@ -33,6 +33,8 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 	private static final int NARROW = 170;
 	/** Tiles stand side by side from this width each. */
 	private static final int TILE = 150;
+	/** The same for tiles of one short line. */
+	private static final int SHORT_TILE = 80;
 	/** A change the server has to confirm shows at once, and for this long without an answer. */
 	private static final long ANSWER_MILLIS = 1500;
 
@@ -108,6 +110,8 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 			add(Option.action(() -> Text.translatable(advancedOpen ? "gui.aurelia.kit.advanced.close" : "gui.aurelia.kit.advanced", advanced.size()), () -> {
 				advancedOpen = !advancedOpen;
 				rebuild();
+				// what just opened is what the player wants to see
+				rows.stream().filter(row -> row.option == advanced.get(0)).findFirst().ifPresent(row -> scroll.reveal(row.y - ROW - 2, row.y - ROW - 2 + box.h()));
 			}).colour(AureliaPalette.TEXT_DIM));
 			if (advancedOpen) {
 				advanced.forEach(this::add);
@@ -159,7 +163,7 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 					run++;
 				}
 			}
-			final int columns = Math.max(1, Math.min(Math.min(3, run), width() / TILE));
+			final int columns = Math.max(1, Math.min(Math.min(3, run), width() / (rows.get(i).option.detail == null ? SHORT_TILE : TILE)));
 			for (int j = 0; j < run; j++) {
 				final Row row = rows.get(i + j);
 				final int column = j % columns;
@@ -393,6 +397,7 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 			super(0, 0, 0, 0, Text.empty());
 			this.option = option;
 			wasOn = option.on != null && option.on.getAsBoolean();
+			setMessage(text());
 		}
 
 		private void place(Box at, boolean stacked) {
@@ -520,8 +525,16 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 			if (active) {
 				context.fill(at.x() + 1, at.y() + 1, knob, at.bottom() - 2, AureliaChrome.mix(AureliaPalette.RAISED, accent, 0.45F));
 			}
-			context.fill(knob, at.y() + 1, knob + 3, at.bottom() - 1, !active ? AureliaPalette.TEXT_DISABLED : hot ? AureliaPalette.TEXT : accent);
-			context.drawCenteredTextWithShadow(textRenderer, fitted(textRenderer, value, at.w() - 8), at.x() + at.w() / 2, at.y() + (at.h() - 8) / 2, AureliaChrome.labelColor(active));
+			final String shown = fitted(textRenderer, value, at.w() - 8);
+			final int colour = !active ? AureliaPalette.TEXT_DISABLED : hot ? AureliaPalette.TEXT : accent;
+			if (Math.abs(knob + 1 - at.x() - at.w() / 2) > textRenderer.getWidth(shown) / 2 + 3) {
+				context.fill(knob, at.y() + 1, knob + 3, at.bottom() - 1, colour);
+			} else {
+				// behind the number only its ends show, so the number stays readable
+				context.fill(knob, at.y() + 1, knob + 3, at.y() + 3, colour);
+				context.fill(knob, at.bottom() - 4, knob + 3, at.bottom() - 1, colour);
+			}
+			context.drawCenteredTextWithShadow(textRenderer, shown, at.x() + at.w() / 2, at.y() + (at.h() - 8) / 2, AureliaChrome.labelColor(active));
 		}
 
 		private void choice(DrawContext context, Box at, String value, boolean hot) {

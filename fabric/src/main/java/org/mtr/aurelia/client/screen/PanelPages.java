@@ -504,7 +504,7 @@ final class PanelPages {
 		if (!operator()) {
 			options.add(warning("gui.aurelia.engine.operators"));
 		}
-		options.add(Option.action("gui.aurelia.signaller.open", () -> client.setScreen(new SignallerScreen(panel))).detail("gui.aurelia.signaller.open.sub").help("gui.aurelia.signaller.open.tooltip").enabled(this::operator).tile(Items.LEVER));
+		options.add(Option.action("gui.aurelia.signaller.open", () -> client.setScreen(new SignallerScreen(panel))).detail("gui.aurelia.signaller.open.sub").help("gui.aurelia.signaller.open.tooltip").enabled(this::operator).tile(Items.REPEATER));
 		for (final EngineFeature feature : EngineFeature.values()) {
 			options.add(feature(feature));
 		}
@@ -606,7 +606,8 @@ final class PanelPages {
 						value -> Text.translatable("gui.aurelia.voice.speed", String.format(Locale.ROOT, "%.2f", value))),
 				Option.action(this::voiceActionText, this::voiceAction).help("gui.aurelia.voice.action.tooltip"),
 				toggle("gui.aurelia.tools.announcer.recorded", Announcer::recorded, Announcer::setRecorded),
-				toggle("gui.aurelia.tools.melodies", ScriptingHandshake::melodiesEnabled, ScriptingHandshake::setMelodies).advanced());
+				toggle("gui.aurelia.tools.melodies", ScriptingHandshake::melodiesEnabled, ScriptingHandshake::setMelodies).advanced(),
+				Option.info(() -> Text.translatable("gui.aurelia.voice.credits")).colour(AureliaPalette.TEXT_DIM).advanced());
 	}
 
 	/** Computer's voice, then each of our voices for the game's language, round again. */
@@ -815,9 +816,16 @@ final class PanelPages {
 		return explained(Option.slider(min, max, step, get::getAsInt, value -> set.accept((int) Math.round(value)), value -> Text.translatable(key, (int) Math.round(value))), key);
 	}
 
-	/** A distance in chunks; 0 is off. */
+	/** A distance in chunks; 0 is off, or what the key with ".zero" after it says. */
 	private static Option chunks(String key, int max, IntSupplier get, IntConsumer set) {
-		return explained(Option.slider(0, max, 1, get::getAsInt, value -> set.accept((int) Math.round(value)), value -> line("options.mtr." + key, (int) Math.round(value))), "options.mtr." + key);
+		return explained(Option.slider(0, max, 1, get::getAsInt, value -> set.accept((int) Math.round(value)), value -> distance("options.mtr." + key, (int) Math.round(value))), "options.mtr." + key);
+	}
+
+	private static Text distance(String key, int chunks) {
+		if (chunks == 0 && !net.minecraft.util.Language.getInstance().hasTranslation(key + ".zero")) {
+			return line(key, 0);
+		}
+		return Text.literal(Text.translatable(key).getString() + ": " + (chunks == 0 ? Text.translatable(key + ".zero") : Text.translatable("gui.aurelia.chunks", chunks)).getString());
 	}
 
 	/** "Label: 12", or "Label: Off" for 0. */

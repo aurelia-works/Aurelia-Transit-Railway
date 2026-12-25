@@ -5,8 +5,13 @@ import org.mtr.aurelia.client.MtrBridge;
 import org.mtr.aurelia.client.ui.PickList;
 import org.mtr.core.data.AreaBase;
 import org.mtr.core.data.Depot;
+import org.mtr.core.data.Platform;
+import org.mtr.core.data.Position;
 import org.mtr.core.data.Route;
+import org.mtr.core.data.RoutePlatformData;
 import org.mtr.core.data.Station;
+
+import java.util.List;
 
 /** How a line, a station and a depot read in every list: the name, its own colour, and what tells it apart from others of that name. */
 final class NetworkRows {
@@ -15,7 +20,22 @@ final class NetworkRows {
 	}
 
 	static PickList.Row<Route> route(Route route) {
-		return new PickList.Row<>(route, name(route.getName(), route.getRouteNumber()), Text.translatable(route.getRoutePlatforms().size() == 1 ? "gui.aurelia.rows.stop" : "gui.aurelia.rows.stops", route.getRoutePlatforms().size()), 0xFF000000 | route.getColor(), PickList.State.NONE);
+		return new PickList.Row<>(route, name(route.getName(), route.getRouteNumber()), stops(route), 0xFF000000 | route.getColor(), PickList.State.NONE);
+	}
+
+	/** "3 stops, Alder > Birch"; without station names, where the line starts. */
+	private static Text stops(Route route) {
+		final List<RoutePlatformData> stops = route.getRoutePlatforms();
+		final Text count = Text.translatable(stops.size() == 1 ? "gui.aurelia.rows.stop" : "gui.aurelia.rows.stops", stops.size());
+		final Platform first = stops.isEmpty() ? null : stops.get(0).platform;
+		final Platform last = stops.isEmpty() ? null : stops.get(stops.size() - 1).platform;
+		if (first == null || last == null) {
+			return count;
+		}
+		final Position at = first.getMidPosition();
+		final String way = first.area == null || last.area == null || first.area == last.area ? " at " + at.getX() + ", " + at.getZ()
+				: ", " + MtrBridge.displayName(first.area.getName()) + " > " + MtrBridge.displayName(last.area.getName());
+		return Text.empty().append(count).append(way);
 	}
 
 	static PickList.Row<Station> station(Station station) {

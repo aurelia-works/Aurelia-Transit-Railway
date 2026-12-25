@@ -211,6 +211,11 @@ public final class Option {
 		return this;
 	}
 
+	/** What the row is called, without its value. */
+	public String name() {
+		return label(text.get().getString());
+	}
+
 	public boolean isHeading() {
 		return kind == Kind.HEADING;
 	}
