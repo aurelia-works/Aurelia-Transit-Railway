@@ -9,6 +9,7 @@ import net.minecraft.client.gui.Element;
 import net.minecraft.client.gui.Selectable;
 import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
 import net.minecraft.client.gui.widget.ClickableWidget;
+import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.client.input.KeyCodes;
 import net.minecraft.text.OrderedText;
 import net.minecraft.text.Text;
@@ -401,7 +402,23 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 			final boolean under = option.wide || stacked(this);
 			widget.setX(under ? x + PAD : x + width() - controlWidth() - 1);
 			widget.setY(under ? top + underLabel(this) : top + (h - widget.getHeight()) / 2);
-			widget.setWidth(under ? width() - 2 * PAD : controlWidth());
+			final int control = under ? width() - 2 * PAD : controlWidth();
+			if (widget.getWidth() != control) {
+				widget.setWidth(control);
+				if (widget instanceof TextFieldWidget field) {
+					// A field picks which part of a long text it shows for the width it had, so it picks again: the start, or the caret
+					final int caret = field.getCursor();
+					field.setSelectionStart(0);
+					field.setSelectionEnd(0);
+					if (field.isFocused()) {
+						field.setSelectionStart(caret);
+						// It scrolls by a count of letters, not their width, so one go can stop short of the caret
+						for (int i = 0; i < 4; i++) {
+							field.setSelectionEnd(caret);
+						}
+					}
+				}
+			}
 			widget.active = option.enabled.getAsBoolean();
 		}
 

@@ -62,7 +62,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class StationPreview {
 
 	private static final String HINT = "Drag: turn · Scroll: zoom · Right-drag: move";
-	private static final String HINT_SHORT = "Drag · Scroll · Right-drag";
 
 	/** One worker for every preview; meshing a 60 000 block station takes well under a second. */
 	private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(runnable -> {
@@ -327,7 +326,7 @@ public final class StationPreview {
 
 	// ---- drawing and the camera, on the render thread ----------------------------------------------------------------
 
-	/** Draws the preview into the box and its status line under it. */
+	/** Draws the preview into the box, how to turn it along the top and its status along the bottom. */
 	public void render(DrawContext context, int x0, int y0, int x1, int y1) {
 		final MinecraftClient client = MinecraftClient.getInstance();
 		context.fill(x0, y0, x1, y1, AureliaPalette.FIELD);
@@ -344,7 +343,7 @@ public final class StationPreview {
 			final double across = Math.abs(sizeX * Math.cos(yawR)) + Math.abs(sizeZ * Math.sin(yawR));
 			final double deep = Math.abs(sizeX * Math.sin(yawR)) + Math.abs(sizeZ * Math.cos(yawR));
 			final double high = sizeY * Math.cos(pitchR) + deep * Math.sin(pitchR);
-			final float fit = (float) Math.min((x1 - x0 - 12) / across, (y1 - y0 - 24) / high);
+			final float fit = (float) Math.min((x1 - x0 - 12) / across, (y1 - y0 - 48) / high);
 			final float scale = fit * zoom;
 			final Matrix4f view = new Matrix4f(RenderSystem.getModelViewMatrix()).mul(context.getMatrices().peek().getPositionMatrix())
 					.translate((x0 + x1) / 2f + panX, (y0 + y1) / 2f + panY, 0)
@@ -375,13 +374,17 @@ public final class StationPreview {
 		final int room = x1 - x0 - 8;
 		final String line = busy ? "Planning…" : status;
 		// the status breaks between its " · " parts under a narrow box instead of losing its end
-		int lineY = y1 + 4;
-		for (final String part : statusLines(client, line, room)) {
+		final java.util.List<String> lines = statusLines(client, line, room);
+		int lineY = y1 - 3 - lines.size() * 10;
+		for (final String part : lines) {
 			context.drawTextWithShadow(client.textRenderer, fit(client, part, room), x0 + 4, lineY, busy ? AureliaPalette.TEXT_DIM : good ? AureliaPalette.SUCCESS : AureliaPalette.CAUTION);
 			lineY += 10;
 		}
-		final String hint = client.textRenderer.getWidth(HINT) <= room ? HINT : HINT_SHORT;
-		context.drawTextWithShadow(client.textRenderer, fit(client, hint, room), x0 + 4, y0 + 4, AureliaPalette.TEXT_DIM);
+		int hintY = y0 + 4;
+		for (final String part : statusLines(client, HINT, room)) {
+			context.drawTextWithShadow(client.textRenderer, fit(client, part, room), x0 + 4, hintY, AureliaPalette.TEXT_DIM);
+			hintY += 10;
+		}
 	}
 
 	/** The status as few lines as fit {@code room}, each break between two " · " parts. */

@@ -467,7 +467,7 @@ public class StationWrenchScreen extends AureliaFrame {
 				typed = preset.description();
 				custom = true;
 				show(View.WORDS);
-			}).chosen(() -> advanced && typed.equals(preset.description())).help(() -> Text.literal(preset.description())));
+			}).chosen(() -> advanced && typed.equals(preset.description())).help(KEY + "presets.tip"));
 		}
 		return options;
 	}
@@ -512,7 +512,7 @@ public class StationWrenchScreen extends AureliaFrame {
 		final List<Option> options = new ArrayList<>();
 		for (final AirportPresets.Preset preset : AirportPresets.ALL) {
 			options.add(Option.action(AIRPORT + "preset." + preset.key(), () -> field.setText(preset.description()))
-					.chosen(() -> typed.equals(preset.description())).help(() -> Text.literal(preset.description())).tile());
+					.chosen(() -> typed.equals(preset.description())).help(() -> Text.literal(summary(preset.description()))).tile());
 		}
 		options.add(Option.widget(() -> Text.translatable(AIRPORT + "description"), field).wide());
 		options.add(Option.action(AIRPORT + "cancel", () -> send(StationWrenchItem.Action.CANCEL)).tile());
@@ -672,6 +672,12 @@ public class StationWrenchScreen extends AureliaFrame {
 		sent = true;
 		ClientPlayNetworking.send(ModPackets.STATION_WRENCH, ModPackets.writeStationWrench(hand, action, description(), recipe.encode(), mode));
 		close();
+	}
+
+	/** An airport's description short enough for the help line: its first four facts. */
+	private static String summary(String description) {
+		final String[] facts = description.split(", ");
+		return String.join(", ", java.util.Arrays.copyOfRange(facts, facts.length > 1 ? 1 : 0, Math.min(5, facts.length)));
 	}
 
 	// ---- preview and input --------------------------------------------------------------------------------------------

@@ -72,7 +72,7 @@ public class InfoTextEditScreen extends AureliaFrame {
 		options.add(Option.widget(() -> Text.translatable(EditorWidgets.KEY + "heading"), headingField).wide());
 		for (int i = 0; i < bodyFields.size(); i++) {
 			final int index = i;
-			options.add(Option.widget(() -> Text.translatable(EditorWidgets.KEY + "line", index + 1), bodyFields.get(i)));
+			options.add(Option.widget(() -> Text.translatable(EditorWidgets.KEY + "line", index + 1), bodyFields.get(i)).wide());
 		}
 		options.add(Option.heading(EditorWidgets.KEY + "look_heading"));
 		options.add(EditorWidgets.choice(List.of(TextAlignment.values()), () -> alignment, EditorWidgets::alignmentLabel, value -> {
