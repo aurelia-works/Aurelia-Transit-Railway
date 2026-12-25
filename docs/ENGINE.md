@@ -42,8 +42,8 @@ The 2026-11-23 jar was built without the website, so the map page came up empty 
 
 ## What the bundled jar holds now (ATR 1.2.1)
 
-The jar is one full `atrJar` of the fork commit `ed525d9` (branch `integration/atr-1.2.1-late-trains`), sha256
-`2e6a5abd46761a6155c786bf6539d5b02c3bcba8528ea13cf4c54e19d9bfd5dc`. No classes are swapped in by hand any more. That commit is `atr` at
+The jar is one full `atrJar` of the fork commit `d1a1896` (branch `integration/atr-1.2.1-joined-siding`), sha256
+`74688d0d212bd15f36ab6daebd6123409c28583595b96eef1ea588ba93d07019`. No classes are swapped in by hand any more. That commit is `atr` at
 `af59cd4f3` with the heads of these pull requests merged, plus two commits that fix defects found while reviewing #17:
 
 - #11 (`d7f812457`) MessagePack integers stored in decimal fields are read.
@@ -57,6 +57,8 @@ The jar is one full `atrJar` of the fork commit `ed525d9` (branch `integration/a
 - #20 (`61da02d`, here as `fc11533` and `ed525d9`) a train ten minutes or more behind its timetable was taken for one ten minutes early and
   stood at the platform with its doors open until the clock came round. A train is now held for being early by at most two minutes; beyond
   that it runs as if on time. Against the jar of `6ba9ff4c0` this changes one entry of the 359, `Vehicle.class`.
+- #21 (`99cef81`, here as `d1a1896`) a siding joined straight to a platform has a path out and back; it was "path not found" before. Against the
+  jar of `ed525d9` this changes `SidingPathFinder` and its inner `PositionAndAngle`, nothing else.
 
 Compared with the jar of ATR 1.2.0, which was put together from classes of several builds, it also brings what `atr` already had:
 
