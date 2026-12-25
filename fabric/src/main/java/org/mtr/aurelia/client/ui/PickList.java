@@ -227,6 +227,11 @@ public final class PickList<T> extends ClickableWidget {
 		}
 	}
 
+	/** Picks the first row that matches the search, as if the player had. */
+	public void pickFirst() {
+		shown.stream().filter(row -> row.value() != null).findFirst().ifPresent(this::pick);
+	}
+
 	private void pick(Row<T> row) {
 		picked = row.value();
 		onPick.accept(picked);

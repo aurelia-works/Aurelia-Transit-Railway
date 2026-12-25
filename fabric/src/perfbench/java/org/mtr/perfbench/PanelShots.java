@@ -93,6 +93,7 @@ public final class PanelShots implements ClientModInitializer {
 		// the card's buttons lie over the map, which would take the click first
 		shots.add(new Shot("00f-dashboard-redraw", dashboard(null, 0, "gui.aurelia.network.area")));
 		shots.add(new Shot("00g-dashboard-stops", dashboard("gui.mtr.routes", 0, "gui.aurelia.network.stops")));
+		shots.add(new Shot("00m-world-map", picked(parent -> new org.mtr.aurelia.client.map.WorldMapScreen(), 0)));
 		shots.add(new Shot("01-mtr-options", parent -> new ConfigScreen(null)));
 		shots.add(new Shot("02a-panel-home", parent -> new AureliaPanelScreen(null)));
 		// For a world without lines (shots.sh with NOMTR=1): two stations joined by track become a running line
