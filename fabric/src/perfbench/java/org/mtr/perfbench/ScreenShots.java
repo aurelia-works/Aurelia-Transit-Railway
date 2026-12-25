@@ -48,13 +48,28 @@ final class ScreenShots {
 
 	static void add(BiConsumer<String, Function<Screen, Screen>> shot) {
 		shot.accept("40-wrench", parent -> wrench(WrenchMode.STATION));
-		for (final String stop : new String[]{"looks", "presets", "words"}) {
-			shot.accept("40-wrench-" + stop, parent -> press(wrench(WrenchMode.STATION), WRENCH + "stop." + stop));
-		}
+		shot.accept("40-wrench-words", parent -> press(wrench(WrenchMode.STATION), WRENCH + "stop.words"));
+		shot.accept("40-wrench-gallery", parent -> press(wrench(WrenchMode.STATION), WRENCH + "stop.gallery"));
+		shot.accept("40-wrench-gallery-pointed", parent -> point(press(wrench(WrenchMode.STATION), WRENCH + "stop.gallery"), org.mtr.aurelia.client.ui.TileGrid.class, 0.7, 0.75));
+		shot.accept("40-wrench-gallery-search", parent -> {
+			final Screen screen = press(wrench(WrenchMode.STATION), WRENCH + "stop.gallery");
+			PanelShots.widgets(screen).filter(net.minecraft.client.gui.widget.TextFieldWidget.class::isInstance).findFirst()
+					.ifPresent(field -> ((net.minecraft.client.gui.widget.TextFieldWidget) field).setText("ham"));
+			return screen;
+		});
+		shot.accept("40-wrench-gallery-real", parent -> scroll(press(wrench(WrenchMode.STATION), WRENCH + "stop.gallery"), -9));
+		// a picture pressed: the page it leads to
+		shot.accept("40-wrench-gallery-picked", parent -> {
+			final Screen screen = press(wrench(WrenchMode.STATION), WRENCH + "stop.gallery");
+			PanelShots.widgets(screen).filter(org.mtr.aurelia.client.ui.TileGrid.class::isInstance).findFirst()
+					.ifPresent(grid -> screen.mouseClicked(grid.getX() + grid.getWidth() * 0.7, grid.getY() + grid.getHeight() * 0.75, 0));
+			return screen;
+		});
+		// the roofs and platforms are below the first rows; the pointer stands on one of them
+		shot.accept("40-wrench-roofs", parent -> scroll(wrench(WrenchMode.STATION), -8));
+		shot.accept("40-wrench-roofs-pointed", parent -> at(scroll(wrench(WrenchMode.STATION), -8), 0.33, 0.6));
 		shot.accept("40-wrench-advanced", parent -> press(wrench(WrenchMode.STATION), "gui.aurelia.kit.advanced"));
-		for (final String row : new String[]{"mix", "roof"}) {
-			shot.accept("40-wrench-" + row, parent -> press(press(wrench(WrenchMode.STATION), "gui.aurelia.kit.advanced"), WRENCH + row));
-		}
+		shot.accept("40-wrench-mix", parent -> press(press(wrench(WrenchMode.STATION), "gui.aurelia.kit.advanced"), WRENCH + "mix"));
 		shot.accept("40-wrench-airport", parent -> wrench(WrenchMode.AIRPORT));
 		shot.accept("40-wrench-airport-features", parent -> press(wrench(WrenchMode.AIRPORT), WRENCH + "stop.features"));
 		shot.accept("40-wrench-airport-paint", parent -> press(wrench(WrenchMode.AIRPORT), WRENCH + "stop.paint"));
@@ -104,11 +119,15 @@ final class ScreenShots {
 				new ExitInfo("B", List.of(LONG))), List.of(), () -> true, settings -> {
 		}));
 
-		for (final String tab : new String[]{"home", "departures", "map", "station", "service", "accessibility", "plan"}) {
+		for (final String tab : new String[]{"home", "departures", "map", "station", "plan"}) {
 			shot.accept("45-terminal-" + tab, parent -> {
 				final BlockPos pos = here();
-				final Screen screen = new PassengerTerminalScreen(pos, new WayfindingSignBlockEntity(pos, state("passenger_info_terminal")));
-				return press(screen, "screen.aurelia_transit_architecture.term_tab." + tab);
+				final PassengerTerminalScreen screen = new PassengerTerminalScreen(pos, new WayfindingSignBlockEntity(pos, state("passenger_info_terminal")));
+				MinecraftClient.getInstance().setScreen(screen);
+				final int index = List.of("home", "departures", "map", "station", "plan").indexOf(tab);
+				PanelShots.widgets(screen).filter(org.mtr.aurelia.client.ui.TileGrid.class::isInstance).findFirst()
+						.ifPresent(grid -> screen.mouseClicked(grid.getX() + (grid.getWidth() - 8) * (index + 0.5) / 5, grid.getY() + 12, 0));
+				return screen;
 			});
 		}
 		shot.accept("46-pocket", parent -> {
@@ -129,6 +148,37 @@ final class ScreenShots {
 			return new CardHistoryScreen(stack);
 		});
 		shot.accept("46-card-new", parent -> new CardHistoryScreen(new ItemStack(Items.PAPER)));
+	}
+
+	/** Turns the wheel over the middle of the screen's first list or pictures. */
+	private static Screen scroll(Screen screen, double amount) {
+		final MinecraftClient client = MinecraftClient.getInstance();
+		if (client.currentScreen != screen) {
+			client.setScreen(screen);
+		}
+		for (final net.minecraft.client.gui.Element child : List.copyOf(screen.children())) {
+			if (child instanceof org.mtr.aurelia.client.ui.OptionList list) {
+				list.mouseScrolled(0, 0, amount);
+				return screen;
+			} else if (child instanceof org.mtr.aurelia.client.ui.TileGrid grid) {
+				grid.mouseScrolled(0, 0, amount);
+				return screen;
+			}
+		}
+		return screen;
+	}
+
+	/** Puts the pointer on a control of the open screen, at a part of its width and height. */
+	private static Screen point(Screen screen, Class<?> control, double across, double down) {
+		PanelShots.widgets(screen).filter(control::isInstance).findFirst()
+				.ifPresent(widget -> PanelShots.pointer(widget.getX() + widget.getWidth() * across, widget.getY() + widget.getHeight() * down));
+		return screen;
+	}
+
+	/** Puts the pointer at a part of the open screen's width and height. */
+	private static Screen at(Screen screen, double across, double down) {
+		PanelShots.pointer(screen.width * across, screen.height * down);
+		return screen;
 	}
 
 	private static Screen wrench(WrenchMode mode) {
