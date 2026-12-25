@@ -49,9 +49,12 @@ public final class TrainPresetScreen extends AureliaListFrame<Siding> {
 				.sorted(Comparator.comparing((Siding siding) -> depotName(siding).toLowerCase(Locale.ROOT)).thenComparing(siding -> siding))
 				.map(siding -> {
 					final int cars = siding.getVehicleCars().size();
-					final String mode = siding.getTransportMode().name().toLowerCase(Locale.ROOT).replace('_', ' ');
-					return new PickList.Row<>(siding, Text.literal((depotName(siding).isEmpty() ? "?" : depotName(siding)) + " / " + siding.getName()),
-							cars == 0 ? Text.translatable("gui.aurelia.presets.no_train", mode) : Text.translatable("gui.aurelia.presets.train", cars, mode),
+					final Position mid = siding.getMidPosition();
+					// where it is: sidings outside a depot are all "Siding 1"
+					final String where = mid.getX() + ", " + mid.getZ();
+					final String depot = depotName(siding);
+					return new PickList.Row<>(siding, depot.isEmpty() ? Text.translatable("gui.aurelia.presets.no_depot", siding.getName()) : Text.literal(depot + " / " + siding.getName()),
+							cars == 0 ? Text.translatable("gui.aurelia.presets.no_train", where) : Text.translatable("gui.aurelia.presets.train", cars, where),
 							siding.area == null ? 0 : 0xFF000000 | siding.area.getColor(), PickList.State.NONE);
 				}).toList();
 	}
@@ -133,7 +136,7 @@ public final class TrainPresetScreen extends AureliaListFrame<Siding> {
 		}).detail(() -> detail).colour(selected ? AureliaPalette.SUCCESS : fits ? AureliaPalette.TEXT : AureliaPalette.TEXT_DIM));
 		if (selected) {
 			options.add(Option.action("gui.aurelia.presets.apply", this::apply).primary().enabled(MtrBridge::canEdit));
-			options.add(Option.action("gui.aurelia.presets.apply_depot", this::applyToDepot).tile().help("gui.aurelia.presets.apply_depot.tooltip").enabled(() -> MtrBridge.canEdit() && siding.area != null));
+			options.add(Option.action("gui.aurelia.presets.apply_depot", this::applyToDepot).tile().help(siding.area == null ? "gui.aurelia.presets.not_in_depot" : "gui.aurelia.presets.apply_depot.tooltip").enabled(() -> MtrBridge.canEdit() && siding.area != null));
 			options.add(Option.action("gui.aurelia.presets.delete", this::delete).tile());
 		}
 	}

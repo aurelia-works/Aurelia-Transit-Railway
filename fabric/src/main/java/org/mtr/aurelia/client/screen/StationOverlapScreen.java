@@ -69,7 +69,7 @@ public final class StationOverlapScreen extends AureliaListFrame<StationOverlapS
 			final List<Long> ids = entry.getValue().conflict().stationIds();
 			final StringJoiner others = new StringJoiner(", ");
 			ids.stream().skip(1).forEach(id -> others.add(stationName(id)));
-			return new PickList.Row<>(entry.getKey(), Text.literal(stationName(ids.get(0)) + " · " + platformName(entry.getKey().platformId())),
+			return new PickList.Row<>(entry.getKey(), Text.literal(platformName(entry.getKey().platformId()) + " · " + stationName(ids.get(0))),
 					Text.translatable("gui.aurelia.overlap.also", others.toString()), 0, PickList.State.WARNING);
 		}).toList();
 	}

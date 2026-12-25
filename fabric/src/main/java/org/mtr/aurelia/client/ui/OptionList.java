@@ -165,7 +165,11 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 					run++;
 				}
 			}
-			final int columns = Math.max(1, Math.min(Math.min(3, run), width() / (rows.get(i).option.detail == null ? SHORT_TILE : TILE)));
+			int columns = Math.max(1, Math.min(Math.min(3, run), width() / (rows.get(i).option.detail == null ? SHORT_TILE : TILE)));
+			// a cut name can read like its neighbour's
+			while (columns > 1 && !namesFit(i, run, columns)) {
+				columns--;
+			}
 			for (int j = 0; j < run; j++) {
 				final Row row = rows.get(i + j);
 				final int column = j % columns;
@@ -183,12 +187,22 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 		scroll.size(box, y);
 	}
 
+	private boolean namesFit(int first, int run, int columns) {
+		final int room = (width() + 2) / columns - 2 - 2 * PAD - 10;
+		for (final Row row : rows.subList(first, first + run)) {
+			if (textRenderer.getWidth(row.option.text.get()) > room - (row.option.icon.isEmpty() ? 0 : 20)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	private int height(Row row) {
 		final Option option = row.option;
 		return switch (option.kind) {
 			case HEADING -> HEADING;
 			case INFO -> Math.max(1, textRenderer.wrapLines(Text.literal(row.text), width() - 2 * PAD).size()) * LINE + 4;
-			case ACTION -> option.detail == null ? ROW : ROW + 8;
+			case ACTION, TOGGLE -> option.detail == null ? ROW : ROW + 8;
 			case WIDGET -> option.wide || stacked(row) ? option.widget.getHeight() + underLabel(row) + 2 : Math.max(ROW, option.widget.getHeight() + 2);
 			default -> stacked(row) ? ROW + 12 : ROW;
 		};
@@ -467,7 +481,11 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 			}
 			final Box control = control();
 			final int room = option.kind == Option.Kind.TOGGLE ? width - AureliaSwitch.WIDTH - 3 * PAD : stacked ? width - 2 * PAD : width - control.w() - 2 * PAD;
-			context.drawText(textRenderer, fitted(textRenderer, option.kind == Option.Kind.TOGGLE || option.kind == Option.Kind.SEGMENTS || option.kind == Option.Kind.READOUT ? line : Option.label(line), room), x + PAD, stacked ? y + 3 : y + (height - 8) / 2, AureliaChrome.labelColor(active), false);
+			final boolean twoLines = option.kind == Option.Kind.TOGGLE && option.detail != null;
+			context.drawText(textRenderer, fitted(textRenderer, option.kind == Option.Kind.TOGGLE || option.kind == Option.Kind.SEGMENTS || option.kind == Option.Kind.READOUT ? line : Option.label(line), room), x + PAD, stacked ? y + 3 : twoLines ? y + 5 : y + (height - 8) / 2, AureliaChrome.labelColor(active), false);
+			if (twoLines) {
+				context.drawText(textRenderer, fitted(textRenderer, option.detail.get().getString(), room), x + PAD, y + 16, active ? AureliaPalette.TEXT_DIM : AureliaPalette.TEXT_DISABLED, false);
+			}
 			switch (option.kind) {
 				case TOGGLE -> {
 					final boolean on = on();

@@ -132,6 +132,6 @@ public final class ReturnRouteScreen extends AureliaListFrame<Route> {
 	@Override
 	protected Text hint() {
 		final Text said = super.hint();
-		return said.getString().isEmpty() && picked != null ? Text.translatable("gui.aurelia.return.help") : said;
+		return said.getString().isEmpty() && picked != null ? Text.translatable(plan.size() < 2 ? "gui.aurelia.return.too_short" : "gui.aurelia.return.help") : said;
 	}
 }

@@ -164,7 +164,7 @@ public final class Option {
 		return this;
 	}
 
-	/** One line under an action's name. */
+	/** One line under an action's or a switch's name. */
 	public Option detail(Supplier<Text> detail) {
 		this.detail = detail;
 		return this;

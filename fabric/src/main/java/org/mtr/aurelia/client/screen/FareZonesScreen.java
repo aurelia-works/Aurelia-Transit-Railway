@@ -6,6 +6,7 @@ import org.mtr.aurelia.client.FareQuoteClient;
 import org.mtr.aurelia.client.MtrBridge;
 import org.mtr.aurelia.client.ui.AureliaFrame;
 import org.mtr.aurelia.client.ui.AureliaPalette;
+import org.mtr.aurelia.client.ui.Box;
 import org.mtr.aurelia.fare.DistanceFare;
 import org.mtr.core.data.Position;
 import org.mtr.core.data.Station;
@@ -68,7 +69,7 @@ public final class FareZonesScreen extends AureliaFrame {
 		}
 		final Text summary = Text.translatable(zoned == 0 ? "gui.aurelia.fare.zones_none" : "gui.aurelia.fare.zones_some", zoned == 0 ? spots.size() : zoned, spots.size());
 		final DistanceFare rules = FareQuoteClient.rules();
-		return rules == null ? summary : summary.copy().append(" ").append(Text.translatable("gui.aurelia.fare.zones_mode." + rules.mode().name().toLowerCase(Locale.ROOT)));
+		return rules == null || zoned == 0 ? summary : summary.copy().append(" ").append(Text.translatable("gui.aurelia.fare.zones_mode." + rules.mode().name().toLowerCase(Locale.ROOT)));
 	}
 
 	/** The legend down the right side, the stations in what is left. */
@@ -82,7 +83,7 @@ public final class FareZonesScreen extends AureliaFrame {
 		for (final Map.Entry<Long, Integer> zone : perZone.entrySet()) {
 			legendWidth = Math.max(legendWidth, textRenderer.getWidth(legend(zone)) + 11);
 		}
-		legendWidth = Math.min(legendWidth, body.w() / 3);
+		legendWidth = Math.min(legendWidth, body.w() / 2);
 		final int mapRight = body.right() - legendWidth - 8;
 		context.fill(body.x(), body.y(), mapRight, body.bottom(), AureliaPalette.FIELD);
 		double minX = Double.MAX_VALUE, maxX = -Double.MAX_VALUE, minZ = Double.MAX_VALUE, maxZ = -Double.MAX_VALUE;
@@ -106,13 +107,8 @@ public final class FareZonesScreen extends AureliaFrame {
 			final int x = (int) Math.round(left + spot.x * scale);
 			final int y = (int) Math.round(top + spot.z * scale);
 			context.fill(x - 3, y - 3, x + 4, y + 4, colour(spot.zone1));
-			if (spots.size() <= NAMED || spot == hovered) {
-				final Text label = Text.translatable("gui.aurelia.fare.zones_station", spot.name, spot.zone1);
-				// a name that would leave the map goes to the other side of its station
-				final int width = textRenderer.getWidth(label);
-				context.drawText(textRenderer, label, x + 6 + width <= mapRight ? x + 6 : Math.max(body.x() + 1, x - 6 - width), y - 4, AureliaPalette.TEXT, true);
-			}
 		}
+		drawNames(context, mapRight, left, top, scale);
 		context.disableScissor();
 		int y = body.y();
 		for (final Map.Entry<Long, Integer> zone : perZone.entrySet()) {
@@ -122,6 +118,32 @@ public final class FareZonesScreen extends AureliaFrame {
 			context.fill(mapRight + 8, y + 1, mapRight + 15, y + 8, colour(zone.getKey()));
 			context.drawText(textRenderer, textRenderer.trimToWidth(legend(zone).getString(), legendWidth - 11), mapRight + 19, y, AureliaPalette.TEXT, false);
 			y += 11;
+		}
+	}
+
+	/** The pointed-at station's name always; the others only where they cover no name already there. */
+	private void drawNames(DrawContext context, int mapRight, double left, double top, double scale) {
+		final List<Box> taken = new ArrayList<>();
+		final List<Spot> named = new ArrayList<>(spots.size() <= NAMED ? spots : List.of());
+		if (hovered != null) {
+			named.remove(hovered);
+			named.add(0, hovered);
+		}
+		for (final Spot spot : named) {
+			final int x = (int) Math.round(left + spot.x * scale);
+			final int y = (int) Math.round(top + spot.z * scale);
+			final Text zone = Text.translatable("gui.aurelia.fare.zones_station", "", spot.zone1);
+			final String label = textRenderer.trimToWidth(spot.name, (mapRight - body.x()) / 2 - textRenderer.getWidth(zone)) + zone.getString();
+			final int width = textRenderer.getWidth(label);
+			// right of its station, or else left of it
+			for (final int at : new int[]{x + 6, x - 6 - width}) {
+				final Box box = new Box(at, y - 5, width, 10);
+				if (at >= body.x() && box.right() <= mapRight && taken.stream().noneMatch(other -> box.x() < other.right() && other.x() < box.right() && box.y() < other.bottom() && other.y() < box.bottom())) {
+					context.drawText(textRenderer, label, at, y - 4, AureliaPalette.TEXT, true);
+					taken.add(box);
+					break;
+				}
+			}
 		}
 	}
 

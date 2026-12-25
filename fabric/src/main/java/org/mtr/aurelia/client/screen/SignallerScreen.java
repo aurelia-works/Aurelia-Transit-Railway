@@ -76,9 +76,11 @@ public final class SignallerScreen extends AureliaFrame {
 		lines.set(MtrBridge.dashboardData().routes.stream().sorted(Comparator.comparing(route -> MtrBridge.displayName(route.getName()).toLowerCase(Locale.ROOT))).map(route -> {
 			final boolean express = JunctionPriority.isExpress(route);
 			final String name = MtrBridge.displayName(route.getName());
+			final Text stops = NetworkRows.route(route).detail();
 			return Option.toggle(express ? Text.translatable("gui.aurelia.signaller.express", name) : Text.literal(name),
 							() -> express || JunctionPriority.signallerRoutes().contains(route.getId()),
 							() -> EngineClient.requestFirst(route.getId(), !JunctionPriority.signallerRoutes().contains(route.getId())))
+					.detail(() -> stops)
 					.help(express ? "gui.aurelia.signaller.express.tooltip" : "gui.aurelia.signaller.line.tooltip")
 					.enabled(() -> !express && ClientOperators.isOperatorOrCreative(client));
 		}).toList());

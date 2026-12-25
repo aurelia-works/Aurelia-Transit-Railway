@@ -123,7 +123,9 @@ public final class StationCodesScreen extends AureliaListFrame<Route> {
 		}
 		final StringBuilder lines = new StringBuilder();
 		for (int i = 0; i < newNames.size(); i++) {
-			lines.append(i == 0 ? "" : "\n").append(MtrBridge.displayName(newNames.get(i)));
+			// the code first: a long name is wrapped under it, not cut
+			final List<String> codes = StationCodes.codesOf(newNames.get(i));
+			lines.append(i == 0 ? "" : "\n").append(codes.get(codes.size() - 1)).append("  ").append(MtrBridge.displayName(stations.get(i).getName().split("\\|")[0]));
 		}
 		return newNames.isEmpty() ? Text.translatable("gui.aurelia.codes.no_stations") : Text.literal(lines.toString());
 	}

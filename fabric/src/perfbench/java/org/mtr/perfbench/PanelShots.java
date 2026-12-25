@@ -408,9 +408,10 @@ public final class PanelShots implements ClientModInitializer {
 	 */
 	private void toolShots() {
 		tool("return", ReturnRouteScreen::new, 12, null);
-		tool("control", RouteControlScreen::new, 12, "gui.aurelia.kit.advanced");
+		tool("control", RouteControlScreen::new, 12, null);
+		fold("control", RouteControlScreen::new);
 		tool("dwell", PlatformDwellScreen::new, 50, null);
-		tool("codes", StationCodesScreen::new, 12, "gui.aurelia.kit.advanced");
+		tool("codes", StationCodesScreen::new, 36, null);
 		tool("height", ZoneHeightScreen::new, 26, null);
 		tool("presets", parent -> {
 			final Siding siding = MtrBridge.dashboardData().sidings.stream().findFirst().orElse(null);
@@ -419,9 +420,12 @@ public final class PanelShots implements ClientModInitializer {
 			}
 			return new TrainPresetScreen(parent);
 		}, 12, "Eight car express with a long name");
-		tool("depots", DepotHealthScreen::new, 36, "gui.aurelia.kit.advanced");
+		tool("depots", DepotHealthScreen::new, 36, null);
+		fold("depots", DepotHealthScreen::new);
 		tool("overlap", parent -> {
-			addOverlap();
+			if (MtrBridge.dashboardData().stations.stream().noneMatch(station -> station.getName().equals("Second Station"))) {
+				addOverlap();
+			}
 			return new StationOverlapScreen(parent);
 		}, 12, "");
 		tool("speed", parent -> {
@@ -436,6 +440,18 @@ public final class PanelShots implements ClientModInitializer {
 		tool("seats", parent -> seats("TRAIN"), -1, null);
 		shots.add(new Shot("f-seats-2-coach", parent -> seats("COACH")));
 		shots.add(new Shot("f-seats-3-seat", parent -> seats("SEAT")));
+	}
+
+	/** The screen with a row picked and its advanced rows open. */
+	private void fold(String name, Function<Screen, Screen> open) {
+		shots.add(new Shot("f-" + name + "-4-advanced", parent -> {
+			longNames(false);
+			final Screen screen = open.apply(parent);
+			MinecraftClient.getInstance().setScreen(screen);
+			clickList(screen, 36);
+			pressFold(screen);
+			return screen;
+		}));
 	}
 
 	/**
@@ -481,6 +497,9 @@ public final class PanelShots implements ClientModInitializer {
 	private static final java.util.Map<org.mtr.core.data.NameColorDataBase, String> NAMES = new java.util.HashMap<>();
 
 	private static void longNames(boolean on) {
+		if (MtrBridge.dashboardData().stations.removeIf(station -> station.getName().equals("Second Station"))) {
+			MtrBridge.dashboardData().sync();
+		}
 		NAMES.forEach(org.mtr.core.data.NameColorDataBase::setName);
 		NAMES.clear();
 		if (!on) {
@@ -501,7 +520,7 @@ public final class PanelShots implements ClientModInitializer {
 	private static void addOverlap() {
 		final var data = MtrBridge.dashboardData();
 		final var platform = data.platforms.stream().findFirst().orElse(null);
-		if (platform == null || data.stations.stream().anyMatch(station -> station.getName().equals("Second Station"))) {
+		if (platform == null) {
 			return;
 		}
 		final Position mid = platform.getMidPosition();

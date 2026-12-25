@@ -63,9 +63,9 @@ public final class ZoneHeightScreen extends AureliaListFrame<AreaBase<?, ?>> {
 		}
 		for (final AreaBase<?, ?> area : shown) {
 			final HeightRange range = HeightRange.of(MtrBridge.box(area));
-			final String height = range.hasBottom() || range.hasTop() ? "Y " + range.describe() : Text.translatable("gui.aurelia.height.any").getString();
+			final String height = range.hasBottom() || range.hasTop() ? range.describe() : Text.translatable("gui.aurelia.height.any").getString();
 			rows.add(new PickList.Row<>(area, Text.literal(MtrBridge.displayName(area.getName())),
-					Text.literal(height + " · " + (area.getMinX() + area.getMaxX()) / 2 + ", " + (area.getMinZ() + area.getMaxZ()) / 2), 0xFF000000 | area.getColor(), PickList.State.NONE));
+					Text.literal((area.getMinX() + area.getMaxX()) / 2 + ", " + (area.getMinZ() + area.getMaxZ()) / 2 + " · " + height), 0xFF000000 | area.getColor(), PickList.State.NONE));
 		}
 	}
 

@@ -107,10 +107,10 @@ public final class RouteControlScreen extends AureliaListFrame<Route> {
 		final int stop = waypointStop();
 		final List<Option> section = new ArrayList<>();
 		section.add(Option.heading("gui.aurelia.control.waypoints"));
-		section.add(Option.action(() -> Text.translatable("gui.aurelia.control.add_after", (stop + 1) + ". " + stationName(stop)), () -> {
+		section.add(Option.action(() -> Text.translatable("gui.aurelia.control.add_after", stop + 1), () -> {
 			after = (stop + 1) % stopCount();
 			refreshDetails();
-		}).help("gui.aurelia.control.help"));
+		}).detail(() -> Text.literal(stationName(stop))).help("gui.aurelia.control.help"));
 		section.add(Option.widget(() -> Text.translatable("gui.aurelia.control.block"), waypointField).help("gui.aurelia.control.help"));
 		section.add(Option.action("gui.aurelia.control.add", this::addWaypoint).tile().help("gui.aurelia.control.help").enabled(MtrBridge::canEdit));
 		section.add(Option.action("gui.aurelia.control.at_rail", this::addWaypointAtRail).tile().help("gui.aurelia.control.at_rail.tooltip").enabled(MtrBridge::canEdit));

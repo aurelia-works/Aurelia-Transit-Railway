@@ -60,11 +60,12 @@ public final class TrainInspectorScreen extends AureliaListFrame<Long> {
 	protected List<PickList.Row<Long>> rows() {
 		return trains.stream().map(train -> {
 			final String next = name(train.nextStation());
-			final String distance = Math.round(train.distance()) + " m";
+			// a parked train is told apart by its depot
+			final String distance = Math.round(train.distance()) + " m" + (name(train.route()).isEmpty() && !train.depot().isEmpty() ? " · " + MtrBridge.displayName(train.depot()) : "");
 			final Long delay = train.delaySeconds();
 			return new PickList.Row<>(train.id(), Text.literal(title(train)),
 					Text.literal(next.isEmpty() ? distance : distance + " · " + Text.translatable("gui.aurelia.trains.next_station", next).getString()),
-					train.onRoute() ? 0xFF000000 | train.routeColor() : AureliaPalette.TEXT_DISABLED,
+					name(train.route()).isEmpty() ? AureliaPalette.TEXT_DISABLED : 0xFF000000 | train.routeColor(),
 					delay != null && delay >= ON_TIME_SECONDS ? PickList.State.WARNING : train.riding() ? PickList.State.OK : PickList.State.NONE);
 		}).toList();
 	}

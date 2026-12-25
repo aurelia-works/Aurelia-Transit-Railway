@@ -115,13 +115,13 @@ public final class PlatformDwellScreen extends AureliaListFrame<Object> {
 			refreshDetails();
 		}).tile());
 		for (final Platform platform : scope) {
-			// the time first: a long station name is cut at its end
-			final Text label = Text.literal(DwellTime.format(platform.getDwellTime()) + "  " + stationName(platform) + " · " + Text.translatable("gui.aurelia.stops.platform", platform.getName()).getString());
+			// the platform and its time first: a long station name has its own line
+			final Text label = Text.literal(Text.translatable("gui.aurelia.stops.platform", platform.getName()).getString() + " · " + DwellTime.format(platform.getDwellTime()));
 			options.add(Option.toggle(label, () -> ticked.contains(platform), () -> {
 				if (!ticked.remove(platform)) {
 					ticked.add(platform);
 				}
-			}));
+			}).detail(() -> Text.literal(stationName(platform))));
 		}
 		return options;
 	}
