@@ -43,6 +43,15 @@ public final class AureliaPalette {
 	/** A control that cannot be used now. Plainly dimmer than {@link #TEXT_DIM}, still legible. */
 	public static final int TEXT_DISABLED = 0xFF7D8596;
 
+	// Lines of the map: where in ATR a screen belongs
+
+	public static final int LINE_HOME = 0xFF2B66F6;
+	/** Stations, track, lines, timetables and the tools that change them. */
+	public static final int LINE_BUILD = 0xFFF2A81D;
+	/** What runs and lives in the world. */
+	public static final int LINE_WORLD = 0xFF14A38B;
+	public static final int LINE_SETTINGS = 0xFFB25AD9;
+
 	// Accent, primary Go action, and status
 
 	/** Selected tabs and active controls with white labels (ATA signalling blue). */

@@ -1,133 +1,133 @@
 package org.mtr.aurelia.client.screen;
 
-import org.mtr.atr.compat.ClientCompat;
-import org.mtr.aurelia.client.MtrBridge;
-import org.mtr.aurelia.client.ui.AureliaChrome;
-import org.mtr.aurelia.client.ui.AureliaPalette;
-import org.mtr.aurelia.route.StopOrder;
-import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
+import org.mtr.aurelia.client.MtrBridge;
+import org.mtr.aurelia.client.ui.AureliaButton;
+import org.mtr.aurelia.client.ui.AureliaListFrame;
+import org.mtr.aurelia.client.ui.Box;
+import org.mtr.aurelia.client.ui.Option;
+import org.mtr.aurelia.client.ui.PickList;
+import org.mtr.aurelia.route.RouteControlStore;
+import org.mtr.aurelia.route.StopOrder;
 import org.mtr.core.data.Platform;
 import org.mtr.core.data.Route;
 import org.mtr.core.data.RoutePlatformData;
 
-import java.util.ArrayList;
+import javax.annotation.Nullable;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
-/** Reorder a route's stops by dragging them (or with Move up / Move down), then save through MTR's update packet. */
-public final class RouteStopsScreen extends Screen {
+/** Puts a line's stops in another order by dragging them (or with Move up / Move down), then saves through MTR's update packet. */
+public final class RouteStopsScreen extends AureliaListFrame<Route> {
 
-	private static final int MARGIN = 8;
-	private static final int BUTTON_WIDTH = 110;
-	private static final int TOP = 32;
-	private static final int COLOR_TEXT = AureliaPalette.TEXT;
-	private static final int COLOR_DIM = AureliaPalette.TEXT_DIM;
-	private static final int COLOR_OK = AureliaPalette.SUCCESS;
-	private static final int COLOR_ERROR = AureliaPalette.DANGER;
-
-	private final Screen parent;
-	private TextFieldWidget routeSearch;
-	private SimpleListWidget<Route> routeList;
-	private DragListWidget stopList;
-	private ButtonWidget upButton;
-	private ButtonWidget downButton;
-	private ButtonWidget reverseButton;
-	private ButtonWidget revertButton;
-	private ButtonWidget saveButton;
-	private ButtonWidget regenerateButton;
-
-	private Route selectedRoute;
+	private DragListWidget stops;
+	private AureliaButton save;
 	private StopOrder order = new StopOrder(0);
-	private Text status = Text.empty();
-	private int statusColor = COLOR_DIM;
 
 	public RouteStopsScreen(Screen parent) {
-		super(Text.translatable("gui.aurelia.stops.title"));
-		this.parent = parent;
+		super(Text.translatable("gui.aurelia.stops.title"), parent);
 	}
 
 	@Override
-	protected void init() {
-		final int leftWidth = Math.min(180, (width - MARGIN * 3) / 3);
-		final int rightX = MARGIN * 2 + leftWidth;
-		final int rightWidth = width - rightX - MARGIN;
-		final int listBottom = height - 58;
-		final int buttonsX = rightX + rightWidth - BUTTON_WIDTH;
-
-		routeSearch = addDrawableChild(new TextFieldWidget(textRenderer, MARGIN, TOP, leftWidth, 16, Text.translatable("gui.aurelia.stops.search")));
-		routeSearch.setPlaceholder(Text.translatable("gui.aurelia.stops.search"));
-		routeSearch.setChangedListener(text -> refreshRoutes());
-		routeList = addDrawableChild(new SimpleListWidget<>(client, MARGIN, TOP + 20, leftWidth, listBottom - TOP - 20, this::selectRoute));
-
-		stopList = addDrawableChild(new DragListWidget(rightX, TOP + 14, rightWidth - BUTTON_WIDTH - 6, listBottom - TOP - 14));
-		upButton = addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.stops.up"), button -> stopList.moveSelected(-1)).dimensions(buttonsX, TOP + 14, BUTTON_WIDTH, 20).build());
-		downButton = addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.stops.down"), button -> stopList.moveSelected(1)).dimensions(buttonsX, TOP + 38, BUTTON_WIDTH, 20).build());
-		reverseButton = addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.stops.reverse"), button -> {
-			order.reverse();
-			stopList.setSelected(-1);
-			onOrderChanged();
-		}).dimensions(buttonsX, TOP + 66, BUTTON_WIDTH, 20).build());
-		revertButton = addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.stops.revert"), button -> {
-			order.reset();
-			stopList.setSelected(-1);
-			onOrderChanged();
-		}).dimensions(buttonsX, TOP + 90, BUTTON_WIDTH, 20).build());
-		saveButton = addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.stops.save"), button -> save()).dimensions(buttonsX, TOP + 118, BUTTON_WIDTH, 20).build());
-		regenerateButton = addDrawableChild(ButtonWidget.builder(Text.translatable("gui.aurelia.stops.regenerate"), button -> regenerate()).dimensions(buttonsX, TOP + 142, BUTTON_WIDTH, 20).build());
-		addDrawableChild(ButtonWidget.builder(Text.translatable("gui.done"), button -> close()).dimensions(width / 2 - 75, height - 26, 150, 20).build());
-
-		final Route keep = selectedRoute;
-		refreshRoutes();
-		if (keep != null) {
-			// Re-init (window resize) keeps the route and the unsaved order.
-			final StopOrder keepOrder = order;
-			selectedRoute = keep;
-			order = keepOrder;
-			stopList.setOrder(order, this::stopLabel, this::onOrderChanged);
-		}
-		updateButtons();
+	protected List<PickList.Row<Route>> rows() {
+		return MtrBridge.dashboardData().routes.stream().sorted(Comparator.comparing(route -> MtrBridge.displayName(route.getName()).toLowerCase(Locale.ROOT))).map(NetworkRows::route).toList();
 	}
 
-	private void refreshRoutes() {
-		final String query = routeSearch.getText().toLowerCase(Locale.ROOT).strip();
-		final List<Route> routes = new ArrayList<>(MtrBridge.dashboardData().routes);
-		routes.sort(Comparator.comparing(route -> MtrBridge.displayName(route.getName()).toLowerCase(Locale.ROOT)));
-		final List<SimpleListWidget.Item<Route>> items = new ArrayList<>();
-		for (final Route route : routes) {
-			final String label = routeLabel(route);
-			if (query.isEmpty() || label.toLowerCase(Locale.ROOT).contains(query) || route == selectedRoute) {
-				items.add(new SimpleListWidget.Item<>(Text.literal(label), route.getHidden() ? COLOR_DIM : COLOR_TEXT, route));
-			}
-		}
-		routeList.setItems(items, selectedRoute);
+	@Override
+	protected Text emptyText() {
+		return Text.translatable("gui.aurelia.stops.no_routes");
 	}
 
-	private void selectRoute(Route route) {
-		if (route == selectedRoute) {
-			return;
+	@Override
+	protected Text pickText() {
+		return Text.translatable("gui.aurelia.stops.pick_route");
+	}
+
+	@Override
+	protected int detailTop(Box detail) {
+		return picked == null ? 0 : Math.max(70, detail.h() - 66);
+	}
+
+	@Override
+	protected void buildDetail(Box top) {
+		stops = new DragListWidget(top.x(), top.y(), top.w(), top.h());
+		if (picked != null) {
+			addDrawableChild(stops);
+			show(order);
 		}
-		if (selectedRoute != null && order.isChanged()) {
-			setStatus(Text.translatable("gui.aurelia.stops.discarded", MtrBridge.displayName(selectedRoute.getName())), COLOR_DIM);
+	}
+
+	@Override
+	protected void buildFooter() {
+		save = foot(Text.translatable("gui.aurelia.stops.save"), true, this::save);
+		save.active = canSave();
+	}
+
+	@Override
+	protected List<Option> options(Route route) {
+		return List.of(
+				Option.action("gui.aurelia.stops.up", () -> stops.moveSelected(-1)).enabled(() -> stops.canMove(-1)).tile(),
+				Option.action("gui.aurelia.stops.down", () -> stops.moveSelected(1)).enabled(() -> stops.canMove(1)).tile(),
+				Option.action("gui.aurelia.stops.reverse", () -> {
+					order.reverse();
+					changed();
+				}).enabled(() -> order.size() > 1).tile(),
+				Option.action("gui.aurelia.stops.revert", () -> {
+					order.reset();
+					changed();
+				}).enabled(() -> order.isChanged()).tile(),
+				Option.action("gui.aurelia.stops.regenerate", () -> say(Text.translatable("gui.aurelia.stops.regenerating", MtrBridge.regenerateDepots(route)), PickList.State.OK))
+						.help("gui.aurelia.stops.regenerate.tooltip").enabled(() -> MtrBridge.canEdit() && !route.depots.isEmpty()));
+	}
+
+	@Override
+	protected void pickedAnother(@Nullable Route before) {
+		final boolean lost = before != null && order.isChanged();
+		order = new StopOrder(picked == null ? 0 : picked.getRoutePlatforms().size());
+		clearAndInit();
+		if (lost) {
+			say(Text.translatable("gui.aurelia.stops.discarded", MtrBridge.displayName(before.getName())), PickList.State.WARNING);
+		}
+	}
+
+	/** Shows an order of the picked line's stops. */
+	private void show(StopOrder next) {
+		order = next;
+		stops.setOrder(order, picked.getColor(), this::stopLabel, this::changed);
+	}
+
+	private void changed() {
+		if (order.isChanged()) {
+			say(Text.translatable("gui.aurelia.stops.unsaved"), PickList.State.WARNING);
 		} else {
-			setStatus(Text.empty(), COLOR_DIM);
+			say(Text.empty(), PickList.State.NONE);
 		}
-		selectedRoute = route;
-		order = new StopOrder(route == null ? 0 : route.getRoutePlatforms().size());
-		stopList.setOrder(order, this::stopLabel, this::onOrderChanged);
-		updateButtons();
+	}
+
+	private boolean canSave() {
+		return picked != null && MtrBridge.canEdit() && order.isChanged();
+	}
+
+	@Override
+	public void tick() {
+		super.tick();
+		save.active = canSave();
+	}
+
+	@Override
+	protected Text hint() {
+		final Text said = super.hint();
+		return said.getString().isEmpty() && picked != null ? Text.translatable("gui.aurelia.stops.hint") : said;
 	}
 
 	private Text stopLabel(int originalIndex) {
-		if (selectedRoute == null || originalIndex >= selectedRoute.getRoutePlatforms().size()) {
+		if (picked == null || originalIndex >= picked.getRoutePlatforms().size()) {
 			return Text.literal("?");
 		}
-		final RoutePlatformData routePlatformData = selectedRoute.getRoutePlatforms().get(originalIndex);
+		final RoutePlatformData routePlatformData = picked.getRoutePlatforms().get(originalIndex);
 		final Platform platform = routePlatformData.platform;
 		final StringBuilder label = new StringBuilder();
 		if (platform == null) {
@@ -139,98 +139,37 @@ public final class RouteStopsScreen extends Screen {
 		}
 		final String customDestination = routePlatformData.getCustomDestination();
 		if (customDestination != null && !customDestination.isEmpty()) {
-			label.append("  → ").append(MtrBridge.displayName(customDestination));
+			label.append("  > ").append(MtrBridge.displayName(customDestination));
 		}
 		return Text.literal(label.toString());
 	}
-
-	private void onOrderChanged() {
-		if (order.isChanged()) {
-			setStatus(Text.translatable("gui.aurelia.stops.unsaved"), COLOR_DIM);
-		}
-		updateButtons();
-	}
-
-	private void updateButtons() {
-		final boolean hasRoute = selectedRoute != null && order.size() > 1;
-		final boolean canEdit = MtrBridge.canEdit();
-		upButton.active = hasRoute;
-		downButton.active = hasRoute;
-		reverseButton.active = hasRoute;
-		revertButton.active = order.isChanged();
-		saveButton.active = canEdit && order.isChanged();
-		regenerateButton.active = canEdit && selectedRoute != null && !selectedRoute.depots.isEmpty();
-	}
-
 	private void save() {
-		if (selectedRoute == null || !MtrBridge.canEdit() || !order.isChanged()) {
+		if (!canSave()) {
 			return;
 		}
-		final List<RoutePlatformData> live = selectedRoute.getRoutePlatforms();
+		final List<RoutePlatformData> live = picked.getRoutePlatforms();
 		final List<RoutePlatformData> reordered;
 		try {
 			reordered = order.apply(live);
 		} catch (IllegalArgumentException e) {
 			// The route was edited elsewhere since this screen read it: never write a guess.
-			setStatus(Text.translatable("gui.aurelia.stops.changed_elsewhere"), COLOR_ERROR);
-			final Route route = selectedRoute;
-			selectedRoute = null;
-			selectRoute(route);
+			show(new StopOrder(live.size()));
+			say(Text.translatable("gui.aurelia.stops.changed_elsewhere"), PickList.State.FAULT);
 			return;
 		}
 		live.clear();
 		live.addAll(reordered);
-		MtrBridge.send(request -> request.addRoute(selectedRoute));
-		org.mtr.aurelia.route.RouteControlStore.invalidateRoute(selectedRoute.getId());
-		order = new StopOrder(live.size());
-		stopList.setOrder(order, this::stopLabel, this::onOrderChanged);
-		setStatus(Text.translatable(selectedRoute.depots.isEmpty() ? "gui.aurelia.stops.saved_no_depot" : "gui.aurelia.stops.saved"), COLOR_OK);
-		updateButtons();
+		MtrBridge.send(request -> request.addRoute(picked));
+		org.mtr.aurelia.route.RouteControlStore.invalidateRoute(picked.getId());
+		show(new StopOrder(live.size()));
+		say(Text.translatable(picked.depots.isEmpty() ? "gui.aurelia.stops.saved_no_depot" : "gui.aurelia.stops.saved"), PickList.State.OK);
 	}
-
-	private void regenerate() {
-		if (selectedRoute == null || !MtrBridge.canEdit()) {
-			return;
-		}
-		final int count = MtrBridge.regenerateDepots(selectedRoute);
-		setStatus(Text.translatable("gui.aurelia.stops.regenerating", count), COLOR_OK);
-	}
-
-	private static String routeLabel(Route route) {
-		final String number = route.getRouteNumber();
-		return MtrBridge.displayName(route.getName()) + (number == null || number.isEmpty() ? "" : " [" + number + "]") + " (" + route.getRoutePlatforms().size() + ")";
-	}
-
-	private void setStatus(Text text, int color) {
-		status = text;
-		statusColor = color;
-	}
-
 	@Override
 	public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-		if (getFocused() == stopList && (keyCode == GLFW.GLFW_KEY_UP || keyCode == GLFW.GLFW_KEY_DOWN) && Screen.hasShiftDown()) {
-			stopList.moveSelected(keyCode == GLFW.GLFW_KEY_UP ? -1 : 1);
+		if (getFocused() == stops && (keyCode == GLFW.GLFW_KEY_UP || keyCode == GLFW.GLFW_KEY_DOWN) && Screen.hasShiftDown()) {
+			stops.moveSelected(keyCode == GLFW.GLFW_KEY_UP ? -1 : 1);
 			return true;
 		}
 		return super.keyPressed(keyCode, scanCode, modifiers);
-	}
-
-	@Override
-	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-		ClientCompat.renderBackground(this, context, mouseX, mouseY, delta);
-		super.render(context, mouseX, mouseY, delta);
-		context.drawCenteredTextWithShadow(textRenderer, title, width / 2, 12, COLOR_TEXT);
-		final int leftWidth = Math.min(180, (width - MARGIN * 3) / 3);
-		final int rightX = MARGIN * 2 + leftWidth;
-		context.drawTextWithShadow(textRenderer, selectedRoute == null ? Text.translatable("gui.aurelia.stops.pick_route") : Text.translatable("gui.aurelia.stops.hint"), rightX, TOP + 2, COLOR_DIM);
-		if (MtrBridge.dashboardData().routes.isEmpty()) {
-			AureliaChrome.wrapped(context, textRenderer, Text.translatable("gui.aurelia.stops.no_routes"), MARGIN + leftWidth / 2, height / 2 - 10, leftWidth - 8, true, COLOR_DIM);
-		}
-		context.drawCenteredTextWithShadow(textRenderer, status, width / 2, height - 40, statusColor);
-	}
-
-	@Override
-	public void close() {
-		client.setScreen(parent);
 	}
 }

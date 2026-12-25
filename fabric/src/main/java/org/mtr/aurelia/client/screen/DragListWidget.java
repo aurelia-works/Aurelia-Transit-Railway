@@ -15,13 +15,14 @@ import java.util.function.IntFunction;
 /** A scrollable list whose rows can be dragged into a new order. Rows are labelled by their original index. */
 public final class DragListWidget extends ClickableWidget {
 
-	public static final int ROW_HEIGHT = 14;
+	public static final int ROW_HEIGHT = 16;
 	private static final int DRAG_THRESHOLD = 3;
 
 	private StopOrder order = new StopOrder(0);
 	private IntFunction<Text> labelForOriginalIndex = index -> Text.empty();
 	private Runnable onChange = () -> {
 	};
+	private int colour = AureliaPalette.ACCENT;
 	private int selected = -1;
 	private double scroll;
 	private int pressedRow = -1;
@@ -33,8 +34,15 @@ public final class DragListWidget extends ClickableWidget {
 		super(x, y, width, height, Text.empty());
 	}
 
-	public void setOrder(StopOrder order, IntFunction<Text> labelForOriginalIndex, Runnable onChange) {
+	/** Whether the selected row can go {@code delta} further. */
+	public boolean canMove(int delta) {
+		return selected >= 0 && selected + delta >= 0 && selected + delta < order.size();
+	}
+
+	/** @param colour the line's own colour, which its stops hang on */
+	public void setOrder(StopOrder order, int colour, IntFunction<Text> labelForOriginalIndex, Runnable onChange) {
 		this.order = order;
+		this.colour = 0xFF000000 | colour;
 		this.labelForOriginalIndex = labelForOriginalIndex;
 		this.onChange = onChange;
 		selected = -1;
@@ -107,10 +115,13 @@ public final class DragListWidget extends ClickableWidget {
 	}
 
 	private void drawRow(DrawContext context, MinecraftClient client, int position, int rowY, int color) {
-		final String number = (position + 1) + ".";
-		context.drawText(client.textRenderer, number, getX() + 4, rowY + 3, AureliaPalette.TEXT_DIM, false);
-		final Text label = labelForOriginalIndex.apply(order.originalIndexAt(position));
-		context.drawText(client.textRenderer, client.textRenderer.trimToWidth(label, width - 34).getString(), getX() + 26, rowY + 3, color, false);
+		final int middle = rowY + ROW_HEIGHT / 2;
+		context.fill(getX() + 9, position == 0 ? middle : rowY, getX() + 12, position == order.size() - 1 ? middle : rowY + ROW_HEIGHT, colour);
+		context.fill(getX() + 7, middle - 3, getX() + 14, middle + 4, AureliaPalette.TEXT);
+		context.fill(getX() + 9, middle - 1, getX() + 12, middle + 2, AureliaPalette.FIELD);
+		final String label = labelForOriginalIndex.apply(order.originalIndexAt(position)).getString();
+		final int room = width - 26;
+		context.drawText(client.textRenderer, client.textRenderer.getWidth(label) <= room ? label : client.textRenderer.trimToWidth(label, room - 6) + "…", getX() + 20, middle - 4, color, false);
 	}
 
 	@Override

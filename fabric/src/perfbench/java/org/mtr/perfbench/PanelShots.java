@@ -126,6 +126,23 @@ public final class PanelShots implements ClientModInitializer {
 		}));
 		shots.add(new Shot("21-panel-architecture", parent -> new AureliaPanelScreen(null, AureliaPanelScreen.Tab.ARCHITECTURE)));
 		shots.add(new Shot("22-panel-look", parent -> new AureliaPanelScreen(null, AureliaPanelScreen.Tab.LOOK)));
+		// every page of the panel, then its search, an opened "advanced" fold and a pointed-at option
+		for (final AureliaPanelScreen.Tab tab : AureliaPanelScreen.Tab.values()) {
+			shots.add(new Shot("30-page-" + tab.name().toLowerCase(java.util.Locale.ROOT), parent -> new AureliaPanelScreen(null, tab)));
+		}
+		shots.add(new Shot("31-panel-advanced", parent -> {
+			final Screen screen = new AureliaPanelScreen(null, AureliaPanelScreen.Tab.PASSENGERS);
+			MinecraftClient.getInstance().setScreen(screen);
+			final String fold = Text.translatable("gui.aurelia.kit.advanced", "").getString();
+			widgets(screen).filter(widget -> widget.getMessage().getString().endsWith(fold)).findFirst().ifPresent(widget -> widget.onClick(widget.getX(), widget.getY()));
+			return screen;
+		}));
+		shots.add(new Shot("32-panel-search", parent -> {
+			final Screen screen = new AureliaPanelScreen(null);
+			MinecraftClient.getInstance().setScreen(screen);
+			screen.children().stream().filter(net.minecraft.client.gui.widget.TextFieldWidget.class::isInstance).map(net.minecraft.client.gui.widget.TextFieldWidget.class::cast).findFirst().ifPresent(field -> field.setText("door"));
+			return screen;
+		}));
 		shots.add(new Shot("23-station-editor", parent -> {
 			final Station station = MinecraftClientData.getInstance().stations.stream().findFirst().orElse(null);
 			return station == null ? null : new EditStationScreen(station, null);
@@ -320,13 +337,18 @@ public final class PanelShots implements ClientModInitializer {
 		return null;
 	}
 
-	/** Presses the button with this text on the open screen. */
+	/** Presses the control with this text on the open screen, also one inside a list. */
 	private static void press(String key) {
 		final Screen screen = MinecraftClient.getInstance().currentScreen;
 		if (screen != null) {
-			List.copyOf(screen.children()).stream().filter(ButtonWidget.class::isInstance).map(ButtonWidget.class::cast)
-					.filter(button -> button.active && button.getMessage().getString().equals(Text.translatable(key).getString())).forEach(ButtonWidget::onPress);
+			final String text = Text.translatable(key).getString();
+			widgets(screen).filter(widget -> widget.active && widget.getMessage().getString().equals(text)).findFirst().ifPresent(widget -> widget.onClick(widget.getX(), widget.getY()));
 		}
+	}
+
+	private static java.util.stream.Stream<net.minecraft.client.gui.widget.ClickableWidget> widgets(net.minecraft.client.gui.ParentElement parent) {
+		return List.copyOf(parent.children()).stream().flatMap(child -> child instanceof net.minecraft.client.gui.ParentElement inner ? widgets(inner)
+				: child instanceof net.minecraft.client.gui.widget.ClickableWidget widget ? java.util.stream.Stream.of(widget) : java.util.stream.Stream.empty());
 	}
 
 	/** Takes one rail out of the middle of a depot's path in the world copy, so the depot has a break to find. */

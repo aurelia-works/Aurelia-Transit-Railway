@@ -1,0 +1,633 @@
+package org.mtr.aurelia.client.ui;
+
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.font.TextRenderer;
+import net.minecraft.client.gui.AbstractParentElement;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.Drawable;
+import net.minecraft.client.gui.Element;
+import net.minecraft.client.gui.Selectable;
+import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
+import net.minecraft.client.gui.widget.ClickableWidget;
+import net.minecraft.client.input.KeyCodes;
+import net.minecraft.text.OrderedText;
+import net.minecraft.text.Text;
+import org.lwjgl.glfw.GLFW;
+
+import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Every settings page, inspector and form in ATR: {@link Option}s one under another, with the names on the left and the
+ * controls on the right. It places, scrolls, searches, folds away advanced rows, reads out and takes the keyboard.
+ */
+public final class OptionList extends AbstractParentElement implements Drawable, Selectable {
+
+	private static final int ROW = 20;
+	private static final int HEADING = 18;
+	private static final int LINE = 10;
+	private static final int PAD = 6;
+	/** Below this width a control goes under its name. */
+	private static final int NARROW = 170;
+	/** Tiles stand side by side from this width each. */
+	private static final int TILE = 150;
+	/** A change the server has to confirm shows at once, and for this long without an answer. */
+	private static final long ANSWER_MILLIS = 1500;
+
+	private final TextRenderer textRenderer = MinecraftClient.getInstance().textRenderer;
+	private final ScrollArea scroll = new ScrollArea();
+	private final int accent;
+	private final List<Option> options = new ArrayList<>();
+	private final List<Row> rows = new ArrayList<>();
+	private final List<ClickableWidget> widgets = new ArrayList<>();
+	private Box box;
+	private String search = "";
+	private boolean advancedOpen;
+	private Text empty = Text.empty();
+	@Nullable
+	private Row pointed;
+
+	/** @param accent the colour of the line this page is on */
+	public OptionList(Box box, int accent) {
+		this.box = box;
+		this.accent = accent;
+	}
+
+	/** Shows {@code options}; the scroll stays where it was, so a page can be set again when what it shows changes. */
+	public OptionList set(List<Option> options) {
+		this.options.clear();
+		this.options.addAll(options);
+		rebuild();
+		return this;
+	}
+
+	/** Shown when there are no rows. */
+	public OptionList whenEmpty(Text empty) {
+		this.empty = empty;
+		return this;
+	}
+
+	/** Only rows with every word of {@code search} in their name or explanation; advanced rows included. */
+	public void search(String search) {
+		if (!this.search.equals(search)) {
+			this.search = search;
+			scroll.toTop();
+			rebuild();
+		}
+	}
+
+	public void toTop() {
+		scroll.toTop();
+	}
+
+	private void rebuild() {
+		final Option keep = getFocused() instanceof ClickableWidget widget ? rows.stream().filter(row -> row.widget == widget).map(row -> row.option).findFirst().orElse(null) : null;
+		rows.clear();
+		widgets.clear();
+		final List<Option> plain = new ArrayList<>();
+		final List<Option> advanced = new ArrayList<>();
+		Option heading = null;
+		for (final Option option : options) {
+			if (option.kind == Option.Kind.HEADING && !search.isBlank()) {
+				heading = option;
+				continue;
+			}
+			if (!matches(option)) {
+				continue;
+			}
+			if (heading != null) {
+				plain.add(heading);
+				heading = null;
+			}
+			(option.advanced && search.isBlank() ? advanced : plain).add(option);
+		}
+		plain.forEach(this::add);
+		if (!advanced.isEmpty()) {
+			add(Option.action(() -> Text.translatable(advancedOpen ? "gui.aurelia.kit.advanced.close" : "gui.aurelia.kit.advanced", advanced.size()), () -> {
+				advancedOpen = !advancedOpen;
+				rebuild();
+			}).colour(AureliaPalette.TEXT_DIM));
+			if (advancedOpen) {
+				advanced.forEach(this::add);
+			}
+		}
+		layout();
+		super.setFocused(rows.stream().filter(row -> row.option == keep).map(row -> (Element) row.widget).findFirst().orElse(null));
+	}
+
+	private boolean matches(Option option) {
+		if (search.isBlank()) {
+			return true;
+		}
+		if (option.kind == Option.Kind.INFO) {
+			return false;
+		}
+		final String text = (option.text.get().getString() + " " + (option.help == null ? "" : option.help.get().getString()) + " " + (option.detail == null ? "" : option.detail.get().getString())).toLowerCase(Locale.ROOT);
+		for (final String word : search.toLowerCase(Locale.ROOT).strip().split("\\s+")) {
+			if (!text.contains(word)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private void add(Option option) {
+		final Row row = new Row(option, option.kind == Option.Kind.WIDGET ? option.widget : new RowWidget(option));
+		rows.add(row);
+		if (option.kind != Option.Kind.HEADING && option.kind != Option.Kind.INFO && option.kind != Option.Kind.READOUT) {
+			widgets.add(row.widget);
+		}
+	}
+
+	public void place(Box box) {
+		this.box = box;
+		layout();
+	}
+
+	private int width() {
+		return box.w() - ScrollArea.BAR - 4;
+	}
+
+	private void layout() {
+		int y = 0;
+		for (int i = 0; i < rows.size(); ) {
+			int run = 1;
+			if (rows.get(i).option.tile) {
+				while (i + run < rows.size() && rows.get(i + run).option.tile) {
+					run++;
+				}
+			}
+			final int columns = Math.max(1, Math.min(Math.min(3, run), width() / TILE));
+			for (int j = 0; j < run; j++) {
+				final Row row = rows.get(i + j);
+				final int column = j % columns;
+				row.x = column * (width() + 2) / columns;
+				row.w = (column + 1) * (width() + 2) / columns - 2 - row.x;
+				row.y = y;
+				row.text = row.option.text.get().getString();
+				row.h = height(row);
+				if (column == columns - 1 || j == run - 1) {
+					y += row.h + (row.option.kind == Option.Kind.HEADING ? 0 : 2);
+				}
+			}
+			i += run;
+		}
+		scroll.size(box, y);
+	}
+
+	private int height(Row row) {
+		final Option option = row.option;
+		return switch (option.kind) {
+			case HEADING -> HEADING;
+			case INFO -> Math.max(1, textRenderer.wrapLines(Text.literal(row.text), width() - 2 * PAD).size()) * LINE + 4;
+			case ACTION -> option.detail == null ? ROW : ROW + 8;
+			case WIDGET -> option.wide || stacked(row) ? option.widget.getHeight() + underLabel(row) + 2 : Math.max(ROW, option.widget.getHeight() + 2);
+			default -> stacked(row) ? ROW + 12 : ROW;
+		};
+	}
+
+	/** Where a widget under its label starts; one without a label starts at the top. */
+	private static int underLabel(Row row) {
+		return row.text.isEmpty() ? 1 : 13;
+	}
+
+	/** Whether a row's name and control are too wide to sit side by side. */
+	private boolean stacked(Row row) {
+		return switch (row.option.kind) {
+			case SEGMENTS -> textRenderer.getWidth(row.text) + 3 * PAD + segmentsWidth(row.option) > width();
+			case SLIDER, CHOICE, WIDGET -> width() < NARROW || textRenderer.getWidth(Option.label(row.text)) + 3 * PAD > width() - controlWidth();
+			default -> false;
+		};
+	}
+
+	private int controlWidth() {
+		return Math.max(70, Math.min(150, width() * 2 / 5));
+	}
+
+	private int segmentsWidth(Option option) {
+		int widest = 0;
+		for (final Text segment : option.segments) {
+			widest = Math.max(widest, textRenderer.getWidth(segment));
+		}
+		return option.segments.size() * (widest + 10);
+	}
+
+	/** What the row under the pointer, or else the one with the keyboard, says about itself. */
+	@Nullable
+	public Text help() {
+		final Row row = spoken();
+		return row == null || row.option.help == null ? null : row.option.help.get();
+	}
+
+	/** The name of the row {@link #help} is about. */
+	@Nullable
+	public Text helpTitle() {
+		final Row row = spoken();
+		return row == null ? null : Text.literal(row.option.kind == Option.Kind.ACTION ? row.text : Option.label(row.text));
+	}
+
+	@Nullable
+	private Row spoken() {
+		return pointed != null || !AureliaUi.keyboardNavigation() ? pointed : rows.stream().filter(each -> each.widget == getFocused()).findFirst().orElse(null);
+	}
+
+	@Override
+	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+		for (final Row row : rows) {
+			if (row.option.kind == Option.Kind.INFO && !row.text.equals(row.option.text.get().getString())) {
+				layout();
+				break;
+			}
+		}
+		final int offset = scroll.offset();
+		final boolean inside = box.contains(mouseX, mouseY) && mouseX < box.x() + width();
+		pointed = null;
+		context.enableScissor(box.x(), box.y(), box.right(), box.bottom());
+		for (final Row row : rows) {
+			final int y = box.y() + row.y - offset;
+			row.place(box.x() + row.x, y);
+			if (y + row.h <= box.y() || y >= box.bottom()) {
+				continue;
+			}
+			final boolean hovered = inside && mouseX >= box.x() + row.x && mouseX < box.x() + row.x + row.w && mouseY >= y && mouseY < y + row.h;
+			if (hovered) {
+				pointed = row;
+			}
+			row.draw(context, y, inside ? mouseX : -1, inside ? mouseY : -1, delta);
+		}
+		scroll.draw(context, AureliaPalette.SURFACE);
+		context.disableScissor();
+		if (rows.isEmpty()) {
+			AureliaChrome.wrapped(context, textRenderer, search.isBlank() ? empty : Text.translatable("gui.aurelia.kit.no_match", search.strip()), box.x() + box.w() / 2, box.y() + Math.min(24, box.h() / 3), box.w() - 16, true, AureliaPalette.TEXT_DIM);
+		}
+	}
+
+	@Override
+	public List<? extends Element> children() {
+		return widgets;
+	}
+
+	@Override
+	public void setFocused(@Nullable Element focused) {
+		super.setFocused(focused);
+		if (AureliaUi.keyboardNavigation()) {
+			rows.stream().filter(row -> row.widget == focused).findFirst().ifPresent(row -> scroll.reveal(row.y, row.y + row.h));
+		}
+	}
+
+	@Override
+	public boolean isMouseOver(double mouseX, double mouseY) {
+		return box.contains(mouseX, mouseY);
+	}
+
+	@Override
+	public boolean mouseClicked(double mouseX, double mouseY, int button) {
+		if (!box.contains(mouseX, mouseY)) {
+			return false;
+		}
+		if (button == 0 && scroll.press(mouseX, mouseY)) {
+			setDragging(true);
+			return true;
+		}
+		return super.mouseClicked(mouseX, mouseY, button);
+	}
+
+	@Override
+	public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
+		return scroll.drag(mouseY) || super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
+	}
+
+	/** The frame calls this for every release, also one outside the list. */
+	void release(double mouseX, double mouseY, int button) {
+		scroll.release();
+		if (isDragging() && getFocused() instanceof RowWidget row) {
+			if (row.option.kind == Option.Kind.SLIDER && row.option.released != null) {
+				row.option.released.run();
+			}
+		} else if (isDragging() && getFocused() != null) {
+			getFocused().mouseReleased(mouseX, mouseY, button);
+		}
+		setDragging(false);
+	}
+
+	/** Nothing: {@link #release} has done it, wherever the pointer was. */
+	@Override
+	public boolean mouseReleased(double mouseX, double mouseY, int button) {
+		return true;
+	}
+
+	/** Minecraft 1.20.4's wheel turn; nothing calls it on 1.20.1. */
+	public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+		return mouseScrolled(mouseX, mouseY, verticalAmount);
+	}
+
+	public boolean mouseScrolled(double mouseX, double mouseY, double amount) {
+		scroll.by(-amount * ROW * 1.5);
+		return true;
+	}
+
+	@Override
+	public SelectionType getType() {
+		return getFocused() != null ? SelectionType.FOCUSED : pointed != null ? SelectionType.HOVERED : SelectionType.NONE;
+	}
+
+	@Override
+	public void appendNarrations(NarrationMessageBuilder builder) {
+		if (getFocused() instanceof ClickableWidget widget) {
+			widget.appendNarrations(builder);
+		} else if (pointed != null) {
+			pointed.widget.appendNarrations(builder);
+		}
+	}
+
+	private final class Row {
+
+		private final Option option;
+		private final ClickableWidget widget;
+		private int x;
+		private int y;
+		private int w;
+		private int h;
+		private String text = "";
+
+		private Row(Option option, ClickableWidget widget) {
+			this.option = option;
+			this.widget = widget;
+		}
+
+		private void place(int x, int top) {
+			if (widget instanceof RowWidget row) {
+				row.place(new Box(x, top, w, h), option.kind != Option.Kind.HEADING && option.kind != Option.Kind.INFO && stacked(this));
+				return;
+			}
+			final boolean under = option.wide || stacked(this);
+			widget.setX(under ? x + PAD : x + width() - controlWidth() - 1);
+			widget.setY(under ? top + underLabel(this) : top + (h - widget.getHeight()) / 2);
+			widget.setWidth(under ? width() - 2 * PAD : controlWidth());
+			widget.active = option.enabled.getAsBoolean();
+		}
+
+		private void draw(DrawContext context, int top, int mouseX, int mouseY, float delta) {
+			if (!(widget instanceof RowWidget)) {
+				final boolean under = option.wide || stacked(this);
+				context.drawText(textRenderer, fitted(textRenderer, option.text.get().getString(), under ? width() - 2 * PAD : width() - controlWidth() - 2 * PAD), box.x() + PAD, under ? top + 2 : top + (h - 8) / 2, AureliaChrome.labelColor(widget.active), false);
+			}
+			widget.render(context, mouseX, mouseY, delta);
+		}
+	}
+
+	/** A row that is its own control, so all of it can be pressed. */
+	private final class RowWidget extends ClickableWidget {
+
+		private final Option option;
+		private boolean stacked;
+		private long flipped;
+		private boolean wasOn;
+		/** What the player just set, until the option says the same or {@link #ANSWER_MILLIS} pass. */
+		private double set;
+		private long setUntil;
+
+		private RowWidget(Option option) {
+			super(0, 0, 0, 0, Text.empty());
+			this.option = option;
+			wasOn = option.on != null && option.on.getAsBoolean();
+		}
+
+		private void place(Box at, boolean stacked) {
+			setX(at.x());
+			setY(at.y());
+			setWidth(at.w());
+			height = at.h();
+			this.stacked = stacked;
+			active = option.enabled.getAsBoolean();
+		}
+
+		private double value() {
+			final double value = option.value.getAsDouble();
+			return AureliaMotion.now() < setUntil && Math.abs(set - value) > 1E-9 ? set : value;
+		}
+
+		private boolean on() {
+			final boolean on = option.on.getAsBoolean();
+			return AureliaMotion.now() < setUntil && set > 0 != on ? set > 0 : on;
+		}
+
+		private Text text() {
+			return option.kind == Option.Kind.SLIDER ? option.valueText.apply(value()) : option.text.get();
+		}
+
+		private Box control() {
+			final int w = option.kind == Option.Kind.SEGMENTS ? Math.min(width - 2 * PAD, stacked ? width : segmentsWidth(option)) : stacked ? width - 2 * PAD : controlWidth();
+			return stacked ? new Box(getX() + PAD, getY() + 13, w, height - 15) : new Box(getX() + width - w - 1, getY() + 2, w, height - 4);
+		}
+
+		/** Minecraft 1.20.4's name for {@link #renderButton}; nothing calls it on 1.20.1. */
+		protected void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
+			renderButton(context, mouseX, mouseY, delta);
+		}
+
+		protected void renderButton(DrawContext context, int mouseX, int mouseY, float delta) {
+			final int x = getX();
+			final int y = getY();
+			final boolean hot = active && mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height;
+			final Text text = text();
+			final String line = text.getString();
+			setMessage(text);
+			if (option.kind == Option.Kind.HEADING) {
+				context.fill(x + PAD, y + 8, x + PAD + 6, y + 14, accent);
+				context.drawText(textRenderer, text, x + PAD + 11, y + 7, AureliaPalette.TEXT, false);
+				final int after = x + PAD + 16 + textRenderer.getWidth(text);
+				context.fill(after, y + 10, x + width, y + 11, AureliaPalette.LINE);
+				return;
+			}
+			if (option.kind == Option.Kind.INFO) {
+				int lineY = y + 2;
+				for (final OrderedText part : textRenderer.wrapLines(Text.literal(line), width - 2 * PAD)) {
+					context.drawText(textRenderer, part, x + PAD, lineY, option.colour.getAsInt(), false);
+					lineY += LINE;
+				}
+				return;
+			}
+			if (option.kind == Option.Kind.ACTION) {
+				action(context, text, hot);
+				return;
+			}
+			if (hot && option.kind != Option.Kind.READOUT) {
+				context.fill(x, y, x + width, y + height, AureliaPalette.RAISED);
+			}
+			final Box control = control();
+			final int room = option.kind == Option.Kind.TOGGLE ? width - AureliaSwitch.WIDTH - 3 * PAD : stacked ? width - 2 * PAD : width - control.w() - 2 * PAD;
+			context.drawText(textRenderer, fitted(textRenderer, option.kind == Option.Kind.TOGGLE || option.kind == Option.Kind.SEGMENTS || option.kind == Option.Kind.READOUT ? line : Option.label(line), room), x + PAD, stacked ? y + 3 : y + (height - 8) / 2, AureliaChrome.labelColor(active), false);
+			switch (option.kind) {
+				case TOGGLE -> {
+					final boolean on = on();
+					if (on != wasOn) {
+						wasOn = on;
+						flipped = AureliaMotion.now();
+					}
+					final float t = AureliaMotion.easeOut(AureliaMotion.progress(flipped, AureliaSwitch.SLIDE_MILLIS));
+					AureliaSwitch.track(context, x + width - AureliaSwitch.WIDTH - PAD, y + (height - AureliaSwitch.HEIGHT) / 2, on ? t : 1 - t, active);
+				}
+				case SLIDER -> slider(context, control, Option.value(line), hot);
+				case CHOICE -> choice(context, control, Option.value(line), hot);
+				case SEGMENTS -> segments(context, control, mouseX, mouseY);
+				case READOUT -> {
+					final Text value = option.detail.get();
+					context.drawText(textRenderer, value, x + width - PAD - textRenderer.getWidth(value), y + (height - 8) / 2, AureliaPalette.TEXT_DIM, false);
+				}
+				default -> {
+				}
+			}
+			if (isFocused() && AureliaUi.keyboardNavigation()) {
+				AureliaChrome.focusRing(context, x, y, width, height);
+			}
+		}
+
+		private void action(DrawContext context, Text text, boolean hot) {
+			final int x = getX();
+			final int y = getY();
+			final boolean focused = isFocused() && AureliaUi.keyboardNavigation();
+			if (option.primary) {
+				AureliaChrome.primaryButton(context, x, y, width, height, hot, active, focused);
+			} else {
+				AureliaChrome.button(context, x, y, width, height, hot, active, focused);
+			}
+			final int left = option.icon.isEmpty() ? x + PAD : x + PAD + 20;
+			if (!option.icon.isEmpty()) {
+				context.drawItem(option.icon, x + PAD - 1, y + (height - 17) / 2);
+			}
+			final int room = x + width - PAD - 10 - left;
+			final int colour = !active ? AureliaPalette.TEXT_DISABLED : option.colour.getAsInt();
+			context.drawText(textRenderer, fitted(textRenderer, text.getString(), room), left, option.detail == null ? y + (height - 8) / 2 : y + 5, colour, false);
+			if (option.detail != null) {
+				context.drawText(textRenderer, fitted(textRenderer, option.detail.get().getString(), room), left, y + 16, !active ? AureliaPalette.TEXT_DISABLED : option.primary ? AureliaPalette.TEXT : AureliaPalette.TEXT_DIM, false);
+			}
+			final int nudge = hot ? 1 : 0;
+			for (int i = 0; i < 4; i++) {
+				final int arrowX = x + width - PAD - 6 + i + nudge;
+				final int middle = y + height / 2 - 1;
+				context.fill(arrowX, middle - 3 + i, arrowX + 1, middle - 2 + i, colour);
+				context.fill(arrowX, middle + 3 - i, arrowX + 1, middle + 4 - i, colour);
+			}
+		}
+
+		private void slider(DrawContext context, Box at, String value, boolean hot) {
+			final double t = option.max <= option.min ? 0 : Math.max(0, Math.min(1, (value() - option.min) / (option.max - option.min)));
+			AureliaChrome.button(context, at.x(), at.y(), at.w(), at.h(), false, active, false);
+			final int knob = at.x() + 2 + (int) Math.round(t * (at.w() - 7));
+			if (active) {
+				context.fill(at.x() + 1, at.y() + 1, knob, at.bottom() - 2, AureliaChrome.mix(AureliaPalette.RAISED, accent, 0.45F));
+			}
+			context.fill(knob, at.y() + 1, knob + 3, at.bottom() - 1, !active ? AureliaPalette.TEXT_DISABLED : hot ? AureliaPalette.TEXT : accent);
+			context.drawCenteredTextWithShadow(textRenderer, fitted(textRenderer, value, at.w() - 8), at.x() + at.w() / 2, at.y() + (at.h() - 8) / 2, AureliaChrome.labelColor(active));
+		}
+
+		private void choice(DrawContext context, Box at, String value, boolean hot) {
+			AureliaChrome.button(context, at.x(), at.y(), at.w(), at.h(), hot, active, false);
+			context.drawCenteredTextWithShadow(textRenderer, fitted(textRenderer, value, at.w() - 20), at.x() + at.w() / 2, at.y() + (at.h() - 8) / 2, AureliaChrome.labelColor(active));
+			// two small marks say that there are more values than this one
+			final int middle = at.y() + at.h() / 2;
+			final int colour = AureliaChrome.labelColor(active);
+			context.fill(at.right() - 9, middle - 3, at.right() - 5, middle - 2, colour);
+			context.fill(at.right() - 9, middle, at.right() - 5, middle + 1, colour);
+		}
+
+		private void segments(DrawContext context, Box at, int mouseX, int mouseY) {
+			final int count = option.segments.size();
+			final int chosen = option.selected.getAsInt();
+			for (int i = 0; i < count; i++) {
+				final int left = at.x() + at.w() * i / count;
+				final int right = at.x() + at.w() * (i + 1) / count;
+				final boolean hot = active && mouseX >= left && mouseX < right && mouseY >= at.y() && mouseY < at.bottom();
+				AureliaChrome.button(context, left, at.y(), right - left - 1, at.h(), hot, active, false);
+				if (i == chosen) {
+					context.fill(left + 1, at.y() + 1, right - 2, at.bottom() - 2, AureliaChrome.mix(AureliaPalette.RAISED, accent, 0.45F));
+					context.fill(left + 1, at.bottom() - 3, right - 2, at.bottom() - 1, accent);
+				}
+				context.drawCenteredTextWithShadow(textRenderer, fitted(textRenderer, option.segments.get(i).getString(), right - left - 4), (left + right - 1) / 2, at.y() + (at.h() - 8) / 2, i == chosen || !active ? AureliaChrome.labelColor(active) : AureliaPalette.TEXT_DIM);
+			}
+		}
+
+		private void slideTo(double mouseX) {
+			final Box at = control();
+			setValue(option.min + Math.max(0, Math.min(1, (mouseX - at.x() - 3) / Math.max(1, at.w() - 7))) * (option.max - option.min));
+		}
+
+		private void setValue(double raw) {
+			final double snapped = Math.max(option.min, Math.min(option.max, option.min + Math.round((raw - option.min) / option.step) * option.step));
+			if (Math.abs(snapped - value()) > 1E-9) {
+				set = snapped;
+				setUntil = AureliaMotion.now() + ANSWER_MILLIS;
+				option.change.accept(snapped);
+			}
+		}
+
+		@Override
+		public void onClick(double mouseX, double mouseY) {
+			if (option.kind == Option.Kind.SLIDER) {
+				if (control().contains(mouseX, mouseY)) {
+					slideTo(mouseX);
+				}
+			} else if (option.kind == Option.Kind.SEGMENTS) {
+				final Box at = control();
+				if (at.contains(mouseX, mouseY)) {
+					option.pick.accept((int) ((mouseX - at.x()) * option.segments.size() / at.w()));
+				}
+			} else if (option.press != null) {
+				press();
+			}
+		}
+
+		private void press() {
+			if (option.kind == Option.Kind.TOGGLE) {
+				set = on() ? 0 : 1;
+				setUntil = AureliaMotion.now() + ANSWER_MILLIS;
+			}
+			option.press.run();
+		}
+
+		@Override
+		protected void onDrag(double mouseX, double mouseY, double deltaX, double deltaY) {
+			if (option.kind == Option.Kind.SLIDER) {
+				slideTo(mouseX);
+			}
+		}
+
+		@Override
+		public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+			if (!active) {
+				return false;
+			}
+			final int way = keyCode == GLFW.GLFW_KEY_RIGHT ? 1 : keyCode == GLFW.GLFW_KEY_LEFT ? -1 : 0;
+			if (way != 0 && option.kind == Option.Kind.SLIDER) {
+				setValue(value() + way * option.step);
+				if (option.released != null) {
+					option.released.run();
+				}
+				return true;
+			}
+			if (way != 0 && option.kind == Option.Kind.SEGMENTS) {
+				option.pick.accept(Math.floorMod(option.selected.getAsInt() + way, option.segments.size()));
+				return true;
+			}
+			if (KeyCodes.isToggle(keyCode) && option.press != null) {
+				playDownSound(MinecraftClient.getInstance().getSoundManager());
+				press();
+				return true;
+			}
+			return false;
+		}
+
+		@Override
+		protected void appendClickableNarrations(NarrationMessageBuilder builder) {
+			appendDefaultNarrations(builder);
+		}
+	}
+
+	/** {@code text}, cut with an ellipsis where it is wider than {@code room}. */
+	static String fitted(TextRenderer textRenderer, String text, int room) {
+		return textRenderer.getWidth(text) <= room ? text : textRenderer.trimToWidth(text, Math.max(0, room - textRenderer.getWidth("…"))).stripTrailing() + "…";
+	}
+}
