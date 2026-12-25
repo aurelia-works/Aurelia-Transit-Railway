@@ -67,6 +67,11 @@ public final class Option {
 	Picture picture;
 	int pictureWidth;
 	int pictureHeight;
+	/** One picture for each of the segments, drawn over its name; empty for names alone. */
+	List<Picture> segmentPictures = List.of();
+	/** Told while the pointer is on the row: which segment, or 0. */
+	@Nullable
+	IntConsumer pointed;
 	/** An action that is one of several, and the one in use now: lit. */
 	@Nullable
 	BooleanSupplier chosen;
@@ -242,6 +247,20 @@ public final class Option {
 		this.picture = picture;
 		pictureWidth = width;
 		pictureHeight = height;
+		return this;
+	}
+
+	/** Shows each of the {@link #segments} as a picture of the given size with its name under it (none for an empty name), over as many rows as they need. */
+	public Option pictures(int width, int height, List<Picture> pictures) {
+		segmentPictures = pictures;
+		pictureWidth = width;
+		pictureHeight = height;
+		return this;
+	}
+
+	/** Runs every frame the pointer is on the row, with the segment it is on (0 where there are none), so a screen can show what a press would give. */
+	public Option whilePointed(IntConsumer pointed) {
+		this.pointed = pointed;
 		return this;
 	}
 

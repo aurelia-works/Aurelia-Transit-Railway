@@ -162,7 +162,7 @@ public final class ExitSettingsScreen extends AureliaListFrame<Integer> {
 		final List<Option> options = new ArrayList<>(List.of(
 				Option.widget(() -> tr("wf_exit"), labelFields[i]),
 				Option.widget(() -> tr("wf_exit_text"), textFields[i]).wide(),
-				EditorWidgets.choice(List.of(SignArrow.values()), () -> arrow[i], EditorWidgets::arrowLabel, value -> arrow[i] = value),
+				EditorWidgets.arrows(() -> arrow[i], value -> arrow[i] = value),
 				Option.toggle(tr("wf_exit_on_board"), () -> !hidden[i], () -> {
 					hidden[i] = !hidden[i];
 					refresh();

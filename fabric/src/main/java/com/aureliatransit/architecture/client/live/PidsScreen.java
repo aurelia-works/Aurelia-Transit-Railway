@@ -7,9 +7,11 @@ import com.aureliatransit.architecture.live.DisplayStyle;
 import com.aureliatransit.architecture.live.LiveSystems;
 import com.aureliatransit.architecture.live.PidsBlockEntity;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
+import org.mtr.aurelia.client.ui.Box;
 import org.mtr.aurelia.client.ui.Option;
 
 import java.util.ArrayList;
@@ -36,6 +38,8 @@ final class PidsScreen extends LiveConfigScreen {
 	private BoardAlignment alignment;
 	private String message;
 	private TextFieldWidget messageField;
+	private BoardPicture picture;
+	private Box board = new Box(0, 0, 0, 0);
 
 	PidsScreen(BlockPos pos, PidsBlockEntity display) {
 		super(tr("live_display_title"), null, pos, display.config().association());
@@ -64,6 +68,9 @@ final class PidsScreen extends LiveConfigScreen {
 			messageField.setChangedListener(text -> message = text);
 		}
 		final List<Option> options = new ArrayList<>();
+		for (final DisplayStyle each : DisplayStyle.values()) {
+			options.add(Option.action(() -> Text.translatable(key(each.translationKey())), () -> style = each).chosen(() -> style == each).tile());
+		}
 		options.add(Option.widget(() -> tr("live_message"), messageField).wide());
 		if (kind.hasRowChoice()) {
 			options.add(Option.slider(kind.minRows(), kind.maxRows(), 1, () -> rows, value -> rows = (int) value, value -> tr("live_rows", (int) value)));
@@ -91,11 +98,30 @@ final class PidsScreen extends LiveConfigScreen {
 		options.add(Option.segments(key("live_alignment_row"), List.of(BoardAlignment.values()).stream()
 				.map(value -> tr("live_alignment." + value.name().toLowerCase(Locale.ROOT))).toList(),
 				() -> alignment.ordinal(), index -> alignment = BoardAlignment.values()[index]));
-		options.add(Option.heading(key("live_style_heading")));
-		for (final DisplayStyle each : DisplayStyle.values()) {
-			options.add(Option.action(() -> Text.translatable(key(each.translationKey())), () -> style = each).chosen(() -> style == each).tile());
-		}
 		return options;
+	}
+
+	/** The board itself over its settings, no more than half of the room. */
+	@Override
+	protected int detailTop(Box detail) {
+		if (picture == null) {
+			picture = new BoardPicture(display, textRenderer);
+		}
+		return Math.min(detail.h() / 2, picture.height(detail.w())) + 6;
+	}
+
+	@Override
+	protected void buildDetail(Box top) {
+		board = top.top(top.h() - 2);
+	}
+
+	@Override
+	protected void drawBody(DrawContext context, int mouseX, int mouseY, float delta) {
+		picture.draw(context, textRenderer, board, config());
+	}
+
+	private DisplayConfig config() {
+		return new DisplayConfig(association(), style, rows, clock, callingAt, pageSeconds, alignment, message, callingTimes, arrivals, summary);
 	}
 
 	@Override
@@ -105,7 +131,7 @@ final class PidsScreen extends LiveConfigScreen {
 
 	@Override
 	protected void save() {
-		final DisplayConfig config = new DisplayConfig(association(), style, rows, clock, callingAt, pageSeconds, alignment, message, callingTimes, arrivals, summary);
+		final DisplayConfig config = config();
 		if (!config.equals(display.config())) {
 			ClientPlayNetworking.send(LiveSystems.UPDATE_DISPLAY, LiveSystems.writeDisplayUpdate(pos, config));
 		}

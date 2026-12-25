@@ -10,8 +10,10 @@ import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
 import org.mtr.aurelia.client.ui.AureliaFrame;
 import org.mtr.aurelia.client.ui.AureliaPalette;
+import org.mtr.aurelia.client.ui.Box;
 import org.mtr.aurelia.client.ui.Option;
 import org.mtr.aurelia.client.ui.OptionList;
+import org.mtr.aurelia.client.ui.TileGrid;
 import org.mtr.aurelia.road.fabric.client.StratosClient;
 import org.mtr.aurelia.road.fabric.client.editor.StratosEditorClient;
 import org.mtr.aurelia.road.fabric.client.tool.StratosTools;
@@ -28,7 +30,10 @@ import org.mtr.aurelia.road.road.tool.RoadSettings;
 import org.mtr.aurelia.road.tool.Tool;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.BooleanSupplier;
 
 /**
  * The road hub (G): pick a road tool and a layout, and go. The other stops of its line are the colours, the node aids, this
@@ -36,9 +41,12 @@ import java.util.List;
  * The hub key or Esc closes it, and it doesn't pause the game.
  */
 public final class HubScreen extends AureliaFrame {
-    /** A layout picture beside its name. */
+    /** A palette picture beside its name. */
     private static final int PICTURE_WIDTH = 28;
     private static final int PICTURE_HEIGHT = 20;
+    /** About how wide a picture on the Tools page is, and the room for its name. */
+    private static final int TILE = 78;
+    private static final int TILE_NAME = 12;
 
     private enum View { BUILD, COLOURS, NODES, WORLD, SETTINGS }
 
@@ -49,6 +57,9 @@ public final class HubScreen extends AureliaFrame {
     /** The world task This world is asking about (Protocol.TASK_*), or null. */
     private String confirming;
     private OptionList list;
+    /** The Tools page's pictures, and what each says about itself. */
+    private TileGrid tools;
+    private final Map<TileGrid.Tile, Text> tips = new HashMap<>();
 
     public HubScreen() {
         super(Text.translatable("stratos.hub.title"), null);
@@ -68,7 +79,7 @@ public final class HubScreen extends AureliaFrame {
 
     @Override
     protected boolean helpBeside() {
-        return true;
+        return this.view != View.BUILD;
     }
 
     @Override
@@ -85,7 +96,7 @@ public final class HubScreen extends AureliaFrame {
     @Override
     protected Text hint() {
         return switch (this.view) {
-            case BUILD -> Text.translatable("stratos.hub.hint");
+            case BUILD -> tools != null && tools.pointed() != null && tips.containsKey(tools.pointed()) ? tips.get(tools.pointed()) : Text.translatable("stratos.hub.hint");
             case COLOURS -> Text.translatable("stratos.hub.palette_own");
             case NODES -> Text.translatable("stratos.hub.nodes_key", StratosTools.NODES_KEY.getBoundKeyLocalizedText());
             case WORLD, SETTINGS -> Text.empty();
@@ -123,7 +134,13 @@ public final class HubScreen extends AureliaFrame {
 
     @Override
     protected void build() {
-        this.list = addDrawableChild(new OptionList(this.body, accent()).set(options()));
+        this.list = null;
+        this.tools = null;
+        if (this.view == View.BUILD) {
+            buildTools();
+        } else {
+            this.list = addDrawableChild(new OptionList(this.body, accent()).set(options()));
+        }
     }
 
     private void refresh() {
@@ -132,7 +149,7 @@ public final class HubScreen extends AureliaFrame {
 
     private List<Option> options() {
         return switch (this.view) {
-            case BUILD -> buildOptions();
+            case BUILD -> List.of();
             case COLOURS -> paletteOptions();
             case NODES -> nodeOptions();
             case WORLD -> worldOptions();
@@ -142,43 +159,60 @@ public final class HubScreen extends AureliaFrame {
 
     // ---- Tools and layouts ----
 
-    private List<Option> buildOptions() {
-        List<Option> options = new ArrayList<>();
+    /** Every tool and every road as a picture: a press on a tool takes it in hand, a press on a road makes new roads that one. */
+    private void buildTools() {
         RoadSettings settings = StratosTools.roadSettings();
         Tool active = StratosTools.session().active().orElse(null);
-        options.add(Option.heading("stratos.hub.pick_tool"));
-        List<Tool> tools = StratosTools.tools(RoadsModule.ID);
-        if (tools.isEmpty()) {
-            options.add(Option.info(() -> Text.translatable("stratos.hub.no_tools")));
-        }
-        for (Tool tool : tools) {
+        int room = this.body.w() - 12;
+        List<Tool> all = StratosTools.tools(RoadsModule.ID);
+        // the tools fill the first row where they fit
+        int columns = room / TILE >= all.size() - 1 && room / Math.max(1, all.size()) >= 58 ? all.size() : Math.max(2, room / TILE);
+        int wide = room / columns - 2;
+        int high = Math.min(56, wide * 5 / 8 + TILE_NAME);
+        this.tips.clear();
+        List<TileGrid.Tile> tiles = new ArrayList<>();
+        tiles.add(TileGrid.Tile.heading(Text.translatable(all.isEmpty() ? "stratos.hub.no_tools" : "stratos.hub.pick_tool")));
+        for (Tool tool : all) {
             HubIcon icon = HubIcon.forTool(tool.id());
-            Option option = Option.action(tool.titleKey(), () -> chooseTool(tool.id())).chosen(() -> tool == active)
-                    .picture(HubIcon.LARGE, HubIcon.LARGE, (graphics, x, y) -> draw(graphics, icon, x, y, HubIcon.LARGE)).tile();
+            boolean big = high - TILE_NAME >= 2 * HubIcon.LARGE && wide >= 2 * HubIcon.LARGE;
+            TileGrid.Tile tile = tile(Text.translatable(tool.titleKey()), wide, (graphics, box) -> {
+                int size = big ? 2 * HubIcon.LARGE : HubIcon.LARGE;
+                graphics.getMatrices().push();
+                graphics.getMatrices().translate(box.x() + (box.w() - size) / 2F, box.y() + (box.h() - size) / 2F, 0);
+                graphics.getMatrices().scale(size / (float) HubIcon.LARGE, size / (float) HubIcon.LARGE, 1);
+                draw(graphics, icon, 0, 0, HubIcon.LARGE);
+                graphics.getMatrices().pop();
+            }, () -> tool == active, () -> chooseTool(tool.id()));
             if (I18n.hasTranslation(tool.titleKey() + ".tip")) {
-                option.help(tool.titleKey() + ".tip");
+                this.tips.put(tile, Text.translatable(tool.titleKey() + ".tip"));
             }
-            options.add(option);
+            tiles.add(tile);
         }
-        if (StratosTools.toolActive()) {
-            options.add(Option.action("stratos.hub.put_away", this::putToolAway));
-        }
-        options.add(Option.heading("stratos.hub.layout"));
+        tiles.add(TileGrid.Tile.heading(Text.translatable("stratos.hub.layout")));
         for (RoadProfile profile : StratosTools.layouts()) {
             String id = profile.id();
-            options.add(Option.action("stratos.road.profile." + id, () -> StratosTools.chooseLayout(id))
-                    .picture(PICTURE_WIDTH, PICTURE_HEIGHT, (graphics, x, y) -> RoadPicture.draw(graphics, profile, settings.palette(), x, y,
-                            PICTURE_WIDTH, PICTURE_HEIGHT))
-                    .chosen(() -> settings.profile() == profile).help(() -> Text.translatable("stratos.hub.layout_tip", profile.width())).tile());
+            String brief = "stratos.road.profile.short." + id;
+            TileGrid.Tile tile = tile(Text.translatable(I18n.hasTranslation(brief) ? brief : "stratos.road.profile." + id), wide,
+                    (graphics, box) -> RoadPicture.draw(graphics, profile, settings.palette(), box.x(), box.y(), box.w(), box.h()),
+                    () -> settings.profile() == profile, () -> StratosTools.chooseLayout(id));
+            this.tips.put(tile, Text.translatable("stratos.road.profile." + id).append(". ").append(Text.translatable("stratos.hub.layout_tip", profile.width())));
+            tiles.add(tile);
         }
-        options.add(Option.heading("stratos.hub.also"));
-        options.add(Option.action("stratos.hub.palette", () -> show(View.COLOURS)).detail(() -> paletteName(settings.palette()))
-                .help("stratos.hub.palette_tip"));
-        options.add(Option.action("stratos.hub.nodes", () -> show(View.NODES)).detail(() -> nodeAidsName(settings.nodeAids()))
-                .help("stratos.hub.nodes_tip"));
-        options.add(Option.action("screen.aurelia_transit_architecture.station_wrench.studio", StationStudioClient::open)
-                .help("screen.aurelia_transit_architecture.station_wrench.studio.tip"));
-        return options;
+        this.tools = addDrawableChild(new TileGrid(this.body, accent(), high).set(tiles));
+        if (StratosTools.toolActive()) {
+            foot(Text.translatable("stratos.hub.put_away"), false, this::putToolAway);
+        }
+        foot(Text.translatable("screen.aurelia_transit_architecture.station_wrench.studio"), false, StationStudioClient::open);
+    }
+
+    /** A picture with its name under it. */
+    private TileGrid.Tile tile(Text name, int wide, TileGrid.Painter picture, BooleanSupplier chosen, Runnable press) {
+        return new TileGrid.Tile(name, wide, (graphics, box) -> {
+            picture.draw(graphics, new Box(box.x() + 1, box.y() + 1, box.w() - 2, box.h() - TILE_NAME));
+            String text = OptionList.fitted(this.textRenderer, name.getString(), box.w() - 4);
+            graphics.drawText(this.textRenderer, text, box.x() + (box.w() - this.textRenderer.getWidth(text) + 1) / 2, box.bottom() - 10,
+                    chosen.getAsBoolean() ? AureliaPalette.TEXT : AureliaPalette.TEXT_DIM, false);
+        }, chosen, press);
     }
 
     private void chooseTool(String toolId) {
@@ -248,6 +282,7 @@ public final class HubScreen extends AureliaFrame {
         return List.of(
                 Option.info(() -> Text.translatable(blocks ? "stratos.hub.world.warning" : "stratos.hub.world.none"))
                         .colour(blocks ? AureliaPalette.CAUTION : AureliaPalette.TEXT_DIM),
+                Option.heading("stratos.hub.world.jobs"),
                 task("stratos.hub.world.bake", Protocol.TASK_BAKE_WORLD).enabled(() -> blocks),
                 task("stratos.hub.world.redraw", Protocol.TASK_REDRAW_MARKINGS).enabled(() -> blocks),
                 task(keepsRight ? "stratos.hub.world.drive_left" : "stratos.hub.world.drive_right",

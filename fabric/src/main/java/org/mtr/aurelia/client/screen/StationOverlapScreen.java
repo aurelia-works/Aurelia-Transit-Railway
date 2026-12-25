@@ -1,8 +1,10 @@
 package org.mtr.aurelia.client.screen;
 
+import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
 import org.mtr.aurelia.client.MtrBridge;
+import org.mtr.aurelia.client.map.PlacePicture;
 import org.mtr.aurelia.client.ui.AureliaPalette;
 import org.mtr.aurelia.client.ui.Option;
 import org.mtr.aurelia.client.ui.PickList;
@@ -34,11 +36,14 @@ public final class StationOverlapScreen extends NetworkListFrame<StationOverlapS
 	private record Entry(Zones zones, Zones.Conflict conflict) {
 	}
 
+	private static final int[] ZONES = {0xFF5C9DFF, 0xFFF2A81D, 0xFFB25AD9, 0xFF14A38B};
+
 	private final Map<Key, Entry> entries = new LinkedHashMap<>();
 	private Long stationId;
 	@Nullable
 	private OverlapResolver.Plan plan;
 	private int mismatches;
+	private PlacePicture picture;
 
 	public StationOverlapScreen(Screen parent) {
 		super(Text.translatable("gui.aurelia.overlap.title"), parent);
@@ -83,6 +88,12 @@ public final class StationOverlapScreen extends NetworkListFrame<StationOverlapS
 		return Text.translatable(entries.isEmpty() ? "gui.aurelia.overlap.nothing" : "gui.aurelia.overlap.pick");
 	}
 
+	@Nullable
+	@Override
+	protected Key pickAtStart() {
+		return entries.isEmpty() ? null : entries.keySet().iterator().next();
+	}
+
 	@Override
 	protected void pickedAnother(@Nullable Key before) {
 		stationId = null;
@@ -112,6 +123,53 @@ public final class StationOverlapScreen extends NetworkListFrame<StationOverlapS
 			describePlan(options);
 		}
 		return options;
+	}
+
+	@Override
+	protected int detailTop(org.mtr.aurelia.client.ui.Box detail) {
+		return PlacePicture.room(detail);
+	}
+
+	@Override
+	protected void buildDetail(org.mtr.aurelia.client.ui.Box top) {
+		picture = new PlacePicture(top);
+	}
+
+	/** The platform and every station zone it is in, from above; with a station chosen, the zones as they will be cut. */
+	@Override
+	protected void drawBody(DrawContext context, int mouseX, int mouseY, float delta) {
+		final Entry entry = picked == null ? null : entries.get(picked);
+		if (entry == null) {
+			picture.drawHere(context);
+			return;
+		}
+		final double x = entry.conflict().midpoint().x() + 0.5;
+		final double z = entry.conflict().midpoint().z() + 0.5;
+		final List<Long> ids = entry.conflict().stationIds();
+		double reach = 24;
+		for (final long id : ids) {
+			final Box box = entry.zones().box(id);
+			// the nearest edge of each zone has to be in the picture
+			reach = Math.max(reach, Math.min(Math.min(x - box.minX(), box.maxX() - x), Math.min(z - box.minZ(), box.maxZ() - z)) + 6);
+		}
+		picture.draw(context, x, z, 2 * Math.min(reach, 200));
+		for (int i = 0; i < ids.size(); i++) {
+			final long id = ids.get(i);
+			Box box = entry.zones().box(id);
+			if (plan != null) {
+				for (final OverlapResolver.Cut cut : plan.cuts()) {
+					if (cut.stationId() == id) {
+						box = cut.after();
+					}
+				}
+			}
+			picture.area(context, box.minX(), box.minZ(), box.maxX() + 1, box.maxZ() + 1, stationId == null ? ZONES[i % ZONES.length] : stationId == id ? AureliaPalette.SUCCESS : AureliaPalette.TEXT_DISABLED, stationName(id), i);
+		}
+		final Platform platform = MtrBridge.dashboardData().platformIdMap.get(picked.platformId());
+		final String number = platform == null ? "?" : platform.getName();
+		picture.sign(context, x, z, number, AureliaPalette.LINE_HOME);
+		picture.value(context, Text.literal(Integer.toString(ids.size())), stationId == null ? AureliaPalette.CAUTION : AureliaPalette.SUCCESS, Text.translatable("gui.aurelia.overlap.zones", number),
+				Text.translatable(stationId == null ? "gui.aurelia.overlap.today" : "gui.aurelia.overlap.after", stationName(stationId == null ? ids.get(0) : stationId)));
 	}
 
 	private void describePlan(List<Option> options) {

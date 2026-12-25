@@ -148,8 +148,11 @@ public final class SeatBookingClient {
 		}
 		final List<SeatSpots.Spot> spots = RideSeats.spots(vehicle, vehicle.vehicleExtraData.immutableVehicleCars.get(car), car, vehicle.vehicleExtraData.immutableVehicleCars.size());
 		final int[] numbers = SeatNumbers.of(spots);
+		final MinecraftClient client = MinecraftClient.getInstance();
 		for (int i = 0; i < spots.size(); i++) {
-			choices.add(new SeatChoice(spots.get(i).index(), numbers[i], booked.containsKey(new Seat(vehicleId, car, spots.get(i).index()))));
+			final SeatSpots.Spot spot = spots.get(i);
+			final Held held = booked.get(new Seat(vehicleId, car, spot.index()));
+			choices.add(new SeatChoice(spot.index(), numbers[i], held != null, held != null && client.player != null && held.holder.equals(client.player.getUuid()), spot.x(), spot.z(), spot.facingX(), spot.facingZ()));
 		}
 		choices.sort(Comparator.comparingInt(SeatChoice::number));
 		return choices;
@@ -323,7 +326,8 @@ public final class SeatBookingClient {
 	public record Train(long vehicleId, String lineKey, String line, String destination, long etaMillis, int cars) {
 	}
 
-	public record SeatChoice(int index, int number, boolean booked) {
+	/** A seat with its place in the coach: {@code x} across, {@code z} towards the back, and the way it faces. */
+	public record SeatChoice(int index, int number, boolean booked, boolean mine, double x, double z, double facingX, double facingZ) {
 	}
 
 	private record Seat(long vehicleId, int car, int seat) {

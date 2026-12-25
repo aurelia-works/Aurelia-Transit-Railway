@@ -419,6 +419,14 @@ public final class PanelShots implements ClientModInitializer {
 		if (++screenTicks < (watching ? 60 * 20 : SCREEN_TICKS)) {
 			return;
 		}
+		// a gallery is photographed when the pictures in sight are there
+		if (shot.name().contains("wrench")) {
+			final String made = com.aureliatransit.architecture.client.StationThumbnails.report();
+			if (made == null && screenTicks < 60 * 20) {
+				return;
+			}
+			results.add(shot.name() + ": " + made);
+		}
 		final String screenName = client.currentScreen == null ? "none" : client.currentScreen.getClass().getSimpleName();
 		ScreenshotRecorder.saveScreenshot(client.runDirectory, "panel-" + shot.name() + ".png", client.getFramebuffer(), message -> {
 		});
@@ -754,10 +762,23 @@ public final class PanelShots implements ClientModInitializer {
 		tool("jump", JumpScreen::new, -1, null);
 		tool("signaller", SignallerScreen::new, -1, null);
 		tool("fare", parent -> new FareZonesScreen(), -1, null);
+		// zones on this client's copy only, with the pointer on the second one
+		shots.add(new Shot("f-fare-4-zones", parent -> {
+			longNames(false);
+			int i = 0;
+			for (final Station station : MtrBridge.dashboardData().stations) {
+				station.setZone1(1 + i++ % 5);
+			}
+			final var window = MinecraftClient.getInstance().getWindow();
+			pointer(window.getScaledWidth() * 3 / 4, window.getScaledHeight() / 3);
+			return new FareZonesScreen();
+		}));
 		tool("pin", parent -> new org.mtr.aurelia.client.map.PinNameScreen(parent, 1200, -340), -1, null);
 		tool("seats", parent -> seats("TRAIN"), -1, null);
-		shots.add(new Shot("f-seats-2-coach", parent -> seats("COACH")));
-		shots.add(new Shot("f-seats-3-seat", parent -> seats("SEAT")));
+		shots.add(new Shot("f-seats-2-map", parent -> seats("SEAT")));
+		// the pointer on a free seat, then that seat pressed
+		shots.add(new Shot("f-seats-3-pointed", parent -> seats("POINT")));
+		shots.add(new Shot("f-seats-4-picked", parent -> seats("PICK")));
 	}
 
 	/** The screen with a row picked and its advanced rows open. */
@@ -861,26 +882,65 @@ public final class PanelShots implements ClientModInitializer {
 		data.sync();
 	}
 
-	/** The booking screen at a step, with the first train this client knows standing in for one that takes bookings. */
+	/** The booking screen at a station with trains due; every line takes bookings and some seats are held, on this client's copy only. */
 	private static Screen seats(String step) {
-		final SeatBookingScreen screen = new SeatBookingScreen(MinecraftClient.getInstance().player.getBlockPos());
-		final var vehicle = MinecraftClientData.getInstance().vehicles.stream().findFirst().orElse(null);
-		if (!step.equals("TRAIN")) {
-			if (vehicle == null) {
-				return null;
-			}
-			try {
-				set(screen, "train", new org.mtr.aurelia.client.SeatBookingClient.Train(vehicle.getId(), "line", "Northern Coastal Express", "Saint Bartholomew Central", 120000, vehicle.vehicleExtraData.immutableVehicleCars.size()));
-				set(screen, "coach", 0);
-				final var field = SeatBookingScreen.class.getDeclaredField("step");
-				field.setAccessible(true);
-				for (final Object value : field.getType().getEnumConstants()) {
-					if (value.toString().equals(step)) {
-						field.set(screen, value);
+		final MinecraftClient client = MinecraftClient.getInstance();
+		final var vehicles = MinecraftClientData.getInstance().vehicles;
+		SeatBookingScreen screen = null;
+		try {
+			final Class<?> booking = org.mtr.aurelia.client.SeatBookingClient.class;
+			final var lines = booking.getDeclaredField("lines");
+			lines.setAccessible(true);
+			lines.set(null, vehicles.stream().map(vehicle -> org.mtr.aurelia.ride.SeatBookings.lineKey(vehicle.vehicleExtraData.getThisRouteName())).collect(java.util.stream.Collectors.toSet()));
+			final var seat = Class.forName(booking.getName() + "$Seat").getDeclaredConstructors()[0];
+			final var held = Class.forName(booking.getName() + "$Held").getDeclaredConstructors()[0];
+			seat.setAccessible(true);
+			held.setAccessible(true);
+			final java.util.Map<Object, Object> booked = new java.util.HashMap<>();
+			for (final var vehicle : vehicles) {
+				for (int car = 0; car < vehicle.vehicleExtraData.immutableVehicleCars.size(); car++) {
+					for (int i = car; i < 70; i += car + 2) {
+						booked.put(seat.newInstance(vehicle.getId(), car, i), held.newInstance(i == 12 ? client.player.getUuid() : new UUID(0, i), false));
 					}
 				}
-			} catch (ReflectiveOperationException e) {
-				throw new IllegalStateException(e);
+			}
+			final var field = booking.getDeclaredField("booked");
+			field.setAccessible(true);
+			field.set(null, booked);
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+		for (final Station station : MinecraftClientData.getInstance().stations) {
+			final Position centre = station.getCenter();
+			final var pos = new net.minecraft.util.math.BlockPos((int) centre.getX(), (int) centre.getY(), (int) centre.getZ());
+			if (!org.mtr.aurelia.client.SeatBookingClient.trainsAt(pos).isEmpty()) {
+				screen = new SeatBookingScreen(pos);
+				break;
+			}
+		}
+		if (screen == null) {
+			return new SeatBookingScreen(client.player.getBlockPos());
+		}
+		client.setScreen(screen);
+		if (!step.equals("TRAIN")) {
+			widgets(screen).skip(1).findFirst().ifPresent(row -> row.onClick(row.getX() + 5, row.getY() + 5));
+			if (!step.equals("SEAT")) {
+				final Screen open = screen;
+				widgets(screen).filter(widget -> widget.getClass().getSimpleName().equals("SeatMap")).findFirst().ifPresent(map -> {
+					// the first free seat found going across the coach
+					for (int y = map.getY(); y < map.getY() + map.getHeight(); y += 3) {
+						for (int x = map.getX() + map.getWidth() / 3; x < map.getX() + map.getWidth(); x += 3) {
+							map.mouseClicked(x, y, 0);
+							if (widgets(open).anyMatch(widget -> widget.active && widget.getMessage().getString().matches("Book seat \\d+"))) {
+								pointer(x, y);
+								return;
+							}
+						}
+					}
+				});
+			}
+			if (step.equals("PICK")) {
+				pointer(0, 0);
 			}
 		}
 		return screen;
@@ -898,12 +958,15 @@ public final class PanelShots implements ClientModInitializer {
 		if (shot.size() != null) {
 			resize(client, shot.size());
 		}
+		pointer(0, 0);
+		final long start = System.nanoTime();
 		try {
 			final Screen screen = shot.open().apply(panel);
 			// a shot that has already opened and clicked its screen keeps what the click did
 			if (screen == null || screen != client.currentScreen) {
 				client.setScreen(screen);
 			}
+			results.add(String.format("%s: opened in %.1f ms", shot.name(), (System.nanoTime() - start) / 1E6));
 		} catch (RuntimeException e) {
 			LOGGER.error("Could not open {}", shot.name(), e);
 			results.add(shot.name() + ": FAILED " + e);
@@ -914,6 +977,21 @@ public final class PanelShots implements ClientModInitializer {
 			} else {
 				open(client);
 			}
+		}
+	}
+
+	/** Puts the pointer at a place of the open screen, in GUI pixels; the window is hidden, so nothing else moves it. */
+	static void pointer(double x, double y) {
+		final MinecraftClient client = MinecraftClient.getInstance();
+		final double scale = client.getWindow().getScaleFactor();
+		try {
+			for (final String axis : new String[]{"x", "y"}) {
+				final java.lang.reflect.Field field = net.minecraft.client.Mouse.class.getDeclaredField(axis);
+				field.setAccessible(true);
+				field.setDouble(client.mouse, (axis.equals("x") ? x : y) * scale);
+			}
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
 		}
 	}
 

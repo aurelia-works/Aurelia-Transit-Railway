@@ -26,6 +26,7 @@ import net.minecraft.util.math.BlockPos;
 
 import org.mtr.aurelia.client.ui.AureliaFrame;
 import org.mtr.aurelia.client.ui.AureliaPalette;
+import org.mtr.aurelia.client.ui.Box;
 import org.mtr.aurelia.client.ui.Option;
 import org.mtr.aurelia.client.ui.OptionList;
 
@@ -38,8 +39,6 @@ import java.util.List;
  * same layout code as the in-world renderer. Sent on close.
  */
 public class TextSignEditScreen extends AureliaFrame {
-
-	private static final int PREVIEW_MAX_HEIGHT = 56;
 
 	private final BlockPos pos;
 	private final TextSignBlockEntity sign;
@@ -68,7 +67,7 @@ public class TextSignEditScreen extends AureliaFrame {
 	private PanelLayout.Panel preview = PanelLayout.Panel.EMPTY;
 	private boolean previewDirty = true;
 	private boolean sent;
-	private int previewHeight;
+	private Box stage = new Box(0, 0, 0, 0);
 
 	public TextSignEditScreen(BlockPos pos, TextSignBlockEntity sign) {
 		super(Text.translatable(EditorWidgets.KEY + "edit_sign"), null);
@@ -106,11 +105,6 @@ public class TextSignEditScreen extends AureliaFrame {
 	}
 
 	@Override
-	protected int maxWidth() {
-		return 440;
-	}
-
-	@Override
 	protected int accent() {
 		return AureliaPalette.LINE_WORLD;
 	}
@@ -132,8 +126,9 @@ public class TextSignEditScreen extends AureliaFrame {
 				routeFields.add(routeField);
 			}
 		}
-		previewHeight = Math.min(PREVIEW_MAX_HEIGHT, body.h() / 4);
-		final OptionList list = addDrawableChild(new OptionList(body.afterTop(previewHeight + 8), accent()).set(options()));
+		final EditorWidgets.Stage places = EditorWidgets.stage(body, panelWidth(), panelHeight(), 140, 64);
+		stage = places.sign();
+		final OptionList list = addDrawableChild(new OptionList(places.controls(), accent()).set(options()));
 		if (first) {
 			setFocused(list);
 			list.setFocused(primaryField);
@@ -157,7 +152,7 @@ public class TextSignEditScreen extends AureliaFrame {
 			options.add(Option.widget(() -> tr("platform"), platformField));
 		}
 		if (style.hasPlatform() && style.hasArrow()) {
-			options.add(EditorWidgets.choice(List.of(SignArrow.values()), () -> arrow, EditorWidgets::arrowLabel, value -> {
+			options.add(EditorWidgets.arrows(() -> arrow, value -> {
 				arrow = value;
 				previewDirty = true;
 			}));
@@ -174,14 +169,14 @@ public class TextSignEditScreen extends AureliaFrame {
 			for (int i = 0; i < routeFields.size(); i++) {
 				final int index = i;
 				options.add(Option.widget(() -> tr("line", index + 1), routeFields.get(i)));
-				options.add(EditorWidgets.accentChoice(() -> routeState[index].color(), value -> tr("route_colour", EditorWidgets.accentName(value)), value -> {
+				options.add(EditorWidgets.accentChoice(tr("line_colour", index + 1), () -> routeState[index].color(), value -> {
 					routeState[index] = new RouteBadge(routeState[index].label(), value);
 					previewDirty = true;
 				}));
 			}
 		}
 		options.add(Option.heading(EditorWidgets.KEY + "look_heading"));
-		options.add(EditorWidgets.accentChoice(() -> accent, EditorWidgets::accentLabel, value -> {
+		options.add(EditorWidgets.accentChoice(tr("accent"), () -> accent, value -> {
 			accent = value;
 			previewDirty = true;
 		}));
@@ -239,9 +234,7 @@ public class TextSignEditScreen extends AureliaFrame {
 			preview = SignPanels.layout(data, TextSignBlockEntityRenderer.resolvePrimary(data, style, pos), style, status == null ? -1 : status.ordinal(), panelWidth(),
 					panelHeight(), s -> textRenderer.getWidth(s));
 		}
-		final float scale = Math.min((body.w() - 4) / panelWidth(), previewHeight / panelHeight());
-		EditorWidgets.drawPreview(context, textRenderer, preview, body.x() + (body.w() - Math.round(panelWidth() * scale)) / 2, body.y() + 2, panelWidth(),
-				panelHeight(), scale, faceColor());
+		EditorWidgets.drawPreview(context, textRenderer, preview, stage, panelWidth(), panelHeight(), faceColor());
 	}
 
 	@Override

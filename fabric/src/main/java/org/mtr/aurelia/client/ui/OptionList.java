@@ -9,6 +9,7 @@ import net.minecraft.client.gui.Element;
 import net.minecraft.client.gui.Selectable;
 import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
 import net.minecraft.client.gui.widget.ClickableWidget;
+import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.client.input.KeyCodes;
 import net.minecraft.text.OrderedText;
 import net.minecraft.text.Text;
@@ -219,6 +220,7 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 			case ACTION -> Math.max(option.detail == null ? ROW : ROW + 8, option.picture == null ? 0 : option.pictureHeight + 6);
 			case TOGGLE -> option.detail == null ? ROW : ROW + 8;
 			case WIDGET -> option.wide || stacked(row) ? option.widget.getHeight() + underLabel(row) + 2 : Math.max(ROW, option.widget.getHeight() + 2);
+			case SEGMENTS -> !option.segmentPictures.isEmpty() ? underLabel(row) + cellRows(option) * cellHeight(option) + 2 : stacked(row) ? ROW + 12 : ROW;
 			default -> stacked(row) ? ROW + 12 : ROW;
 		};
 	}
@@ -231,7 +233,7 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 	/** Whether a row's name and control are too wide to sit side by side. */
 	private boolean stacked(Row row) {
 		return switch (row.option.kind) {
-			case SEGMENTS -> textRenderer.getWidth(row.text) + 3 * PAD + segmentsWidth(row.option) > width();
+			case SEGMENTS -> !row.option.segmentPictures.isEmpty() || textRenderer.getWidth(row.text) + 3 * PAD + segmentsWidth(row.option) > width();
 			case SLIDER, CHOICE, WIDGET -> width() < NARROW || textRenderer.getWidth(Option.label(row.text)) + 3 * PAD > width() - controlWidth();
 			case READOUT -> textRenderer.getWidth(row.text) + textRenderer.getWidth(row.option.detail.get()) + 3 * PAD > width();
 			default -> false;
@@ -243,11 +245,29 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 	}
 
 	private int segmentsWidth(Option option) {
+		return option.segments.size() * (widestSegment(option) + 10);
+	}
+
+	private int widestSegment(Option option) {
 		int widest = 0;
 		for (final Text segment : option.segments) {
 			widest = Math.max(widest, textRenderer.getWidth(segment));
 		}
-		return option.segments.size() * (widest + 10);
+		return widest;
+	}
+
+	/** How many segments with pictures stand side by side: as many as leave every name whole. */
+	private int cellColumns(Option option) {
+		return Math.max(1, Math.min(option.segments.size(), width() / (Math.max(widestSegment(option), option.pictureWidth) + 3)));
+	}
+
+	private int cellRows(Option option) {
+		return (option.segments.size() + cellColumns(option) - 1) / cellColumns(option);
+	}
+
+	/** Pictures that need no name (colours, arrows) stand closer together. */
+	private static int cellHeight(Option option) {
+		return option.pictureHeight + (option.segments.stream().allMatch(segment -> segment.getString().isEmpty()) ? 7 : 17);
 	}
 
 	/** What the row under the pointer, or else the one with the keyboard, says about itself. */
@@ -290,6 +310,12 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 			final boolean hovered = inside && mouseX >= box.x() + row.x && mouseX < box.x() + row.x + row.w && mouseY >= y && mouseY < y + row.h;
 			if (hovered) {
 				pointed = row;
+			}
+			if (hovered && row.option.pointed != null && row.option.enabled.getAsBoolean()) {
+				final int segment = row.widget instanceof RowWidget widget ? widget.segmentAt(mouseX, mouseY) : 0;
+				if (segment >= 0) {
+					row.option.pointed.accept(segment);
+				}
 			}
 			row.draw(context, y, inside ? mouseX : -1, inside ? mouseY : -1, delta);
 		}
@@ -403,7 +429,23 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 			final int inset = text.isEmpty() ? 0 : PAD;
 			widget.setX(under ? x + inset : x + width() - controlWidth() - 1);
 			widget.setY(under ? top + underLabel(this) : top + (h - widget.getHeight()) / 2);
-			widget.setWidth(under ? width() - 2 * inset : controlWidth());
+			final int control = under ? width() - 2 * inset : controlWidth();
+			if (widget.getWidth() != control) {
+				widget.setWidth(control);
+				if (widget instanceof TextFieldWidget field) {
+					// A field picks which part of a long text it shows for the width it had, so it picks again: the start, or the caret
+					final int caret = field.getCursor();
+					field.setSelectionStart(0);
+					field.setSelectionEnd(0);
+					if (field.isFocused()) {
+						field.setSelectionStart(caret);
+						// It scrolls by a count of letters, not their width, so one go can stop short of the caret
+						for (int i = 0; i < 4; i++) {
+							field.setSelectionEnd(caret);
+						}
+					}
+				}
+			}
 			widget.active = option.enabled.getAsBoolean();
 		}
 
@@ -458,6 +500,10 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 		}
 
 		private Box control() {
+			if (!option.segmentPictures.isEmpty()) {
+				final int top = option.text.get().getString().isEmpty() ? 1 : 13;
+				return new Box(getX(), getY() + top, width, height - top - 2);
+			}
 			final int w = option.kind == Option.Kind.SEGMENTS ? Math.min(width - 2 * PAD, stacked ? width : segmentsWidth(option)) : stacked ? width - 2 * PAD : controlWidth();
 			return stacked ? new Box(getX() + PAD, getY() + 13, w, height - 15) : new Box(getX() + width - w - 1, getY() + 2, w, height - 4);
 		}
@@ -493,7 +539,7 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 				action(context, text, hot);
 				return;
 			}
-			if (hot && option.kind != Option.Kind.READOUT) {
+			if (hot && option.kind != Option.Kind.READOUT && option.segmentPictures.isEmpty()) {
 				context.fill(x, y, x + width, y + height, AureliaPalette.RAISED);
 			}
 			final Box control = control();
@@ -515,7 +561,13 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 				}
 				case SLIDER -> slider(context, control, Option.value(line), hot);
 				case CHOICE -> choice(context, control, Option.value(line), hot);
-				case SEGMENTS -> segments(context, control, mouseX, mouseY);
+				case SEGMENTS -> {
+					if (option.segmentPictures.isEmpty()) {
+						segments(context, control, mouseX, mouseY);
+					} else {
+						cells(context, mouseX, mouseY);
+					}
+				}
 				case READOUT -> {
 					// too long to sit beside its name, it goes under it
 					final String value = fitted(textRenderer, option.detail.get().getString(), width - 2 * PAD);
@@ -606,6 +658,45 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 			}
 		}
 
+		private Box cell(int index) {
+			final Box at = control();
+			final int columns = cellColumns(option);
+			final int left = at.x() + at.w() * (index % columns) / columns;
+			return new Box(left, at.y() + index / columns * cellHeight(option), at.x() + at.w() * (index % columns + 1) / columns - 1 - left, cellHeight(option) - 1);
+		}
+
+		/** The segment at a place, 0 on a row without segments, -1 between them. */
+		private int segmentAt(double mouseX, double mouseY) {
+			if (option.kind != Option.Kind.SEGMENTS) {
+				return 0;
+			}
+			if (option.segmentPictures.isEmpty()) {
+				final Box at = control();
+				return at.contains(mouseX, mouseY) ? (int) ((mouseX - at.x()) * option.segments.size() / at.w()) : -1;
+			}
+			for (int i = 0; i < option.segments.size(); i++) {
+				if (cell(i).contains(mouseX, mouseY)) {
+					return i;
+				}
+			}
+			return -1;
+		}
+
+		private void cells(DrawContext context, int mouseX, int mouseY) {
+			final int chosen = option.selected.getAsInt();
+			for (int i = 0; i < option.segments.size(); i++) {
+				final Box cell = cell(i);
+				AureliaChrome.button(context, cell.x(), cell.y(), cell.w(), cell.h(), active && cell.contains(mouseX, mouseY), active, false);
+				if (i == chosen) {
+					context.fill(cell.x() + 1, cell.y() + 1, cell.right() - 1, cell.bottom() - 2, AureliaChrome.mix(AureliaPalette.RAISED, accent, 0.45F));
+					context.fill(cell.x() + 1, cell.bottom() - 3, cell.right() - 1, cell.bottom() - 1, accent);
+				}
+				option.segmentPictures.get(i).draw(context, cell.x() + (cell.w() - option.pictureWidth) / 2, cell.y() + 3);
+				final String name = fitted(textRenderer, option.segments.get(i).getString(), cell.w());
+				context.drawText(textRenderer, name, cell.x() + (cell.w() - textRenderer.getWidth(name) + 1) / 2, cell.bottom() - 12, i == chosen || !active ? AureliaChrome.labelColor(active) : AureliaPalette.TEXT_DIM, false);
+			}
+		}
+
 		private void slideTo(double mouseX) {
 			final Box at = control();
 			setValue(option.min + Math.max(0, Math.min(1, (mouseX - at.x() - 3) / Math.max(1, at.w() - 7))) * (option.max - option.min));
@@ -627,9 +718,9 @@ public final class OptionList extends AbstractParentElement implements Drawable,
 					slideTo(mouseX);
 				}
 			} else if (option.kind == Option.Kind.SEGMENTS) {
-				final Box at = control();
-				if (at.contains(mouseX, mouseY)) {
-					option.pick.accept((int) ((mouseX - at.x()) * option.segments.size() / at.w()));
+				final int segment = segmentAt(mouseX, mouseY);
+				if (segment >= 0) {
+					option.pick.accept(segment);
 				}
 			} else if (option.press != null) {
 				press();

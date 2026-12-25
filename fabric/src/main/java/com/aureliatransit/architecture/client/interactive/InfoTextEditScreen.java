@@ -14,6 +14,7 @@ import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
 import org.mtr.aurelia.client.ui.AureliaFrame;
 import org.mtr.aurelia.client.ui.AureliaPalette;
+import org.mtr.aurelia.client.ui.Box;
 import org.mtr.aurelia.client.ui.Option;
 import org.mtr.aurelia.client.ui.OptionList;
 
@@ -26,8 +27,6 @@ import java.util.List;
  */
 public class InfoTextEditScreen extends AureliaFrame {
 
-	private static final int PREVIEW_SPACE = 130;
-
 	private final BlockPos pos;
 	private final ConfigurableTextData initial;
 	private final InfoLayout layout;
@@ -38,7 +37,7 @@ public class InfoTextEditScreen extends AureliaFrame {
 	private PanelLayout.Panel preview = PanelLayout.Panel.EMPTY;
 	private boolean previewDirty = true;
 	private boolean sent;
-	private int previewWidth;
+	private Box stage = new Box(0, 0, 0, 0);
 
 	public InfoTextEditScreen(BlockPos pos, ConfigurableTextData initial, InfoLayout layout) {
 		super(Text.translatable(EditorWidgets.KEY + "edit_info"), null);
@@ -47,11 +46,6 @@ public class InfoTextEditScreen extends AureliaFrame {
 		this.layout = layout;
 		this.alignment = initial.alignment();
 		this.accent = initial.accent();
-	}
-
-	@Override
-	protected int maxWidth() {
-		return 440;
 	}
 
 	@Override
@@ -72,19 +66,20 @@ public class InfoTextEditScreen extends AureliaFrame {
 		options.add(Option.widget(() -> Text.translatable(EditorWidgets.KEY + "heading"), headingField).wide());
 		for (int i = 0; i < bodyFields.size(); i++) {
 			final int index = i;
-			options.add(Option.widget(() -> Text.translatable(EditorWidgets.KEY + "line", index + 1), bodyFields.get(i)));
+			options.add(Option.widget(() -> Text.translatable(EditorWidgets.KEY + "line", index + 1), bodyFields.get(i)).wide());
 		}
 		options.add(Option.heading(EditorWidgets.KEY + "look_heading"));
 		options.add(EditorWidgets.choice(List.of(TextAlignment.values()), () -> alignment, EditorWidgets::alignmentLabel, value -> {
 			alignment = value;
 			previewDirty = true;
 		}));
-		options.add(EditorWidgets.accentChoice(() -> accent, EditorWidgets::accentLabel, value -> {
+		options.add(EditorWidgets.accentChoice(Text.translatable(EditorWidgets.KEY + "accent"), () -> accent, value -> {
 			accent = value;
 			previewDirty = true;
 		}));
-		previewWidth = Math.min(PREVIEW_SPACE, body.w() / 3);
-		final OptionList list = addDrawableChild(new OptionList(body.left(body.w() - previewWidth - 10), accent()).set(options));
+		final EditorWidgets.Stage places = EditorWidgets.stage(body, layout.width(), layout.height(), 140, 64);
+		stage = places.sign();
+		final OptionList list = addDrawableChild(new OptionList(places.controls(), accent()).set(options));
 		if (first) {
 			setFocused(list);
 			list.setFocused(headingField);
@@ -122,10 +117,8 @@ public class InfoTextEditScreen extends AureliaFrame {
 			previewDirty = false;
 			preview = PanelLayout.info(current(), InfoDisplayRenderer.styleOf(layout), layout.width(), layout.height(), s -> textRenderer.getWidth(s));
 		}
-		final float scale = Math.min(previewWidth / layout.width(), (body.h() - 4F) / layout.height());
 		final boolean dark = layout.bodyColor() == 0xFFEDEDE8;
-		EditorWidgets.drawPreview(context, textRenderer, preview, body.right() - previewWidth + (previewWidth - Math.round(layout.width() * scale)) / 2, body.y() + 2,
-				layout.width(), layout.height(), scale, dark ? 0xFF10141A : 0xFFF2F2EE);
+		EditorWidgets.drawPreview(context, textRenderer, preview, stage, layout.width(), layout.height(), dark ? 0xFF10141A : 0xFFF2F2EE);
 	}
 
 	@Override

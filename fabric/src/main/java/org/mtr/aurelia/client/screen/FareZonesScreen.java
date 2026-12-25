@@ -4,6 +4,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.text.Text;
 import org.mtr.aurelia.client.FareQuoteClient;
 import org.mtr.aurelia.client.MtrBridge;
+import org.mtr.aurelia.client.map.MapGround;
 import org.mtr.aurelia.client.ui.AureliaChrome;
 import org.mtr.aurelia.client.ui.AureliaFrame;
 import org.mtr.aurelia.client.ui.AureliaPalette;
@@ -29,6 +30,7 @@ public final class FareZonesScreen extends AureliaFrame {
 	private static final int[] COLOURS = {0xFF9E9E9E, 0xFF2E86DE, 0xFF27AE60, 0xFFF39C12, 0xFFC0392B, 0xFF8E44AD, 0xFF16A085, 0xFFD35400, 0xFF2C3E50, 0xFFE84393};
 	/** With more stations than this only the one under the pointer is named. */
 	private static final int NAMED = 40;
+	private static final int ROW = 20;
 
 	private record Spot(String name, long zone1, long zone2, long zone3, double x, double z) {
 	}
@@ -38,6 +40,9 @@ public final class FareZonesScreen extends AureliaFrame {
 	private int zoned;
 	@Nullable
 	private Spot hovered;
+	/** The zone under the pointer in the legend: its stations stand out. */
+	@Nullable
+	private Long shown;
 
 	public FareZonesScreen() {
 		super(Text.translatable("gui.aurelia.fare.zones_title"), null);
@@ -81,11 +86,14 @@ public final class FareZonesScreen extends AureliaFrame {
 			AureliaChrome.wrapped(context, textRenderer, Text.translatable("gui.aurelia.fare.zones_empty"), body.x() + body.w() / 2, body.y() + body.h() / 3, body.w() - 16, true, AureliaPalette.TEXT_DIM);
 			return;
 		}
+		final int row = perZone.size() * ROW <= body.h() ? ROW : 12;
 		int legendWidth = 0;
 		for (final Map.Entry<Long, Integer> zone : perZone.entrySet()) {
-			legendWidth = Math.max(legendWidth, textRenderer.getWidth(legend(zone)) + 11);
+			legendWidth = Math.max(legendWidth, row + 6 + textRenderer.getWidth(legend(zone, row)));
 		}
 		legendWidth = Math.min(legendWidth, body.w() / 2);
+		final int at = (mouseY - body.y()) / row;
+		shown = mouseX >= body.right() - legendWidth && mouseX < body.right() && mouseY >= body.y() && at < perZone.size() ? List.copyOf(perZone.keySet()).get(at) : null;
 		final int mapRight = body.right() - legendWidth - 8;
 		context.fill(body.x(), body.y(), mapRight, body.bottom(), AureliaPalette.FIELD);
 		double minX = Double.MAX_VALUE, maxX = -Double.MAX_VALUE, minZ = Double.MAX_VALUE, maxZ = -Double.MAX_VALUE;
@@ -99,6 +107,9 @@ public final class FareZonesScreen extends AureliaFrame {
 		final double scale = Math.min((mapWidth - 40) / Math.max(1, maxX - minX), (body.h() - 24) / Math.max(1, maxZ - minZ));
 		final double left = body.x() + (mapWidth - (maxX - minX) * scale) / 2 - minX * scale;
 		final double top = body.y() + (body.h() - (maxZ - minZ) * scale) / 2 - minZ * scale;
+		MapGround.draw(context, body.x(), body.y(), mapWidth, body.h(), (body.x() + mapWidth / 2.0 - left) / scale, (body.y() + body.h() / 2.0 - top) / scale, scale);
+		// the ground stays in the background
+		context.fill(body.x(), body.y(), mapRight, body.bottom(), 0x90000000 | AureliaPalette.FIELD & 0xFFFFFF);
 		for (final Spot spot : spots) {
 			if (Math.abs(mouseX - (int) Math.round(left + spot.x * scale)) <= 4 && Math.abs(mouseY - (int) Math.round(top + spot.z * scale)) <= 4) {
 				hovered = spot;
@@ -108,18 +119,29 @@ public final class FareZonesScreen extends AureliaFrame {
 		for (final Spot spot : spots) {
 			final int x = (int) Math.round(left + spot.x * scale);
 			final int y = (int) Math.round(top + spot.z * scale);
-			context.fill(x - 3, y - 3, x + 4, y + 4, colour(spot.zone1));
+			final boolean quiet = shown != null && spot.zone1 != shown;
+			final int size = spot == hovered || shown != null && !quiet ? 5 : 4;
+			context.fill(x - size, y - size, x + size + 1, y + size + 1, quiet ? 0x60FFFFFF : 0xFFFFFFFF);
+			context.fill(x - size + 1, y - size + 1, x + size, y + size, quiet ? AureliaPalette.OUTLINE : colour(spot.zone1));
 		}
 		drawNames(context, mapRight, left, top, scale);
 		context.disableScissor();
 		int y = body.y();
 		for (final Map.Entry<Long, Integer> zone : perZone.entrySet()) {
-			if (y > body.bottom() - 9) {
+			if (y + row > body.bottom()) {
 				break;
 			}
-			context.fill(mapRight + 8, y + 1, mapRight + 15, y + 8, colour(zone.getKey()));
-			context.drawText(textRenderer, textRenderer.trimToWidth(legend(zone).getString(), legendWidth - 11), mapRight + 19, y, AureliaPalette.TEXT, false);
-			y += 11;
+			final boolean pointed = zone.getKey().equals(shown);
+			context.fill(mapRight + 8, y, mapRight + 6 + row, y + row - 2, colour(zone.getKey()));
+			if (pointed) {
+				AureliaChrome.frame(context, mapRight + 7, y - 1, row, row, 0xFFFFFFFF);
+			}
+			final String number = Long.toString(zone.getKey());
+			if (row == ROW) {
+				context.drawText(textRenderer, number, mapRight + 7 + (row - textRenderer.getWidth(number)) / 2 + 1, y + 6, 0xFFFFFFFF, true);
+			}
+			context.drawText(textRenderer, textRenderer.trimToWidth(legend(zone, row).getString(), legendWidth - row - 2), mapRight + 10 + row, y + (row - 9) / 2, pointed ? AureliaPalette.TEXT : AureliaPalette.TEXT_DIM, false);
+			y += row;
 		}
 	}
 
@@ -153,8 +175,9 @@ public final class FareZonesScreen extends AureliaFrame {
 		}
 	}
 
-	private static Text legend(Map.Entry<Long, Integer> zone) {
-		return Text.translatable("gui.aurelia.fare.zones_legend", zone.getKey(), zone.getValue());
+	/** The number is on the colour when the row is high enough for it. */
+	private static Text legend(Map.Entry<Long, Integer> zone, int row) {
+		return row == ROW ? Text.translatable(zone.getValue() == 1 ? "gui.aurelia.fare.zones_one" : "gui.aurelia.fare.zones_count", zone.getValue()) : Text.translatable("gui.aurelia.fare.zones_legend", zone.getKey(), zone.getValue());
 	}
 
 	private static int colour(long zone) {
