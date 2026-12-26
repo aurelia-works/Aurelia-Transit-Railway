@@ -330,6 +330,23 @@ public final class RouteControlPlan {
 		}
 	}
 
+	/** The platforms the depot's trains are sent to, in order: the chosen or fallback platform of a stop, else the planned one. */
+	public static List<Platform> effectiveStops(Depot depot) {
+		final Map<Long, Map<Integer, Platform>> byRoute = EFFECTIVE_PLATFORMS.getOrDefault(depot.getId(), Map.of());
+		final List<Platform> stops = new ArrayList<>();
+		for (final Route route : depot.routes) {
+			final Map<Integer, Platform> platforms = byRoute.getOrDefault(route.getId(), Map.of());
+			final ObjectArrayList<RoutePlatformData> routePlatforms = route.getRoutePlatforms();
+			for (int i = 0; i < routePlatforms.size(); i++) {
+				final Platform planned = routePlatforms.get(i).platform;
+				if (planned != null) {
+					stops.add(platforms.getOrDefault(i, planned));
+				}
+			}
+		}
+		return stops;
+	}
+
 	public static void restoreOverrides() {
 		final List<Override> overrides = OVERRIDES.get();
 		for (final Override override : overrides) {
