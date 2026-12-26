@@ -34,6 +34,7 @@ import com.aureliatransit.architecture.station.StationOptions;
 import com.aureliatransit.architecture.station.StationSpec;
 import com.aureliatransit.architecture.station.TrackLayout;
 import com.aureliatransit.architecture.station.Violation;
+import org.mtr.libraries.it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -709,10 +710,8 @@ public final class StudioApi {
 		final TrackLayout layout = plan.layout();
 		final LocalFrame frame = StationPlacement.frame(spec);
 
-		final Map<Long, String> idAt = new java.util.HashMap<>();
-		final Map<Long, PlannedBlock> at = new java.util.HashMap<>();
+		final Long2ObjectOpenHashMap<PlannedBlock> at = new Long2ObjectOpenHashMap<>(plan.blocks().size());
 		for (final PlannedBlock block : plan.blocks()) {
-			idAt.put(cell(frame.x(block.u(), block.v()), block.y(), frame.z(block.u(), block.v())), block.blockId());
 			at.put(cell(frame.x(block.u(), block.v()), block.y(), frame.z(block.u(), block.v())), block);
 		}
 		final Connections.FullFace full = Connections.withMtrShapes((other, heading, side) -> models.fullFace(other.blockId(), heading, other.state(), side), at, frame);
@@ -842,11 +841,11 @@ public final class StudioApi {
 			final int u = track.u() + (face.leftOfTrack() ? -2 : 2);
 			final int v = face.vStart() + face.length() / 2;
 			out.append(i == 0 ? "" : ",").append("{\"n\":").append(i + 1).append(",\"platform\":").append(face.platform()).append(",\"x\":")
-					.append(frame.x(u, v)).append(",\"z\":").append(frame.z(u, v)).append(",\"view\":").append(faceView(frame, face, track, idAt))
+					.append(frame.x(u, v)).append(",\"z\":").append(frame.z(u, v)).append(",\"view\":").append(faceView(frame, face, track, at))
 					.append('}');
 		}
-		out.append("],\"passenger\":").append(spec.isAirport() ? airportPassenger(frame, spec) : passenger(frame, layout, idAt));
-		out.append(",\"street\":").append(spec.isAirport() ? airportStreet(frame, spec) : street(frame, spec, layout, idAt));
+		out.append("],\"passenger\":").append(spec.isAirport() ? airportPassenger(frame, spec) : passenger(frame, layout, at));
+		out.append(",\"street\":").append(spec.isAirport() ? airportStreet(frame, spec) : street(frame, spec, layout, at));
 		out.append(",\"head\":").append(headView(frame, layout));
 		out.append(",\"views\":").append(spec.isAirport() ? airportViews(frame, spec) : "null");
 		out.append(",\"roles\":").append(Json.strings(names(Role.values())));
@@ -997,7 +996,7 @@ public final class StudioApi {
 	 * Where a walk from the street starts: on the ground in front of the station's street entrance (a terminus's head front, or
 	 * the side building's entrance), on the first spot with three clear blocks, looking at the door; null without a building.
 	 */
-	private static String street(LocalFrame frame, StationSpec spec, TrackLayout layout, Map<Long, String> idAt) {
+	private static String street(LocalFrame frame, StationSpec spec, TrackLayout layout, Map<Long, ?> occupied) {
 		final int[] from = StationPlacement.entrance(spec);
 		if (from != null) {
 			return "{\"x\":" + frame.x(from[0], from[2]) + ",\"y\":" + (from[1] + 1) + ",\"z\":" + frame.z(from[0], from[2]) + ",\"tx\":" + frame.x(from[3], from[4]) + ",\"tz\":"
@@ -1023,7 +1022,7 @@ public final class StudioApi {
 		for (int step = 0; step < 24; step++) {
 			final int x = frame.x(u + du * step, v + dv * step);
 			final int z = frame.z(u + du * step, v + dv * step);
-			if (!idAt.containsKey(cell(x, 0, z)) && !idAt.containsKey(cell(x, 1, z)) && !idAt.containsKey(cell(x, 2, z))) {
+			if (!occupied.containsKey(cell(x, 0, z)) && !occupied.containsKey(cell(x, 1, z)) && !occupied.containsKey(cell(x, 2, z))) {
 				// a few steps further out, so the whole entrance is in view
 				final int out = step + 4;
 				return "{\"x\":" + frame.x(u + du * out, v + dv * out) + ",\"z\":" + frame.z(u + du * out, v + dv * out) + ",\"tx\":"
@@ -1106,7 +1105,7 @@ public final class StudioApi {
 	 * Where a passenger stands for the Passenger view: on the first platform near its start, in a cell with three clear blocks
 	 * above the floor (not in a column or a stair). Prefer eight clear blocks ahead, retaining the first standing spot on crowded platforms.
 	 */
-	static String passenger(LocalFrame frame, TrackLayout layout, Map<Long, String> idAt) {
+	static String passenger(LocalFrame frame, TrackLayout layout, Map<Long, ?> occupied) {
 		if (layout.platforms().isEmpty()) {
 			return "null";
 		}
@@ -1121,8 +1120,8 @@ public final class StudioApi {
 				}
 				final int x = frame.x(u, v);
 				final int z = frame.z(u, v);
-				if (!idAt.containsKey(cell(x, 1, z)) && !idAt.containsKey(cell(x, 2, z)) && !idAt.containsKey(cell(x, 3, z))) {
-					final boolean clear = clearAhead(frame, u, v + 1, 2, Math.min(v + 8, layout.platformLength() - 1), idAt);
+				if (!occupied.containsKey(cell(x, 1, z)) && !occupied.containsKey(cell(x, 2, z)) && !occupied.containsKey(cell(x, 3, z))) {
+					final boolean clear = clearAhead(frame, u, v + 1, 2, Math.min(v + 8, layout.platformLength() - 1), occupied);
 					if (!clear && fallback != null) {
 						continue;
 					}
@@ -1143,7 +1142,7 @@ public final class StudioApi {
 	 * face's start, in a cell with three clear blocks above the floor and nothing at eye height just ahead (so not behind a
 	 * column), looking at the track some way ahead.
 	 */
-	private static String faceView(LocalFrame frame, StationAudit.Face face, TrackLayout.Track track, Map<Long, String> idAt) {
+	private static String faceView(LocalFrame frame, StationAudit.Face face, TrackLayout.Track track, Map<Long, ?> occupied) {
 		final int inward = face.leftOfTrack() ? -1 : 1;
 		final int edge = track.u() + inward * StationGeometry.EDGE_OFFSET;
 		final int last = Math.max(face.vStart(), face.vEnd() - 8);
@@ -1153,8 +1152,8 @@ public final class StudioApi {
 				final int x = frame.x(u, v);
 				final int z = frame.z(u, v);
 				final int y = StationGeometry.WALK_Y;
-				if (idAt.containsKey(cell(x, y - 1, z)) && !idAt.containsKey(cell(x, y, z)) && !idAt.containsKey(cell(x, y + 2, z))
-						&& clearAhead(frame, u, v, y + 1, Math.min(v + 8, face.vEnd()), idAt)) {
+				if (occupied.containsKey(cell(x, y - 1, z)) && !occupied.containsKey(cell(x, y, z)) && !occupied.containsKey(cell(x, y + 2, z))
+						&& clearAhead(frame, u, v, y + 1, Math.min(v + 8, face.vEnd()), occupied)) {
 					final int ahead = Math.min(v + 20, face.vEnd());
 					return "{\"x\":" + x + ",\"z\":" + z + ",\"tx\":" + frame.x(track.u(), ahead) + ",\"tz\":" + frame.z(track.u(), ahead) + "}";
 				}
@@ -1164,9 +1163,9 @@ public final class StudioApi {
 	}
 
 	/** Nothing at eye height from row v to row to in column u, so no column stands right in front of the passenger. */
-	private static boolean clearAhead(LocalFrame frame, int u, int v, int y, int to, Map<Long, String> idAt) {
+	private static boolean clearAhead(LocalFrame frame, int u, int v, int y, int to, Map<Long, ?> occupied) {
 		for (int w = v; w <= to; w++) {
-			if (idAt.containsKey(cell(frame.x(u, w), y, frame.z(u, w)))) {
+			if (occupied.containsKey(cell(frame.x(u, w), y, frame.z(u, w)))) {
 				return false;
 			}
 		}
