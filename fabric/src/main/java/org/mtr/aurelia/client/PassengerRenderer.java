@@ -496,7 +496,8 @@ public final class PassengerRenderer {
 				continue;
 			}
 			final double[] doors = trainDoors(vehicle, now);
-			if (doors.length == 0) {
+			// platformAt looks at every platform, so ask it only about trains that can be at this one
+			if (doors.length == 0 || distanceAlong(doors, x1, y1, z1, x2, z2) >= AT_PLATFORM) {
 				continue;
 			}
 			final Platform at = platformAt(doors);
@@ -1003,20 +1004,23 @@ public final class PassengerRenderer {
 
 	@Nullable
 	private Platform platformAt(double[] doors) {
-		final int middle = doors.length / 8 * 4;
-		final double x = doors[middle];
-		final double z = doors[middle + 1];
 		Platform best = null;
 		double bestDistance = AT_PLATFORM;
 		for (final Platform platform : MinecraftClientData.getInstance().platforms) {
 			final double[] line = line(platform);
-			final double distance = PassengerFigures.distanceToPlatform(x, line[1], z, line[0], line[1], line[2], line[3], line[1], line[5]);
+			final double distance = distanceAlong(doors, line[0], line[1], line[2], line[3], line[5]);
 			if (distance < bestDistance) {
 				bestDistance = distance;
 				best = platform;
 			}
 		}
 		return best;
+	}
+
+	/** How far a train's middle door is from a platform's rail, whatever the height. */
+	private static double distanceAlong(double[] doors, double x1, double y1, double z1, double x2, double z2) {
+		final int middle = doors.length / 8 * 4;
+		return PassengerFigures.distanceToPlatform(doors[middle], y1, doors[middle + 1], x1, y1, z1, x2, y1, z2);
 	}
 
 	/** The platform's rail from end to end, x, y, z twice; rails run through block centres. */
