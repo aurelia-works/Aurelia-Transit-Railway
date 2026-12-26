@@ -2,12 +2,13 @@ package com.aureliatransit.architecture.station;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -15,6 +16,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class StationRecipeTest {
+
+	/** The looks take the longest of all, so CI runs them side by side: one part here, the others in StationRecipePart2Test and Part3Test. */
+	private static final int PARTS = 3;
 
 	private static final Map<StationRecipe.Look, BuildingStyle> BUILDINGS = Map.ofEntries(Map.entry(StationRecipe.Look.UTRECHT, BuildingStyle.MODERN),
 			Map.entry(StationRecipe.Look.AMSTERDAM, BuildingStyle.AMSTERDAM), Map.entry(StationRecipe.Look.HAMBURG, BuildingStyle.CLINKER),
@@ -56,10 +60,23 @@ class StationRecipeTest {
 		}
 	}
 
-	/** One case per look; the mix steps through none and every look as the types and roofs go round, so every mix is still built. */
+	static Stream<StationRecipe.Look> looks() {
+		return looks(1);
+	}
+
+	/** Part 1, 2 or 3 of the looks: every third one. */
+	static Stream<StationRecipe.Look> looks(int part) {
+		return Stream.of(StationRecipe.Look.values()).filter(look -> look.ordinal() % PARTS == part - 1);
+	}
+
 	@ParameterizedTest
-	@EnumSource(StationRecipe.Look.class)
+	@MethodSource("looks")
 	void everyChoiceGivesACleanBuildableStation(final StationRecipe.Look look) {
+		checkEveryChoice(look);
+	}
+
+	/** One case per look; the mix steps through none and every look as the types and roofs go round, so every mix is still built. */
+	static void checkEveryChoice(final StationRecipe.Look look) {
 		final List<String> failures = new ArrayList<>();
 		final List<StationRecipe.Look> mixes = new ArrayList<>();
 		mixes.add(null);

@@ -134,8 +134,15 @@ class SchematicExportTest {
 
 	@Test
 	void everyBlockOfEveryPresetComesBackAtItsPositionWithItsIdAndState() {
+		checkPresets(0);
+	}
+
+	/** Every second description, from the given one on. CI runs the halves side by side: the other is in SchematicExportPart2Test. */
+	static void checkPresets(int first) {
 		final StudioApi api = new StudioApi(new BlockModels(OWN_ASSETS));
-		for (final String words : descriptions()) {
+		final List<String> descriptions = descriptions();
+		for (int d = first; d < descriptions.size(); d += 2) {
+			final String words = descriptions.get(d);
 			final Map<String, String> q = Map.of("text", words);
 			final StudioApi.Export export = api.export(q);
 			final String text = StudioApi.description(q);
