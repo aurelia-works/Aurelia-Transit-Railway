@@ -221,7 +221,8 @@ final class PanelPages {
 	private void openStationBuilder() {
 		final Hand hand = heldHand();
 		if (hand != null) {
-			StationWrenchScreen.open(hand);
+			// not the mode the wrench was last used in: that can be a bridge or an airport
+			StationWrenchScreen.openMode(hand, WrenchMode.STATION);
 		} else if (operator() && client.player != null) {
 			client.player.networkHandler.sendChatCommand("atr_wrench");
 			panel.close();

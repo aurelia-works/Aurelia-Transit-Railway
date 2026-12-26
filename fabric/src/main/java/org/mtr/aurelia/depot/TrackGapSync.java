@@ -6,11 +6,11 @@ import net.minecraft.network.PacketByteBuf;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Identifier;
 import org.mtr.aurelia.dashboard.DashboardPackets;
+import org.mtr.aurelia.route.RouteControlPlan;
 import org.mtr.aurelia.track.ServerRails;
 import org.mtr.core.data.Depot;
 import org.mtr.core.data.Platform;
 import org.mtr.core.data.Position;
-import org.mtr.core.data.Route;
 import org.mtr.core.data.SavedRailBase;
 import org.mtr.core.data.Siding;
 import org.mtr.core.data.TransportMode;
@@ -19,7 +19,6 @@ import org.mtr.mapping.holder.World;
 import org.mtr.mod.Init;
 
 import javax.annotation.Nullable;
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -101,7 +100,7 @@ public final class TrackGapSync {
 
 	/** The first thing in the way: between the two stops that failed, else between a siding and the route's ends. */
 	@Nullable
-	private static Answer look(Simulator simulator, long depotId) {
+	static Answer look(Simulator simulator, long depotId) {
 		final Depot depot = simulator.depotIdMap.get(depotId);
 		if (depot == null || depot.getTransportMode() == TransportMode.AIRPLANE) {
 			return null;
@@ -117,14 +116,7 @@ public final class TrackGapSync {
 		if (failedStart != null && failedEnd != null) {
 			return new Answer(depotId, "", find(simulator, failedStart, failedEnd));
 		}
-		final List<Platform> stops = new ArrayList<>();
-		for (final Route route : depot.routes) {
-			route.getRoutePlatforms().forEach(stop -> {
-				if (stop.platform != null) {
-					stops.add(stop.platform);
-				}
-			});
-		}
+		final List<Platform> stops = RouteControlPlan.effectiveStops(depot);
 		if (stops.isEmpty() || depot.savedRails.isEmpty()) {
 			return null;
 		}
