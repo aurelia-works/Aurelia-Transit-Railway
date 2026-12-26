@@ -9,6 +9,9 @@ public enum Heading {
 	SOUTH(0, 1),
 	WEST(-1, 0);
 
+	/** values() copies its array on every call, and a station turns every block. */
+	private static final Heading[] VALUES = values();
+
 	private final int dx;
 	private final int dz;
 
@@ -27,15 +30,15 @@ public enum Heading {
 
 	/** Clockwise seen from above: north to east. */
 	public Heading right() {
-		return values()[(ordinal() + 1) & 3];
+		return VALUES[(ordinal() + 1) & 3];
 	}
 
 	public Heading left() {
-		return values()[(ordinal() + 3) & 3];
+		return VALUES[(ordinal() + 3) & 3];
 	}
 
 	public Heading opposite() {
-		return values()[(ordinal() + 2) & 3];
+		return VALUES[(ordinal() + 2) & 3];
 	}
 
 	/** True for east and west. */
