@@ -2,6 +2,7 @@ package org.mtr.aurelia.client;
 
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.Object2ObjectArrayMap;
+import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectSet;
 
 import java.util.Arrays;
 
@@ -92,6 +93,23 @@ public final class IndexedObject2ObjectArrayMap<K, V> extends Object2ObjectArray
 		key[size] = null;
 		value[size] = null;
 		return old;
+	}
+
+	/** Removes every entry whose key is not in {@code keys} in one pass. The others keep their order. */
+	public void retainKeys(ObjectSet<K> keys) {
+		int kept = 0;
+		for (int i = 0; i < size; i++) {
+			if (keys.contains(key[i])) {
+				key[kept] = key[i];
+				value[kept++] = value[i];
+			}
+		}
+		if (kept < size) {
+			Arrays.fill(key, kept, size, null);
+			Arrays.fill(value, kept, size, null);
+			size = kept;
+			rebuildIndex();
+		}
 	}
 
 	@Override

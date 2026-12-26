@@ -165,15 +165,7 @@ public final class ClientSyncFastPath {
 		for (final Rail rail : data.rails) {
 			activeIds.add(rail.getHexId());
 		}
-		final ObjectArrayList<String> toRemove = new ObjectArrayList<>();
-		for (final String id : data.railWrapperList.keySet()) {
-			if (!activeIds.contains(id)) {
-				toRemove.add(id);
-			}
-		}
-		for (int i = 0; i < toRemove.size(); i++) {
-			data.railWrapperList.remove(toRemove.get(i));
-		}
+		((IndexedObject2ObjectArrayMap<String, MinecraftClientData.RailWrapper>) data.railWrapperList).retainKeys(activeIds);
 	}
 
 	public static void syncSimplifiedRoutes(MinecraftClientData data) {
