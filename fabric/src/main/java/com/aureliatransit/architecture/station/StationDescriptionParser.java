@@ -2510,18 +2510,26 @@ public final class StationDescriptionParser {
 			if (style == null) {
 				style = StationStyle.METRO;
 			}
-			if (tile == null && buildingStyle != null) {
-				tile = switch (buildingStyle) {
-					case BERLIN, CLINKER, SANDSTONE -> ATA + "metro_tile_orange";
-					case CONCRETE -> ATA + "metro_ribbed_concrete";
-					case GOTHIC_BRICK, VICTORIAN, ART_DECO, MODERNIST -> ATA + "metro_tile_green";
-					case MODERN, AMSTERDAM -> ATA + "metro_pale_concrete";
-					case TOKYO, BEIJING, HONG_KONG -> "minecraft:smooth_quartz";
-					default -> null;
-				};
-			}
-			options = options.withUnderground(true).withTile(tile == null ? "" : tile);
+			options = options.withUnderground(true).withTile(undergroundTile());
 			boxPlatformWidth("stairs");
+		}
+
+		/** The wall tile asked for, or else the one that suits the building style; empty leaves it to the station. */
+		private String undergroundTile() {
+			if (tile != null) {
+				return tile;
+			}
+			if (buildingStyle == null) {
+				return "";
+			}
+			return switch (buildingStyle) {
+				case BERLIN, CLINKER, SANDSTONE -> ATA + "metro_tile_orange";
+				case CONCRETE -> ATA + "metro_ribbed_concrete";
+				case GOTHIC_BRICK, VICTORIAN, ART_DECO, MODERNIST -> ATA + "metro_tile_green";
+				case MODERN, AMSTERDAM -> ATA + "metro_pale_concrete";
+				case TOKYO, BEIJING, HONG_KONG -> "minecraft:smooth_quartz";
+				default -> "";
+			};
 		}
 
 		/** The least platform a dug station's flights leave room to pass on both sides of. */
@@ -2610,17 +2618,7 @@ public final class StationDescriptionParser {
 			if (style == null) {
 				style = StationStyle.METRO;
 			}
-			if (tile == null && buildingStyle != null) {
-				tile = switch (buildingStyle) {
-					case BERLIN, CLINKER, SANDSTONE -> ATA + "metro_tile_orange";
-					case CONCRETE -> ATA + "metro_ribbed_concrete";
-					case GOTHIC_BRICK, VICTORIAN, ART_DECO, MODERNIST -> ATA + "metro_tile_green";
-					case MODERN, AMSTERDAM -> ATA + "metro_pale_concrete";
-					case TOKYO, BEIJING, HONG_KONG -> "minecraft:smooth_quartz";
-					default -> null;
-				};
-			}
-			options = options.withType(deepType).withDepth(depthAsked).withTile(tile == null ? "" : tile);
+			options = options.withType(deepType).withDepth(depthAsked).withTile(undergroundTile());
 			if (subSurfaceAt >= 0 && tube) {
 				options = options.withSubSurface(true);
 				note(subSurfaceAt, "a sub-surface level: a two-track cut-and-cover box for another line just under the street, crossing under the ticket hall, its stairs up into the hall's paid side");
