@@ -4,6 +4,7 @@ import com.logisticscraft.occlusionculling.util.Vec3d;
 import org.mtr.aurelia.client.ClientAreaLookupCache;
 import org.mtr.aurelia.client.ClientSyncFastPath;
 import org.mtr.aurelia.client.IndexedObject2ObjectArrayMap;
+import org.mtr.aurelia.client.IndexedObjectArraySet;
 import org.mtr.aurelia.signal.SignalNodeCache;
 import org.mtr.core.data.*;
 import org.mtr.core.data.Position;
@@ -35,7 +36,7 @@ public final class MinecraftClientData extends ClientData {
 	public final Object2ObjectArrayMap<String, RailWrapper> railWrapperList = new IndexedObject2ObjectArrayMap<>();
 	public final Object2ObjectAVLTreeMap<String, LongArrayList> railIdToPreBlockedSignalColors = new Object2ObjectAVLTreeMap<>();
 	public final Object2ObjectAVLTreeMap<String, LongArrayList> railIdToCurrentlyBlockedSignalColors = new Object2ObjectAVLTreeMap<>();
-	public final ObjectArraySet<String> blockedRailIds = new ObjectArraySet<>();
+	public final ObjectArraySet<String> blockedRailIds = new IndexedObjectArraySet<>();
 	public final ObjectArrayList<DashboardListItem> railActions = new ObjectArrayList<>();
 
 	private final LongAVLTreeSet routeIdsWithDisabledAnnouncements = new LongAVLTreeSet();
