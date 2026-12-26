@@ -189,15 +189,23 @@ public class SidingScreen extends SavedRailScreenBase<Siding, Depot> implements 
 		graphicsHolder.drawText(SELECTED_TRAIN_TEXT, SQUARE_SIZE, SQUARE_SIZE * 2 + TEXT_FIELD_PADDING + TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
 		if (showScheduleControls) {
 			graphicsHolder.drawText(MAX_TRAINS_TEXT, SQUARE_SIZE, SQUARE_SIZE * 3 + TEXT_FIELD_PADDING * 3 / 2 + TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
-			graphicsHolder.drawText(ACCELERATION_CONSTANT_TEXT, SQUARE_SIZE, sliderAccelerationConstant.getY2() + (sliderAccelerationConstant.getHeight2() - TEXT_HEIGHT) / 2, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
-			graphicsHolder.drawText(DECELERATION_CONSTANT_TEXT, SQUARE_SIZE, sliderDecelerationConstant.getY2() + (sliderDecelerationConstant.getHeight2() - TEXT_HEIGHT) / 2, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
-			graphicsHolder.drawText(DELAYED_VEHICLE_SPEED_INCREASE_PERCENTAGE_TEXT, SQUARE_SIZE, sliderDelayedVehicleSpeedIncreasePercentage.getY2() + (sliderDelayedVehicleSpeedIncreasePercentage.getHeight2() - TEXT_HEIGHT) / 2, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
-			graphicsHolder.drawText(DELAYED_VEHICLE_REDUCE_DWELL_TIME_PERCENTAGE_TEXT, SQUARE_SIZE, sliderDelayedVehicleReduceDwellTimePercentage.getY2() + (sliderDelayedVehicleReduceDwellTimePercentage.getHeight2() - TEXT_HEIGHT) / 2, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
+			graphicsHolder.drawText(ACCELERATION_CONSTANT_TEXT, SQUARE_SIZE, labelY(SQUARE_SIZE * 4 + TEXT_FIELD_PADDING * 2 + TEXT_PADDING, sliderAccelerationConstant.getY2() + (sliderAccelerationConstant.getHeight2() - TEXT_HEIGHT) / 2), ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
+			graphicsHolder.drawText(DECELERATION_CONSTANT_TEXT, SQUARE_SIZE, labelY(SQUARE_SIZE * 5 + TEXT_FIELD_PADDING * 2 + TEXT_PADDING, sliderDecelerationConstant.getY2() + (sliderDecelerationConstant.getHeight2() - TEXT_HEIGHT) / 2), ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
+			graphicsHolder.drawText(DELAYED_VEHICLE_SPEED_INCREASE_PERCENTAGE_TEXT, SQUARE_SIZE, labelY(SQUARE_SIZE * 6 + TEXT_FIELD_PADDING * 2 + TEXT_PADDING, sliderDelayedVehicleSpeedIncreasePercentage.getY2() + (sliderDelayedVehicleSpeedIncreasePercentage.getHeight2() - TEXT_HEIGHT) / 2), ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
+			graphicsHolder.drawText(DELAYED_VEHICLE_REDUCE_DWELL_TIME_PERCENTAGE_TEXT, SQUARE_SIZE, labelY(SQUARE_SIZE * 7 + TEXT_FIELD_PADDING * 2 + TEXT_PADDING, sliderDelayedVehicleReduceDwellTimePercentage.getY2() + (sliderDelayedVehicleReduceDwellTimePercentage.getHeight2() - TEXT_HEIGHT) / 2), ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
 			if (buttonIsManual.isChecked2()) {
-				graphicsHolder.drawText(MAX_MANUAL_SPEED, SQUARE_SIZE, sliderMaxManualSpeed.getY2() + (sliderMaxManualSpeed.getHeight2() - TEXT_HEIGHT) / 2, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
-				graphicsHolder.drawText(MANUAL_TO_AUTOMATIC_TIME, SQUARE_SIZE, sliderDwellTimeMin.getY2() + TEXT_PADDING, ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
+				graphicsHolder.drawText(MAX_MANUAL_SPEED, SQUARE_SIZE, labelY(SQUARE_SIZE * 10 + TEXT_FIELD_PADDING * 2 + TEXT_PADDING, sliderMaxManualSpeed.getY2() + (sliderMaxManualSpeed.getHeight2() - TEXT_HEIGHT) / 2), ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
+				graphicsHolder.drawText(MANUAL_TO_AUTOMATIC_TIME, SQUARE_SIZE, labelY(SQUARE_SIZE * 11 + TEXT_FIELD_PADDING * 2 + TEXT_PADDING, sliderDwellTimeMin.getY2() + TEXT_PADDING), ARGB_WHITE, false, GraphicsHolder.getDefaultLight());
 			}
 		}
+	}
+
+	/**
+	 * A label stands beside its slider, wherever that is. MTR's own fixed height stays in {@link #render} although it is not used:
+	 * MAGIC 1.3.5 replaces those numbers there, and the game stops when it cannot find them.
+	 */
+	private static int labelY(int mtrY, int y) {
+		return y;
 	}
 
 	@Override

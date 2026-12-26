@@ -2,6 +2,10 @@ package org.mtr.test;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassVisitor;
+import org.objectweb.asm.MethodVisitor;
+import org.objectweb.asm.Opcodes;
 
 import java.io.DataInputStream;
 import java.io.IOException;
@@ -60,6 +64,27 @@ public final class DropInSignaturesTest {
 			missing.remove(reshaped);
 		}
 		Assertions.assertEquals(List.of(), missing, missing.size() + " MTR 4.0.5 fields are missing or changed");
+	}
+
+	/** MAGIC 1.3.5 replaces these label heights in the siding screen, and the game stopped at the first loading screen when they were gone. */
+	@Test
+	public void sidingScreenKeepsTheLabelHeightsAddOnsReplace() throws IOException {
+		final Set<Integer> numbers = new HashSet<>();
+		try (final InputStream inputStream = DropInSignaturesTest.class.getClassLoader().getResourceAsStream("org/mtr/mod/screen/SidingScreen.class")) {
+			Assertions.assertNotNull(inputStream);
+			new ClassReader(inputStream).accept(new ClassVisitor(Opcodes.ASM9) {
+				@Override
+				public MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
+					return !name.equals("render") ? null : new MethodVisitor(Opcodes.ASM9) {
+						@Override
+						public void visitIntInsn(int opcode, int operand) {
+							numbers.add(operand);
+						}
+					};
+				}
+			}, 0);
+		}
+		Assertions.assertTrue(numbers.containsAll(List.of(114, 134, 154, 214, 234)), "numbers left in render: " + numbers);
 	}
 
 	private static List<String> missingMembers(boolean fields) throws IOException {
