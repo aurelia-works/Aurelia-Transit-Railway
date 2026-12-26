@@ -13,14 +13,12 @@ export class DataService {
 	}
 
 	public update(id?: string, skipResourceWrapperSync = false) {
-		const tempResourceWrapperDTO = this.resourceWrapperDTO;
-		if (this.resourceWrapperDTO) {
-			const resourceWrapperDTOCopy: ResourceWrapperDTO = JSON.parse(JSON.stringify(this.resourceWrapperDTO));
-			resourceWrapperDTOCopy.minecraftModelResources.length = 0;
-			resourceWrapperDTOCopy.minecraftTextureResources.length = 0;
-			this.sendPostRequest(`operation/update?${id ? `id=${id}` : ""}`, resourceWrapperDTOCopy, "text/plain", () => {
+		const resourceWrapperDTO = this.resourceWrapperDTO;
+		if (resourceWrapperDTO) {
+			const body = JSON.stringify({...resourceWrapperDTO, minecraftModelResources: [], minecraftTextureResources: []});
+			this.sendPostRequest(`operation/update?${id ? `id=${id}` : ""}`, body, "text/plain", () => {
 				if (skipResourceWrapperSync) {
-					this.resourceWrapperDTO = tempResourceWrapperDTO;
+					this.resourceWrapperDTO = resourceWrapperDTO;
 				}
 			});
 		}
