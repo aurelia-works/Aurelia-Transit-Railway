@@ -29,7 +29,7 @@ Aurelia Transit Railway (ATR) is an independent, maintained **fork of [Minecraft
 ### Notes & Credits
 - **Original mod:** Based on [Minecraft Transit Railway](https://modrinth.com/mod/minecraft-transit-railway) by **Jonathan Ho (`jonafanho`)**, MIT licensed.
 - Station designs copy real stations so you can build them. Operator signs use generic marks, not real logos. Nothing here is endorsed by any operator.
-- Fabric only, Minecraft 1.20.1 or 1.20.4: pick the jar for your version. Needs Fabric Loader 0.20.1 or newer and Fabric API for that version.
+- Fabric only, Minecraft 1.20.1 or 1.20.4: pick the jar for your version. Needs Fabric Loader 0.18.6 or newer and Fabric API for that version.
 
 Source and issues: https://github.com/aurelia-works/Aurelia-Transit-Railway
 

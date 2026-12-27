@@ -25,7 +25,7 @@ Take out the MTR jar and put ATR in its place. The mod id is still `mtr`, so you
 
 ### Notes
 - Station designs copy real stations so you can build them. Operator signs use generic marks, not real logos. Nothing here is endorsed by any operator.
-- Fabric only, Minecraft 1.20.1 or 1.20.4: pick the jar for your version. Needs Fabric Loader 0.20.1 or newer and Fabric API for that version.
+- Fabric only, Minecraft 1.20.1 or 1.20.4: pick the jar for your version. Needs Fabric Loader 0.18.6 or newer and Fabric API for that version.
 - Based on Minecraft Transit Railway by jonafanho, MIT licensed.
 
 Source and issues: https://github.com/aurelia-works/Aurelia-Transit-Railway
