@@ -34,6 +34,7 @@
 - Flat 2D rails, and the coloured track shown while you hold a rail item, are drawn from buffers instead of piece by piece every frame. In a test scene with ten trains, holding a rail item takes up to about 10 % less time per frame, depending on the view.
 
 ### Fixed
+- The game starts on Fabric Loader 0.18.6 again. Builds made with Loader 0.20.1 crashed there at launch, on Minecraft 1.20.1 and 1.20.4.
 - A depot finds its path when the siding is joined straight to the first platform, with no track in between. It said the path was not found, and no train left.
 - A train that runs very late no longer stands at a platform for up to ten minutes with its doors open. It was taken for a train that is early.
 - Trains no longer vanish when the France Addon 2.1 for MTR is installed. A door sound hook of that add-on missed its place in 1.2.0.

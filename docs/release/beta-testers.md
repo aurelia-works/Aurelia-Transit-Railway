@@ -5,7 +5,7 @@ Thanks for trying Aurelia Transit Railway before it goes public. This is a beta:
 **English only for now.** The mod's text and its announcer voices are in English.
 
 ## Install
-1. Minecraft **1.20.1** or **1.20.4** with **Fabric Loader** 0.20.1 or newer (the version this build was tested with) and **Fabric API** for that version.
+1. Minecraft **1.20.1** or **1.20.4** with **Fabric Loader** 0.18.6 or newer (tested with 0.18.6 and 0.20.1) and **Fabric API** for that version.
 2. **Back up your world first.** Better still, test in a copy of it.
 3. Take any `mtr` jar (Minecraft Transit Railway or an older ATR) out of `mods`. Do not run both.
 4. Put the jar for your version in `mods`: `ATR-fabric-4.0.5+atr.1.1.0-mc1.20.1.jar` or `ATR-fabric-4.0.5+atr.1.1.0-mc1.20.4.jar`.
