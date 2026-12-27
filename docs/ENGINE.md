@@ -74,7 +74,8 @@ Compared with the jar of ATR 1.2.0, which was put together from classes of sever
   old engine took the limit from the end of the path, so a train could leave a 40 km/h siding at 160 km/h.
 
 No class, method or field of the old jar is missing, apart from the private `FileLoader.writeFile` and two lambdas (`DataRequest.lambda$getData$6`,
-`DataResponse.lambda$write$5`) that took another form with #5; no known add-on hooks these three. Two real worlds are saved byte-identical by both.
+`DataResponse.lambda$write$5`) that took another form with #5; no known add-on hooks these three. The private `FileLoader.fileHashes`
+and `FileLoader.getHash` hold a `long` instead of an `int` since `2c1a280`. Two real worlds are saved byte-identical by both.
 
 ATR keeps its own limit of 0 to 240 for depot frequencies (`DepotFrequencyLimit`, `ClockFaceTimetableMixin`). The engine now also
 stops at 240 departures an hour, so whether ATR still needs its own can be looked at in a later release.
