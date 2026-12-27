@@ -15,7 +15,7 @@ ATR is a creative transportation sandbox for Minecraft. Players should be able t
 Feature freeze is December 19. The December 20 target is a playable candidate. Public release still requires approval. See [team responsibilities](TEAM.md#atr-12-responsibilities) for the work split.
 
 ## What ATR is
-- A drop-in replacement for MTR 4.0.5 on Minecraft 1.20.1 Fabric: mod id `mtr`, block and item ids, the save format and the 4.0.5 methods add-ons hook (`DropInSignaturesTest`) never change. 1.20.1 first; from the release after 1.2.0 each release also has a 1.20.4 jar.
+- A drop-in replacement for MTR 4.0.5 on Minecraft 1.20.1 Fabric: mod id `mtr`, block and item ids, the save format and the 4.0.5 methods add-ons hook (`DropInSignaturesTest`) never change. 1.20.1 first; since 1.2.0 each release also has a 1.20.4 jar.
 - Generators for stations, airports, bridges, earthworks and rails. Stations and airports should look like real ones, not like valid block plans.
 - Light: it has to run well on old PCs.
 - Audience: Jah's Aurelia Metropolis server first, then public (Modrinth, CurseForge, GitHub). Public launch only after the in-game test pass (T) and the re-filmed trailer (TR), which is the last item before launch.
@@ -39,7 +39,7 @@ Feature freeze is December 19. The December 20 target is a playable candidate. P
 ## Order after 1.2.0 (status as of 2026-12-18)
 1. ~~Rail drawing rebuild~~ — **done** (#238, #332: 16×16 rail cell vertex buffers + cached, view-culled far rails).
 2. ~~ATR's side of the simulation tick and network speed-ups~~ — **done** (#239, #333, #336: bundled faster engine PRs #9–#18, single-player pause skip, client rail sync fast path, signal/area/Iris caches, faster ATA validation/export).
-3. ~~Menus and screens~~ — **done** (#243: Aurelia panel home page of eight tiles, slide switches, dark kit).
+3. ~~Menus and screens~~ — **done** (#243: Aurelia panel home page of eight tiles, slide switches). One dark kit for the remaining screens is part of item 6.
 4. ~~Move `aureliamap/` to its own repo~~ — **done** (#241: `aurelia-works/aureliamap`).
 5. ~~Ship the 1.20.4 build~~ — **done** (#242, #283, #284, #286; both `1.20.1` and `1.20.4` jars ship with every release).
 6. **Open:** The rest of the MTR 4.1 port (`PLAN-mtr41-port.md`, phases 4 to 8): tilting rails and trains, advanced signals, passengers drawn in trains, the remaining screens in one dark kit, faster text and model drawing. Jah kept these on 2026-12-06.
