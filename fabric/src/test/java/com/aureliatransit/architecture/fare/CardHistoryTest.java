@@ -39,6 +39,21 @@ class CardHistoryTest {
 	}
 
 	@Test
+	void capHoldsWhenTheClockGoesBackADay() {
+		final FarePolicy policy = FarePolicy.parse(10, 0, 20, "");
+		final NbtCompound card = new NbtCompound();
+		final int[] charged = new int[2];
+		for (final int day : new int[]{0, 0, 1, 0, 1}) {
+			final long now = day * CardHistory.DAY_MILLIS + 1;
+			final int fare = policy.quote("A", "B", CardHistory.dailySpend(card, now));
+			charged[day] += fare;
+			CardHistory.recordTap(card, new CardHistory.Tap("B", false, fare, now));
+		}
+		assertEquals(20, charged[0]);
+		assertEquals(20, charged[1]);
+	}
+
+	@Test
 	void largeZoneProductsAreCappedBeforeNarrowing() {
 		assertEquals(75, FarePolicy.parse(10, 100000, 80, "A=30000").quote("A", "B", 5));
 		assertEquals(Integer.MAX_VALUE, FarePolicy.parse(10, 100000, 0, "A=30000").quote("A", "B", 0));

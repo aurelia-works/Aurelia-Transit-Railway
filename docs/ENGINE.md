@@ -42,8 +42,8 @@ The 2026-11-23 jar was built without the website, so the map page came up empty 
 
 ## What the bundled jar holds now (ATR 1.2.1)
 
-The jar is one full `atrJar` of the fork commit `d1a1896` (branch `integration/atr-1.2.1-joined-siding`), sha256
-`74688d0d212bd15f36ab6daebd6123409c28583595b96eef1ea588ba93d07019`. No classes are swapped in by hand any more. That commit is `atr` at
+The jar is one full `atrJar` of the fork commit `2c1a280`, merged into `atr` with [#22](https://github.com/aurelia-works/Transport-Simulation-Core/pull/22) (`86f313d`, same files), sha256
+`29e70ce1b1532a44a8d624902b9db0cbd146521ca4e29b7a4ba6de6cf7968aad`. No classes are swapped in by hand any more. That commit is `atr` at
 `af59cd4f3` with the heads of these pull requests merged, plus two commits that fix defects found while reviewing #17:
 
 - #11 (`d7f812457`) MessagePack integers stored in decimal fields are read.
@@ -57,6 +57,10 @@ The jar is one full `atrJar` of the fork commit `d1a1896` (branch `integration/a
 - #20 (`61da02d`, here as `fc11533` and `ed525d9`) a train half a timetable or more behind (ten minutes for most depots, whose timetable
   repeats every in-game day) was taken for an early one and stood at the platform with its doors open until the timetable came round. A train is now held for being early by at most two minutes; beyond
   that it runs as if on time. Against the jar of `6ba9ff4c0` this changes one entry of the 359, `Vehicle.class`.
+- `85f71eb` a save that fails keeps the old file. When Windows refused the move, `0e0c64f2f` emptied the file before writing into it, so a failed write or a
+  killed game lost the object.
+- `2c1a280` the autosave compares 64-bit hashes. Two edits with the same 32-bit hash ("Platform 1a" and "Platform 2B") counted as no change and were not saved.
+  Against the jar of `d1a1896` these two change `FileLoader` and nothing else.
 - #21 (`99cef81`, here as `d1a1896`) a siding joined straight to a platform has a path out and back; it was "path not found" before. Against the
   jar of `ed525d9` this changes `SidingPathFinder` and its inner `PositionAndAngle`, nothing else.
 

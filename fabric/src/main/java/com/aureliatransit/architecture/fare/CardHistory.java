@@ -89,11 +89,10 @@ public final class CardHistory {
 	}
 
 	static int dailySpend(NbtCompound tag, long now) {
-		if (tag != null && tag.contains(SPEND_DAY, NbtElement.LONG_TYPE) && tag.contains(SPEND_TOTAL, NbtElement.INT_TYPE)) {
-			return tag.getLong(SPEND_DAY) == Math.floorDiv(now, DAY_MILLIS) ? Math.max(0, tag.getInt(SPEND_TOTAL)) : 0;
-		}
-		// Legacy cards only have the recent taps. Count them before the first eviction.
-		return spentOnDay(readTaps(tag), now);
+		// The taps can know more than the total: on a card from before it, after a trip in an older version, or when the server's clock went back a day.
+		final int fromTaps = spentOnDay(readTaps(tag), now);
+		final boolean sameDay = tag != null && tag.contains(SPEND_DAY, NbtElement.LONG_TYPE) && tag.getLong(SPEND_DAY) == Math.floorDiv(now, DAY_MILLIS);
+		return sameDay ? Math.max(fromTaps, tag.getInt(SPEND_TOTAL)) : fromTaps;
 	}
 
 	public static void remember(ItemStack stack, Tap tap) {
