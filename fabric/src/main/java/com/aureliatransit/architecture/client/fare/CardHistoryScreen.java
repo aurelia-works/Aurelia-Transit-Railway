@@ -230,7 +230,7 @@ public final class CardHistoryScreen extends AureliaFrame {
 			context.drawText(textRenderer, topUp, px + 4, y + 16, AureliaPalette.WARN, false);
 		}
 		context.drawText(textRenderer, Text.translatable(KEY + ".spent_today"), x, y + 40, AureliaPalette.TEXT_DIM, false);
-		context.drawText(textRenderer, Text.translatable(KEY + ".fare", CardHistory.spentOnDay(taps, now)), x, y + 52, AureliaPalette.FG, false);
+		context.drawText(textRenderer, Text.translatable(KEY + ".fare", CardHistory.spentToday(stack, now)), x, y + 52, AureliaPalette.FG, false);
 		context.drawText(textRenderer, Text.translatable(KEY + ".journeys"), x + 76, y + 40, AureliaPalette.TEXT_DIM, false);
 		context.drawText(textRenderer, Integer.toString(journeys.size()), x + 76, y + 52, AureliaPalette.FG, false);
 	}
