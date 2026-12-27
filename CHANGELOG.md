@@ -34,8 +34,9 @@
 - Flat 2D rails, and the coloured track shown while you hold a rail item, are drawn from buffers instead of piece by piece every frame. In a test scene with ten trains, holding a rail item takes up to about 10 % less time per frame, depending on the view.
 
 ### Fixed
-- The daily fare cap holds however often you travel. After eight round trips a card was charged past it.
-- Six recorded train sounds play again.
+- Every change to a station, platform, route or depot is saved. A few renames, such as "Platform 1a" to "Platform 2B", were back to the old name after a restart.
+- The daily fare cap holds however often you travel. After eight journeys a card could be charged past it.
+- Six recorded train sounds that shipped but never played can be heard.
 - The Resource Pack Creator keeps glTF parts made of triangle strips or fans, keeps every part under its own name, and refuses two files that would overwrite each other.
 - On Minecraft 1.20.4 the rail and lift windows leave the world in sight, so you see a rail change while you set it. The world was darkened behind them.
 - The game starts on Fabric Loader 0.18.6 again. Builds made with Loader 0.20.1 crashed there at launch, on Minecraft 1.20.1 and 1.20.4.
