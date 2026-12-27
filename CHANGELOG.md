@@ -37,6 +37,7 @@
 - The daily fare cap holds however often you travel. After eight round trips a card was charged past it.
 - Six recorded train sounds play again.
 - The Resource Pack Creator keeps glTF parts made of triangle strips or fans, keeps every part under its own name, and refuses two files that would overwrite each other.
+- On Minecraft 1.20.4 the rail and lift windows leave the world in sight, so you see a rail change while you set it. The world was darkened behind them.
 - The game starts on Fabric Loader 0.18.6 again. Builds made with Loader 0.20.1 crashed there at launch, on Minecraft 1.20.1 and 1.20.4.
 - A depot finds its path when the siding is joined straight to the first platform, with no track in between. It said the path was not found, and no train left.
 - A train that runs very late no longer stands at a platform for up to ten minutes with its doors open. It was taken for a train that is early.

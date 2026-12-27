@@ -32,6 +32,11 @@ public abstract class CompatScreen extends Screen {
 		}
 	}
 
+	/** Leaves the world in sight this frame: {@code super.render} would lay the background over it and the panel. */
+	protected final void skipBackground() {
+		backgroundFrame = net.minecraft.client.MinecraftClient.getInstance().getRenderTime();
+	}
+
 	@Override
 	public final boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
 		return onMouseScrolled(mouseX, mouseY, verticalAmount);
