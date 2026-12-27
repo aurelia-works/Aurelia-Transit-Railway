@@ -13,6 +13,8 @@ const GLB_MAGIC = 0x46546c67;
 const GLB_CHUNK_JSON = 0x4e4f534a;
 const GLB_CHUNK_BIN = 0x004e4942;
 const TRIANGLES = 4;
+const TRIANGLE_STRIP = 5;
+const TRIANGLE_FAN = 6;
 const COMPONENT_COUNTS: Record<string, number> = {SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16};
 
 export async function prepareModelFiles(files: File[]): Promise<File[]> {
@@ -35,6 +37,14 @@ export async function prepareModelFiles(files: File[]): Promise<File[]> {
 				prepared.push(new File([file], `${name}.${extension}`));
 				break;
 		}
+	}
+	// The servlet keys resources by their final names, including files generated from glTF.
+	const names = new Set<string>();
+	for (const file of prepared) {
+		if (names.has(file.name)) {
+			throw new Error(`Two files would be uploaded as "${file.name}". Rename one source file and try again.`);
+		}
+		names.add(file.name);
 	}
 	return prepared;
 }
@@ -155,7 +165,7 @@ async function convertGltf(name: string, gltf: Gltf): Promise<File[]> {
 	}
 
 	const obj: string[] = [`# Converted from glTF by Aurelia Transit Railway's Resource Pack Creator`, `mtllib ${name}.mtl`];
-	const usedNames = new Map<string, number>();
+	const groups = new Map<number, string>();
 	// OBJ numbers positions, texture coordinates and normals separately, and a primitive may lack the last two
 	let vertexCount = 0;
 	let uvCount = 0;
@@ -168,14 +178,14 @@ async function convertGltf(name: string, gltf: Gltf): Promise<File[]> {
 		if (node.mesh !== undefined) {
 			const mesh = json.meshes[node.mesh];
 			const baseName = formatName(node.name ?? mesh.name ?? "part") || "part";
-			const count = usedNames.get(baseName) ?? 0;
-			usedNames.set(baseName, count + 1);
-			obj.push(`g ${count === 0 ? baseName : `${baseName}_${count + 1}`}`);
+			groups.set(obj.length, baseName);
+			obj.push(""); // Assign names once we know all the parts in this scene.
 			const normalMatrix = normalMatrixOf(matrix);
 			const flipWinding = determinant3(matrix) < 0;
 
 			for (const primitive of mesh.primitives) {
-				if ((primitive.mode ?? TRIANGLES) !== TRIANGLES) {
+				const mode = primitive.mode ?? TRIANGLES;
+				if (mode !== TRIANGLES && mode !== TRIANGLE_STRIP && mode !== TRIANGLE_FAN) {
 					continue;
 				}
 				const positions = readAccessor(primitive.attributes.POSITION);
@@ -208,10 +218,16 @@ async function convertGltf(name: string, gltf: Gltf): Promise<File[]> {
 					const vn = normalCount + index + 1;
 					return uvs ? (normals ? `${v}/${vt}/${vn}` : `${v}/${vt}`) : (normals ? `${v}//${vn}` : `${v}`);
 				};
-				for (let i = 0; i + 2 < indices.length; i += 3) {
-					const a = corner(indices[i]);
-					const b = corner(indices[i + 1]);
+				for (let i = 0; i + 2 < indices.length; i += mode === TRIANGLES ? 3 : 1) {
+					// Strips alternate winding. Fans keep their first vertex as the hub.
+					const oddStrip = mode === TRIANGLE_STRIP && i % 2 === 1;
+					const first = mode === TRIANGLE_FAN ? 0 : i;
+					const a = corner(indices[oddStrip ? i + 1 : first]);
+					const b = corner(indices[oddStrip ? i : i + 1]);
 					const c = corner(indices[i + 2]);
+					if (mode === TRIANGLE_STRIP && (a === b || b === c || a === c)) {
+						continue; // Repeated indices connect strips without drawing a face.
+					}
 					obj.push(flipWinding ? `f ${a} ${c} ${b}` : `f ${a} ${b} ${c}`);
 					faceCount++;
 				}
@@ -231,6 +247,22 @@ async function convertGltf(name: string, gltf: Gltf): Promise<File[]> {
 		throw new Error("This glTF file has no triangles to import.");
 	}
 
+	// Reserve authored names first so a second "door" cannot take a later "door_2".
+	const reserved = new Set(groups.values());
+	const nextSuffix = new Map<string, number>();
+	for (const [line, base] of groups) {
+		let suffix = nextSuffix.get(base);
+		if (suffix === undefined) {
+			obj[line] = `g ${base}`;
+			nextSuffix.set(base, 2);
+		} else {
+			while (reserved.has(`${base}_${suffix}`)) {
+				suffix++;
+			}
+			obj[line] = `g ${base}_${suffix}`;
+			nextSuffix.set(base, suffix + 1);
+		}
+	}
 	outputFiles.unshift(new File([obj.join("\n") + "\n"], `${name}.obj`), new File([mtl.join("\n")], `${name}.mtl`));
 	return outputFiles;
 }
