@@ -39,7 +39,7 @@ public final class CardTaps {
 		final FarePolicy policy = FareSync.charged();
 		int fare = 0;
 		if (policy.enabled()) {
-			fare = policy.quote(open.station(), place, CardHistory.spentOnDay(CardHistory.read(card), now));
+			fare = policy.quote(open.station(), place, CardHistory.spentToday(card, now));
 			if (fare > 0) {
 				com.aureliatransit.architecture.block.mtr.MtrFareContract.addBalance(player.getWorld(), player, -fare);
 			}

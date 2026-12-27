@@ -254,7 +254,9 @@ public abstract class AureliaFrame extends CompatScreen {
 
 	@Override
 	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-		if (!docked()) {
+		if (docked()) {
+			skipBackground();
+		} else {
 			ClientCompat.renderBackground(this, context, mouseX, mouseY, delta);
 		}
 		if (navigation > 0) {

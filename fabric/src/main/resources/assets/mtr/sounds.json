@@ -14032,6 +14032,30 @@
 			}
 		]
 	},
+	"minecart_flange": {
+		"sounds": [
+			{
+				"name": "mtr:minecart/flange",
+				"attenuation_distance": 32
+			}
+		]
+	},
+	"minecart_motor0": {
+		"sounds": [
+			{
+				"name": "mtr:minecart/motor0",
+				"attenuation_distance": 32
+			}
+		]
+	},
+	"minecart_motor1": {
+		"sounds": [
+			{
+				"name": "mtr:minecart/motor1",
+				"attenuation_distance": 32
+			}
+		]
+	},
 	"minecart_loop": {
 		"sounds": [
 			{
@@ -14108,6 +14132,14 @@
 		"sounds": [
 			{
 				"name": "mtr:s700/airhigh",
+				"attenuation_distance": 32
+			}
+		]
+	},
+	"s700_airzero": {
+		"sounds": [
+			{
+				"name": "mtr:s700/airzero",
 				"attenuation_distance": 32
 			}
 		]
@@ -14288,6 +14320,14 @@
 			}
 		]
 	},
+	"iet_electric_motor2": {
+		"sounds": [
+			{
+				"name": "mtr:iet_electric/motor2",
+				"attenuation_distance": 64
+			}
+		]
+	},
 	"iet_electric_motor3": {
 		"sounds": [
 			{
@@ -14413,6 +14453,14 @@
 			{
 				"attenuation_distance": 32,
 				"name": "mtr:electrostar/loop"
+			}
+		]
+	},
+	"electrostar_point": {
+		"sounds": [
+			{
+				"name": "mtr:electrostar/point",
+				"attenuation_distance": 32
 			}
 		]
 	},

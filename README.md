@@ -1,10 +1,10 @@
 ## Aurelia Transit Railway
 
-_Aurelia Transit Railway_ (ATR) is a maintained fork of [Minecraft Transit Railway](https://github.com/Minecraft-Transit-Railway/Minecraft-Transit-Railway) (MTR) for **Minecraft 1.20.1 on Fabric**.
+_Aurelia Transit Railway_ (ATR) is a maintained fork of [Minecraft Transit Railway](https://github.com/Minecraft-Transit-Railway/Minecraft-Transit-Railway) (MTR) for **Minecraft 1.20.1 and 1.20.4 on Fabric**.
 
 - **Based on MTR by jonafanho (Jonathan Ho).** MTR and its simulation core are MIT licensed; their notices are kept in [LICENSE-MTR.txt](LICENSE-MTR.txt).
 - Some vehicle and model features come from Nemo's Transit Expansion (NTE), also MIT licensed, as they were ported in MTR 4.0.
-- **Drop-in replacement:** the mod id stays `mtr`, so MTR add-ons and existing MTR worlds keep working. ATR reports version `4.0.5+atr.1.1.1`, so add-ons that require `mtr >=4.0.5 <4.1.0` still load.
+- **Drop-in replacement:** the mod id stays `mtr`, so MTR add-ons and existing MTR worlds keep working. ATR reports version `4.0.5+atr.1.2.1`, so add-ons that require `mtr >=4.0.5 <4.1.0` still load.
 - Install by removing the MTR jar and putting the ATR jar in its place. Do not run both.
 - Build: `./gradlew build -x test` gives `build/release/ATR-fabric-<version>-mc1.20.1.jar`.
 
@@ -15,9 +15,9 @@ _Aurelia Transit Railway_ (ATR) is a maintained fork of [Minecraft Transit Railw
 
 ### Install
 
-1. Minecraft **1.20.1** with **Fabric Loader** and **Fabric API**.
+1. Minecraft **1.20.1** or **1.20.4** with **Fabric Loader** and **Fabric API**.
 2. Remove any `mtr` jar (Minecraft Transit Railway or an older ATR build).
-3. Put `ATR-fabric-4.0.5+atr.1.1.1-mc1.20.1.jar` in the `mods` folder.
+3. Put `ATR-fabric-4.0.5+atr.1.2.1-mc1.20.1.jar` in the `mods` folder, or the `-mc1.20.4.jar` one for 1.20.4.
 
 Releases are published on [this repository](https://github.com/aurelia-works/Aurelia-Transit-Railway/releases).
 

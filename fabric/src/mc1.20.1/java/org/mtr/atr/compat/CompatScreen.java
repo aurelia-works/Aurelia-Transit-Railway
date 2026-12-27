@@ -18,6 +18,10 @@ public abstract class CompatScreen extends Screen {
 		super(title);
 	}
 
+	/** For 1.20.4, where {@code super.render} draws the background. Here a screen that asks for none gets none. */
+	protected final void skipBackground() {
+	}
+
 	@Override
 	public final boolean mouseScrolled(double mouseX, double mouseY, double amount) {
 		return onMouseScrolled(mouseX, mouseY, amount);

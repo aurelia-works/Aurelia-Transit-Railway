@@ -7,7 +7,7 @@ import java.util.Map;
 /**
  * Zone fare read from the server ticket config. A base of 0 and a step of 0 means "do not charge here", so an older
  * config that never had these keys keeps MTR's own fare. The daily cap, when set, limits what this policy charges
- * across one Minecraft day; it does not refund MTR.
+ * on one card across one UTC day. It does not refund MTR.
  */
 public record FarePolicy(int base, int step, int dailyCap, Map<String, Integer> zones) {
 
@@ -62,11 +62,11 @@ public record FarePolicy(int base, int step, int dailyCap, Map<String, Integer> 
 		if (!enabled()) {
 			return 0;
 		}
-		final int crossed = Math.abs(zone(fromStation) - zone(toStation));
-		int fare = base + step * crossed;
+		final long crossed = Math.abs((long) zone(fromStation) - zone(toStation));
+		long fare = base + step * crossed;
 		if (dailyCap > 0) {
 			fare = Math.min(fare, Math.max(0, dailyCap - Math.max(0, spentToday)));
 		}
-		return fare;
+		return (int) Math.min(Integer.MAX_VALUE, fare);
 	}
 }
