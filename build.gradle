@@ -46,6 +46,15 @@ subprojects {
 		reproducibleFileOrder = true
 	}
 
+	// javac numbers some of what it writes by the order it reads files, and that order is the disk's own. Release builds sort
+	// them. Not at the desk: with a plain list Gradle compiles everything again after each edit.
+	if (System.getenv("CI")) {
+		tasks.withType(JavaCompile).configureEach {
+			final def found = source
+			source = provider { found.files.sort { it.path.replace('\\', '/') } }
+		}
+	}
+
 	tasks.withType(Javadoc).tap {
 		configureEach {
 			javadoc.options.addStringOption("Xdoclint:none", "-quiet")
