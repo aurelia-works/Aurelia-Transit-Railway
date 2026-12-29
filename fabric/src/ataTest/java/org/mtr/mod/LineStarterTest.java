@@ -1,0 +1,144 @@
+package org.mtr.mod;
+
+import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.Bootstrap;
+import net.minecraft.SharedConstants;
+import net.minecraft.network.ClientConnection;
+import net.minecraft.network.NetworkSide;
+import net.minecraft.network.PacketByteBuf;
+import net.minecraft.network.PacketCallbacks;
+import net.minecraft.network.packet.Packet;
+import net.minecraft.server.network.ServerPlayNetworkHandler;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.world.GameMode;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.mtr.aurelia.depot.LineStarter;
+import org.mtr.core.data.Platform;
+import org.mtr.core.data.Position;
+import org.mtr.core.data.Rail;
+import org.mtr.core.data.Siding;
+import org.mtr.core.data.Station;
+import org.mtr.core.data.TransportMode;
+import org.mtr.core.data.VehicleCar;
+import org.mtr.core.simulation.Simulator;
+import org.mtr.core.tool.Angle;
+import org.mtr.libraries.com.google.gson.JsonObject;
+import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
+
+import java.lang.reflect.Method;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+/**
+ * "Start my trains" said "Starting..." for good when the server refused without an answer, and it replaced the train, or the
+ * manual mode, a player had set on a siding without a route.
+ */
+class LineStarterTest {
+
+	private static final String[] DIMENSIONS = {"minecraft/overworld"};
+	private static final VehicleCar CAR = new VehicleCar("test_car", 10, 2, -3, 3, 0, 0);
+
+	@BeforeAll
+	static void bootstrap() {
+		SharedConstants.createGameVersion();
+		Bootstrap.initialize();
+	}
+
+	@Test
+	void everyRefusalIsAnswered() {
+		LineStarter.registerServer();
+		final ServerPlayNetworking.PlayChannelHandler receiver = ServerPlayNetworking.unregisterGlobalReceiver(LineStarter.ASK);
+		assertEquals(List.of(LineStarter.Outcome.FAILED), answers(receiver, GameMode.SURVIVAL, List.of(new LineStarter.Train(CAR, CAR, CAR))), "a survival player without a dashboard");
+		assertEquals(List.of(LineStarter.Outcome.FAILED), answers(receiver, GameMode.CREATIVE, List.of()), "a request without trains");
+	}
+
+	@Test
+	void aSidingThePlayerSetUpIsLeftAlone(@TempDir Path folder) throws Exception {
+		final Simulator simulator = new Simulator(DIMENSIONS[0], DIMENSIONS, folder, false);
+		final Siding free = siding(simulator, 0, "free");
+		// both nearer to the platform than the free one
+		siding(simulator, 30, "manual").setIsManual(true);
+		siding(simulator, 60, "with a train").setVehicleCars(ObjectArrayList.of(CAR));
+		track(simulator, 90, 110);
+		station(simulator, 110);
+		track(simulator, 140, 200);
+		station(simulator, 200);
+
+		simulator.sync();
+		assertEquals("free", chosenSiding(simulator));
+
+		free.setVehicleCars(ObjectArrayList.of(CAR));
+		assertEquals("none", chosenSiding(simulator), "every siding is set up");
+	}
+
+	/** What the server sends back for a request that arrives from this player. */
+	private static List<LineStarter.Outcome> answers(ServerPlayNetworking.PlayChannelHandler receiver, GameMode gameMode, List<LineStarter.Train> trains) {
+		final List<LineStarter.Outcome> answers = new ArrayList<>();
+		final FakePlayers.Server server = FakePlayers.server();
+		final ServerPlayerEntity player = FakePlayers.player(server, gameMode, false);
+		player.networkHandler = FakePlayers.handler(player);
+		FakePlayers.set(ServerPlayNetworkHandler.class, player.networkHandler, "connection", new ClientConnection(NetworkSide.SERVERBOUND) {
+			@Override
+			public void send(Packet<?> packet, PacketCallbacks callbacks) {
+				final PacketByteBuf buf = PacketByteBufs.create();
+				try {
+					packet.write(buf);
+				} catch (Exception e) {
+					throw new AssertionError(e);
+				}
+				assertEquals(LineStarter.ANSWER, buf.readIdentifier());
+				answers.add(LineStarter.read(buf).outcome());
+			}
+		});
+		receiver.receive(server, player, player.networkHandler, LineStarter.request(trains), null);
+		server.runQueued();
+		return answers;
+	}
+
+	/** The name of the siding the starter would put its train on. */
+	private static String chosenSiding(Simulator simulator) throws ReflectiveOperationException {
+		final Method plan = LineStarter.class.getDeclaredMethod("plan", Simulator.class, Position.class);
+		plan.setAccessible(true);
+		final Object made = plan.invoke(null, simulator, new Position(100, 64, 0));
+		assertNull(read(made, "refusal"), "the two stations are joined");
+		final JsonObject siding = (JsonObject) read(made, "siding");
+		return siding == null ? "none" : siding.get("name").getAsString();
+	}
+
+	private static Object read(Object plan, String component) throws ReflectiveOperationException {
+		final Method accessor = plan.getClass().getDeclaredMethod(component);
+		accessor.setAccessible(true);
+		return accessor.invoke(plan);
+	}
+
+	private static Siding siding(Simulator simulator, int x, String name) {
+		final Position start = new Position(x, 64, 0);
+		final Position end = new Position(x + 30, 64, 0);
+		simulator.rails.add(Rail.newSidingRail(start, Angle.E, end, Angle.W, Rail.Shape.QUADRATIC, 0, new ObjectArrayList<>(), TransportMode.TRAIN));
+		final Siding siding = new Siding(start, end, 30, TransportMode.TRAIN, simulator);
+		siding.setName(name);
+		simulator.sidings.add(siding);
+		return siding;
+	}
+
+	private static void track(Simulator simulator, int from, int to) {
+		simulator.rails.add(Rail.newRail(new Position(from, 64, 0), Angle.E, new Position(to, 64, 0), Angle.W, Rail.Shape.QUADRATIC, 0, new ObjectArrayList<>(), 100, 100, false, false, true, false, false, TransportMode.TRAIN));
+	}
+
+	private static void station(Simulator simulator, int x) {
+		final Position start = new Position(x, 64, 0);
+		final Position end = new Position(x + 30, 64, 0);
+		simulator.rails.add(Rail.newPlatformRail(start, Angle.E, end, Angle.W, Rail.Shape.QUADRATIC, 0, new ObjectArrayList<>(), TransportMode.TRAIN));
+		simulator.platforms.add(new Platform(start, end, TransportMode.TRAIN, simulator));
+		final Station station = new Station(simulator);
+		station.setCorners(new Position(x - 2, 0, -2), new Position(x + 32, 100, 2));
+		simulator.stations.add(station);
+	}
+}

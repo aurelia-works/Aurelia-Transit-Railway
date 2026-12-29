@@ -80,7 +80,7 @@ public final class LineStarter {
 		NO_SIDING,
 		/** Every pair of joined stations nearby has a line already. */
 		ALREADY,
-		/** MTR did not take it; the log has the reason. */
+		/** The player may not edit, sent no train, or MTR did not take it; the log has MTR's reason. */
 		FAILED
 	}
 
@@ -152,6 +152,7 @@ public final class LineStarter {
 
 	private static void start(ServerPlayerEntity player, List<Train> trains) {
 		if (!DashboardPackets.mayEdit(player) || trains.isEmpty()) {
+			answer(player, new Answer(Outcome.FAILED));
 			return;
 		}
 		final ServerWorld world = player.getServerWorld();
@@ -225,7 +226,9 @@ public final class LineStarter {
 		final Position stop = platform1.getRandomPosition();
 		Siding siding = null;
 		for (final Siding each : simulator.sidings) {
+			// a siding with a train or in manual mode is the player's: building the line would replace both
 			if (each.getTransportMode() == TransportMode.TRAIN && (each.area == null || each.area.routes.isEmpty()) && each.getRailLength() >= MIN_SIDING_LENGTH - 2
+					&& each.getVehicleCars().isEmpty() && !each.getIsManual()
 					&& (siding == null || each.getMidPosition().manhattanDistance(stop) < siding.getMidPosition().manhattanDistance(stop))
 					&& TrackGap.find(simulator, each.getRandomPosition(), stop).kind() == TrackGap.Kind.OPEN) {
 				siding = each;
