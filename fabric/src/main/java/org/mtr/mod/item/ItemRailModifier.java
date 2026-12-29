@@ -184,7 +184,7 @@ public class ItemRailModifier extends ItemNodeModifierBase {
 		final Rail rail = createRail(player.getUuid(), blockNodeEnd.transportMode, stateStart, stateEnd, posStart, posEnd, angles.left(), angles.right());
 
 		if (rail == null) {
-			player.sendMessage(new Text(RailAdvice.wrongShape(posEnd, angleEnd, posStart, railAngleStart, false, blockNodeEnd.transportMode, railType != null && railType.isSavedRail)), true);
+			player.sendMessage(new Text(RailAdvice.wrongShape(posEnd, angleEnd, posStart, railAngleStart, false, blockNodeEnd.transportMode, railType != null && railType.isSavedRail, isStation(stateEnd))), true);
 			return ActionResult.FAIL;
 		}
 
@@ -207,7 +207,12 @@ public class ItemRailModifier extends ItemNodeModifierBase {
 		if (wrongPlace != null || rail != null) {
 			return wrongPlace;
 		}
-		return RailAdvice.wrongShape(posFirst, BlockNode.getAngle(stateFirst), posAimed, angleAimed, aimedIsNode, transportMode, railType != null && railType.isSavedRail);
+		return RailAdvice.wrongShape(posFirst, BlockNode.getAngle(stateFirst), posAimed, angleAimed, aimedIsNode, transportMode, railType != null && railType.isSavedRail, isStation(stateFirst) && isStation(aimedIsNode ? stateAimed : stateFirst));
+	}
+
+	/** A node placed by the connector is the first node's own block, so it is a station node when that one is. */
+	private static boolean isStation(BlockState state) {
+		return state.getBlock().data instanceof BlockNode.BlockContinuousMovementNode && ((BlockNode.BlockContinuousMovementNode) state.getBlock().data).isStation;
 	}
 
 	/** False for the rail remover, which uses this class too. */
