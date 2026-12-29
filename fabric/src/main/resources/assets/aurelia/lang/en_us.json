@@ -393,7 +393,7 @@
 	"gui.aurelia.home.new.start": "Start my trains",
 	"gui.aurelia.home.new.starting": "Starting...",
 	"gui.aurelia.home.new.ride": "Go and ride!",
-	"gui.aurelia.home.line.started": "%s is running! Wait on a platform and step in when the doors open.",
+	"gui.aurelia.home.line.started": "%s is ready! Its train sets off soon. Wait on a platform and step in when the doors open.",
 	"gui.aurelia.home.line.two_stations": "You need two stations with platforms first.",
 	"gui.aurelia.home.line.no_siding": "The train needs a place to start. Leave 28 free blocks past the end of a track, then press Start again.",
 	"gui.aurelia.home.line.already": "These stations have a line already. Open the Dashboard to change it.",

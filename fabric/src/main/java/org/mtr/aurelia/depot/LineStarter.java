@@ -1,5 +1,7 @@
 package org.mtr.aurelia.depot;
 
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.block.BlockState;
@@ -22,7 +24,6 @@ import org.mtr.core.data.Station;
 import org.mtr.core.data.TransportMode;
 import org.mtr.core.data.VehicleCar;
 import org.mtr.core.generated.operation.UpdateDataResponseSchema;
-import org.mtr.core.operation.DepotOperationByIds;
 import org.mtr.core.operation.UpdateDataRequest;
 import org.mtr.core.operation.UpdateDataResponse;
 import org.mtr.core.serializer.JsonReader;
@@ -39,6 +40,7 @@ import org.mtr.mod.packet.PacketUpdateData;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 
@@ -64,6 +66,7 @@ public final class LineStarter {
 	private static final int MAX_MIDDLE_CARS = 4;
 	private static final int MAX_TRAINS_SENT = 8;
 	private static final int[] COLORS = {0x2F6BFF, 0xE4002B, 0x00A651, 0xF58220, 0x8E44AD, 0x00A3AD};
+	private static final LineStartTurns TURNS = new LineStartTurns();
 
 	private LineStarter() {
 	}
@@ -80,7 +83,7 @@ public final class LineStarter {
 		NO_SIDING,
 		/** Every pair of joined stations nearby has a line already. */
 		ALREADY,
-		/** MTR did not take it; the log has the reason. */
+		/** The player may not edit, sent no train, or MTR did not take it; the log has MTR's reason. */
 		FAILED
 	}
 
@@ -95,8 +98,8 @@ public final class LineStarter {
 	public record Train(VehicleCar front, VehicleCar middle, VehicleCar rear) {
 	}
 
-	/** Where a siding can go: from the track's end {@code from}, straight on in {@code angle}; or in place of the turn-back rail there. */
-	private record End(Position from, Angle angle, @Nullable Position replaces) {
+	/** Where a siding can go: from the track's end {@code from}, straight on in {@code angle} for one of {@code lengths}; or in place of the turn-back rail there. */
+	private record End(Position from, Angle angle, @Nullable Position replaces, List<Integer> lengths) {
 	}
 
 	/** @param siding a free siding as JSON, null to lay one at one of {@code ends}; @param depot its depot without routes, if any */
@@ -108,6 +111,8 @@ public final class LineStarter {
 	}
 
 	public static void registerServer() {
+		ServerTickEvents.END_SERVER_TICK.register(server -> TURNS.tick());
+		ServerLifecycleEvents.SERVER_STOPPED.register(server -> TURNS.clear());
 		ServerPlayNetworking.registerGlobalReceiver(ASK, (server, player, handler, buf, response) -> {
 			final List<Train> trains = new ArrayList<>();
 			final int count = Math.min(MAX_TRAINS_SENT, buf.readVarInt());
@@ -152,19 +157,56 @@ public final class LineStarter {
 
 	private static void start(ServerPlayerEntity player, List<Train> trains) {
 		if (!DashboardPackets.mayEdit(player) || trains.isEmpty()) {
+			answer(player, new Answer(Outcome.FAILED));
 			return;
 		}
-		final ServerWorld world = player.getServerWorld();
-		final Position here = new Position(player.getBlockX(), player.getBlockY(), player.getBlockZ());
-		ServerRails.withSimulator(player.getServer(), Init.getWorldId(new org.mtr.mapping.holder.World(world)), simulator -> plan(simulator, here), plan -> {
-			if (plan == null) {
-				answer(player, new Answer(Outcome.FAILED));
-			} else if (plan.refusal != null) {
-				answer(player, plan.refusal);
-			} else {
-				build(player, world, plan, trains);
+		TURNS.ask(player.getUuid(), new Turn(player, trains));
+	}
+
+	/** A player's request, planned only once the one before it has its answer. */
+	private record Turn(ServerPlayerEntity player, List<Train> trains) implements LineStartTurns.Request {
+		@Override
+		public void begin() {
+			if (player.isDisconnected()) {
+				TURNS.done(this);
+				return;
 			}
-		});
+			if (player.isRemoved()) {
+				// died or changed world while waiting: this is no longer where they are
+				reply(new Answer(Outcome.FAILED));
+				return;
+			}
+			final ServerWorld world = player.getServerWorld();
+			final Position here = new Position(player.getBlockX(), player.getBlockY(), player.getBlockZ());
+			ServerRails.withSimulator(player.getServer(), Init.getWorldId(new org.mtr.mapping.holder.World(world)), simulator -> plan(simulator, here), plan -> {
+				if (!TURNS.holds(this)) {
+					return;
+				}
+				if (plan == null) {
+					reply(new Answer(Outcome.FAILED));
+				} else if (plan.refusal != null) {
+					reply(plan.refusal);
+				} else {
+					try {
+						build(this, world, plan);
+					} catch (RuntimeException e) {
+						Init.LOGGER.error("[ATR] A new line could not be built", e);
+						reply(new Answer(Outcome.FAILED));
+					}
+				}
+			});
+		}
+
+		@Override
+		public void giveUp() {
+			Init.LOGGER.warn("[ATR] No answer from MTR about a new line; taking the next request");
+			reply(new Answer(Outcome.FAILED));
+		}
+
+		private void reply(Answer answer) {
+			answer(player, answer);
+			TURNS.done(this);
+		}
 	}
 
 	// The simulator's thread: which stations, and where a train can be kept
@@ -225,7 +267,7 @@ public final class LineStarter {
 		final Position stop = platform1.getRandomPosition();
 		Siding siding = null;
 		for (final Siding each : simulator.sidings) {
-			if (each.getTransportMode() == TransportMode.TRAIN && (each.area == null || each.area.routes.isEmpty()) && each.getRailLength() >= MIN_SIDING_LENGTH - 2
+			if (each.getTransportMode() == TransportMode.TRAIN && unused(each) && each.getRailLength() >= MIN_SIDING_LENGTH - 2
 					&& (siding == null || each.getMidPosition().manhattanDistance(stop) < siding.getMidPosition().manhattanDistance(stop))
 					&& TrackGap.find(simulator, each.getRandomPosition(), stop).kind() == TrackGap.Kind.OPEN) {
 				siding = each;
@@ -235,6 +277,15 @@ public final class LineStarter {
 		final long lines = simulator.routes.stream().map(route -> route.getName().split("\\|\\|")[0]).distinct().count();
 		return new Plan(null, platform1.getId(), platform2.getId(), platform1.area.getName(), platform2.area.getName(), Math.min(length(platform1), length(platform2)), (int) lines + 1,
 				siding == null ? null : Utilities.getJsonObjectFromData(siding), siding == null || siding.area == null ? null : Utilities.getJsonObjectFromData(siding.area), ends);
+	}
+
+	/** Building a line replaces the siding's train and the timetable of its whole depot, so neither may be set up already. */
+	private static boolean unused(Siding siding) {
+		return empty(siding) && (siding.area == null || siding.area.routes.isEmpty() && siding.area.savedRails.stream().allMatch(LineStarter::empty));
+	}
+
+	private static boolean empty(Siding siding) {
+		return siding.getVehicleCars().isEmpty() && !siding.getIsManual();
 	}
 
 	/** Every end of the joined track from which a train could set off to {@code stop}, nearest either stop first. */
@@ -251,13 +302,29 @@ public final class LineStarter {
 				continue;
 			}
 			final boolean straight = position.getY() == next.getY() && (position.getX() == next.getX() || position.getZ() == next.getZ());
-			if (rail.canTurnBack() && straight && position.manhattanDistance(next) >= MIN_SIDING_LENGTH) {
-				ends.add(new End(next, rail.getStartAngle(next), position));
+			if (rail.canTurnBack() && straight && position.manhattanDistance(next) >= MIN_SIDING_LENGTH && !inDepot(simulator, position, next)) {
+				ends.add(new End(next, rail.getStartAngle(next), position, List.of()));
 			}
-			ends.add(new End(position, rail.getStartAngle(position).getOpposite(), null));
+			final Angle angle = rail.getStartAngle(position).getOpposite();
+			final List<Integer> lengths = Arrays.stream(SIDING_LENGTHS).filter(length -> !inDepot(simulator, position, far(position, angle, length))).boxed().toList();
+			if (!lengths.isEmpty()) {
+				ends.add(new End(position, angle, null, lengths));
+			}
 		}
 		ends.sort(Comparator.comparingLong(end -> Math.min(end.from.manhattanDistance(stop), end.from.manhattanDistance(otherStop))));
 		return ends;
+	}
+
+	/** MTR gives a siding to the depot its middle is in, so a new line's siding must not have its middle in another depot. */
+	private static boolean inDepot(Simulator simulator, Position end1, Position end2) {
+		// halved the way MTR does it
+		final Position middle = new Position((end1.getX() + end2.getX()) / 2, (end1.getY() + end2.getY()) / 2, (end1.getZ() + end2.getZ()) / 2);
+		return simulator.depots.stream().anyMatch(depot -> depot.getTransportMode() == TransportMode.TRAIN && depot.inArea(middle));
+	}
+
+	/** The other end of a siding laid straight on from {@code from}. */
+	private static Position far(Position from, Angle angle, int length) {
+		return new Position(from.getX() + Math.round(angle.cos) * length, from.getY(), from.getZ() + Math.round(angle.sin) * length);
 	}
 
 	private static List<Platform> platforms(Station station) {
@@ -296,25 +363,28 @@ public final class LineStarter {
 
 	// The server's thread: the siding's blocks, then MTR's data
 
-	private static void build(ServerPlayerEntity player, ServerWorld world, Plan plan, List<Train> trains) {
+	private static void build(Turn turn, ServerWorld world, Plan plan) {
 		if (plan.siding != null) {
-			line(player, world, plan, new Siding(new JsonReader(plan.siding), new MinecraftClientData()), trains);
+			line(turn, world, plan, new Siding(new JsonReader(plan.siding), new MinecraftClientData()));
 			return;
 		}
 		final Position[] ends = layable(world, plan.ends);
 		if (ends == null) {
-			answer(player, new Answer(Outcome.NO_SIDING));
+			turn.reply(new Answer(Outcome.NO_SIDING));
 			return;
 		}
 		final Angle angle = Angle.fromAngle((float) Math.toDegrees(Math.atan2(ends[1].getZ() - ends[0].getZ(), ends[1].getX() - ends[0].getX())));
 		final Rail rail = Rail.newSidingRail(ends[0], angle, ends[1], angle.getOpposite(), Rail.Shape.QUADRATIC, 0, ObjectArrayList.of("default"), TransportMode.TRAIN);
 		send(world, new UpdateDataRequest(new MinecraftClientData()).addRail(rail), response -> {
+			if (!TURNS.holds(turn)) {
+				return;
+			}
 			final Siding siding = sidings(response).stream().filter(each -> each.containsPos(ends[0]) && each.containsPos(ends[1])).findFirst().orElse(null);
 			if (siding == null) {
 				Init.LOGGER.warn("[ATR] MTR formed no siding on the rail laid for a new line");
-				answer(player, new Answer(Outcome.FAILED));
+				turn.reply(new Answer(Outcome.FAILED));
 			} else {
-				line(player, world, plan, siding, trains);
+				line(turn, world, plan, siding);
 			}
 		});
 	}
@@ -337,12 +407,12 @@ public final class LineStarter {
 				continue;
 			}
 			final int room = room(world, from, dx, dz);
-			for (final int length : SIDING_LENGTHS) {
+			for (final int length : end.lengths) {
 				if (length <= room) {
-					final BlockPos to = from.add(dx * length, 0, dz * length);
+					final Position to = far(end.from, end.angle, length);
 					world.setBlockState(from, connected(node));
-					world.setBlockState(to, connected(node));
-					return new Position[]{end.from, new Position(to.getX(), to.getY(), to.getZ())};
+					world.setBlockState(block(to), connected(node));
+					return new Position[]{end.from, to};
 				}
 			}
 		}
@@ -370,10 +440,10 @@ public final class LineStarter {
 		return SIDING_LENGTHS[0];
 	}
 
-	private static void line(ServerPlayerEntity player, ServerWorld world, Plan plan, Siding siding, List<Train> trains) {
-		final ObjectArrayList<VehicleCar> cars = cars(trains, siding.getRailLength(), plan.platformLength);
+	private static void line(Turn turn, ServerWorld world, Plan plan, Siding siding) {
+		final ObjectArrayList<VehicleCar> cars = cars(turn.trains, siding.getRailLength(), plan.platformLength);
 		if (cars == null) {
-			answer(player, new Answer(Outcome.NO_SIDING));
+			turn.reply(new Answer(Outcome.NO_SIDING));
 			return;
 		}
 		siding.setVehicleCars(cars);
@@ -402,12 +472,8 @@ public final class LineStarter {
 			depot.setFrequency(hour, 4);
 		}
 		send(world, new UpdateDataRequest(new MinecraftClientData()).addSiding(siding).addRoute(there).addRoute(back).addDepot(depot), made -> {
-			final DepotOperationByIds generate = new DepotOperationByIds();
-			generate.addDepotId(depot.getId());
-			Init.sendMessageC2S("generate_by_depot_ids", new org.mtr.mapping.holder.MinecraftServer(world.getServer()), new org.mtr.mapping.holder.World(world), generate, (UpdateDataResponse generated) -> {
-				PacketUpdateData.sendDirectlyToClientDepotUpdate(new org.mtr.mapping.holder.ServerWorld(world), generated);
-				answer(player, new Answer(Outcome.STARTED, name, null));
-			}, UpdateDataResponse.class);
+			DepotPaths.generate(new org.mtr.mapping.holder.MinecraftServer(world.getServer()), new org.mtr.mapping.holder.World(world), depot.getId(),
+					() -> turn.reply(new Answer(Outcome.STARTED, name, null)));
 		});
 	}
 
