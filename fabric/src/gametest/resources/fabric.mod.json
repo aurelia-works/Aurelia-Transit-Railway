@@ -8,6 +8,7 @@
 	"environment": "*",
 	"entrypoints": {
 		"fabric-gametest": [
+			"org.mtr.mod.gametest.ZipLinesGameTests",
 			"com.aureliatransit.architecture.gametest.AureliaGameTests",
 			"com.aureliatransit.architecture.gametest.UndoHistoryGameTests",
 			"org.mtr.mod.gametest.RailNodeGameTests",

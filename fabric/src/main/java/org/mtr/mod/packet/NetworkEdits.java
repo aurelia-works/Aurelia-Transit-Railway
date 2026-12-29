@@ -19,7 +19,7 @@ import org.mtr.libraries.com.google.gson.JsonObject;
  * </ul>
  * Reading the data, riding, calling a lift and buying a ticket stay open to everyone.
  */
-final class NetworkEdits {
+public final class NetworkEdits {
 
 	private static final String[] NETWORK = {
 			"stations", "platforms", "sidings", "routes", "depots",
@@ -54,7 +54,8 @@ final class NetworkEdits {
 		return false;
 	}
 
-	private static boolean mayBuild(ServerPlayerEntity player) {
+	/** Survival and creative players; adventure and spectator players change nothing. */
+	public static boolean mayBuild(ServerPlayerEntity player) {
 		final GameMode gameMode = player.interactionManager.getGameMode();
 		return gameMode == GameMode.CREATIVE || gameMode == GameMode.SURVIVAL;
 	}

@@ -78,7 +78,7 @@ public final class PacketApplyRailAction extends PacketHandler {
 
 	@Override
 	public void runServer(MinecraftServer minecraftServer, ServerPlayerEntity serverPlayerEntity) {
-		if (positions.size() < 3 || positions.size() > MAX_SEGMENTS + 1) {
+		if (positions.size() < 3 || positions.size() > MAX_SEGMENTS + 1 || !NetworkEdits.mayBuild(serverPlayerEntity.data)) {
 			return;
 		}
 
