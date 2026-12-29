@@ -1,5 +1,7 @@
 package com.aureliatransit.architecture.bridge.world;
 
+import it.unimi.dsi.fastutil.longs.LongIterator;
+import it.unimi.dsi.fastutil.longs.LongSet;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.world.ServerWorld;
@@ -10,13 +12,14 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
  * Per-player bridge work and the one server tick that drives it: running build/undo tasks and the last build's undo log.
  * Server thread only. A running task keeps going when its player leaves, as the station builder's jobs do. The undo log
- * is in memory, like the station builder's, so restarting the server loses undo. A rail takes one task at a time, whoever
- * asks: two would save each other's half-built blocks as what was there before.
+ * is in memory, like the station builder's, so restarting the server loses undo. A rail, and each block, takes one task at a
+ * time, whoever asks: two would save each other's half-built blocks as what was there before.
  */
 final class BridgeSessions {
 
@@ -33,9 +36,9 @@ final class BridgeSessions {
 	private BridgeSessions() {
 	}
 
-	/** Starts a task and runs its first slice at once; false when the player already has one running or its rail is taken. */
+	/** Starts a task and runs its first slice at once; false when the player already has one running or it is {@link #blocked}. */
 	static boolean start(UUID owner, BridgeTask task) {
-		if (JOBS.containsKey(owner) || railBusy(task.rail())) {
+		if (JOBS.containsKey(owner) || blocked(task)) {
 			return false;
 		}
 		JOBS.put(owner, task);
@@ -57,6 +60,25 @@ final class BridgeSessions {
 	/** Whether a running task is working on this rail; a task keeps its rail until it ends, even if its player leaves. */
 	static boolean railBusy(String rail) {
 		return rail != null && JOBS.values().stream().anyMatch(task -> rail.equals(task.rail()));
+	}
+
+	/** Whether a running task has this task's rail, or writes a block it would write: bridges on neighbouring rails meet. */
+	static boolean blocked(BridgeTask task) {
+		return railBusy(task.rail()) || JOBS.values().stream().anyMatch(other -> overlap(task, other));
+	}
+
+	private static boolean overlap(BridgeTask a, BridgeTask b) {
+		if (!Objects.equals(a.dimension(), b.dimension())) {
+			return false;
+		}
+		final boolean aIsSmaller = a.cells().size() <= b.cells().size();
+		final LongSet more = aIsSmaller ? b.cells() : a.cells();
+		for (final LongIterator fewer = (aIsSmaller ? a : b).cells().iterator(); fewer.hasNext(); ) {
+			if (more.contains(fewer.nextLong())) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	static boolean hasJob(UUID owner) {
@@ -86,13 +108,13 @@ final class BridgeSessions {
 		return undo == null ? null : undo.dimension();
 	}
 
-	/** The rail of the player's last build, or null when there is nothing to undo. */
-	static String undoRail(UUID owner) {
+	/** Whether undoing the player's last build has to wait for a running task; {@code world} is the one it was built in. */
+	static boolean undoBlocked(ServerWorld world, UUID owner) {
 		final Undo undo = UNDO.get(owner);
-		return undo == null ? null : undo.rail();
+		return undo != null && blocked(new BridgeUndoJob(world, owner, undo.rail(), undo.entries()));
 	}
 
-	/** Starts undoing the player's last build; false when there is nothing to undo, it was in another dimension, a task is already running or the rail is taken. */
+	/** Starts undoing the player's last build; false when there is nothing to undo, it was in another dimension, a task is already running or it is {@link #blocked}. */
 	static boolean undo(ServerWorld world, UUID owner) {
 		final Undo undo = UNDO.get(owner);
 		if (undo == null || undo.entries().isEmpty() || !undo.dimension().equals(world.getRegistryKey())) {

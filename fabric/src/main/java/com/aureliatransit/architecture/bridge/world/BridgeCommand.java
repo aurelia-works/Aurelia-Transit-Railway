@@ -41,7 +41,7 @@ final class BridgeCommand {
 			error(source, "The last bridge was built in " + dimension.getValue() + "; go there to undo it.");
 			return 0;
 		}
-		if (BridgeSessions.railBusy(BridgeSessions.undoRail(player.getUuid()))) {
+		if (BridgeSessions.undoBlocked(player.getServerWorld(), player.getUuid())) {
 			source.sendError(Text.translatable(BridgeSessions.RAIL_BUSY).formatted(Formatting.RED));
 			return 0;
 		}

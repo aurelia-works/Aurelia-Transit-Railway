@@ -214,7 +214,8 @@ public final class RailBridges {
 			}
 			tasks.add(job);
 			if (!BridgeSessions.start(owner, new ChainTask(tasks))) {
-				current.sendMessage(Text.literal("A bridge task is already running.").formatted(Formatting.RED), false);
+				// without a task of their own, it is another rail's bridge that reaches into this one
+				current.sendMessage((BridgeSessions.hasJob(owner) ? Text.literal("A bridge task is already running.") : Text.translatable(BridgeSessions.RAIL_BUSY)).formatted(Formatting.RED), false);
 				return;
 			}
 			current.sendMessage(Text.literal(summary(result, !under.isEmpty())).formatted(Formatting.GRAY), false);

@@ -3,6 +3,8 @@ package com.aureliatransit.architecture.bridge.world;
 import com.aureliatransit.architecture.block.BridgeMemberBlock;
 import com.aureliatransit.architecture.bridge.BridgeStampPlan;
 import com.aureliatransit.architecture.station.StylePalette;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongSet;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.entity.BlockEntity;
@@ -36,6 +38,7 @@ final class BridgeBuildJob implements BridgeTask {
 	private final Map<BlockPos, NbtCompound> entities;
 	private final Consumer<List<Entry>> done;
 	private final List<Entry> undo = new ArrayList<>();
+	private final LongSet cells;
 	private int index;
 	private int placed;
 	private int skipped;
@@ -55,6 +58,8 @@ final class BridgeBuildJob implements BridgeTask {
 		this.placements = placements;
 		this.entities = entities;
 		this.done = done;
+		cells = new LongOpenHashSet(placements.size());
+		placements.forEach(placement -> cells.add(BlockPos.asLong(placement.x(), placement.y(), placement.z())));
 		states = new BlockState[palette.size()];
 		for (int i = 0; i < states.length; i++) {
 			states[i] = BridgeStateCodec.decode(palette.get(i));
@@ -64,6 +69,16 @@ final class BridgeBuildJob implements BridgeTask {
 	@Override
 	public String rail() {
 		return rail;
+	}
+
+	@Override
+	public LongSet cells() {
+		return cells;
+	}
+
+	@Override
+	public String dimension() {
+		return world.getRegistryKey().getValue().toString();
 	}
 
 	@Override
