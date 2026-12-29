@@ -551,6 +551,7 @@
 	"options.mtr.rail_draw_per_frame": "Draw rails the old, slower way",
 	"options.mtr.train_instancing": "GPU instancing for trains",
 	"options.mtr.brush_hover_info": "Track info next to the crosshair while holding the brush",
+	"options.mtr.rail_advice": "Rail connector help: why no rail fits, the red line and how to lay one",
 	"options.mtr.rail_simple_chunks": "Flat rails beyond",
 	"options.mtr.rail_far_chunks": "Thin rails beyond",
 	"options.mtr.perf_on_f3": "Show train and rail drawing time on F3",

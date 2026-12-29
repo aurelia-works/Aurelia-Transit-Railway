@@ -1,5 +1,6 @@
 package org.mtr.mod.item;
 
+import org.mtr.aurelia.track.RailAdvice;
 import org.mtr.core.data.Position;
 import org.mtr.core.data.Rail;
 import org.mtr.core.data.TransportMode;
@@ -53,8 +54,11 @@ public class ItemRailModifier extends ItemNodeModifierBase {
 	public ActionResult useOnBlock2(ItemUsageContext context) {
 		final PlayerEntity player = context.getPlayer();
 		final CompoundTag compoundTag = context.getStack().getOrCreateTag();
-		if (isConnector && railType != null && player != null && player.isSneaking() && compoundTag.contains(TAG_POS)) {
+		final boolean clickedNode = context.getWorld().getBlockState(context.getBlockPos()).getBlock().data instanceof BlockNode;
+		if (isConnector && railType != null && player != null && player.isSneaking() && compoundTag.contains(TAG_POS) && !clickedNode) {
 			return context.getWorld().isClient() ? ActionResult.SUCCESS : placeNodeAndConnect(context, compoundTag, player);
+		} else if (clickedNode && compoundTag.contains(TAG_POS) && !context.getWorld().isClient() && refuseNode(context, compoundTag, player)) {
+			return ActionResult.SUCCESS;
 		} else {
 			return super.useOnBlock2(context);
 		}
@@ -140,12 +144,19 @@ public class ItemRailModifier extends ItemNodeModifierBase {
 		final BlockState stateEnd = world.getBlockState(posEnd);
 		final Block blockEnd = stateEnd.getBlock();
 
-		if (!(blockEnd.data instanceof BlockNode) || !ServerPlayerEntity.isInstance(player)) {
+		if (!ServerPlayerEntity.isInstance(player)) {
+			return ActionResult.FAIL;
+		}
+		if (!(blockEnd.data instanceof BlockNode)) {
+			compoundTag.remove(TAG_POS);
+			compoundTag.remove(TAG_TRANSPORT_MODE);
+			player.sendMessage(new Text(RailAdvice.text("first_gone")), true);
 			return ActionResult.FAIL;
 		}
 
 		final BlockNode blockNodeEnd = (BlockNode) blockEnd.data;
 		if (!canConnectToNode(blockNodeEnd) || blockNodeEnd.transportMode != getTransportMode(compoundTag)) {
+			player.sendMessage(new Text(RailAdvice.text("other_kind")), true);
 			return ActionResult.FAIL;
 		}
 
@@ -158,6 +169,7 @@ public class ItemRailModifier extends ItemNodeModifierBase {
 		final BlockState replacedState = world.getBlockState(posStart);
 		final boolean targetContainsWater = world.getFluidState(posStart).getFluid().data == Fluids.getWaterMapped().data;
 		if (!replacedState.isAir() && !targetContainsWater) {
+			player.sendMessage(new Text(RailAdvice.text("no_room")), true);
 			return ActionResult.FAIL;
 		}
 
@@ -172,7 +184,7 @@ public class ItemRailModifier extends ItemNodeModifierBase {
 		final Rail rail = createRail(player.getUuid(), blockNodeEnd.transportMode, stateStart, stateEnd, posStart, posEnd, angles.left(), angles.right());
 
 		if (rail == null) {
-			player.sendMessage(TranslationProvider.GUI_MTR_INVALID_ORIENTATION.getText(), true);
+			player.sendMessage(new Text(RailAdvice.wrongShape(posEnd, angleEnd, posStart, railAngleStart, false, blockNodeEnd.transportMode, railType != null && railType.isSavedRail, isStation(stateEnd))), true);
 			return ActionResult.FAIL;
 		}
 
@@ -182,6 +194,56 @@ public class ItemRailModifier extends ItemNodeModifierBase {
 		compoundTag.remove(TAG_POS);
 		compoundTag.remove(TAG_TRANSPORT_MODE);
 		return ActionResult.SUCCESS;
+	}
+
+	/**
+	 * Why no rail can be laid from the first node to the aimed place, or null when one can. {@code rail} is what
+	 * {@link #createRail} gave for them.
+	 */
+	@Nullable
+	public net.minecraft.text.Text whyNot(@Nullable Rail rail, TransportMode transportMode, BlockState stateFirst, BlockPos posFirst, BlockState stateAimed, BlockPos posAimed, float angleAimed, boolean aimedHasRoom) {
+		final boolean aimedIsNode = stateAimed.getBlock().data instanceof BlockNode;
+		final net.minecraft.text.Text wrongPlace = RailAdvice.wrongPlace(stateFirst, stateAimed, aimedHasRoom, transportMode, !aimedIsNode || canConnectToNode((BlockNode) stateAimed.getBlock().data));
+		if (wrongPlace != null || rail != null) {
+			return wrongPlace;
+		}
+		return RailAdvice.wrongShape(posFirst, BlockNode.getAngle(stateFirst), posAimed, angleAimed, aimedIsNode, transportMode, railType != null && railType.isSavedRail, isStation(stateFirst) && isStation(aimedIsNode ? stateAimed : stateFirst));
+	}
+
+	/** A node placed by the connector is the first node's own block, so it is a station node when that one is. */
+	private static boolean isStation(BlockState state) {
+		return state.getBlock().data instanceof BlockNode.BlockContinuousMovementNode && ((BlockNode.BlockContinuousMovementNode) state.getBlock().data).isStation;
+	}
+
+	/** False for the rail remover, which uses this class too. */
+	public boolean isRailConnector() {
+		return isConnector && railType != null;
+	}
+
+	/** Tells the player why the clicked node can't be joined and keeps the first node selected, so they can try again at once. */
+	private boolean refuseNode(ItemUsageContext context, CompoundTag compoundTag, @Nullable PlayerEntity player) {
+		if (!isConnector || railType == null || player == null) {
+			return false;
+		}
+		final World world = context.getWorld();
+		final BlockPos posAimed = context.getBlockPos();
+		final BlockPos posFirst = BlockPos.fromLong(compoundTag.getLong(TAG_POS));
+		final BlockState stateAimed = world.getBlockState(posAimed);
+		final BlockState stateFirst = world.getBlockState(posFirst);
+		if (posAimed.equals(posFirst) || !(stateFirst.getBlock().data instanceof BlockNode)) {
+			// the first node again lets go of it; a node that is gone is forgotten
+			return false;
+		}
+		final float angleAimed = BlockNode.getAngle(stateAimed);
+		final TransportMode transportMode = getTransportMode(compoundTag);
+		final ObjectObjectImmutablePair<Angle, Angle> angles = Rail.getAngles(Init.blockPosToPosition(posAimed), angleAimed, Init.blockPosToPosition(posFirst), BlockNode.getAngle(stateFirst));
+		final Rail rail = createRail(player.getUuid(), transportMode, stateAimed, stateFirst, posAimed, posFirst, angles.left(), angles.right());
+		final net.minecraft.text.Text reason = whyNot(rail, transportMode, stateFirst, posFirst, stateAimed, posAimed, angleAimed, true);
+		if (reason == null) {
+			return false;
+		}
+		player.sendMessage(new Text(reason), true);
+		return true;
 	}
 
 	private boolean canConnectToNode(BlockNode blockNode) {
