@@ -22,7 +22,6 @@ import org.mtr.core.data.Station;
 import org.mtr.core.data.TransportMode;
 import org.mtr.core.data.VehicleCar;
 import org.mtr.core.generated.operation.UpdateDataResponseSchema;
-import org.mtr.core.operation.DepotOperationByIds;
 import org.mtr.core.operation.UpdateDataRequest;
 import org.mtr.core.operation.UpdateDataResponse;
 import org.mtr.core.serializer.JsonReader;
@@ -226,9 +225,7 @@ public final class LineStarter {
 		final Position stop = platform1.getRandomPosition();
 		Siding siding = null;
 		for (final Siding each : simulator.sidings) {
-			// a siding with a train or in manual mode is the player's: building the line would replace both
-			if (each.getTransportMode() == TransportMode.TRAIN && (each.area == null || each.area.routes.isEmpty()) && each.getRailLength() >= MIN_SIDING_LENGTH - 2
-					&& each.getVehicleCars().isEmpty() && !each.getIsManual()
+			if (each.getTransportMode() == TransportMode.TRAIN && unused(each) && each.getRailLength() >= MIN_SIDING_LENGTH - 2
 					&& (siding == null || each.getMidPosition().manhattanDistance(stop) < siding.getMidPosition().manhattanDistance(stop))
 					&& TrackGap.find(simulator, each.getRandomPosition(), stop).kind() == TrackGap.Kind.OPEN) {
 				siding = each;
@@ -238,6 +235,15 @@ public final class LineStarter {
 		final long lines = simulator.routes.stream().map(route -> route.getName().split("\\|\\|")[0]).distinct().count();
 		return new Plan(null, platform1.getId(), platform2.getId(), platform1.area.getName(), platform2.area.getName(), Math.min(length(platform1), length(platform2)), (int) lines + 1,
 				siding == null ? null : Utilities.getJsonObjectFromData(siding), siding == null || siding.area == null ? null : Utilities.getJsonObjectFromData(siding.area), ends);
+	}
+
+	/** Building a line replaces the siding's train and the timetable of its whole depot, so neither may be set up already. */
+	private static boolean unused(Siding siding) {
+		return empty(siding) && (siding.area == null || siding.area.routes.isEmpty() && siding.area.savedRails.stream().allMatch(LineStarter::empty));
+	}
+
+	private static boolean empty(Siding siding) {
+		return siding.getVehicleCars().isEmpty() && !siding.getIsManual();
 	}
 
 	/** Every end of the joined track from which a train could set off to {@code stop}, nearest either stop first. */
@@ -405,12 +411,8 @@ public final class LineStarter {
 			depot.setFrequency(hour, 4);
 		}
 		send(world, new UpdateDataRequest(new MinecraftClientData()).addSiding(siding).addRoute(there).addRoute(back).addDepot(depot), made -> {
-			final DepotOperationByIds generate = new DepotOperationByIds();
-			generate.addDepotId(depot.getId());
-			Init.sendMessageC2S("generate_by_depot_ids", new org.mtr.mapping.holder.MinecraftServer(world.getServer()), new org.mtr.mapping.holder.World(world), generate, (UpdateDataResponse generated) -> {
-				PacketUpdateData.sendDirectlyToClientDepotUpdate(new org.mtr.mapping.holder.ServerWorld(world), generated);
-				answer(player, new Answer(Outcome.STARTED, name, null));
-			}, UpdateDataResponse.class);
+			DepotPaths.generate(new org.mtr.mapping.holder.MinecraftServer(world.getServer()), new org.mtr.mapping.holder.World(world), depot.getId(),
+					() -> answer(player, new Answer(Outcome.STARTED, name, null)));
 		});
 	}
 

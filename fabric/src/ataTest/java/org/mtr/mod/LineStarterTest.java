@@ -16,6 +16,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mtr.aurelia.depot.LineStarter;
+import org.mtr.core.data.Depot;
 import org.mtr.core.data.Platform;
 import org.mtr.core.data.Position;
 import org.mtr.core.data.Rail;
@@ -76,6 +77,32 @@ class LineStarterTest {
 
 		free.setVehicleCars(ObjectArrayList.of(CAR));
 		assertEquals("none", chosenSiding(simulator), "every siding is set up");
+	}
+
+	/** A depot has one timetable, and generating it sends out the trains of all its sidings. */
+	@Test
+	void aDepotWithASidingThePlayerSetUpIsLeftAlone(@TempDir Path folder) throws Exception {
+		final Simulator simulator = new Simulator(DIMENSIONS[0], DIMENSIONS, folder, false);
+		siding(simulator, 0, "free");
+		final Siding neighbour = siding(simulator, 30, "neighbour");
+		track(simulator, 60, 110);
+		station(simulator, 110);
+		track(simulator, 140, 200);
+		station(simulator, 200);
+		final Depot depot = new Depot(TransportMode.TRAIN, simulator);
+		depot.setCorners(new Position(-2, 0, -2), new Position(62, 100, 2));
+		simulator.depots.add(depot);
+
+		simulator.sync();
+		assertEquals(2, depot.savedRails.size());
+		assertEquals("neighbour", chosenSiding(simulator), "nobody set up this depot");
+
+		neighbour.setVehicleCars(ObjectArrayList.of(CAR));
+		assertEquals("none", chosenSiding(simulator), "a train");
+
+		neighbour.setVehicleCars(new ObjectArrayList<>());
+		neighbour.setIsManual(true);
+		assertEquals("none", chosenSiding(simulator), "manual mode");
 	}
 
 	/** What the server sends back for a request that arrives from this player. */
