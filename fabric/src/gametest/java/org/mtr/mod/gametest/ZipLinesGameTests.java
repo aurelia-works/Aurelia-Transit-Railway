@@ -52,6 +52,8 @@ public final class ZipLinesGameTests implements FabricGameTest {
 		context.runAtTick(3, () -> {
 			rider.kill();
 			back[0] = server.getPlayerManager().respawnPlayer(rider, false);
+			// the game does this when the player presses Respawn; without it nothing can move them
+			back[0].networkHandler.player = back[0];
 			spawn[0] = back[0].getPos();
 		});
 		context.runAtTick(10, () -> finish(context, server, rider.getUuid(), () ->

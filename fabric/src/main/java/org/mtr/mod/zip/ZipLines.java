@@ -60,7 +60,10 @@ public final class ZipLines {
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> send(handler.player));
 		// a player is only told about the cables of the world they are in
 		ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register((player, origin, destination) -> send(player));
-		ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> send(newPlayer));
+		ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
+			endRide(newPlayer);
+			send(newPlayer);
+		});
 		ServerPlayNetworking.registerGlobalReceiver(SET, (server, player, handler, buf, response) -> {
 			final ZipSettings requested = readSettings(buf).clamped();
 			server.execute(() -> applySettings(server, player, requested));
@@ -386,6 +389,17 @@ public final class ZipLines {
 		cable.riderDir = 0;
 		if (player != null && beside) {
 			dropAtEnd(player, cable);
+		}
+	}
+
+	/** A player who died is back somewhere else, under the same id as the rider the cable still holds. */
+	private static void endRide(ServerPlayerEntity player) {
+		final State state = state(player.getServer());
+		for (final Cable cable : state.cables) {
+			if (player.getUuid().equals(cable.rider)) {
+				release(player.getServer(), cable, false);
+				state.markDirty();
+			}
 		}
 	}
 
