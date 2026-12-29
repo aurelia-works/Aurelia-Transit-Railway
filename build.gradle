@@ -47,6 +47,10 @@ subprojects {
 	}
 
 	tasks.withType(Javadoc).tap {
-		configureEach { javadoc.options.addStringOption("Xdoclint:none", "-quiet") }
+		configureEach {
+			javadoc.options.addStringOption("Xdoclint:none", "-quiet")
+			// Windows reads the sources as windows-1252 otherwise, and fails on the first glyph it cannot map
+			options.encoding = "UTF-8"
+		}
 	}
 }

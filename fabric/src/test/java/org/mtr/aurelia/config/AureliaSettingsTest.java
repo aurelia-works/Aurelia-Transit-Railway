@@ -9,15 +9,26 @@ import org.mtr.aurelia.client.ui.AureliaUiSettings.ScreenId;
 import org.mtr.libraries.com.google.gson.JsonObject;
 import org.mtr.libraries.com.google.gson.JsonParser;
 
+import java.io.Closeable;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.AclEntry;
+import java.nio.file.attribute.AclEntryPermission;
+import java.nio.file.attribute.AclEntryType;
+import java.nio.file.attribute.AclFileAttributeView;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -53,9 +64,9 @@ public final class AureliaSettingsTest {
 		final byte[] map = "{\"railHue\":90,\"scanPerTick\":12}".getBytes(StandardCharsets.UTF_8);
 		Files.write(dir.resolve("map.json"), map);
 		Files.writeString(dir.resolve("passenger-draw.json"), "{\"draw\":false,\"drawDistance\":96}", StandardCharsets.UTF_8);
-		final Set<java.nio.file.attribute.PosixFilePermission> writable = Files.getPosixFilePermissions(dir);
-		Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString("r-xr-xr-x"));
+		final Closeable writable = denyWrites(dir);
 		try {
+			assertThrows(IOException.class, () -> Files.createFile(dir.resolve("probe")), "the folder must really refuse writes");
 			AureliaSettings.load(config);
 			assertEquals(0, AureliaSettings.version());
 			assertArrayEquals(existing, Files.readAllBytes(dir.resolve("settings.json")));
@@ -70,8 +81,29 @@ public final class AureliaSettingsTest {
 			assertFalse(PassengerDrawSettings.get().draw());
 			assertEquals(96, PassengerDrawSettings.get().drawDistance());
 		} finally {
-			Files.setPosixFilePermissions(dir, writable);
+			writable.close();
 		}
+	}
+
+	/** Makes a folder refuse new and removed files, the way this system does it. Closing the result undoes it. */
+	private static Closeable denyWrites(Path dir) throws IOException {
+		final PosixFileAttributeView posix = Files.getFileAttributeView(dir, PosixFileAttributeView.class);
+		if (posix != null) {
+			final Set<PosixFilePermission> before = posix.readAttributes().permissions();
+			posix.setPermissions(PosixFilePermissions.fromString("r-xr-xr-x"));
+			return () -> posix.setPermissions(before);
+		}
+		// Windows: its read-only flag does nothing on a folder, so deny the user by name
+		final AclFileAttributeView acl = Files.getFileAttributeView(dir, AclFileAttributeView.class);
+		final List<AclEntry> before = acl.getAcl();
+		final List<AclEntry> denied = new ArrayList<>(before);
+		denied.add(0, AclEntry.newBuilder()
+			.setType(AclEntryType.DENY)
+			.setPrincipal(dir.getFileSystem().getUserPrincipalLookupService().lookupPrincipalByName(System.getProperty("user.name")))
+			.setPermissions(AclEntryPermission.ADD_FILE, AclEntryPermission.ADD_SUBDIRECTORY, AclEntryPermission.DELETE_CHILD)
+			.build());
+		acl.setAcl(denied);
+		return () -> acl.setAcl(before);
 	}
 
 	@Test
