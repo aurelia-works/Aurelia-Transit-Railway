@@ -15,6 +15,7 @@ import net.minecraft.world.GameMode;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mtr.aurelia.depot.LineStartTurns;
 import org.mtr.aurelia.depot.LineStarter;
 import org.mtr.core.data.Depot;
 import org.mtr.core.data.Platform;
@@ -35,9 +36,12 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * "Start my trains" said "Starting..." for good when the server refused without an answer, and it replaced the train, or the
@@ -60,6 +64,44 @@ class LineStarterTest {
 		final ServerPlayNetworking.PlayChannelHandler receiver = ServerPlayNetworking.unregisterGlobalReceiver(LineStarter.ASK);
 		assertEquals(List.of(LineStarter.Outcome.FAILED), answers(receiver, GameMode.SURVIVAL, List.of(new LineStarter.Train(CAR, CAR, CAR))), "a survival player without a dashboard");
 		assertEquals(List.of(LineStarter.Outcome.FAILED), answers(receiver, GameMode.CREATIVE, List.of()), "a request without trains");
+	}
+
+	@Test
+	void oneRequestHasTheTurnAndOneThatNeverEndsIsGivenUp() {
+		final LineStartTurns turns = new LineStartTurns();
+		final List<String> events = new ArrayList<>();
+		final LineStartTurns.Request first = request(events, "first");
+		final LineStartTurns.Request again = request(events, "again");
+		final UUID second = UUID.randomUUID();
+		turns.ask(UUID.randomUUID(), first);
+		turns.ask(second, request(events, "second"));
+		turns.ask(second, again);
+		for (int tick = 1; tick < LineStartTurns.MAX_TICKS; tick++) {
+			turns.tick();
+		}
+		assertEquals(List.of("begin first"), events, "the others wait");
+
+		turns.tick();
+		assertEquals(List.of("begin first", "give up first", "begin again"), events, "a player's newer request replaces the waiting one");
+		turns.done(first);
+		assertFalse(turns.holds(first));
+		assertTrue(turns.holds(again), "a late end of a given-up request took the turn from the next one");
+		turns.done(again);
+		assertFalse(turns.holds(again));
+	}
+
+	private static LineStartTurns.Request request(List<String> events, String name) {
+		return new LineStartTurns.Request() {
+			@Override
+			public void begin() {
+				events.add("begin " + name);
+			}
+
+			@Override
+			public void giveUp() {
+				events.add("give up " + name);
+			}
+		};
 	}
 
 	@Test

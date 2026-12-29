@@ -1,5 +1,7 @@
 package org.mtr.aurelia.depot;
 
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.block.BlockState;
@@ -64,6 +66,7 @@ public final class LineStarter {
 	private static final int MAX_MIDDLE_CARS = 4;
 	private static final int MAX_TRAINS_SENT = 8;
 	private static final int[] COLORS = {0x2F6BFF, 0xE4002B, 0x00A651, 0xF58220, 0x8E44AD, 0x00A3AD};
+	private static final LineStartTurns TURNS = new LineStartTurns();
 
 	private LineStarter() {
 	}
@@ -108,6 +111,8 @@ public final class LineStarter {
 	}
 
 	public static void registerServer() {
+		ServerTickEvents.END_SERVER_TICK.register(server -> TURNS.tick());
+		ServerLifecycleEvents.SERVER_STOPPED.register(server -> TURNS.clear());
 		ServerPlayNetworking.registerGlobalReceiver(ASK, (server, player, handler, buf, response) -> {
 			final List<Train> trains = new ArrayList<>();
 			final int count = Math.min(MAX_TRAINS_SENT, buf.readVarInt());
@@ -155,17 +160,53 @@ public final class LineStarter {
 			answer(player, new Answer(Outcome.FAILED));
 			return;
 		}
-		final ServerWorld world = player.getServerWorld();
-		final Position here = new Position(player.getBlockX(), player.getBlockY(), player.getBlockZ());
-		ServerRails.withSimulator(player.getServer(), Init.getWorldId(new org.mtr.mapping.holder.World(world)), simulator -> plan(simulator, here), plan -> {
-			if (plan == null) {
-				answer(player, new Answer(Outcome.FAILED));
-			} else if (plan.refusal != null) {
-				answer(player, plan.refusal);
-			} else {
-				build(player, world, plan, trains);
+		TURNS.ask(player.getUuid(), new Turn(player, trains));
+	}
+
+	/** A player's request, planned only once the one before it has its answer. */
+	private record Turn(ServerPlayerEntity player, List<Train> trains) implements LineStartTurns.Request {
+		@Override
+		public void begin() {
+			if (player.isDisconnected()) {
+				TURNS.done(this);
+				return;
 			}
-		});
+			if (player.isRemoved()) {
+				// died or changed world while waiting: this is no longer where they are
+				reply(new Answer(Outcome.FAILED));
+				return;
+			}
+			final ServerWorld world = player.getServerWorld();
+			final Position here = new Position(player.getBlockX(), player.getBlockY(), player.getBlockZ());
+			ServerRails.withSimulator(player.getServer(), Init.getWorldId(new org.mtr.mapping.holder.World(world)), simulator -> plan(simulator, here), plan -> {
+				if (!TURNS.holds(this)) {
+					return;
+				}
+				if (plan == null) {
+					reply(new Answer(Outcome.FAILED));
+				} else if (plan.refusal != null) {
+					reply(plan.refusal);
+				} else {
+					try {
+						build(this, world, plan);
+					} catch (RuntimeException e) {
+						Init.LOGGER.error("[ATR] A new line could not be built", e);
+						reply(new Answer(Outcome.FAILED));
+					}
+				}
+			});
+		}
+
+		@Override
+		public void giveUp() {
+			Init.LOGGER.warn("[ATR] No answer from MTR about a new line; taking the next request");
+			reply(new Answer(Outcome.FAILED));
+		}
+
+		private void reply(Answer answer) {
+			answer(player, answer);
+			TURNS.done(this);
+		}
 	}
 
 	// The simulator's thread: which stations, and where a train can be kept
@@ -322,25 +363,28 @@ public final class LineStarter {
 
 	// The server's thread: the siding's blocks, then MTR's data
 
-	private static void build(ServerPlayerEntity player, ServerWorld world, Plan plan, List<Train> trains) {
+	private static void build(Turn turn, ServerWorld world, Plan plan) {
 		if (plan.siding != null) {
-			line(player, world, plan, new Siding(new JsonReader(plan.siding), new MinecraftClientData()), trains);
+			line(turn, world, plan, new Siding(new JsonReader(plan.siding), new MinecraftClientData()));
 			return;
 		}
 		final Position[] ends = layable(world, plan.ends);
 		if (ends == null) {
-			answer(player, new Answer(Outcome.NO_SIDING));
+			turn.reply(new Answer(Outcome.NO_SIDING));
 			return;
 		}
 		final Angle angle = Angle.fromAngle((float) Math.toDegrees(Math.atan2(ends[1].getZ() - ends[0].getZ(), ends[1].getX() - ends[0].getX())));
 		final Rail rail = Rail.newSidingRail(ends[0], angle, ends[1], angle.getOpposite(), Rail.Shape.QUADRATIC, 0, ObjectArrayList.of("default"), TransportMode.TRAIN);
 		send(world, new UpdateDataRequest(new MinecraftClientData()).addRail(rail), response -> {
+			if (!TURNS.holds(turn)) {
+				return;
+			}
 			final Siding siding = sidings(response).stream().filter(each -> each.containsPos(ends[0]) && each.containsPos(ends[1])).findFirst().orElse(null);
 			if (siding == null) {
 				Init.LOGGER.warn("[ATR] MTR formed no siding on the rail laid for a new line");
-				answer(player, new Answer(Outcome.FAILED));
+				turn.reply(new Answer(Outcome.FAILED));
 			} else {
-				line(player, world, plan, siding, trains);
+				line(turn, world, plan, siding);
 			}
 		});
 	}
@@ -396,10 +440,10 @@ public final class LineStarter {
 		return SIDING_LENGTHS[0];
 	}
 
-	private static void line(ServerPlayerEntity player, ServerWorld world, Plan plan, Siding siding, List<Train> trains) {
-		final ObjectArrayList<VehicleCar> cars = cars(trains, siding.getRailLength(), plan.platformLength);
+	private static void line(Turn turn, ServerWorld world, Plan plan, Siding siding) {
+		final ObjectArrayList<VehicleCar> cars = cars(turn.trains, siding.getRailLength(), plan.platformLength);
 		if (cars == null) {
-			answer(player, new Answer(Outcome.NO_SIDING));
+			turn.reply(new Answer(Outcome.NO_SIDING));
 			return;
 		}
 		siding.setVehicleCars(cars);
@@ -429,7 +473,7 @@ public final class LineStarter {
 		}
 		send(world, new UpdateDataRequest(new MinecraftClientData()).addSiding(siding).addRoute(there).addRoute(back).addDepot(depot), made -> {
 			DepotPaths.generate(new org.mtr.mapping.holder.MinecraftServer(world.getServer()), new org.mtr.mapping.holder.World(world), depot.getId(),
-					() -> answer(player, new Answer(Outcome.STARTED, name, null)));
+					() -> turn.reply(new Answer(Outcome.STARTED, name, null)));
 		});
 	}
 

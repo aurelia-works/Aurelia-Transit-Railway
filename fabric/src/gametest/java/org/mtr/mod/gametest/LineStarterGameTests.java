@@ -49,14 +49,7 @@ public final class LineStarterGameTests implements FabricGameTest {
 		// far from the other tests' tracks
 		final long x = player.getBlockX() + 5000;
 		final long z = player.getBlockZ() + 5000;
-		final UpdateDataRequest request = new UpdateDataRequest(new MinecraftClientData())
-				.addRail(Rail.newSidingRail(at(x, z), Angle.E, at(x + 30, z), Angle.W, Rail.Shape.QUADRATIC, 0, new ObjectArrayList<>(), TransportMode.TRAIN))
-				.addRail(track(x + 30, x + 50, z))
-				.addRail(platform(x + 50, z))
-				.addRail(track(x + 80, x + 140, z))
-				.addRail(platform(x + 140, z))
-				.addStation(station("West", x + 50, z))
-				.addStation(station("East", x + 140, z));
+		final UpdateDataRequest request = twoStations(x, z);
 		final boolean[] asked = {false};
 		Init.sendMessageC2S("update_data", new MinecraftServer(world.getServer()), new World(world), request, (UpdateDataResponse response) -> {
 			player.setPosition(x + 60, 64, z);
@@ -77,6 +70,49 @@ public final class LineStarterGameTests implements FabricGameTest {
 			check(siding.area != null && siding.area.routes.size() == 2, "the depot does not have both directions");
 			world.getServer().getPlayerManager().remove(player);
 		});
+	}
+
+	/** Both were planned before either was built, so both took the one siding and both were told "Line N" started. */
+	@GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 400, batchId = "line_start_race")
+	public void twoPlayersPressingStartAtOnceGetOneLine(TestContext context) {
+		final ServerWorld world = context.getWorld();
+		final ServerPlayerEntity first = context.createMockCreativeServerPlayerInWorld();
+		final ServerPlayerEntity second = context.createMockCreativeServerPlayerInWorld();
+		final long x = first.getBlockX() + 9000;
+		final long z = first.getBlockZ() + 9000;
+		final boolean[] asked = {false};
+		Init.sendMessageC2S("update_data", new MinecraftServer(world.getServer()), new World(world), twoStations(x, z), (UpdateDataResponse response) -> {
+			first.setPosition(x + 60, 64, z);
+			second.setPosition(x + 60, 64, z);
+			start(first);
+			start(second);
+			asked[0] = true;
+		}, UpdateDataResponse.class);
+
+		final List<LineStarter.Answer> firstAnswers = new ArrayList<>();
+		final List<LineStarter.Answer> secondAnswers = new ArrayList<>();
+		context.addInstantFinalTask(() -> {
+			check(asked[0], "MTR did not take the track");
+			firstAnswers.addAll(answers(first));
+			secondAnswers.addAll(answers(second));
+			check(!firstAnswers.isEmpty() && !secondAnswers.isEmpty(), "still waiting for an answer");
+			check(firstAnswers.get(0).outcome() == LineStarter.Outcome.STARTED, "the first player was told " + firstAnswers.get(0));
+			check(secondAnswers.get(0).outcome() == LineStarter.Outcome.ALREADY, "the second player was told " + secondAnswers.get(0));
+			world.getServer().getPlayerManager().remove(first);
+			world.getServer().getPlayerManager().remove(second);
+		});
+	}
+
+	/** A siding, then two stations joined by track. */
+	private static UpdateDataRequest twoStations(long x, long z) {
+		return new UpdateDataRequest(new MinecraftClientData())
+				.addRail(Rail.newSidingRail(at(x, z), Angle.E, at(x + 30, z), Angle.W, Rail.Shape.QUADRATIC, 0, new ObjectArrayList<>(), TransportMode.TRAIN))
+				.addRail(track(x + 30, x + 50, z))
+				.addRail(platform(x + 50, z))
+				.addRail(track(x + 80, x + 140, z))
+				.addRail(platform(x + 140, z))
+				.addStation(station("West", x + 50, z))
+				.addStation(station("East", x + 140, z));
 	}
 
 	private static void start(ServerPlayerEntity player) {
