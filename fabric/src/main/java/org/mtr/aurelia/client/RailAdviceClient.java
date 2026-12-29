@@ -7,6 +7,7 @@ import net.minecraft.util.Formatting;
 import net.minecraft.util.hit.HitResult;
 import org.mtr.atr.mixin.OverlayMessageAccessor;
 import org.mtr.aurelia.track.RailAdvice;
+import org.mtr.aurelia.track.client.BrushToolsClient;
 import org.mtr.core.data.Rail;
 import org.mtr.core.data.TransportMode;
 import org.mtr.mapping.holder.BlockPos;
@@ -58,7 +59,7 @@ public final class RailAdviceClient {
 	/** Says why no rail fits where the player is aiming, or how to lay the one that does. */
 	public static void advise(ItemRailModifier item, @Nullable Rail rail, TransportMode transportMode, BlockState stateFirst, BlockPos posFirst, BlockState stateAimed, BlockPos posAimed, ClientWorld clientWorld, ClientPlayerEntity clientPlayerEntity) {
 		advisedMillis = System.currentTimeMillis();
-		if (posAimed.equals(posFirst) || !item.isRailConnector()) {
+		if (posAimed.equals(posFirst) || !item.isRailConnector() || !BrushToolsClient.railAdvice()) {
 			clear();
 			return;
 		}
