@@ -1,6 +1,7 @@
 package org.mtr.mod.packet;
 
 import org.mtr.aurelia.client.ClientSyncFastPath;
+import org.mtr.aurelia.client.map.LiveNetwork;
 import org.mtr.core.data.PathData;
 import org.mtr.core.data.Rail;
 import org.mtr.core.data.SignalModification;
@@ -10,12 +11,14 @@ import org.mtr.core.serializer.JsonReader;
 import org.mtr.core.serializer.SerializedDataBase;
 import org.mtr.core.servlet.OperationProcessor;
 import org.mtr.core.tool.Utilities;
+import org.mtr.libraries.com.google.gson.JsonObject;
 import org.mtr.mapping.holder.ServerWorld;
 import org.mtr.mapping.mapper.MinecraftServerHelper;
 import org.mtr.mapping.tool.PacketBufferReceiver;
 import org.mtr.mod.Init;
 import org.mtr.mod.client.DynamicTextureCache;
 import org.mtr.mod.client.MinecraftClientData;
+import org.mtr.mod.servlet.MapLayerServlet;
 
 import javax.annotation.Nonnull;
 
@@ -34,7 +37,13 @@ public final class PacketUpdateData extends PacketRequestResponseBase {
 	}
 
 	@Override
+	protected void runServerInbound(ServerWorld serverWorld, JsonObject jsonObject) {
+		MapLayerServlet.networkChanged();
+	}
+
+	@Override
 	protected void runClientInbound(JsonReader jsonReader) {
+		LiveNetwork.changed();
 		update(jsonReader);
 	}
 
@@ -68,6 +77,7 @@ public final class PacketUpdateData extends PacketRequestResponseBase {
 	}
 
 	public static void sendDirectlyToClientDepotUpdate(ServerWorld serverWorld, UpdateDataResponse updateDataResponse) {
+		MapLayerServlet.networkChanged();
 		MinecraftServerHelper.iteratePlayers(serverWorld, serverPlayerEntityNew -> Init.REGISTRY.sendPacketToClient(serverPlayerEntityNew, new PacketUpdateData(Utilities.getJsonObjectFromData(updateDataResponse).toString())));
 	}
 
