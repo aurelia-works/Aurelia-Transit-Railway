@@ -161,12 +161,12 @@ public final class ModPackets {
 				return;
 			}
 			server.execute(() -> {
-				// only a bridge the player can see, docked no further than a bridge runs
-				if (!(reach >= 0 && reach <= JetBridgeMotion.MAX_TRAVEL) || player.squaredDistanceTo(Vec3d.ofCenter(pos)) > 128 * 128
+				// only a bridge near a player who may act, docked no further than a bridge runs
+				if (!(reach >= 0 && reach <= JetBridgeMotion.MAX_TRAVEL) || !JetBridgeMotion.mayReport(player.isSpectator(), player.squaredDistanceTo(Vec3d.ofCenter(pos)))
 						|| !(player.getServerWorld().getBlockEntity(pos) instanceof JetBridgeBlockEntity bridge)) {
 					return;
 				}
-				bridge.dock(player.getServerWorld(), reach);
+				bridge.dock(player.getServerWorld(), reach, player.getUuid());
 			});
 		});
 		ServerPlayNetworking.registerGlobalReceiver(STATION_PACE, (server, player, handler, buf, responseSender) -> {

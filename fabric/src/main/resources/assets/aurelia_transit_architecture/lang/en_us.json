@@ -296,6 +296,7 @@
   "item.aurelia_transit_architecture.track_rotator": "Track Rotator",
   "tooltip.aurelia_transit_architecture.track_rotator": "Right-click a track node to turn it 11.25° with its track. Sneak to turn it back. Ctrl+Z undoes.",
   "tooltip.aurelia_transit_architecture.pocket_timetable": "Sneak-right-click a platform to print. Right-click to read.",
+  "message.aurelia_transit_architecture.pocket_timetable.wait": "You just printed one. Hold it to print over it, or wait a few seconds",
   "screen.aurelia_transit_architecture.pocket_timetable": "Departures",
   "screen.aurelia_transit_architecture.pocket_map": "Line map",
   "itemGroup.aurelia_transit_architecture.bus_street": "ATA Bus / Street Transit",

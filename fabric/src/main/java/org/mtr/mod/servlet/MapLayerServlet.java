@@ -19,11 +19,12 @@ import javax.annotation.Nullable;
 import java.lang.reflect.Field;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 
 /**
  * {@code /atr/api/map/network} (stations, routes and their shapes along the rails) and {@code /atr/api/map/vehicles} (live vehicle positions) for AureliaMap.
- * Responses are built on the simulation thread and cached (network 60 s, vehicles 1 s), so many viewers cost the server one build per period.
+ * Responses are built on the simulation thread and cached (network 60 s or until the next edit, vehicles 1 s), so many viewers cost the server one build per period.
  * Pick a dimension with {@code ?dimension=<index>} like Core's {@code /mtr/api/map} endpoints.
  */
 public final class MapLayerServlet extends HttpServlet {
@@ -31,6 +32,8 @@ public final class MapLayerServlet extends HttpServlet {
 	private static final Logger LOGGER = LogManager.getLogger("MinecraftTransitRailway");
 	private static final long NETWORK_CACHE_MILLIS = 60_000;
 	private static final long VEHICLES_CACHE_MILLIS = 1_000;
+	/** Edits of the railway seen so far; a response cached before the latest one is built again. */
+	private static final AtomicLong EDITS = new AtomicLong();
 
 	private final Supplier<Main> mainSupplier;
 	private final Map<String, Cached> networkCache = new ConcurrentHashMap<>();
@@ -73,6 +76,11 @@ public final class MapLayerServlet extends HttpServlet {
 					send(httpServletResponse, asyncContext, HttpResponseStatus.NOT_FOUND, null);
 			}
 		}
+	}
+
+	/** Called once the simulation has taken an edit of the railway. */
+	public static void networkChanged() {
+		EDITS.incrementAndGet();
 	}
 
 	/**
@@ -134,6 +142,7 @@ public final class MapLayerServlet extends HttpServlet {
 
 		private final long lifetimeMillis;
 		private long builtMillis;
+		private long builtEdits;
 		@Nullable
 		private JsonObject jsonObject;
 
@@ -143,7 +152,9 @@ public final class MapLayerServlet extends HttpServlet {
 
 		private JsonObject get(Supplier<JsonObject> builder) {
 			final long now = System.currentTimeMillis();
-			if (jsonObject == null || now - builtMillis >= lifetimeMillis) {
+			final long edits = EDITS.get();
+			if (jsonObject == null || edits != builtEdits || now - builtMillis >= lifetimeMillis) {
+				builtEdits = edits;
 				jsonObject = builder.get();
 				builtMillis = now;
 			}

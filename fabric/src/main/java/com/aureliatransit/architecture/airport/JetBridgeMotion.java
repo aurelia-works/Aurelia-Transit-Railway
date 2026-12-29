@@ -29,6 +29,13 @@ public final class JetBridgeMotion {
 	public static final int ROOF_ABOVE_WALK = 2;
 	/** The furthest the telescoping section runs out. */
 	public static final double MAX_TRAVEL = 12;
+	/** How near a player must be for its report to count: the length of an airliner back from its forward door. */
+	public static final double REPORT_RANGE = 48;
+
+	/** Whether the server takes a player's word that a cab is docked. Adventure mode passengers board too. */
+	public static boolean mayReport(boolean spectator, double squaredDistance) {
+		return !spectator && squaredDistance <= REPORT_RANGE * REPORT_RANGE;
+	}
 
 	/**
 	 * How far the cab must run out of the bridge block (centre at x, y, z) along its facing (fx, fz, a unit step) to stop beside

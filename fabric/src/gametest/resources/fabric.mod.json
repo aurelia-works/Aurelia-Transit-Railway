@@ -12,6 +12,8 @@
 			"com.aureliatransit.architecture.bridge.world.BridgeOverlapGameTests",
 			"com.aureliatransit.architecture.gametest.AureliaGameTests",
 			"com.aureliatransit.architecture.gametest.UndoHistoryGameTests",
+			"com.aureliatransit.architecture.gametest.JetBridgeDeckGameTests",
+			"com.aureliatransit.architecture.gametest.PocketTimetableGameTests",
 			"org.mtr.mod.gametest.RailNodeGameTests",
 			"org.mtr.mod.gametest.TrackUndoGameTests",
 			"org.mtr.mod.gametest.ClientSubscriptionsGameTests",
