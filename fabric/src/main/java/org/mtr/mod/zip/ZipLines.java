@@ -411,6 +411,9 @@ public final class ZipLines {
 	}
 
 	private static void send(ServerPlayerEntity player) {
+		if (player.networkHandler == null) {
+			return; // changed world without a connection, as mods' and tests' stand-in players do
+		}
 		send(player, state(player.getServer()));
 	}
 
