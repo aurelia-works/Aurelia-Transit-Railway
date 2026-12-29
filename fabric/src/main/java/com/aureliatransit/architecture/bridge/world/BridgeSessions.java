@@ -133,6 +133,13 @@ final class BridgeSessions {
 		}
 	}
 
+	/** A finished build's blocks are its own from now on: undoing someone's earlier build would take them out of it. */
+	static void takeOver(UUID owner, RegistryKey<World> dimension, LongSet cells) {
+		UNDO.replaceAll((other, undo) -> other.equals(owner) || !undo.dimension().equals(dimension) ? undo
+				: new Undo(dimension, undo.rail(), undo.entries().stream().filter(entry -> !cells.contains(entry.pos().asLong())).toList()));
+		UNDO.values().removeIf(undo -> undo.entries().isEmpty());
+	}
+
 	static void clearUndo(UUID owner) {
 		UNDO.remove(owner);
 	}

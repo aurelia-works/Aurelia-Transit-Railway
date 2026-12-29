@@ -34,7 +34,7 @@ public final class PacketDeleteData extends PacketRequestResponseBase {
 
 	@Override
 	protected void runServerInbound(ServerWorld serverWorld, JsonObject jsonObject) {
-		MapLayerServlet.networkChanged();
+		MapLayerServlet.networkChanged(serverWorld);
 		// Check if there are any rail nodes that need to be reset
 		new DeleteDataResponse(new JsonReader(jsonObject)).iterateRailNodePosition(railNodePosition -> BlockNode.resetRailNode(serverWorld, Init.positionToBlockPos(railNodePosition)));
 	}

@@ -4,6 +4,7 @@ import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.ServerTask;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
@@ -40,6 +41,8 @@ import java.util.function.Predicate;
 public final class TrackUndo {
 
 	public static final int MAX_STEPS = 20;
+	/** Reads of the rails before an undo stops waiting for others to pause their edits, a few seconds. */
+	private static final int MAX_READS = 20;
 	private static final Map<UUID, Deque<Step>> STEPS = new ConcurrentHashMap<>();
 	/** Players whose undo is waiting for the core; pressing again meanwhile does nothing. */
 	private static final Set<UUID> UNDOING = ConcurrentHashMap.newKeySet();
@@ -95,17 +98,35 @@ public final class TrackUndo {
 		}
 
 		UNDOING.add(uuid);
+		read(player, step, world, server, 1);
+	}
+
+	/**
+	 * Reads the rails and undoes the step, both on the state after the last edit: one sent while the rails were being read
+	 * would be overwritten, so they are read again.
+	 */
+	private static void read(ServerPlayerEntity player, Step step, ServerWorld world, MinecraftServer server, int reads) {
+		final int edits = Init.networkEdits();
 		final String dimension = Init.getWorldId(new org.mtr.mapping.holder.World(world));
 		// the core runs queued reads before queued changes, so wait one round for the last change to land before reading
-		ServerRails.withSimulator(server, dimension, simulator -> true, ready -> ServerRails.withSimulator(server, dimension, simulator -> currentRails(simulator, step), current -> {
-			UNDOING.remove(uuid);
+		ServerRails.withSimulator(server, dimension, simulator -> true, ready -> later(server, () -> ServerRails.withSimulator(server, dimension, simulator -> currentRails(simulator, step), current -> {
+			if (current != null && edits != Init.networkEdits() && reads < MAX_READS) {
+				later(server, () -> read(player, step, world, server, reads + 1));
+				return;
+			}
+			UNDOING.remove(player.getUuid());
 			if (current == null) {
 				push(player, step);
 				player.sendMessage(Text.translatable("message.aurelia_transit_architecture.brush.refused.no_answer").formatted(Formatting.RED), true);
 				return;
 			}
 			apply(player, world, plan(step, world::getBlockState, pos -> world.getBlockState(pos).getBlock() instanceof BlockNode, current));
-		}));
+		})));
+	}
+
+	/** Not at once, also from the server thread: a core that runs on it takes the edits it was sent only after its questions. */
+	private static void later(MinecraftServer server, Runnable task) {
+		server.send(new ServerTask(server.getTicks(), task));
 	}
 
 	/** The core's rail for each of the step's rails, as text; null where there is none now. Simulator thread only. */

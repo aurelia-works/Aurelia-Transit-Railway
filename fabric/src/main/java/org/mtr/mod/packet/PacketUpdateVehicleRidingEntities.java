@@ -57,7 +57,7 @@ public final class PacketUpdateVehicleRidingEntities extends PacketRequestRespon
 	protected void runServerOutbound(ServerWorld serverWorld, @Nullable ServerPlayerEntity serverPlayerEntity) {
 		super.runServerOutbound(serverWorld, serverPlayerEntity);
 		if (serverPlayerEntity != null) {
-			Init.updateRidingEntity(serverPlayerEntity, dismount);
+			Init.updateRidingEntity(serverPlayerEntity, dismount, Utilities.parseJson(content).get("vehicleId").getAsLong());
 		}
 	}
 

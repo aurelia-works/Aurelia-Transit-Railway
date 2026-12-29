@@ -38,7 +38,7 @@ public final class PacketUpdateData extends PacketRequestResponseBase {
 
 	@Override
 	protected void runServerInbound(ServerWorld serverWorld, JsonObject jsonObject) {
-		MapLayerServlet.networkChanged();
+		MapLayerServlet.networkChanged(serverWorld);
 	}
 
 	@Override
@@ -77,7 +77,7 @@ public final class PacketUpdateData extends PacketRequestResponseBase {
 	}
 
 	public static void sendDirectlyToClientDepotUpdate(ServerWorld serverWorld, UpdateDataResponse updateDataResponse) {
-		MapLayerServlet.networkChanged();
+		MapLayerServlet.networkChanged(serverWorld);
 		MinecraftServerHelper.iteratePlayers(serverWorld, serverPlayerEntityNew -> Init.REGISTRY.sendPacketToClient(serverPlayerEntityNew, new PacketUpdateData(Utilities.getJsonObjectFromData(updateDataResponse).toString())));
 	}
 

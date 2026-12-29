@@ -61,7 +61,7 @@ public final class SeatBookingSync {
 	private static SeatBookings active = new SeatBookings();
 	private static int ticks;
 	/**
-	 * Players who said they boarded, and the vehicle, until MTR tells the server they ride: their booked seat is freed then.
+	 * Players who said they boarded, and the vehicle, until MTR tells the server they ride it: their booked seat is freed then.
 	 * No time limit, since MTR's client says nothing while the player stands still; getting off or leaving ends the wait. Server thread.
 	 */
 	private static final Map<UUID, Long> BOARDING = new HashMap<>();
@@ -184,7 +184,7 @@ public final class SeatBookingSync {
 			return;
 		}
 		final long now = System.currentTimeMillis();
-		if (Init.isRiding(holder)) {
+		if (Init.isRiding(holder, vehicleId)) {
 			seat(server, holder, vehicleId, now);
 		} else {
 			BOARDING.put(holder, vehicleId);
@@ -193,7 +193,7 @@ public final class SeatBookingSync {
 
 	private static void board(MinecraftServer server) {
 		for (final UUID holder : List.copyOf(BOARDING.keySet())) {
-			if (Init.isRiding(holder)) {
+			if (Init.isRiding(holder, BOARDING.get(holder))) {
 				seat(server, holder, BOARDING.remove(holder), System.currentTimeMillis());
 			}
 		}

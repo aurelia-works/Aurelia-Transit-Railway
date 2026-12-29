@@ -9,6 +9,7 @@ import net.minecraft.test.GameTestException;
 import net.minecraft.test.TestContext;
 import net.minecraft.util.math.BlockPos;
 import org.mtr.aurelia.track.RailJson;
+import org.mtr.aurelia.track.ServerRails;
 import org.mtr.aurelia.track.TrackRotatorItem;
 import org.mtr.aurelia.track.TrackUndo;
 import org.mtr.core.data.Data;
@@ -19,6 +20,7 @@ import org.mtr.core.simulation.Simulator;
 import org.mtr.core.tool.Angle;
 import org.mtr.libraries.com.google.gson.JsonParser;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import org.mtr.mod.Init;
 import org.mtr.mod.packet.PacketUpdateData;
 
 /** Ctrl+Z with the track rotator, with a second player and against MTR's real core. */
@@ -89,6 +91,39 @@ public final class TrackUndoGameTests implements FabricGameTest {
 			remove(world, player);
 			context.complete();
 		});
+	}
+
+	/** An edit sent while the undo is reading the rails was not in what it read, and was overwritten. */
+	@GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = SETTLE_TICKS * 8)
+	public void undoLeavesAnEditSentMeanwhileAlone(TestContext context) {
+		final ServerWorld world = context.getWorld();
+		final BlockPos node1 = placeNode(context, 1);
+		final BlockPos node2 = placeNode(context, 7);
+		final Position position1 = new Position(node1.getX(), node1.getY(), node1.getZ());
+		final Position position2 = new Position(node2.getX(), node2.getY(), node2.getZ());
+		final Simulator simulator = RailNodeGameTests.simulator(world);
+		final ServerPlayerEntity player = context.createMockCreativeServerPlayerInWorld();
+		sendRail(world, position1, position2, 60);
+		context.runAtTick(SETTLE_TICKS, () -> {
+			TrackUndo.push(player, new TrackUndo.Step(world.getRegistryKey()).rail(rail(position1, position2, 40), rail(position1, position2, 60)));
+			TrackUndo.undo(player);
+			// answered right after the undo's own first question, so this edit is sent while its second one is on the way
+			ServerRails.withSimulator(world.getServer(), Init.getWorldId(new org.mtr.mapping.holder.World(world)), asked -> true, ready -> sendRail(world, position1, position2, 80));
+		});
+		context.runAtTick(SETTLE_TICKS * 3, () -> {
+			final Rail now = Data.tryGet(simulator.positionsToRail, position1, position2);
+			remove(world, player);
+			check(now != null && now.getSpeedLimitKilometersPerHour(false) == 80, "the undo overwrote an edit made meanwhile: " + (now == null ? "no rail" : now.getSpeedLimitKilometersPerHour(false)));
+			context.complete();
+		});
+	}
+
+	private static Rail rail(Position position1, Position position2, int speed) {
+		return Rail.newRail(position1, Angle.S, position2, Angle.N, Rail.Shape.QUADRATIC, 0, new ObjectArrayList<>(), speed, speed, false, false, true, false, false, TransportMode.TRAIN);
+	}
+
+	private static void sendRail(ServerWorld world, Position position1, Position position2, int speed) {
+		PacketUpdateData.sendDirectlyToServerRail(new org.mtr.mapping.holder.ServerWorld(world), rail(position1, position2, speed));
 	}
 
 	private static BlockPos placeNode(TestContext context, int z) {

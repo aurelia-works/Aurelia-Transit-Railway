@@ -17,6 +17,7 @@ import net.minecraft.network.packet.Packet;
 import net.minecraft.server.network.ServerPlayNetworkHandler;
 import net.minecraft.server.dedicated.DedicatedPlayerManager;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.network.ServerPlayerInteractionManager;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.GameMode;
 import net.minecraft.world.World;
@@ -24,6 +25,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mtr.aurelia.config.AureliaSettings;
+import org.mtr.aurelia.depot.LineStartTurns;
+import org.mtr.aurelia.depot.LineStarter;
 import org.mtr.aurelia.ride.SeatBookingSync;
 import org.mtr.aurelia.ride.SeatBookings;
 import org.mtr.aurelia.ride.SeatClaims;
@@ -31,6 +34,7 @@ import org.mtr.aurelia.track.BrushTools;
 import org.mtr.aurelia.track.TrackRotatorItem;
 import org.mtr.aurelia.track.TrackUndo;
 import org.mtr.aurelia.vehicle.RoadVehicleSettings;
+import org.mtr.core.data.VehicleCar;
 import org.mtr.libraries.com.google.gson.JsonObject;
 import org.mtr.libraries.com.google.gson.JsonParser;
 
@@ -177,6 +181,80 @@ class TwoPlayerFailuresTest {
 			((Map<?, ?>) ridingField.get(null)).remove(holder.getUuid());
 			SeatClaims.SERVER.release(sitter.getUuid());
 			activeField.set(null, new SeatBookings());
+		}
+	}
+
+	/** A player who said they boarded one train and then rides another frees no seat on the first. */
+	@Test
+	void ridingAnotherTrainDoesNotFreeABookedSeat() throws Exception {
+		final FakePlayers.Server server = FakePlayers.server();
+		FakePlayers.set(MinecraftServer.class, server, "playerManager", FakePlayers.make(EmptyPlayerManager.class));
+		final ServerPlayerEntity holder = FakePlayers.player(server, GameMode.SURVIVAL, false);
+		final ServerPlayerEntity sitter = FakePlayers.player(server, GameMode.SURVIVAL, false);
+		final org.mtr.mapping.holder.ServerPlayerEntity mapped = new org.mtr.mapping.holder.ServerPlayerEntity(holder);
+		final long now = System.currentTimeMillis();
+		final Field activeField = SeatBookingSync.class.getDeclaredField("active");
+		activeField.setAccessible(true);
+		final SeatBookings bookings = new SeatBookings();
+		bookings.set("express", true);
+		assertEquals(SeatBookings.Result.BOOKED, bookings.book(holder.getUuid(), 11, 0, 3, "express", now));
+		activeField.set(null, bookings);
+		try {
+			assertTrue(SeatClaims.SERVER.claim(sitter.getUuid(), 11, 0, 3, now));
+			final PacketByteBuf buf = PacketByteBufs.create();
+			buf.writeBoolean(true);
+			buf.writeLong(11);
+			seatRideReceiver.receive(server, holder, FakePlayers.handler(holder), buf, null);
+			server.runQueued();
+			Init.updateRidingEntity(mapped, false, 22);
+			ServerTickEvents.END_SERVER_TICK.invoker().onEndTick(server);
+			assertEquals(sitter.getUuid(), SeatClaims.SERVER.holder(11, 0, 3, System.currentTimeMillis()), "riding train 22 freed a seat on train 11");
+
+			Init.updateRidingEntity(mapped, false, 11);
+			ServerTickEvents.END_SERVER_TICK.invoker().onEndTick(server);
+			assertNull(SeatClaims.SERVER.holder(11, 0, 3, System.currentTimeMillis()), "once aboard train 11 the sitter is asked to move");
+		} finally {
+			final Field ridingField = Init.class.getDeclaredField("RIDING_PLAYERS");
+			ridingField.setAccessible(true);
+			((Map<?, ?>) ridingField.get(null)).remove(holder.getUuid());
+			SeatClaims.SERVER.release(sitter.getUuid());
+			activeField.set(null, new SeatBookings());
+		}
+	}
+
+	/** A request that waited for its turn is refused when its player may no longer edit by then. */
+	@Test
+	void aWaitingLineStartEndsWhenItsPlayerMayNoLongerEdit() throws Exception {
+		LineStarter.registerServer();
+		final ServerPlayNetworking.PlayChannelHandler ask = ServerPlayNetworking.unregisterGlobalReceiver(LineStarter.ASK);
+		final Field turnsField = LineStarter.class.getDeclaredField("TURNS");
+		turnsField.setAccessible(true);
+		final LineStartTurns turns = (LineStartTurns) turnsField.get(null);
+		final Field currentField = LineStartTurns.class.getDeclaredField("current");
+		currentField.setAccessible(true);
+		final LineStartTurns.Request first = new LineStartTurns.Request() {
+			@Override
+			public void begin() {
+			}
+
+			@Override
+			public void giveUp() {
+			}
+		};
+		final FakePlayers.Server server = FakePlayers.server();
+		final ServerPlayerEntity player = FakePlayers.player(server, GameMode.CREATIVE, false);
+		hearNothing(player);
+		final VehicleCar car = new VehicleCar("car", 20, 3, -5, 5, 0, 0);
+		try {
+			turns.ask(UUID.randomUUID(), first);
+			ask.receive(server, player, player.networkHandler, LineStarter.request(List.of(new LineStarter.Train(car, car, car))), null);
+			server.runQueued();
+			assertTrue(turns.holds(first), "the request waits");
+			FakePlayers.set(ServerPlayerInteractionManager.class, player.interactionManager, "gameMode", GameMode.SPECTATOR);
+			turns.done(first);
+			assertNull(currentField.get(turns), "a spectator's line was planned");
+		} finally {
+			turns.clear();
 		}
 	}
 

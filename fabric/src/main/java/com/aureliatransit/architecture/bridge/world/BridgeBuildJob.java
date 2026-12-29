@@ -139,6 +139,7 @@ final class BridgeBuildJob implements BridgeTask {
 			return;
 		}
 		finished = true;
+		BridgeSessions.takeOver(owner, world.getRegistryKey(), cells());
 		BridgeSessions.rememberUndo(owner, world.getRegistryKey(), rail, undo);
 		done.accept(List.copyOf(undo));
 		if (placed == 0 && skipped == 0 && missing == 0) {

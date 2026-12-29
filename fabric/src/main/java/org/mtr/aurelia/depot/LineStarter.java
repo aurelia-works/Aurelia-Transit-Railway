@@ -160,29 +160,27 @@ public final class LineStarter {
 			answer(player, new Answer(Outcome.FAILED));
 			return;
 		}
-		TURNS.ask(player.getUuid(), new Turn(player, trains));
+		TURNS.ask(player.getUuid(), new Turn(player, player.getServerWorld(), trains));
 	}
 
 	/** A player's request, planned only once the one before it has its answer. */
-	private record Turn(ServerPlayerEntity player, List<Train> trains) implements LineStartTurns.Request {
+	private record Turn(ServerPlayerEntity player, ServerWorld world, List<Train> trains) implements LineStartTurns.Request {
 		@Override
 		public void begin() {
 			if (player.isDisconnected()) {
 				TURNS.done(this);
 				return;
 			}
-			if (player.isRemoved()) {
-				// died or changed world while waiting: this is no longer where they are
+			if (!stillMay()) {
 				reply(new Answer(Outcome.FAILED));
 				return;
 			}
-			final ServerWorld world = player.getServerWorld();
 			final Position here = new Position(player.getBlockX(), player.getBlockY(), player.getBlockZ());
 			ServerRails.withSimulator(player.getServer(), Init.getWorldId(new org.mtr.mapping.holder.World(world)), simulator -> plan(simulator, here), plan -> {
 				if (!TURNS.holds(this)) {
 					return;
 				}
-				if (plan == null) {
+				if (plan == null || !stillMay()) {
 					reply(new Answer(Outcome.FAILED));
 				} else if (plan.refusal != null) {
 					reply(plan.refusal);
@@ -195,6 +193,11 @@ public final class LineStarter {
 					}
 				}
 			});
+		}
+
+		/** Not when they died, changed world or lost the right to edit while waiting. */
+		private boolean stillMay() {
+			return !player.isRemoved() && player.getServerWorld() == world && DashboardPackets.mayEdit(player);
 		}
 
 		@Override

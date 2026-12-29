@@ -78,6 +78,7 @@ public final class PocketTimetableNetworking {
 		}
 		final int now = player.getServer().getTicks();
 		if (mayGiveNewSheet(LAST_NEW_SHEET.get(player.getUuid()), now)) {
+			LAST_NEW_SHEET.values().removeIf(last -> mayGiveNewSheet(last, now));
 			LAST_NEW_SHEET.put(player.getUuid(), now);
 			player.getInventory().offerOrDrop(PocketTimetableItem.printed(sheet));
 		} else {
