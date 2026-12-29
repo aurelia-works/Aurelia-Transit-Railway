@@ -38,6 +38,7 @@ import org.mtr.mod.packet.PacketUpdateData;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 
@@ -260,13 +261,22 @@ public final class LineStarter {
 				continue;
 			}
 			final boolean straight = position.getY() == next.getY() && (position.getX() == next.getX() || position.getZ() == next.getZ());
-			if (rail.canTurnBack() && straight && position.manhattanDistance(next) >= MIN_SIDING_LENGTH) {
+			if (rail.canTurnBack() && straight && position.manhattanDistance(next) >= MIN_SIDING_LENGTH && !inDepot(simulator, (position.getX() + next.getX()) / 2, position.getY(), (position.getZ() + next.getZ()) / 2)) {
 				ends.add(new End(next, rail.getStartAngle(next), position));
 			}
-			ends.add(new End(position, rail.getStartAngle(position).getOpposite(), null));
+			final Angle angle = rail.getStartAngle(position).getOpposite();
+			if (Arrays.stream(SIDING_LENGTHS).noneMatch(length -> inDepot(simulator, position.getX() + Math.round(angle.cos * length / 2), position.getY(), position.getZ() + Math.round(angle.sin * length / 2)))) {
+				ends.add(new End(position, angle, null));
+			}
 		}
 		ends.sort(Comparator.comparingLong(end -> Math.min(end.from.manhattanDistance(stop), end.from.manhattanDistance(otherStop))));
 		return ends;
+	}
+
+	/** MTR gives a siding to the depot its middle is in, so a new line's siding must not have its middle in another depot. */
+	private static boolean inDepot(Simulator simulator, long x, long y, long z) {
+		final Position middle = new Position(x, y, z);
+		return simulator.depots.stream().anyMatch(depot -> depot.getTransportMode() == TransportMode.TRAIN && depot.inArea(middle));
 	}
 
 	private static List<Platform> platforms(Station station) {

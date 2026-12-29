@@ -32,7 +32,9 @@ import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import java.lang.reflect.Method;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -105,6 +107,24 @@ class LineStarterTest {
 		assertEquals("none", chosenSiding(simulator), "manual mode");
 	}
 
+	/** MTR gives a siding to the depot around its middle, so one laid inside another depot would leave the new line without a train. */
+	@Test
+	void aNewSidingIsNotLaidInsideAnotherDepot(@TempDir Path folder) throws Exception {
+		final Simulator simulator = new Simulator(DIMENSIONS[0], DIMENSIONS, folder, false);
+		track(simulator, 90, 110);
+		station(simulator, 110);
+		track(simulator, 140, 200);
+		station(simulator, 200);
+		simulator.sync();
+		assertEquals(Set.of(90L, 230L), newSidingsFrom(simulator), "both ends of the track");
+
+		final Depot depot = new Depot(TransportMode.TRAIN, simulator);
+		depot.setCorners(new Position(40, 0, -2), new Position(80, 100, 2));
+		simulator.depots.add(depot);
+		simulator.sync();
+		assertEquals(Set.of(230L), newSidingsFrom(simulator), "only the end away from the depot");
+	}
+
 	/** What the server sends back for a request that arrives from this player. */
 	private static List<LineStarter.Outcome> answers(ServerPlayNetworking.PlayChannelHandler receiver, GameMode gameMode, List<LineStarter.Train> trains) {
 		final List<LineStarter.Outcome> answers = new ArrayList<>();
@@ -131,12 +151,25 @@ class LineStarterTest {
 
 	/** The name of the siding the starter would put its train on. */
 	private static String chosenSiding(Simulator simulator) throws ReflectiveOperationException {
+		final JsonObject siding = (JsonObject) read(plan(simulator), "siding");
+		return siding == null ? "none" : siding.get("name").getAsString();
+	}
+
+	/** The x of every track end from which the starter may lay a siding. */
+	private static Set<Long> newSidingsFrom(Simulator simulator) throws ReflectiveOperationException {
+		final Set<Long> from = new HashSet<>();
+		for (final Object end : (List<?>) read(plan(simulator), "ends")) {
+			from.add(((Position) read(end, "from")).getX());
+		}
+		return from;
+	}
+
+	private static Object plan(Simulator simulator) throws ReflectiveOperationException {
 		final Method plan = LineStarter.class.getDeclaredMethod("plan", Simulator.class, Position.class);
 		plan.setAccessible(true);
 		final Object made = plan.invoke(null, simulator, new Position(100, 64, 0));
 		assertNull(read(made, "refusal"), "the two stations are joined");
-		final JsonObject siding = (JsonObject) read(made, "siding");
-		return siding == null ? "none" : siding.get("name").getAsString();
+		return made;
 	}
 
 	private static Object read(Object plan, String component) throws ReflectiveOperationException {

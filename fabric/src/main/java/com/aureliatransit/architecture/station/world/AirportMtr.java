@@ -191,8 +191,14 @@ final class AirportMtr {
 		}
 		Init.sendMessageC2S("update_data", server, mtrWorld, next, (UpdateDataResponse named) -> {
 			PacketUpdateData.sendDirectlyToClientDepotUpdate(serverWorld, named);
-			DepotPaths.generate(server, mtrWorld, depot.getId(), () -> out.accept(
-					Text.literal("Airport: MTR route and depot made; the depot is generating the planes' path.").formatted(Formatting.GREEN)));
+			if (log.airportsTaken()) {
+				return;
+			}
+			DepotPaths.generate(server, mtrWorld, depot.getId(), () -> {
+				if (!log.airportsTaken()) {
+					out.accept(Text.literal("Airport: MTR route and depot made; the depot is generating the planes' path.").formatted(Formatting.GREEN));
+				}
+			});
 		}, UpdateDataResponse.class);
 	}
 

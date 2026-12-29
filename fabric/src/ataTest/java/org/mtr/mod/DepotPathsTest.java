@@ -30,7 +30,7 @@ class DepotPathsTest {
 		final Field client = open(MinecraftClient.class, "instance");
 		final Object engineBefore = engine.get(null);
 		final Object clientBefore = client.get(null);
-		// ticked by hand, on any free port
+		// ticked by hand; port 0 opens no web server
 		final Main main = new Main(folder, 0, false, false, webserver -> {
 		}, "minecraft/overworld");
 		try {
