@@ -100,7 +100,7 @@ public final class AureliaSettings {
 	private AureliaSettings() {
 	}
 
-	/** Reads the one file, migrating the old ones on the first start. Called once at client init. */
+	/** Reads the one file, migrating the old ones on the first start. Called at client init, and on a server before its road vehicle settings are read. */
 	public static synchronized void load(Path configDir) {
 		final Path nextFile = configDir.resolve("aurelia").resolve(FILE);
 		if (nextFile.equals(file)) {
@@ -154,7 +154,7 @@ public final class AureliaSettings {
 		}
 	}
 
-	/** Writes any change now: called as the game stops, and before another file is loaded. A failed write is logged once, not retried every tick. */
+	/** Writes any change now: called as the game stops, before another file is loaded, and when a server's settings change. A failed write is logged once, not retried every tick. */
 	public static synchronized void flush() {
 		if (dirty) {
 			dirty = false;
