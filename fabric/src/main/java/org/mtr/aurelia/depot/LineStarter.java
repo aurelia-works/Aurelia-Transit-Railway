@@ -95,8 +95,8 @@ public final class LineStarter {
 	public record Train(VehicleCar front, VehicleCar middle, VehicleCar rear) {
 	}
 
-	/** Where a siding can go: from the track's end {@code from}, straight on in {@code angle}; or in place of the turn-back rail there. */
-	private record End(Position from, Angle angle, @Nullable Position replaces) {
+	/** Where a siding can go: from the track's end {@code from}, straight on in {@code angle} for one of {@code lengths}; or in place of the turn-back rail there. */
+	private record End(Position from, Angle angle, @Nullable Position replaces, List<Integer> lengths) {
 	}
 
 	/** @param siding a free siding as JSON, null to lay one at one of {@code ends}; @param depot its depot without routes, if any */
@@ -261,12 +261,13 @@ public final class LineStarter {
 				continue;
 			}
 			final boolean straight = position.getY() == next.getY() && (position.getX() == next.getX() || position.getZ() == next.getZ());
-			if (rail.canTurnBack() && straight && position.manhattanDistance(next) >= MIN_SIDING_LENGTH && !inDepot(simulator, (position.getX() + next.getX()) / 2, position.getY(), (position.getZ() + next.getZ()) / 2)) {
-				ends.add(new End(next, rail.getStartAngle(next), position));
+			if (rail.canTurnBack() && straight && position.manhattanDistance(next) >= MIN_SIDING_LENGTH && !inDepot(simulator, position, next)) {
+				ends.add(new End(next, rail.getStartAngle(next), position, List.of()));
 			}
 			final Angle angle = rail.getStartAngle(position).getOpposite();
-			if (Arrays.stream(SIDING_LENGTHS).noneMatch(length -> inDepot(simulator, position.getX() + Math.round(angle.cos * length / 2), position.getY(), position.getZ() + Math.round(angle.sin * length / 2)))) {
-				ends.add(new End(position, angle, null));
+			final List<Integer> lengths = Arrays.stream(SIDING_LENGTHS).filter(length -> !inDepot(simulator, position, far(position, angle, length))).boxed().toList();
+			if (!lengths.isEmpty()) {
+				ends.add(new End(position, angle, null, lengths));
 			}
 		}
 		ends.sort(Comparator.comparingLong(end -> Math.min(end.from.manhattanDistance(stop), end.from.manhattanDistance(otherStop))));
@@ -274,9 +275,15 @@ public final class LineStarter {
 	}
 
 	/** MTR gives a siding to the depot its middle is in, so a new line's siding must not have its middle in another depot. */
-	private static boolean inDepot(Simulator simulator, long x, long y, long z) {
-		final Position middle = new Position(x, y, z);
+	private static boolean inDepot(Simulator simulator, Position end1, Position end2) {
+		// halved the way MTR does it
+		final Position middle = new Position((end1.getX() + end2.getX()) / 2, (end1.getY() + end2.getY()) / 2, (end1.getZ() + end2.getZ()) / 2);
 		return simulator.depots.stream().anyMatch(depot -> depot.getTransportMode() == TransportMode.TRAIN && depot.inArea(middle));
+	}
+
+	/** The other end of a siding laid straight on from {@code from}. */
+	private static Position far(Position from, Angle angle, int length) {
+		return new Position(from.getX() + Math.round(angle.cos) * length, from.getY(), from.getZ() + Math.round(angle.sin) * length);
 	}
 
 	private static List<Platform> platforms(Station station) {
@@ -356,12 +363,12 @@ public final class LineStarter {
 				continue;
 			}
 			final int room = room(world, from, dx, dz);
-			for (final int length : SIDING_LENGTHS) {
+			for (final int length : end.lengths) {
 				if (length <= room) {
-					final BlockPos to = from.add(dx * length, 0, dz * length);
+					final Position to = far(end.from, end.angle, length);
 					world.setBlockState(from, connected(node));
-					world.setBlockState(to, connected(node));
-					return new Position[]{end.from, new Position(to.getX(), to.getY(), to.getZ())};
+					world.setBlockState(block(to), connected(node));
+					return new Position[]{end.from, to};
 				}
 			}
 		}

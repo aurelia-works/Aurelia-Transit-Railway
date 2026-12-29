@@ -123,6 +123,11 @@ class LineStarterTest {
 		simulator.depots.add(depot);
 		simulator.sync();
 		assertEquals(Set.of(230L), newSidingsFrom(simulator), "only the end away from the depot");
+
+		// far enough off for a shorter siding: 86 blocks from x = 90 have their middle at 47, 65 blocks at 57
+		depot.setCorners(new Position(40, 0, -2), new Position(50, 100, 2));
+		simulator.sync();
+		assertEquals(Set.of(90L, 230L), newSidingsFrom(simulator), "a shorter siding still fits");
 	}
 
 	/** What the server sends back for a request that arrives from this player. */
