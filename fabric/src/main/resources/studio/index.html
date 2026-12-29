@@ -385,8 +385,8 @@
 			<div class="dock">
 				<div id="game" class="game" hidden>
 					<div class="dock-row main-actions">
-						<button type="button" class="tonal" data-send="plan" title="Plan this station in front of you, facing the way you look">Plan in front of me</button>
-						<button type="button" class="go" data-send="build" title="Build the planned station">Build it</button>
+						<button type="button" class="tonal" data-send="plan" disabled title="Plan this station in front of you, facing the way you look">Plan in front of me</button>
+						<button type="button" class="go" data-send="build" disabled title="Build the planned station">Build it</button>
 					</div>
 					<div class="dock-row quiet">
 						<button type="button" data-send="cancel">Cancel plan</button>
@@ -401,11 +401,11 @@
 					<p id="fileNote" class="note st-only" role="status"></p>
 				</div>
 				<div id="offline" class="offline" hidden>
-					<button type="button" class="primary wide" id="copyCmd">Copy /ata_station command</button>
+					<button type="button" class="primary wide" id="copyCmd" disabled>Copy /ata_station command</button>
 					<p class="note" id="cmdNote">Paste in world chat to preview, or open Studio from the Station Wrench to build directly.</p>
 				</div>
 				<div class="dock-row export">
-					<button type="button" id="exportBtn" title="Download the planned station as a .schem file for WorldEdit, FAWE or Litematica">Download .schem</button>
+					<button type="button" id="exportBtn" disabled title="Download the planned station as a .schem file for WorldEdit, FAWE or Litematica">Download .schem</button>
 				</div>
 				<p class="note" id="exportNote" role="status"></p>
 			</div>
