@@ -1,6 +1,5 @@
 import org.apache.tools.ant.filters.ReplaceTokens
 import org.mtr.core.Generator
-import org.mtr.core.WebserverSetup
 import org.mtr.mod.BuildTools
 
 plugins {
@@ -271,7 +270,7 @@ tasks.register("setupFiles") {
 	Generator.generateJava(project, "schema/config", "mod/generated/config", false, "mod.config")
 	Generator.generateJava(project, "schema/resource", "mod/generated/resource", false, "core.data", "mod.resource")
 	Generator.generateJava(project, "schema/legacy", "legacy/generated/resource", false)
-	WebserverSetup.setup(project.rootDir, "fabric/", "mod")
+	buildTools.writeWebserverResources(rootProject.file("website/dist/website/browser").toPath())
 }
 
 build {

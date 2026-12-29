@@ -26,6 +26,9 @@ jobs:
         run: python3 tools/ci/release_gate.py "$(git rev-parse HEAD)"
   release:
     needs: gate
+    env:
+      # A missing ffmpeg, oggenc, Pillow or fonttools fails the build. Without this the jar quietly comes out bigger and different
+      ATR_SLIM_STRICT: 1
     permissions:
       contents: write
     runs-on: ubuntu-latest

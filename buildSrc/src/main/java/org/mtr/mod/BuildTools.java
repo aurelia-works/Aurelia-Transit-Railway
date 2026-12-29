@@ -18,6 +18,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -34,6 +35,8 @@ public class BuildTools {
 	private final Logger logger;
 
 	private static final String LOADER = "fabric";
+	/** As long as a string in a class file can be, in the worst case of two bytes a character. */
+	private static final int MAX_STRING = 32768;
 
 	public BuildTools(String minecraftVersion, Project project) throws IOException {
 		this.minecraftVersion = minecraftVersion;
@@ -162,6 +165,31 @@ public class BuildTools {
 		final Path directory = path.getParent().resolve("build/release");
 		Files.createDirectories(directory);
 		Files.copy(path.resolve(String.format("build/libs/%s-%s.jar", LOADER, version)), directory.resolve(String.format("ATR-%s-%s-mc%s%s.jar", LOADER, version, minecraftVersion, excludeAssets ? "-server" : "")), StandardCopyOption.REPLACE_EXISTING);
+	}
+
+	/**
+	 * Puts the built Resource Pack Creator page into a class, the way the Core's {@code WebserverSetup} does, but in name
+	 * order. That one takes the disk's order, which differs between machines, and downloads a file nothing here uses.
+	 */
+	public void writeWebserverResources(Path page) throws IOException {
+		final StringBuilder source = new StringBuilder("package org.mtr.mod.generated;@javax.annotation.Nullable public final class WebserverResources{public static String get(String resource){switch(resource.startsWith(\"/\")?resource.substring(1):resource){");
+		if (Files.isDirectory(page)) {
+			final List<Path> files;
+			try (final Stream<Path> stream = Files.walk(page)) {
+				files = stream.filter(Files::isRegularFile).sorted(Comparator.comparing(file -> file.getFileName().toString())).toList();
+			}
+			for (final Path file : files) {
+				final String content = Files.readString(file, StandardCharsets.UTF_8);
+				final List<String> parts = new ArrayList<>();
+				for (int i = 0; i < content.length(); i += MAX_STRING) {
+					final String part = content.substring(i, Math.min(content.length(), i + MAX_STRING));
+					parts.add("\"" + part.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replaceAll("[\r\t]", "") + "\"");
+				}
+				source.append(String.format("case \"%s\":return new StringBuilder(%s).toString();", file.getFileName(), String.join(").append(", parts)));
+			}
+		}
+		source.append("default:return null;}}}");
+		FileUtils.write(path.resolve("src/main/java/org/mtr/mod/generated/WebserverResources.java").toFile(), source.toString(), StandardCharsets.UTF_8);
 	}
 
 	/** {@code org.mtr.mod.Patreon} is part of MTR 4.0.5, so the class stays; ATR has no supporter list to put in it. */
