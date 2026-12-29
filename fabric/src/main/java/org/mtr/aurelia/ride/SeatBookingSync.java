@@ -31,7 +31,9 @@ import org.mtr.aurelia.Operators;
 import org.mtr.mod.Init;
 import org.mtr.mod.packet.PacketRidePose;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -58,6 +60,12 @@ public final class SeatBookingSync {
 
 	private static SeatBookings active = new SeatBookings();
 	private static int ticks;
+	/** Players who said they boarded before MTR told the server they ride: their booked seat is freed once it does. Server thread. */
+	private static final Map<UUID, Boarding> BOARDING = new HashMap<>();
+	private static final long BOARDING_MILLIS = 5000;
+
+	private record Boarding(long vehicleId, long until) {
+	}
 
 	private SeatBookingSync() {
 	}
@@ -70,9 +78,13 @@ public final class SeatBookingSync {
 		});
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			active = new SeatBookings();
+			BOARDING.clear();
 			SeatClaims.reserved = (uuid, vehicleId, car, seat) -> false;
 		});
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
+			if (!BOARDING.isEmpty()) {
+				board(server, System.currentTimeMillis());
+			}
 			if (++ticks >= EXPIRE_TICKS) {
 				ticks = 0;
 				if (active.expire(System.currentTimeMillis())) {
@@ -84,6 +96,7 @@ public final class SeatBookingSync {
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> server.execute(() -> {
 			final UUID holder = handler.getPlayer().getUuid();
 			SeatClaims.SERVER.release(holder);
+			BOARDING.remove(holder);
 			if (active.disconnected(holder)) {
 				sendAll(server);
 			}
@@ -164,6 +177,7 @@ public final class SeatBookingSync {
 
 	private static void ride(MinecraftServer server, ServerPlayerEntity player, boolean boarded, long vehicleId) {
 		final UUID holder = player.getUuid();
+		BOARDING.remove(holder);
 		if (!boarded) {
 			if (active.left(holder, vehicleId)) {
 				sendAll(server);
@@ -171,6 +185,26 @@ public final class SeatBookingSync {
 			return;
 		}
 		final long now = System.currentTimeMillis();
+		if (Init.isRiding(holder)) {
+			seat(server, holder, vehicleId, now);
+		} else {
+			BOARDING.put(holder, new Boarding(vehicleId, now + BOARDING_MILLIS));
+		}
+	}
+
+	private static void board(MinecraftServer server, long now) {
+		for (final Map.Entry<UUID, Boarding> entry : List.copyOf(BOARDING.entrySet())) {
+			final boolean riding = Init.isRiding(entry.getKey());
+			if (riding || now > entry.getValue().until) {
+				BOARDING.remove(entry.getKey());
+			}
+			if (riding) {
+				seat(server, entry.getKey(), entry.getValue().vehicleId, now);
+			}
+		}
+	}
+
+	private static void seat(MinecraftServer server, UUID holder, long vehicleId, long now) {
 		final List<SeatBookings.Booking> kept = active.boarded(holder, vehicleId, now);
 		for (final SeatBookings.Booking booking : kept) {
 			// Whoever sits in the booked seat is asked to move: their seat is let go, which stands them up

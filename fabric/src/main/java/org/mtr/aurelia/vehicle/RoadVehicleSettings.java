@@ -85,9 +85,11 @@ public record RoadVehicleSettings(boolean enabled, int colour, int sizePercent, 
 		return from(JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject()).toJson();
 	}
 
+	/** Written at once: these are the server's settings, and a dedicated server has no client tick to write them later. */
 	public void save(Path configDir) {
 		AureliaSettings.load(configDir);
 		AureliaSettings.put(AureliaSettings.ROAD_VEHICLES, toJson());
+		AureliaSettings.flush();
 	}
 
 	public JsonObject toJson() {
