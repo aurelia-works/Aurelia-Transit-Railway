@@ -18,6 +18,7 @@ import net.minecraft.util.math.Direction;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Holds how far the tunnel has travelled, from 0 (retracted) to 1 (at the door), on the client; not saved, the renderer derives it
@@ -42,6 +43,9 @@ public class JetBridgeBlockEntity extends BlockEntity {
 	private final List<BlockPos> deck = new ArrayList<>();
 	private long deckUntil;
 	private int deckReach = -1;
+	/** Whose reports move the deck, until they have sent none for a while; not saved, a deck read from disk goes to the next report. */
+	private UUID deckHolder;
+	private long deckHolderUntil;
 
 	public JetBridgeBlockEntity(BlockPos pos, BlockState state) {
 		super(ModBlockEntities.JET_BRIDGE, pos, state);
@@ -87,12 +91,20 @@ public class JetBridgeBlockEntity extends BlockEntity {
 
 	/**
 	 * Server: lays (or keeps) the deck under a cab docked {@code reach} blocks out, for {@link #DECK_HOLD_TICKS} more ticks. Cells
-	 * only go where there is air or deck already, so nothing built there is replaced.
+	 * only go where there is air or deck already, so nothing built there is replaced. Every client reports its own reach, so only
+	 * one player moves the deck while it is down: whoever laid it, or the next to report once they have gone. The others keep it there.
 	 */
-	public void dock(ServerWorld world, float reach) {
+	public void dock(ServerWorld world, float reach, UUID reporter) {
+		if (deckReach < 0 || world.getTime() > deckHolderUntil) {
+			deckHolder = reporter;
+		}
 		deckUntil = world.getTime() + DECK_HOLD_TICKS;
+		final boolean holder = reporter.equals(deckHolder);
+		if (holder) {
+			deckHolderUntil = deckUntil;
+		}
 		final int rounded = Math.round(reach * 4);
-		if (rounded != deckReach) {
+		if (rounded != deckReach && holder) {
 			lift(world);
 			deckReach = rounded;
 			final Direction facing = facing();
