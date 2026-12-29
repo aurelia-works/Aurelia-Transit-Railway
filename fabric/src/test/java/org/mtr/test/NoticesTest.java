@@ -14,7 +14,8 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
- * Everything ATR ports must be credited in a file the jar ships. v1.2.0 shipped StationSticker's and Alphaes Letters' work
+ * What ATR ports must be credited in a file the jar ships. New ports are found by the header {@code Ported from Name (github...}
+ * or {@code (MIT...}; others need a line of their own here. v1.2.0 shipped StationSticker's and Alphaes Letters' work
  * while their notices stood only in CREDITS.md, which the jar leaves out.
  */
 public final class NoticesTest {
