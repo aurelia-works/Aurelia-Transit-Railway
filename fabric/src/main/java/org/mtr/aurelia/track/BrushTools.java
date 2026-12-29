@@ -137,7 +137,7 @@ public final class BrushTools {
 				skipped++;
 				continue;
 			}
-			step.rail(before);
+			step.rail(before, after);
 			changed.add(after);
 		}
 		if (changed.isEmpty()) {

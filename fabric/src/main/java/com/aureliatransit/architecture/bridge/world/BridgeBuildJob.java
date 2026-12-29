@@ -30,6 +30,7 @@ final class BridgeBuildJob implements BridgeTask {
 
 	private final ServerWorld world;
 	private final UUID owner;
+	private final String rail;
 	private final List<BridgeStampPlan.Placement> placements;
 	private final BlockState[] states;
 	private final Map<BlockPos, NbtCompound> entities;
@@ -46,10 +47,11 @@ final class BridgeBuildJob implements BridgeTask {
 	 * A build from placements and their palette, as the rail bridge builder plans them. {@code entities} is block entity data
 	 * written into the cells that get it; {@code done} receives the undo log when the build finishes.
 	 */
-	BridgeBuildJob(ServerWorld world, UUID owner, List<BridgeStampPlan.Placement> placements, List<String> palette, Map<BlockPos, NbtCompound> entities,
+	BridgeBuildJob(ServerWorld world, UUID owner, String rail, List<BridgeStampPlan.Placement> placements, List<String> palette, Map<BlockPos, NbtCompound> entities,
 			Consumer<List<Entry>> done) {
 		this.world = world;
 		this.owner = owner;
+		this.rail = rail;
 		this.placements = placements;
 		this.entities = entities;
 		this.done = done;
@@ -57,6 +59,11 @@ final class BridgeBuildJob implements BridgeTask {
 		for (int i = 0; i < states.length; i++) {
 			states[i] = BridgeStateCodec.decode(palette.get(i));
 		}
+	}
+
+	@Override
+	public String rail() {
+		return rail;
 	}
 
 	@Override
@@ -117,7 +124,7 @@ final class BridgeBuildJob implements BridgeTask {
 			return;
 		}
 		finished = true;
-		BridgeSessions.rememberUndo(owner, world.getRegistryKey(), undo);
+		BridgeSessions.rememberUndo(owner, world.getRegistryKey(), rail, undo);
 		done.accept(List.copyOf(undo));
 		if (placed == 0 && skipped == 0 && missing == 0) {
 			tell("The bridge already matches the template; nothing changed.", false);

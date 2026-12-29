@@ -119,7 +119,7 @@ class TwoPlayerFailuresTest {
 			final ServerPlayerEntity player = FakePlayers.player(server, mode, false);
 			hearNothing(player);
 			player.getInventory().setStack(0, new ItemStack(rotator));
-			TrackUndo.push(player, new TrackUndo.Step(World.OVERWORLD).block(BlockPos.ORIGIN, Blocks.STONE.getDefaultState()));
+			TrackUndo.push(player, new TrackUndo.Step(World.OVERWORLD).block(BlockPos.ORIGIN, Blocks.STONE.getDefaultState(), Blocks.DIRT.getDefaultState()));
 			brushUndoReceiver.receive(server, player, player.networkHandler, PacketByteBufs.empty(), null);
 			server.runQueued();
 			final boolean undone = TrackUndo.pop(player) == null;

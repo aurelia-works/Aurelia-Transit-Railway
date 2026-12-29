@@ -17,6 +17,7 @@ final class BridgeUndoJob implements BridgeTask {
 
 	private final ServerWorld world;
 	private final UUID owner;
+	private final String rail;
 	private final List<BridgeBuildJob.Entry> entries;
 	private final int total;
 	private int index;
@@ -25,12 +26,18 @@ final class BridgeUndoJob implements BridgeTask {
 	private int ticks;
 	private boolean finished;
 
-	BridgeUndoJob(ServerWorld world, UUID owner, List<BridgeBuildJob.Entry> entries) {
+	BridgeUndoJob(ServerWorld world, UUID owner, String rail, List<BridgeBuildJob.Entry> entries) {
 		this.world = world;
 		this.owner = owner;
+		this.rail = rail;
 		this.entries = new ArrayList<>(entries);
 		Collections.reverse(this.entries);
 		total = this.entries.size();
+	}
+
+	@Override
+	public String rail() {
+		return rail;
 	}
 
 	@Override
