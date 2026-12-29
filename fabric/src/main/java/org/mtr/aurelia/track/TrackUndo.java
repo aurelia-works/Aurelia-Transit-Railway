@@ -4,7 +4,6 @@ import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.ServerTask;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
@@ -13,7 +12,10 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 import org.mtr.core.data.Position;
 import org.mtr.core.data.Rail;
-import org.mtr.core.simulation.Simulator;
+import org.mtr.core.data.TwoPositionsBase;
+import org.mtr.core.operation.RailsRequest;
+import org.mtr.core.operation.RailsResponse;
+import org.mtr.core.servlet.OperationProcessor;
 import org.mtr.libraries.com.google.gson.JsonObject;
 import org.mtr.libraries.com.google.gson.JsonParser;
 import org.mtr.mod.Init;
@@ -24,6 +26,7 @@ import javax.annotation.Nullable;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -31,6 +34,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 /**
  * The last {@value #MAX_STEPS} track tool changes of each player (track rotator, and the brush), kept on the server for
@@ -41,7 +45,7 @@ import java.util.function.Predicate;
 public final class TrackUndo {
 
 	public static final int MAX_STEPS = 20;
-	/** Reads of the rails before an undo stops waiting for others to pause their edits, a few seconds. */
+	/** Times the rails are read again because someone edited meanwhile, before the undo is refused and can be pressed again. */
 	private static final int MAX_READS = 20;
 	private static final Map<UUID, Deque<Step>> STEPS = new ConcurrentHashMap<>();
 	/** Players whose undo is waiting for the core; pressing again meanwhile does nothing. */
@@ -98,47 +102,39 @@ public final class TrackUndo {
 		}
 
 		UNDOING.add(uuid);
-		read(player, step, world, server, 1);
+		read(player, step, world, MAX_READS);
 	}
 
 	/**
-	 * Reads the rails and undoes the step, both on the state after the last edit: one sent while the rails were being read
-	 * would be overwritten, so they are read again.
+	 * Asks the core for the step's rails and undoes the step. The question goes through the queue the edits go through, so the
+	 * answer holds every edit sent before it; when one was sent since, the question is asked again.
 	 */
-	private static void read(ServerPlayerEntity player, Step step, ServerWorld world, MinecraftServer server, int reads) {
+	private static void read(ServerPlayerEntity player, Step step, ServerWorld world, int readsLeft) {
 		final int edits = Init.networkEdits();
-		final String dimension = Init.getWorldId(new org.mtr.mapping.holder.World(world));
-		// the core runs queued reads before queued changes, so wait one round for the last change to land before reading
-		ServerRails.withSimulator(server, dimension, simulator -> true, ready -> later(server, () -> ServerRails.withSimulator(server, dimension, simulator -> currentRails(simulator, step), current -> {
-			if (current != null && edits != Init.networkEdits() && reads < MAX_READS) {
-				later(server, () -> read(player, step, world, server, reads + 1));
+		final RailsRequest request = new RailsRequest();
+		step.rails.forEach(change -> request.addRailId(railId(change)));
+		Init.sendMessageC2S(OperationProcessor.RAILS, new org.mtr.mapping.holder.MinecraftServer(world.getServer()), new org.mtr.mapping.holder.World(world), request, (RailsResponse response) -> {
+			if (player.isDisconnected()) {
+				return; // forgotten already
+			}
+			if (edits != Init.networkEdits() && readsLeft > 1) {
+				read(player, step, world, readsLeft - 1);
 				return;
 			}
 			UNDOING.remove(player.getUuid());
-			if (current == null) {
+			if (edits != Init.networkEdits()) {
 				push(player, step);
 				player.sendMessage(Text.translatable("message.aurelia_transit_architecture.brush.refused.no_answer").formatted(Formatting.RED), true);
 				return;
 			}
-			apply(player, world, plan(step, world::getBlockState, pos -> world.getBlockState(pos).getBlock() instanceof BlockNode, current));
-		})));
+			final Map<String, String> rails = new HashMap<>();
+			response.getRails().forEach(rail -> rails.put(rail.getHexId(), RailJson.toText(rail)));
+			apply(player, world, plan(step, world::getBlockState, pos -> world.getBlockState(pos).getBlock() instanceof BlockNode, step.rails.stream().map(change -> rails.get(railId(change))).collect(Collectors.toList())));
+		}, RailsResponse.class);
 	}
 
-	/** Not at once, also from the server thread: a core that runs on it takes the edits it was sent only after its questions. */
-	private static void later(MinecraftServer server, Runnable task) {
-		server.send(new ServerTask(server.getTicks(), task));
-	}
-
-	/** The core's rail for each of the step's rails, as text; null where there is none now. Simulator thread only. */
-	private static List<String> currentRails(Simulator simulator, Step step) {
-		final List<String> current = new ArrayList<>();
-		for (final RailChange change : step.rails) {
-			final Map<Position, Rail> connected = simulator.positionsToRail.get(position(change.before, RailJson.POSITION_1));
-			final Rail rail = connected == null ? null : connected.get(position(change.before, RailJson.POSITION_2));
-			final Rail copy = rail == null ? null : RailJson.copy(rail);
-			current.add(copy == null ? null : RailJson.toText(copy));
-		}
-		return current;
+	private static String railId(RailChange change) {
+		return TwoPositionsBase.getHexId(position(change.before, RailJson.POSITION_1), position(change.before, RailJson.POSITION_2));
 	}
 
 	/**
