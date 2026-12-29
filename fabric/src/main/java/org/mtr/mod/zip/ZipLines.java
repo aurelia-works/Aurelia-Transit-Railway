@@ -2,6 +2,8 @@ package org.mtr.mod.zip;
 
 import org.mtr.atr.compat.Compat;
 import org.mtr.aurelia.Operators;
+import net.fabricmc.fabric.api.entity.event.v1.ServerEntityWorldChangeEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -56,6 +58,9 @@ public final class ZipLines {
 	public static void registerServer() {
 		ServerTickEvents.END_SERVER_TICK.register(ZipLines::tick);
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> send(handler.player));
+		// a player is only told about the cables of the world they are in
+		ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register((player, origin, destination) -> send(player));
+		ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> send(newPlayer));
 		ServerPlayNetworking.registerGlobalReceiver(SET, (server, player, handler, buf, response) -> {
 			final ZipSettings requested = readSettings(buf).clamped();
 			server.execute(() -> applySettings(server, player, requested));
@@ -298,7 +303,7 @@ public final class ZipLines {
 				state.markDirty();
 				continue;
 			}
-			if (player.isSneaking()) {
+			if (player.isSneaking() || !worldKey(player.getServerWorld()).equals(cable.dimension)) {
 				release(server, cable, false);
 				state.markDirty();
 				continue;
