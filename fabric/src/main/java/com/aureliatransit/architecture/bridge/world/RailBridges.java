@@ -166,6 +166,11 @@ public final class RailBridges {
 			if (current == null || current.getServerWorld() != world) {
 				return;
 			}
+			// before the survey: while someone builds here, both the world and the store are half-way
+			if (BridgeSessions.railBusy(rail)) {
+				current.sendMessage(Text.translatable(BridgeSessions.RAIL_BUSY).formatted(Formatting.RED), false);
+				return;
+			}
 			final RailBridgeStore store = RailBridgeStore.of(world);
 			final List<BridgeBuildJob.Entry> old = store.get(rail);
 			// the last build's cells are surveyed as the ground they replaced, so a restyle plans on the real site
@@ -202,14 +207,15 @@ public final class RailBridges {
 				return;
 			}
 			final List<String> states = List.copyOf(palette.keySet());
-			final BridgeBuildJob job = new BridgeBuildJob(world, owner, placements, states, entities, entries -> RailBridgeStore.of(world).put(rail, entries));
+			final BridgeBuildJob job = new BridgeBuildJob(world, owner, rail, placements, states, entities, entries -> RailBridgeStore.of(world).put(rail, entries));
 			final List<BridgeTask> tasks = new ArrayList<>();
 			if (!under.isEmpty()) {
-				tasks.add(new BridgeUndoJob(world, owner, old));
+				tasks.add(new BridgeUndoJob(world, owner, rail, old));
 			}
 			tasks.add(job);
 			if (!BridgeSessions.start(owner, new ChainTask(tasks))) {
-				current.sendMessage(Text.literal("A bridge task is already running.").formatted(Formatting.RED), false);
+				// without a task of their own, it is another rail's bridge that reaches into this one
+				current.sendMessage((BridgeSessions.hasJob(owner) ? Text.literal("A bridge task is already running.") : Text.translatable(BridgeSessions.RAIL_BUSY)).formatted(Formatting.RED), false);
 				return;
 			}
 			current.sendMessage(Text.literal(summary(result, !under.isEmpty())).formatted(Formatting.GRAY), false);

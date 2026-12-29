@@ -332,6 +332,8 @@
   "message.aurelia_transit_architecture.track_undo.nothing": "Nothing to undo",
   "message.aurelia_transit_architecture.track_undo.other_world": "Can't undo: that change was in another dimension",
   "message.aurelia_transit_architecture.track_undo.done": "Undone: %s nodes, %s tracks put back",
+  "message.aurelia_transit_architecture.track_undo.some": "Undone: %s nodes, %s tracks put back. %s left as they are (changed since)",
+  "message.aurelia_transit_architecture.bridge.rail_busy": "A bridge is already being built on this track. Try again when it's done",
   "message.aurelia_transit_architecture.brush.mode.stock": "Brush: MTR's own (rail shape screen, sneak for last styles). %s changes mode",
   "message.aurelia_transit_architecture.brush.mode.copy_paste": "Brush: copy and paste. Sneak + right-click a track to copy, right-click another to paste. %s changes mode",
   "message.aurelia_transit_architecture.brush.mode.stretch": "Brush: paint a stretch. Right-click the first node, then the last. %s changes mode",

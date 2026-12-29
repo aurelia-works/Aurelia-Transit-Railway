@@ -1,5 +1,7 @@
 package com.aureliatransit.architecture.bridge.world;
 
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongSet;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
@@ -17,20 +19,40 @@ final class BridgeUndoJob implements BridgeTask {
 
 	private final ServerWorld world;
 	private final UUID owner;
+	private final String rail;
 	private final List<BridgeBuildJob.Entry> entries;
 	private final int total;
+	private final LongSet cells;
 	private int index;
 	private int restored;
 	private int kept;
 	private int ticks;
 	private boolean finished;
 
-	BridgeUndoJob(ServerWorld world, UUID owner, List<BridgeBuildJob.Entry> entries) {
+	BridgeUndoJob(ServerWorld world, UUID owner, String rail, List<BridgeBuildJob.Entry> entries) {
 		this.world = world;
 		this.owner = owner;
+		this.rail = rail;
 		this.entries = new ArrayList<>(entries);
 		Collections.reverse(this.entries);
 		total = this.entries.size();
+		cells = new LongOpenHashSet(total);
+		entries.forEach(entry -> cells.add(entry.pos().asLong()));
+	}
+
+	@Override
+	public String rail() {
+		return rail;
+	}
+
+	@Override
+	public LongSet cells() {
+		return cells;
+	}
+
+	@Override
+	public String dimension() {
+		return world.getRegistryKey().getValue().toString();
 	}
 
 	@Override
