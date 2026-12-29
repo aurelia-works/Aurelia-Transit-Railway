@@ -60,12 +60,11 @@ public final class SeatBookingSync {
 
 	private static SeatBookings active = new SeatBookings();
 	private static int ticks;
-	/** Players who said they boarded before MTR told the server they ride: their booked seat is freed once it does. Server thread. */
-	private static final Map<UUID, Boarding> BOARDING = new HashMap<>();
-	private static final long BOARDING_MILLIS = 5000;
-
-	private record Boarding(long vehicleId, long until) {
-	}
+	/**
+	 * Players who said they boarded, and the vehicle, until MTR tells the server they ride: their booked seat is freed then.
+	 * No time limit, since MTR's client says nothing while the player stands still; getting off or leaving ends the wait. Server thread.
+	 */
+	private static final Map<UUID, Long> BOARDING = new HashMap<>();
 
 	private SeatBookingSync() {
 	}
@@ -83,7 +82,7 @@ public final class SeatBookingSync {
 		});
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			if (!BOARDING.isEmpty()) {
-				board(server, System.currentTimeMillis());
+				board(server);
 			}
 			if (++ticks >= EXPIRE_TICKS) {
 				ticks = 0;
@@ -188,18 +187,14 @@ public final class SeatBookingSync {
 		if (Init.isRiding(holder)) {
 			seat(server, holder, vehicleId, now);
 		} else {
-			BOARDING.put(holder, new Boarding(vehicleId, now + BOARDING_MILLIS));
+			BOARDING.put(holder, vehicleId);
 		}
 	}
 
-	private static void board(MinecraftServer server, long now) {
-		for (final Map.Entry<UUID, Boarding> entry : List.copyOf(BOARDING.entrySet())) {
-			final boolean riding = Init.isRiding(entry.getKey());
-			if (riding || now > entry.getValue().until) {
-				BOARDING.remove(entry.getKey());
-			}
-			if (riding) {
-				seat(server, entry.getKey(), entry.getValue().vehicleId, now);
+	private static void board(MinecraftServer server) {
+		for (final UUID holder : List.copyOf(BOARDING.keySet())) {
+			if (Init.isRiding(holder)) {
+				seat(server, holder, BOARDING.remove(holder), System.currentTimeMillis());
 			}
 		}
 	}

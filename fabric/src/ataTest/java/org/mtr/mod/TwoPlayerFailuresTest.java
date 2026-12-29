@@ -93,10 +93,17 @@ class TwoPlayerFailuresTest {
 			buf.writeLong(vehicleId);
 			seatRideReceiver.receive(server, playerA, FakePlayers.handler(playerA), buf, null);
 			server.runQueued();
+			ServerTickEvents.END_SERVER_TICK.invoker().onEndTick(server);
 
 			assertEquals(playerB.getUuid(), SeatClaims.SERVER.holder(vehicleId, 0, 3, System.currentTimeMillis()),
 					"a player who is not riding must not bump another player out of their seat");
 		} finally {
+			// getting off ends the wait, so nothing is left for the next test
+			final PacketByteBuf off = PacketByteBufs.create();
+			off.writeBoolean(false);
+			off.writeLong(vehicleId);
+			seatRideReceiver.receive(server, playerA, FakePlayers.handler(playerA), off, null);
+			server.runQueued();
 			SeatClaims.SERVER.release(playerA.getUuid());
 			SeatClaims.SERVER.release(playerB.getUuid());
 			activeField.set(null, new SeatBookings());
