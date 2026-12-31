@@ -218,6 +218,9 @@ public final class LineStarter {
 		}
 
 		private void reply(Answer answer) {
+			if (!TURNS.holds(this)) {
+				return;
+			}
 			answer(player, answer);
 			TURNS.done(this);
 		}
@@ -469,6 +472,9 @@ public final class LineStarter {
 		final Depot depot = plan.depot == null ? depot(new MinecraftClientData(), name, siding, world.getBottomY(), world.getTopY()) : new Depot(new JsonReader(plan.depot), new MinecraftClientData());
 		toAndFro(depot, there, back, 4);
 		send(world, new UpdateDataRequest(new MinecraftClientData()).addSiding(siding).addRoute(there).addRoute(back).addDepot(depot), made -> {
+			if (!TURNS.holds(turn)) {
+				return;
+			}
 			DepotPaths.generate(new org.mtr.mapping.holder.MinecraftServer(world.getServer()), new org.mtr.mapping.holder.World(world), depot.getId(),
 					() -> turn.reply(new Answer(Outcome.STARTED, name, null)));
 		});
