@@ -55,7 +55,10 @@ public final class LineData {
 	 * @param undo    what {@link #restore} needs
 	 * @param updates MTR's answers to its update and {@code deletes} to its delete requests, as JSON for the clients
 	 */
-	public record Changed(String line, long depot, long station, int stops, long before, String undo, List<String> updates, List<String> deletes) {
+	public record Changed(String line, long depot, long station, int stops, long before, String undo, List<String> updates, List<String> deletes, List<Position> freedNodes) {
+		public Changed(String line, long depot, long station, int stops, long before, String undo, List<String> updates, List<String> deletes) {
+			this(line, depot, station, stops, before, undo, updates, deletes, List.of());
+		}
 	}
 
 	/** @param bottom the lowest and {@code top} the highest level of the world, for the depot's area */
@@ -86,7 +89,11 @@ public final class LineData {
 			request.addStation(station);
 		}
 		for (final Track track : plan.tracks()) {
-			request.addRail(track.rail());
+			final Rail rail = track.rail();
+			request.addRail(rail);
+			if (!simulator.railIdMap.containsKey(rail.getHexId())) {
+				undo.removeRail(rail.getHexId());
+			}
 			undo.node(track.from());
 			undo.node(track.to());
 			if (track.signal()) {
@@ -332,6 +339,10 @@ public final class LineData {
 			list("remove_" + what).add(id);
 		}
 
+		private void removeRail(String id) {
+			list("remove_rails").add(id);
+		}
+
 		private void keep(String what, @Nullable SerializedDataBase data) {
 			if (data != null) {
 				list(what).add(Utilities.getJsonObjectFromData(data));
@@ -391,7 +402,11 @@ public final class LineData {
 		}
 
 		final DeleteDataRequest delete = new DeleteDataRequest();
-		list(json, "nodes").forEach(node -> delete.addRailNodePosition(new Position(new JsonReader(node))));
+		if (json.has("remove_rails")) {
+			list(json, "remove_rails").forEach(id -> delete.addRailId(id.getAsString()));
+		} else {
+			list(json, "nodes").forEach(node -> delete.addRailNodePosition(new Position(new JsonReader(node))));
+		}
 		list(json, "remove_stations").forEach(id -> delete.addStationId(id.getAsLong()));
 		list(json, "remove_routes").forEach(id -> delete.addRouteId(id.getAsLong()));
 		list(json, "remove_depots").forEach(id -> delete.addDepotId(id.getAsLong()));
@@ -410,8 +425,16 @@ public final class LineData {
 			each(json, "sidings", siding -> new Siding(new JsonReader(siding), simulator), siding -> simulator.sidingIdMap.containsKey(siding.getId())).forEach(request::addSiding);
 		}
 		final List<String> updates = List.of(json(request.update()));
+		final List<Position> freedNodes = new ArrayList<>();
+		for (final JsonElement node : list(json, "nodes")) {
+			final Position pos = new Position(new JsonReader(node));
+			final var remaining = simulator.positionsToRail.get(pos);
+			if (remaining == null || remaining.isEmpty()) {
+				freedNodes.add(pos);
+			}
+		}
 		final long depot = depots.isEmpty() ? 0 : depots.get(0).getId();
-		return new Changed(depots.isEmpty() ? "" : depots.get(0).getName(), depot, 0, 0, generate(simulator, depot), "", updates, deletes);
+		return new Changed(depots.isEmpty() ? "" : depots.get(0).getName(), depot, 0, 0, generate(simulator, depot), "", updates, deletes, freedNodes);
 	}
 
 	private static JsonArray list(JsonObject json, String key) {

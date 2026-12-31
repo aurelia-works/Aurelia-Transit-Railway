@@ -12,6 +12,7 @@ import com.aureliatransit.architecture.station.StationPlan;
 import com.aureliatransit.architecture.station.SurveyReport;
 import com.aureliatransit.architecture.station.WorldOp;
 import com.aureliatransit.architecture.station.world.BlockStateResolver;
+import com.aureliatransit.architecture.station.world.MtrRailContract;
 import com.aureliatransit.architecture.station.world.StationActions;
 import com.aureliatransit.architecture.station.world.StationBuildJob;
 import com.aureliatransit.architecture.station.world.StationHologram;
@@ -586,7 +587,7 @@ public final class LineBuilder {
 				nodes.add(new BlockPos(op.x(), op.y(), op.z()));
 			}
 		}
-		log.connect(world, nodes);
+		MtrRailContract.connectOnly(world, nodes);
 		final long bottom = world.getBottomY();
 		final long top = world.getTopY();
 		ServerRails.withSimulator(server, Init.getWorldId(new org.mtr.mapping.holder.World(world)), simulator -> LineData.apply(simulator, plan, trains, bottom, top), changed -> {
@@ -665,21 +666,57 @@ public final class LineBuilder {
 				session.busy = false;
 				return;
 			}
-			final StationBuildJob job = StationBuildJob.undo(world, id, log, covered, quiet -> {
-			});
-			job.whenEnded(() -> {
-				session.busy = false;
-				session.shown = "";
-				session.choice = Choice.NONE;
-				tell(player, text(job.skipped() > 0 ? "undo.some" : "undo.done").formatted(Formatting.YELLOW));
-			});
-			if (!StationSessions.start(job)) {
-				session.busy = false;
+			final List<String> networks = log.peekNetworks();
+			if (networks.isEmpty()) {
+				startUndoJob(player, session, world, id, log, covered);
+				return;
 			}
+			ServerRails.withSimulator(server, Init.getWorldId(new org.mtr.mapping.holder.World(world)), simulator -> {
+				final List<LineData.Changed> results = new ArrayList<>();
+				for (final String change : networks) {
+					results.add(LineData.restore(simulator, change));
+				}
+				return results;
+			}, results -> {
+				if (results == null) {
+					session.busy = false;
+					return;
+				}
+				log.takeNetworks();
+				for (final LineData.Changed changed : results) {
+					disconnectFreed(world, changed);
+					ClientNetwork.send(world, changed);
+					if (changed.depot() != 0) {
+						STARTS.add(new Start(world, changed, running -> {
+						}));
+					}
+				}
+				startUndoJob(player, session, world, id, log, covered);
+			});
 		}, () -> {
 			session.busy = false;
 			tell(player, text("undo.nothing"));
 		});
+	}
+
+	private static void startUndoJob(ServerPlayerEntity player, Session session, ServerWorld world, UUID id, UndoLog log, it.unimi.dsi.fastutil.longs.LongSet covered) {
+		final StationBuildJob job = StationBuildJob.undo(world, id, log, covered, quiet -> {
+		});
+		job.whenEnded(() -> {
+			session.busy = false;
+			session.shown = "";
+			session.choice = Choice.NONE;
+			tell(player, text(job.skipped() > 0 ? "undo.some" : "undo.done").formatted(Formatting.YELLOW));
+		});
+		if (!StationSessions.start(job)) {
+			session.busy = false;
+		}
+	}
+
+	private static void disconnectFreed(ServerWorld world, LineData.Changed changed) {
+		if (!changed.freedNodes().isEmpty()) {
+			MtrRailContract.disconnect(world, changed.freedNodes().stream().map(p -> new BlockPos((int) p.getX(), (int) p.getY(), (int) p.getZ())).toList());
+		}
 	}
 
 	/** The MTR part of an undo, for every build that has one ({@link StationBuildJob#undo}). */
@@ -687,6 +724,7 @@ public final class LineBuilder {
 		for (final String undo : changes) {
 			ServerRails.withSimulator(world.getServer(), Init.getWorldId(new org.mtr.mapping.holder.World(world)), simulator -> LineData.restore(simulator, undo), changed -> {
 				if (changed != null) {
+					disconnectFreed(world, changed);
 					ClientNetwork.send(world, changed);
 					if (changed.depot() != 0) {
 						STARTS.add(new Start(world, changed, running -> {
