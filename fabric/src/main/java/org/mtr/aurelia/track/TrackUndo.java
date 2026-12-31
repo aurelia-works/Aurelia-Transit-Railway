@@ -110,10 +110,17 @@ public final class TrackUndo {
 	 * answer holds every edit sent before it; when one was sent since, the question is asked again.
 	 */
 	private static void read(ServerPlayerEntity player, Step step, ServerWorld world, int readsLeft) {
+		final org.mtr.mapping.holder.World holderWorld = new org.mtr.mapping.holder.World(world);
+		if (!Init.hasWorld(holderWorld)) {
+			UNDOING.remove(player.getUuid());
+			push(player, step);
+			player.sendMessage(Text.translatable("message.aurelia_transit_architecture.brush.refused.no_answer").formatted(Formatting.RED), true);
+			return;
+		}
 		final int edits = Init.networkEdits();
 		final RailsRequest request = new RailsRequest();
 		step.rails.forEach(change -> request.addRailId(railId(change)));
-		Init.sendMessageC2S(OperationProcessor.RAILS, new org.mtr.mapping.holder.MinecraftServer(world.getServer()), new org.mtr.mapping.holder.World(world), request, (RailsResponse response) -> {
+		Init.sendMessageC2S(OperationProcessor.RAILS, new org.mtr.mapping.holder.MinecraftServer(world.getServer()), holderWorld, request, (RailsResponse response) -> {
 			if (player.isDisconnected()) {
 				return; // forgotten already
 			}
