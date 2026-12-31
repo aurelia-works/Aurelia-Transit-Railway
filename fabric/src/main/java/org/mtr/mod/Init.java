@@ -303,6 +303,11 @@ public final class Init implements Utilities {
 		return networkEdits;
 	}
 
+	/** True when the core is running and knows this world; {@link #sendMessageC2S} drops requests for any other world. */
+	public static boolean hasWorld(@Nullable World world) {
+		return main != null && world != null && WORLD_ID_LIST.contains(getWorldId(world));
+	}
+
 	public static <T extends SerializedDataBase> void sendMessageC2S(String key, @Nullable MinecraftServer minecraftServer, @Nullable World world, SerializedDataBase data, @Nullable Consumer<T> consumer, @Nullable Class<T> responseDataClass) {
 		if (OperationProcessor.UPDATE_DATA.equals(key) || OperationProcessor.DELETE_DATA.equals(key)) {
 			networkEdits++;
