@@ -1,78 +1,50 @@
 package org.mtr.aurelia.client;
 
-import org.mtr.aurelia.preset.PresetJson;
+import org.mtr.aurelia.preset.PresetFile;
 import org.mtr.aurelia.preset.PresetLibrary;
 import net.fabricmc.loader.api.FabricLoader;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 
-/** Loads the preset file once, on first use; writes it after every change. Errors are reported, never swallowed. */
+/** Loads the preset file once, on first use; writes it after every change. */
 public final class PresetStore {
 
-	private static final PresetLibrary LIBRARY = new PresetLibrary();
-	private static boolean loaded;
-	private static String lastError;
+	private static PresetFile store;
 
 	private PresetStore() {
 	}
 
-	public static PresetLibrary library() {
-		if (!loaded) {
-			loaded = true;
-			load();
+	private static PresetFile store() {
+		if (store == null) {
+			store = new PresetFile(file());
+			final PresetLibrary library = store.library();
+			AureliaClient.LOGGER.info("[ATR] Loaded {} train presets from {}", library.size(), file());
+			if (store.lastError() != null) {
+				AureliaClient.LOGGER.warn("[ATR] {}", store.lastError());
+			}
 		}
-		return LIBRARY;
+		return store;
+	}
+
+	public static PresetLibrary library() {
+		return store().library();
 	}
 
 	/** The last load or save error, or null. Shown in the presets screen. */
 	public static String lastError() {
-		return lastError;
+		return store == null ? null : store.lastError();
 	}
 
 	public static Path file() {
 		return FabricLoader.getInstance().getConfigDir().resolve(AureliaClient.MOD_ID).resolve("train_presets.json");
 	}
 
-	private static void load() {
-		final Path file = file();
-		if (!Files.exists(file)) {
-			return;
-		}
-		try {
-			final PresetJson.LoadResult result = PresetJson.read(Files.readString(file, StandardCharsets.UTF_8), LIBRARY);
-			AureliaClient.LOGGER.info("[ATR] Loaded {} train presets ({} skipped) from {}", result.loaded(), result.skipped(), file);
-			if (result.skipped() > 0) {
-				lastError = result.skipped() + " broken preset(s) in train_presets.json were skipped";
-			}
-		} catch (IOException | IllegalArgumentException e) {
-			// Keep the unreadable file so the next save does not destroy it.
-			final Path backup = file.resolveSibling("train_presets.json.bad");
-			try {
-				Files.move(file, backup, StandardCopyOption.REPLACE_EXISTING);
-			} catch (IOException ignored) {
-			}
-			lastError = "train_presets.json could not be read and was moved to train_presets.json.bad";
-			AureliaClient.LOGGER.error("[ATR] {}", lastError, e);
-		}
-	}
-
 	public static boolean save() {
-		final Path file = file();
-		try {
-			Files.createDirectories(file.getParent());
-			final Path temp = file.resolveSibling("train_presets.json.tmp");
-			Files.writeString(temp, PresetJson.write(LIBRARY), StandardCharsets.UTF_8);
-			Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-			lastError = null;
-			return true;
-		} catch (IOException e) {
-			lastError = "Could not save train presets: " + e.getMessage();
-			AureliaClient.LOGGER.error("[ATR] {}", lastError, e);
-			return false;
+		final PresetFile presets = store();
+		final boolean success = presets.save();
+		if (!success) {
+			AureliaClient.LOGGER.error("[ATR] {}", presets.lastError());
 		}
+		return success;
 	}
 }
