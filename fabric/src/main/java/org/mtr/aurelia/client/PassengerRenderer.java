@@ -265,6 +265,9 @@ public final class PassengerRenderer {
 			final double z2 = (haveEnds ? ends[1].getZ() : mid.getZ()) + 0.5;
 			final double distance = PassengerFigures.distanceToPlatform(camera.x, camera.y, camera.z, x1, y1, z1, x2, y2, z2);
 			final PassengerFigures.Detail detail = PassengerFigures.detail(distance, settings.drawDistance(), settings.detailDistance());
+			if (detail == PassengerFigures.Detail.NONE) {
+				continue;
+			}
 			final int figures = PassengerFigures.toDraw(entry.getValue() - walkingTo(entry.getKey(), now), settings.maxPerPlace(), distance, settings.drawDistance(), settings.detailDistance());
 			if (figures <= 0) {
 				continue;
