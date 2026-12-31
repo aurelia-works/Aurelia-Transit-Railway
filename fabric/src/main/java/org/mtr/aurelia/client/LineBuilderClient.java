@@ -189,7 +189,16 @@ public final class LineBuilderClient {
 	private static void line(MatrixStack matrices, VertexConsumerProvider consumers, TextRenderer font, Text text, float scale, float y) {
 		matrices.push();
 		matrices.scale(-scale, -scale, scale);
-		font.draw(text, -font.getWidth(text) / 2F, y, 0xFFFFFFFF, false, matrices.peek().getPositionMatrix(), consumers, TextRenderer.TextLayerType.SEE_THROUGH, 0x90000000, LightmapTextureManager.MAX_LIGHT_COORDINATE);
+		final float x = -font.getWidth(text) / 2F;
+		// the letters after the board behind them: drawn together, the board greys them
+		font.draw(text, x, y, 0x10FFFFFF, false, matrices.peek().getPositionMatrix(), consumers, TextRenderer.TextLayerType.SEE_THROUGH, 0x90000000, LightmapTextureManager.MAX_LIGHT_COORDINATE);
+		if (consumers instanceof VertexConsumerProvider.Immediate immediate) {
+			immediate.draw();
+		}
+		font.draw(text, x, y, 0xFFFFFFFF, false, matrices.peek().getPositionMatrix(), consumers, TextRenderer.TextLayerType.SEE_THROUGH, 0, LightmapTextureManager.MAX_LIGHT_COORDINATE);
+		if (consumers instanceof VertexConsumerProvider.Immediate immediate) {
+			immediate.draw();
+		}
 		matrices.pop();
 	}
 }

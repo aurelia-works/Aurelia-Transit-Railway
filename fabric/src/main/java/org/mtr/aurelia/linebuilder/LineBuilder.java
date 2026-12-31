@@ -45,6 +45,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
 /**
@@ -111,10 +112,13 @@ public final class LineBuilder {
 	private static final int MAX_CLICK = 200;
 	/** A click builds the nearest place that works when it is at most this far from where the player looked. */
 	private static final int SNAP = 60;
-	private static final long HOVER_NANOS = 15_000_000;
+	private static final long HOVER_NANOS = 40_000_000;
 	private static final long CLICK_NANOS = 400_000_000;
 	/** Ticks to wait for MTR to find the trains' way. */
 	private static final int MAX_WAIT = 1200;
+	/** Whether the station generator is warm; null until somebody first holds the tool. */
+	@Nullable
+	private static CompletableFuture<Void> ready;
 	private static final Map<UUID, Session> SESSIONS = new HashMap<>();
 	private static final List<Start> STARTS = new ArrayList<>();
 	private static final Map<String, StopShape> SHAPES = new LinkedHashMap<>(16, 0.75F, true) {
@@ -251,6 +255,13 @@ public final class LineBuilder {
 		if (!mayBuild(player, pos)) {
 			return;
 		}
+		if (ready == null) {
+			// the first station a game plans takes seconds; not on the server thread, and shown as soon as it is there
+			ready = CompletableFuture.runAsync(() -> StopShape.plan(StopShape.Size.HALT, "")).whenComplete((done, error) -> player.getServer().execute(() -> look(player, pos, heading)));
+		}
+		if (!ready.isDone()) {
+			return;
+		}
 		if (session.planning) {
 			session.next = () -> look(player, pos, heading);
 			return;
@@ -299,7 +310,7 @@ public final class LineBuilder {
 			}
 		}
 		final Text title = Text.literal(plan.name()).formatted(works ? Formatting.WHITE : Formatting.GOLD);
-		view(player, new View(middle.up(plan.stop() == null ? 6 : 16), title, status(plan, planned.network, pos, works), stage(session, planned.network), works));
+		view(player, new View(middle.up(plan.stop() == null ? 6 : 16), title, status(plan, planned.network, pos, works, session.choice), stage(session, planned.network), works));
 	}
 
 	private static BlockPos middle(LinePlan plan, BlockPos pos) {
@@ -315,14 +326,14 @@ public final class LineBuilder {
 	}
 
 	/** One line: what a click does, or why it can't and where it can. */
-	private static Text status(LinePlan plan, Network network, BlockPos pos, boolean works) {
+	private static Text status(LinePlan plan, Network network, BlockPos pos, boolean works, Choice choice) {
 		final String line = plan.source() == null || plan.source().depot() == 0 ? "" : network.line(plan.source().depot()).name();
 		final MutableText does = switch (plan.action()) {
 			case START -> plan.station() == 0 ? text("click.start") : text("click.change");
 			case LINE -> text("click.line", plan.source().name(), plan.length());
 			case GROW -> text("click.grow", line, plan.length());
 			case INSERT -> text("click.insert");
-			case PICK -> line.isEmpty() ? text("click.pick") : text("click.pick_line", line);
+			case PICK -> plan.station() == choice.station() ? text("click.next") : line.isEmpty() ? text("click.pick") : text("click.pick_line", line);
 		};
 		if (plan.moved() == null) {
 			return does.formatted(Formatting.GREEN);
@@ -416,7 +427,7 @@ public final class LineBuilder {
 			return false;
 		}
 		if (!near(plan, pos)) {
-			tell(player, status(plan, planned.network, pos, false));
+			tell(player, status(plan, planned.network, pos, false, session.choice));
 			return false;
 		}
 		if (plan.action() == Action.LINE && trains.isEmpty()) {
