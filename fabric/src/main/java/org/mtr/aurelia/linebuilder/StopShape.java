@@ -79,6 +79,15 @@ public final class StopShape {
 		return plan.blocks();
 	}
 
+	/** The full station plan, reused at build and preview time without re-planning. */
+	StationPlan stationPlan() {
+		return plan;
+	}
+
+	int depth() {
+		return depth;
+	}
+
 	public Size size() {
 		return size;
 	}

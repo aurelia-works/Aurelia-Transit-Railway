@@ -368,7 +368,7 @@ public final class LinePlanner {
 			refuse(Reason.WATER, "", 2);
 			return null;
 		}
-		if (built > 1) {
+		if (built > 0) {
 			refuse(Reason.BUILT, "", 3);
 			return null;
 		}
@@ -680,7 +680,7 @@ public final class LinePlanner {
 		if (crossFrom >= 0) {
 			return new Check(Reason.IN_THE_WAY, "", new Crossing((crossFrom + crossTo) / 2, level), 0);
 		}
-		return built > 2 ? new Check(Reason.BUILT, "", null, 0) : new Check(null, "", null, cost);
+		return built > 0 ? new Check(Reason.BUILT, "", null, 0) : new Check(null, "", null, cost);
 	}
 
 	// ---- room for the trains ------------------------------------------------------------------------------------------
@@ -811,7 +811,7 @@ public final class LinePlanner {
 			return refuse(new Refusal(Reason.WATER, ""));
 		} else if (uneven * 5 > columns) {
 			return refuse(new Refusal(Reason.HILLY, ""));
-		} else if (built > columns / 4) {
+		} else if (built > 0) {
 			return refuse(new Refusal(Reason.BUILT, ""));
 		}
 		final Gate ahead = stop.gate(leg.heading());
