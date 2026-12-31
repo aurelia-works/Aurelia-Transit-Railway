@@ -556,6 +556,9 @@
 
 	let timer = 0;
 	function changed() {
+		// Invalidate in-flight responses before the debounce, not when the next fetch starts.
+		++request;
+		setSendable(false);
 		updateOutputs();
 		remember();
 		clearTimeout(timer);
@@ -1287,10 +1290,13 @@
 	let request = 0;
 	// set while the last plan request failed, so the page can ask again when the studio answers
 	let planFailed = false;
+	let planReady = false;
+	let exporting = false;
 	function setSendable(on) {
+		planReady = on;
 		$("report").classList.toggle("stale", !on);
 		for (const b of document.querySelectorAll("#copyCmd, #exportBtn, [data-send=plan], [data-send=build]")) {
-			b.disabled = !on;
+			b.disabled = !on || (b.id === "exportBtn" && exporting);
 		}
 	}
 	// ---- block swaps ----------------------------------------------------------------------------------------------------
@@ -1350,7 +1356,10 @@
 	}
 
 	async function generate() {
+		clearTimeout(timer);
 		const mine = ++request;
+		planFailed = false;
+		setSendable(false);
 		$("busy").hidden = false;
 		try {
 			const r = await fetch("api/plan", { method: "POST", body: new URLSearchParams(values()), headers: { "X-Studio-Token": TOKEN } });
@@ -1361,14 +1370,13 @@
 			if (mine !== request) {
 				return;
 			}
-			planFailed = false;
-			setSendable(true);
 			current = plan;
 			showPlan(plan);
 			report(plan);
 			showBlocks(plan);
 			followWords(plan);
 			showClash(plan);
+			setSendable(true);
 		} catch (e) {
 			// an older request failing says nothing about the newest one
 			if (mine === request) {
@@ -1388,6 +1396,7 @@
 	// Download the station as a .schem: the same parameters as the plan, then the file saved under the name the server gave it.
 	$("exportBtn").addEventListener("click", async () => {
 		const note = $("exportNote");
+		exporting = true;
 		note.textContent = "Writing the file…";
 		$("exportBtn").disabled = true;
 		try {
@@ -1414,7 +1423,8 @@
 		} catch (e) {
 			note.textContent = e instanceof TypeError ? "The studio is not answering." : String(e.message || e);
 		} finally {
-			$("exportBtn").disabled = planFailed;
+			exporting = false;
+			$("exportBtn").disabled = !planReady;
 		}
 	});
 

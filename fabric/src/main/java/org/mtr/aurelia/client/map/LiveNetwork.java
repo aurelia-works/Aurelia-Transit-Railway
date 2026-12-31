@@ -62,6 +62,8 @@ public final class LiveNetwork {
 
 	private static final int SHAPES_MILLIS = 30_000;
 	private static final int TRAINS_MILLIS = 1_000;
+	/** After an edit the shapes are asked for again, no more often than this while edits keep coming. */
+	private static final int CHANGED_MILLIS = 2_000;
 	/** With no answer for this long the question is asked again, and trains heard of before are no longer shown. */
 	private static final int LOST_MILLIS = 10_000;
 
@@ -109,6 +111,20 @@ public final class LiveNetwork {
 		SHAPES.ask("/atr/api/map/network?dimension=" + dimension, LiveNetwork::readShapes, read -> shapes = read);
 		final Map<String, Train> before = trains;
 		TRAINS.ask("/atr/api/map/vehicles?dimension=" + dimension, data -> readTrains(data, before), read -> trains = read);
+	}
+
+	/** The server passed on an edit of the railway. Nothing is asked until a map is drawn. */
+	public static void changed() {
+		SHAPES.changed = true;
+	}
+
+	/** Whether a question asked at {@code askedAt} (0: never) is asked again now. */
+	static boolean due(long now, long askedAt, boolean waiting, boolean changed, int every) {
+		if (askedAt == 0) {
+			return true;
+		}
+		final int after = waiting ? Math.max(LOST_MILLIS, Math.min(every, SHAPES_MILLIS)) : changed ? Math.min(every, CHANGED_MILLIS) : every;
+		return now - askedAt >= after;
 	}
 
 	/** The way along the rails from one platform to the next as x, z, x, z..., or null when it is not known. */
@@ -175,6 +191,7 @@ public final class LiveNetwork {
 		private final int every;
 		private boolean waiting;
 		private boolean answered;
+		private boolean changed;
 		private long askedAt;
 		private long answeredAt;
 
@@ -185,14 +202,16 @@ public final class LiveNetwork {
 		private void reset() {
 			waiting = false;
 			answered = false;
+			changed = false;
 			askedAt = 0;
 		}
 
 		private <T> void ask(String path, Function<JsonObject, T> reader, Consumer<T> taker) {
 			final long now = AureliaMotion.now();
-			if (askedAt != 0 && now - askedAt < (waiting ? Math.max(LOST_MILLIS, Math.min(every, SHAPES_MILLIS)) : every)) {
+			if (!due(now, askedAt, waiting, changed, every)) {
 				return;
 			}
+			changed = false;
 			askedAt = now;
 			waiting = true;
 			final Object askedIn = world;

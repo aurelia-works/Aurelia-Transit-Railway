@@ -1,0 +1,4 @@
+# The same bytes on every system: the jar packs these files, and the fixture tests compare them byte for byte.
+# Files stored with Windows line endings stay as they are.
+* text=auto eol=lf
+*.bat eol=crlf

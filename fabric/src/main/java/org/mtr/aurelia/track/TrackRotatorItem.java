@@ -91,8 +91,10 @@ public class TrackRotatorItem extends Item {
 				return;
 			}
 
-			final TrackUndo.Step step = new TrackUndo.Step(world.getRegistryKey()).block(pos, state);
-			rails.forEach(step::rail);
+			final TrackUndo.Step step = new TrackUndo.Step(world.getRegistryKey()).block(pos, state, newState);
+			for (final Rail after : result.rails) {
+				rails.stream().filter(before -> before.getHexId().equals(after.getHexId())).findFirst().ifPresent(before -> step.rail(before, after));
+			}
 			world.setBlockState(pos, newState, Block.NOTIFY_ALL);
 			final org.mtr.mapping.holder.ServerWorld holderWorld = new org.mtr.mapping.holder.ServerWorld(world);
 			for (final Rail rail : result.rails) {

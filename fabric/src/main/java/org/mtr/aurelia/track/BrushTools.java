@@ -16,6 +16,7 @@ import org.mtr.libraries.com.google.gson.JsonParser;
 import org.mtr.mod.Init;
 import org.mtr.mod.block.BlockNode;
 import org.mtr.mod.item.ItemBrush;
+import org.mtr.mod.packet.NetworkEdits;
 import org.mtr.mod.packet.PacketUpdateData;
 
 import javax.annotation.Nullable;
@@ -57,7 +58,7 @@ public final class BrushTools {
 			server.execute(() -> stretch(player, start, end, settings));
 		});
 		ServerPlayNetworking.registerGlobalReceiver(UNDO, (server, player, handler, buf, response) -> server.execute(() -> {
-			if (holdsBrush(player) || holdsRotator(player)) {
+			if (NetworkEdits.mayBuild(player) && (holdsBrush(player) || holdsRotator(player))) {
 				TrackUndo.undo(player);
 			}
 		}));
@@ -68,7 +69,7 @@ public final class BrushTools {
 	private static void paste(ServerPlayerEntity player, BlockPos from, BlockPos to, String settingsText) {
 		final ServerWorld world = player.getServerWorld();
 		final JsonObject settings = parse(settingsText);
-		if (settings == null || !holdsBrush(player) || !isNode(world, from) || !isNode(world, to) || !near(player, from)) {
+		if (settings == null || !NetworkEdits.mayBuild(player) || !holdsBrush(player) || !isNode(world, from) || !isNode(world, to) || !near(player, from)) {
 			return;
 		}
 		final Position fromPosition = position(from);
@@ -90,7 +91,7 @@ public final class BrushTools {
 	private static void stretch(ServerPlayerEntity player, BlockPos start, BlockPos end, String settingsText) {
 		final ServerWorld world = player.getServerWorld();
 		final JsonObject settings = parse(settingsText);
-		if (settings == null || !holdsBrush(player) || !isNode(world, start) || !isNode(world, end) || !near(player, end)) {
+		if (settings == null || !NetworkEdits.mayBuild(player) || !holdsBrush(player) || !isNode(world, start) || !isNode(world, end) || !near(player, end)) {
 			return;
 		}
 		final Position startPosition = position(start);
@@ -136,7 +137,7 @@ public final class BrushTools {
 				skipped++;
 				continue;
 			}
-			step.rail(before);
+			step.rail(before, after);
 			changed.add(after);
 		}
 		if (changed.isEmpty()) {

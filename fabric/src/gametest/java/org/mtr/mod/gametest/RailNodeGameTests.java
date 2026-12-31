@@ -119,7 +119,7 @@ public final class RailNodeGameTests implements FabricGameTest {
 
 	/** The simulator of this world: MTR's core runs in this JVM ({@code Init.main}, private). */
 	@SuppressWarnings("unchecked")
-	private static Simulator simulator(ServerWorld world) {
+	static Simulator simulator(ServerWorld world) {
 		try {
 			final Field mainField = org.mtr.mod.Init.class.getDeclaredField("main");
 			mainField.setAccessible(true);

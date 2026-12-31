@@ -69,6 +69,45 @@ public final class MapLayerJsonTest {
 		}
 	}
 
+	/** Reshaping a rail replaces it under the same id, and the map kept the old shape until some rail was added or removed. */
+	@Test
+	public void aReshapedRailChangesTheRouteShape() {
+		final Data data = new Data() {
+		};
+		final Position a1 = new Position(0, 64, 0);
+		final Position a2 = new Position(20, 64, 0);
+		final Position b1 = new Position(120, 84, 0);
+		final Position b2 = new Position(140, 84, 0);
+		final Rail before = Rail.newRail(a2, Angle.E, b1, Angle.W, Rail.Shape.QUADRATIC, 0, new ObjectArrayList<>(), 80, 80, false, false, true, false, false, TransportMode.TRAIN);
+		final Rail after = Rail.newRail(a2, Angle.E, b1, Angle.W, Rail.Shape.TWO_RADII, 20, new ObjectArrayList<>(), 80, 80, false, false, true, false, false, TransportMode.TRAIN);
+		Assertions.assertEquals(before.getHexId(), after.getHexId());
+		data.rails.add(Rail.newPlatformRail(a1, Angle.E, a2, Angle.W, Rail.Shape.QUADRATIC, 0, new ObjectArrayList<>(), TransportMode.TRAIN));
+		data.rails.add(before);
+		data.rails.add(Rail.newPlatformRail(b1, Angle.E, b2, Angle.W, Rail.Shape.QUADRATIC, 0, new ObjectArrayList<>(), TransportMode.TRAIN));
+		final Platform platformA = new Platform(a1, a2, TransportMode.TRAIN, data);
+		final Platform platformB = new Platform(b1, b2, TransportMode.TRAIN, data);
+		data.platforms.add(platformA);
+		data.platforms.add(platformB);
+		final Route route = new Route(TransportMode.TRAIN, data);
+		route.getRoutePlatforms().add(new RoutePlatformData(platformA.getId()));
+		route.getRoutePlatforms().add(new RoutePlatformData(platformB.getId()));
+		data.routes.add(route);
+		data.sync();
+
+		final MapLayerJson.ShapeCache cache = new MapLayerJson.ShapeCache();
+		final JsonArray old = shape(data, cache);
+		Assertions.assertEquals(old, shape(data, cache), "nothing changed");
+		data.rails.remove(before);
+		data.rails.add(after);
+		data.sync();
+		Assertions.assertEquals(shape(data, new MapLayerJson.ShapeCache()), shape(data, cache));
+		Assertions.assertNotEquals(old, shape(data, cache));
+	}
+
+	private static JsonArray shape(Data data, MapLayerJson.ShapeCache cache) {
+		return MapLayerJson.network(data, cache).getAsJsonArray("routes").get(0).getAsJsonObject().getAsJsonArray("shape");
+	}
+
 	@Test
 	public void platformsWithoutRailsBetweenThemGiveAStraightLine() {
 		final Data data = new Data() {

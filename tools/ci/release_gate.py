@@ -10,6 +10,7 @@ import json
 import os
 import subprocess
 import sys
+from urllib.parse import urlsplit
 
 REPO = os.environ.get('GITHUB_REPOSITORY', 'aurelia-works/Aurelia-Transit-Railway')
 
@@ -47,6 +48,21 @@ def recorded_problems(statuses):
     return [f"{context}: {states.get(context) or 'missing'} ({meaning})" for context, meaning in RECORDED.items() if states.get(context) != 'success']
 
 
+def is_link(value):
+    try:
+        url = urlsplit(value) if isinstance(value, str) else None
+        return bool(url and url.scheme in ('http', 'https') and url.hostname) and not any(map(str.isspace, value))
+    except ValueError:
+        return False
+
+
+def evidence_problems(statuses):
+    """Which passed gates don't say who checked and where to read it (docs/regression.md asks for both)."""
+    return [f"{status['context']}: passed without a description or a link to the evidence" for status in statuses
+            if status.get('context') in RECORDED and status.get('state') == 'success'
+            and not (isinstance(status.get('description'), str) and status['description'].strip() and is_link(status.get('target_url')))]
+
+
 def api(path):
     return json.loads(subprocess.run(['gh', 'api', f'repos/{REPO}/{path}'], check=True, capture_output=True, encoding='utf-8').stdout)
 
@@ -61,8 +77,8 @@ def main(commit):
         print(f"CI run: {run['html_url']}")
     for status in statuses:
         if status['context'] in RECORDED:
-            print(f"{status['context']}: {status['state']}, {status['description']} {status['target_url'] or ''}")
-    problems = ci_problems(run, jobs) + recorded_problems(statuses)
+            print(f"{status['context']}: {status['state']}, {status.get('description') or ''} {status.get('target_url') or ''}")
+    problems = ci_problems(run, jobs) + recorded_problems(statuses) + evidence_problems(statuses)
     if problems:
         sys.exit('Not released:\n- ' + '\n- '.join(problems))
     print('Every gate passed')

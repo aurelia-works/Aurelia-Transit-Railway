@@ -35,6 +35,7 @@
 		"BlockEntityCounterMixin",
 		"DebugHudMixin",
 		"DriverSpeedMessageMixin",
+		"OverlayMessageAccessor",
 		"WeatherInsideVehicleMixin",
 		"SitCameraMixin",
 		"SitDropMixin",

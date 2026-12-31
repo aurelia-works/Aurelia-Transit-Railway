@@ -14,6 +14,7 @@
 - Eleven real stations are built from their measurements at 1.5 blocks to the metre, building and railway both: Woking, Surbiton, Amsterdam Centraal, Milano Centrale, Frankfurt Hbf, Zürich HB, Paris Gare du Nord, Mumbai CSMT, London St Pancras with its 82 m clock tower, Hamburg Hbf and Utrecht Centraal.
 - Undo goes back more than one build. Each press takes away the last station, airport or earthworks that still stands, up to 20 builds back, also after a restart. Blocks changed since stay as they are and are counted, and so does another player's newer build on the same spot. The oldest builds leave the history first when it takes more than 512 MB for one player or 2 GB for the world.
 - Depot health says why no train can reach a stop: the track is not joined, is one-way the wrong way, or needs a place to turn round. "Find the break" searches the track and "Go there" takes you to the spot. The screen's problem list also shows in a small window, where it used to stay empty.
+- A rail connector says why no rail fits between two nodes and what to do: how far to turn the node or yourself, or to put a node in between. A red line shows which node it means, and a click that is refused keeps the first node selected. "Rail connector help" on the Graphics page turns it off.
 
 ### Changed
 - The dashboard is new. The map fills the window: the land you have explored, with every line in its own colour, running side by side where they share a stretch. One panel floats on it with a search over all lines, stations and depots; picking one, there or on the map, opens it in the same panel. The old tabs and top bar are gone, and everything they did is still there.
@@ -57,6 +58,15 @@
 - The Resource Pack Creator exports packs whose name has a character like `:` or `/` in it. On Windows "GWR: Class 800" gave an empty file, and "Class 800/801" none at all, without a word.
 - What the game keeps from a server is cleared on the client thread, so being kicked or losing the connection no longer changes it in the middle of a frame.
 - The depot settings the server takes only from players who may use the dashboard are grey for everyone else, instead of doing nothing when pressed.
+- On a dedicated server, changed road vehicle and bike share settings are still there after a restart. A settings file that cannot be read no longer stops the server.
+- Undoing track leaves alone what another player has changed there since, and says how much that was.
+- Two players can no longer build a bridge on the same track at once, which left half-built blocks behind after an undo. The second is told to wait.
+- Players in adventure or spectator mode can no longer paste, stretch, undo or restyle track with a tool they still hold.
+- A zip line lets go of a rider who changes dimension, dies or respawns, and the cables of the new dimension show at once. Riders were pulled to the cable's place in the wrong world.
+- The deck of a jet bridge stays still while several players stand at one plane. It was rebuilt under them again and again.
+- A line, track or station changed by another player shows on the map within seconds. It took up to a minute and a half, and a reshaped track kept its old curve.
+- A booked seat is only freed once its holder is aboard.
+- Printed timetables come one at a time, a few seconds apart. Printing over one in your hand is not limited.
 
 ### Going back to 1.2.0 or MTR 4.0.5
 - Worlds and saves have no new format, so going back works as before, with one exception.

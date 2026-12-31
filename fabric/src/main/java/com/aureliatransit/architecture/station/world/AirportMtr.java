@@ -12,6 +12,7 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.math.BlockPos;
+import org.mtr.aurelia.depot.DepotPaths;
 import org.mtr.core.data.Depot;
 import org.mtr.core.data.Platform;
 import org.mtr.core.data.Position;
@@ -22,7 +23,6 @@ import org.mtr.core.data.Siding;
 import org.mtr.core.data.TransportMode;
 import org.mtr.core.data.VehicleCar;
 import org.mtr.core.operation.DeleteDataRequest;
-import org.mtr.core.operation.DepotOperationByIds;
 import org.mtr.core.operation.UpdateDataRequest;
 import org.mtr.core.operation.UpdateDataResponse;
 import org.mtr.core.serializer.JsonReader;
@@ -191,11 +191,14 @@ final class AirportMtr {
 		}
 		Init.sendMessageC2S("update_data", server, mtrWorld, next, (UpdateDataResponse named) -> {
 			PacketUpdateData.sendDirectlyToClientDepotUpdate(serverWorld, named);
-			final DepotOperationByIds generate = new DepotOperationByIds();
-			generate.addDepotId(depot.getId());
-			Init.sendMessageC2S("generate_by_depot_ids", server, mtrWorld, generate, (UpdateDataResponse generated) -> out.accept(
-					Text.literal("Airport: MTR route and depot made; the depot is generating the planes' path.").formatted(Formatting.GREEN)),
-					UpdateDataResponse.class);
+			if (log.airportsTaken()) {
+				return;
+			}
+			DepotPaths.generate(server, mtrWorld, depot.getId(), () -> {
+				if (!log.airportsTaken()) {
+					out.accept(Text.literal("Airport: MTR route and depot made; the depot is generating the planes' path.").formatted(Formatting.GREEN));
+				}
+			});
 		}, UpdateDataResponse.class);
 	}
 

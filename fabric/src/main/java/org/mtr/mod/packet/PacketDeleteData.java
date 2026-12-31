@@ -1,5 +1,6 @@
 package org.mtr.mod.packet;
 
+import org.mtr.aurelia.client.map.LiveNetwork;
 import org.mtr.core.data.Position;
 import org.mtr.core.operation.DeleteDataRequest;
 import org.mtr.core.operation.DeleteDataResponse;
@@ -13,6 +14,7 @@ import org.mtr.mapping.tool.PacketBufferReceiver;
 import org.mtr.mod.Init;
 import org.mtr.mod.block.BlockNode;
 import org.mtr.mod.client.MinecraftClientData;
+import org.mtr.mod.servlet.MapLayerServlet;
 
 import javax.annotation.Nonnull;
 
@@ -32,12 +34,14 @@ public final class PacketDeleteData extends PacketRequestResponseBase {
 
 	@Override
 	protected void runServerInbound(ServerWorld serverWorld, JsonObject jsonObject) {
+		MapLayerServlet.networkChanged(serverWorld);
 		// Check if there are any rail nodes that need to be reset
 		new DeleteDataResponse(new JsonReader(jsonObject)).iterateRailNodePosition(railNodePosition -> BlockNode.resetRailNode(serverWorld, Init.positionToBlockPos(railNodePosition)));
 	}
 
 	@Override
 	protected void runClientInbound(JsonReader jsonReader) {
+		LiveNetwork.changed();
 		final DeleteDataResponse deleteDataResponse = new DeleteDataResponse(jsonReader);
 		deleteDataResponse.write(MinecraftClientData.getInstance());
 		deleteDataResponse.write(MinecraftClientData.getDashboardInstance());

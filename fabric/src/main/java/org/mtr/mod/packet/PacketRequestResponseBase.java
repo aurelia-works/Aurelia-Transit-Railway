@@ -24,7 +24,7 @@ import javax.annotation.Nullable;
  */
 public abstract class PacketRequestResponseBase extends PacketHandler {
 
-	private final String content;
+	protected final String content;
 
 	public PacketRequestResponseBase(PacketBufferReceiver packetBufferReceiver) {
 		content = packetBufferReceiver.readString();

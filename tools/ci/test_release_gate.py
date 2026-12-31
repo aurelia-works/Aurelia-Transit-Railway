@@ -4,7 +4,7 @@ v1.2.0 was released from commit 5a84462b9, whose CI had failed. The gate must re
 """
 import unittest
 
-from release_gate import CI_JOBS, RECORDED, ci_problems, recorded_problems
+from release_gate import CI_JOBS, RECORDED, ci_problems, evidence_problems, recorded_problems
 
 GREEN = {'status': 'completed', 'conclusion': 'success', 'html_url': 'run'}
 
@@ -38,6 +38,20 @@ class ReleaseGateTest(unittest.TestCase):
             self.assertEqual(1, len(recorded_problems(others)))
             for state in ('failure', 'error', 'pending'):
                 self.assertEqual(1, len(recorded_problems(others + [{**status, 'state': state}])))
+
+    def test_a_success_must_say_who_checked_and_link_to_it(self):
+        passed = [{'context': context, 'state': 'success', 'description': 'Jah, two players on a server',
+                   'target_url': 'https://example.com/evidence'} for context in RECORDED]
+        self.assertEqual([], evidence_problems(passed))
+        self.assertEqual([], evidence_problems([{'context': context, 'state': 'failure'} for context in RECORDED]))
+        broken = {'description': (None, '', '   ', 42),
+                  'target_url': (None, '', '   ', 42, 'not a link', 'https://', 'https://[broken', 'https://host name/path', 'file:///c/x')}
+        for index, status in enumerate(passed):
+            for key, values in broken.items():
+                for value in values:
+                    statuses = passed[:index] + [{**status, key: value}] + passed[index + 1:]
+                    self.assertEqual(1, len(evidence_problems(statuses)), (key, value))
+                self.assertEqual(1, len(evidence_problems([{k: v for k, v in status.items() if k != key}])), key)
 
 
 if __name__ == '__main__':

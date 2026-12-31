@@ -74,6 +74,7 @@ public final class Init implements Utilities {
 	private static final Object2ObjectArrayMap<ServerWorld, RailActionModule> RAIL_ACTION_MODULES = new Object2ObjectArrayMap<>();
 	private static final ObjectArrayList<String> WORLD_ID_LIST = new ObjectArrayList<>();
 	private static final Object2ObjectAVLTreeMap<UUID, Runnable> RIDING_PLAYERS = new Object2ObjectAVLTreeMap<>();
+	private static volatile int networkEdits;
 
 	public static void init() {
 		LOGGER.info("Starting Minecraft with arguments:\n{}", String.join("\n", ManagementFactory.getRuntimeMXBean().getInputArguments()));
@@ -297,7 +298,15 @@ public final class Init implements Utilities {
 		return serverPort;
 	}
 
+	/** Edits of the railway handed to the core so far: a server-thread read of the core is still true while this stands still. */
+	public static int networkEdits() {
+		return networkEdits;
+	}
+
 	public static <T extends SerializedDataBase> void sendMessageC2S(String key, @Nullable MinecraftServer minecraftServer, @Nullable World world, SerializedDataBase data, @Nullable Consumer<T> consumer, @Nullable Class<T> responseDataClass) {
+		if (OperationProcessor.UPDATE_DATA.equals(key) || OperationProcessor.DELETE_DATA.equals(key)) {
+			networkEdits++;
+		}
 		if (main != null) {
 			main.sendMessageC2S(world == null ? null : WORLD_ID_LIST.indexOf(getWorldId(world)), new QueueObject(key, data, consumer == null || minecraftServer == null ? null : responseData -> minecraftServer.execute(() -> consumer.accept(responseData)), responseDataClass));
 		}
@@ -319,6 +328,14 @@ public final class Init implements Utilities {
 		return world.getChunkManager().getWorldChunk(blockPos.getX() >> 4, blockPos.getZ() >> 4) != null && world.isRegionLoaded(blockPos, blockPos);
 	}
 
+	/** As below, from a caller that knows which vehicle it is. */
+	public static void updateRidingEntity(ServerPlayerEntity serverPlayerEntity, boolean dismount, long vehicleId) {
+		updateRidingEntity(serverPlayerEntity, dismount);
+		if (!dismount) {
+			RIDING_PLAYERS.put(serverPlayerEntity.getUuid(), new Ride(serverPlayerEntity, vehicleId));
+		}
+	}
+
 	public static void updateRidingEntity(ServerPlayerEntity serverPlayerEntity, boolean dismount) {
 		if (dismount) {
 			RIDING_PLAYERS.remove(serverPlayerEntity.getUuid());
@@ -332,6 +349,20 @@ public final class Init implements Utilities {
 	/** True while this player rides a vehicle, as their client last told the server. Read on the server thread. */
 	public static boolean isRiding(UUID uuid) {
 		return RIDING_PLAYERS.containsKey(uuid);
+	}
+
+	/** True while this player rides this vehicle. One whose client did not say which vehicle counts as riding any. */
+	public static boolean isRiding(UUID uuid, long vehicleId) {
+		final Runnable riding = RIDING_PLAYERS.get(uuid);
+		return riding instanceof Ride ride ? ride.vehicleId == vehicleId : riding != null;
+	}
+
+	/** A player on a known vehicle; run every tick. */
+	private record Ride(ServerPlayerEntity player, long vehicleId) implements Runnable {
+		@Override
+		public void run() {
+			updatePlayer(player, true);
+		}
 	}
 
 	/**

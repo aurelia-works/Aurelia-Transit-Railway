@@ -3,6 +3,8 @@ package com.aureliatransit.architecture.bridge.world;
 import com.aureliatransit.architecture.block.BridgeMemberBlock;
 import com.aureliatransit.architecture.bridge.BridgeStampPlan;
 import com.aureliatransit.architecture.station.StylePalette;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongSet;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.entity.BlockEntity;
@@ -30,11 +32,13 @@ final class BridgeBuildJob implements BridgeTask {
 
 	private final ServerWorld world;
 	private final UUID owner;
+	private final String rail;
 	private final List<BridgeStampPlan.Placement> placements;
 	private final BlockState[] states;
 	private final Map<BlockPos, NbtCompound> entities;
 	private final Consumer<List<Entry>> done;
 	private final List<Entry> undo = new ArrayList<>();
+	private final LongSet cells;
 	private int index;
 	private int placed;
 	private int skipped;
@@ -46,17 +50,35 @@ final class BridgeBuildJob implements BridgeTask {
 	 * A build from placements and their palette, as the rail bridge builder plans them. {@code entities} is block entity data
 	 * written into the cells that get it; {@code done} receives the undo log when the build finishes.
 	 */
-	BridgeBuildJob(ServerWorld world, UUID owner, List<BridgeStampPlan.Placement> placements, List<String> palette, Map<BlockPos, NbtCompound> entities,
+	BridgeBuildJob(ServerWorld world, UUID owner, String rail, List<BridgeStampPlan.Placement> placements, List<String> palette, Map<BlockPos, NbtCompound> entities,
 			Consumer<List<Entry>> done) {
 		this.world = world;
 		this.owner = owner;
+		this.rail = rail;
 		this.placements = placements;
 		this.entities = entities;
 		this.done = done;
+		cells = new LongOpenHashSet(placements.size());
+		placements.forEach(placement -> cells.add(BlockPos.asLong(placement.x(), placement.y(), placement.z())));
 		states = new BlockState[palette.size()];
 		for (int i = 0; i < states.length; i++) {
 			states[i] = BridgeStateCodec.decode(palette.get(i));
 		}
+	}
+
+	@Override
+	public String rail() {
+		return rail;
+	}
+
+	@Override
+	public LongSet cells() {
+		return cells;
+	}
+
+	@Override
+	public String dimension() {
+		return world.getRegistryKey().getValue().toString();
 	}
 
 	@Override
@@ -117,7 +139,8 @@ final class BridgeBuildJob implements BridgeTask {
 			return;
 		}
 		finished = true;
-		BridgeSessions.rememberUndo(owner, world.getRegistryKey(), undo);
+		BridgeSessions.takeOver(owner, world.getRegistryKey(), cells());
+		BridgeSessions.rememberUndo(owner, world.getRegistryKey(), rail, undo);
 		done.accept(List.copyOf(undo));
 		if (placed == 0 && skipped == 0 && missing == 0) {
 			tell("The bridge already matches the template; nothing changed.", false);

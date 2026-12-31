@@ -2,6 +2,7 @@ package org.mtr.mod.render;
 
 import com.logisticscraft.occlusionculling.OcclusionCullingInstance;
 import com.logisticscraft.occlusionculling.util.Vec3d;
+import org.mtr.aurelia.client.RailAdviceClient;
 import org.mtr.aurelia.render.FarView;
 import org.mtr.aurelia.render.NodeSections;
 import org.mtr.aurelia.render.ViewCulling;
@@ -152,9 +153,9 @@ public class RenderRails implements IGui {
 
 				if (compoundTag.contains(ItemBlockClickingBase.TAG_POS)) {
 					final BlockPos posEnd = BlockPos.fromLong(compoundTag.getLong(ItemBlockClickingBase.TAG_POS));
-					final BlockState blockStateEnd = rememberedNode(posEnd, clientWorld.getBlockState(posEnd));
+					final BlockState blockStateEnd = rememberedNode(posEnd, clientWorld.getBlockState(posEnd), clientWorld.getChunkManager().isChunkLoaded(posEnd.getX() >> 4, posEnd.getZ() >> 4));
 
-					if (blockStateEnd.getBlock().data instanceof BlockNode) {
+					if (blockStateEnd.getBlock().data instanceof BlockNode && ((BlockNode) blockStateEnd.getBlock().data).transportMode == ItemNodeModifierBase.getTransportMode(compoundTag)) {
 						final BlockState blockStateStart = clientWorld.getBlockState(posStart);
 						final float angleEnd = BlockNode.getAngle(blockStateEnd);
 						final ObjectObjectImmutablePair<Angle, Angle> angles = Rail.getAngles(
@@ -162,7 +163,9 @@ public class RenderRails implements IGui {
 								Init.blockPosToPosition(posEnd), angleEnd
 						);
 
-						final Rail rail = ((ItemRailModifier) item.data).createRail(clientPlayerEntity.getUuid(), ItemNodeModifierBase.getTransportMode(compoundTag), blockStateStart, blockStateEnd, posStart, posEnd, angles.left(), angles.right());
+						// a cable car node the click would place is the first node's block, which decides whether both ends are stations
+						final BlockState blockStateNew = blockStateStart.getBlock().data instanceof BlockNode || !(blockStateEnd.getBlock().data instanceof BlockNode.BlockContinuousMovementNode) ? blockStateStart : blockStateEnd;
+						final Rail rail = ((ItemRailModifier) item.data).createRail(clientPlayerEntity.getUuid(), ItemNodeModifierBase.getTransportMode(compoundTag), blockStateNew, blockStateEnd, posStart, posEnd, angles.left(), angles.right());
 						if (rail != null) {
 							final Rail newRail = PacketUpdateLastRailStyles.CLIENT_CACHE.getRailWithLastStyles(clientPlayerEntity.getUuid(), rail);
 							railsToRender.add(newRail);
@@ -172,6 +175,7 @@ public class RenderRails implements IGui {
 							renderRailStats(posStart, posEnd, railLength, railRadii.leftDouble(), railRadii.rightDouble());
 							renderRailStats(posEnd, posStart, railLength, railRadii.rightDouble(), railRadii.leftDouble());
 						}
+						RailAdviceClient.advise((ItemRailModifier) item.data, rail, ItemNodeModifierBase.getTransportMode(compoundTag), blockStateEnd, posEnd, blockStateStart, posStart, clientWorld, clientPlayerEntity);
 					}
 				}
 			}
@@ -842,12 +846,16 @@ public class RenderRails implements IGui {
 		}, interval, -strip.halfWidth(), strip.halfWidth());
 	}
 
-	/** The node at {@code pos}: the loaded block when it is a node, else the node remembered there while its chunk was loaded. */
-	private static BlockState rememberedNode(BlockPos pos, BlockState loaded) {
+	/** The node at {@code pos}: the loaded block when it is a node; while its chunk is not loaded, the node remembered there. */
+	private static BlockState rememberedNode(BlockPos pos, BlockState loaded, boolean chunkLoaded) {
 		if (loaded.getBlock().data instanceof BlockNode) {
 			rememberedNodePos = pos.asLong();
 			rememberedNodeState = loaded;
 			return loaded;
+		}
+		if (chunkLoaded) {
+			// broken or replaced
+			rememberedNodeState = null;
 		}
 		return rememberedNodePos == pos.asLong() && rememberedNodeState != null && loaded.isAir() ? rememberedNodeState : loaded;
 	}

@@ -267,7 +267,7 @@ public final class MapLayerJson {
 	}
 
 	/**
-	 * Platform-to-platform shapes, kept until a rail is added or removed. The searches are the expensive part.
+	 * Platform-to-platform shapes, kept until a rail is added, removed or replaced by an edit. The searches are the expensive part.
 	 */
 	public static final class ShapeCache {
 
@@ -276,7 +276,7 @@ public final class MapLayerJson {
 		private int railsHash;
 
 		private void checkRails(Data data) {
-			final int newRailsHash = data.railIdMap.keySet().hashCode();
+			final int newRailsHash = data.railIdMap.hashCode();
 			if (newRailsHash != railsHash) {
 				railsHash = newRailsHash;
 				segments.clear();

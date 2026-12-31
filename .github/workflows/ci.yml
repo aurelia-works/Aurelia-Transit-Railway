@@ -92,6 +92,9 @@ jobs:
         run: sudo apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y ffmpeg vorbis-tools python3-pil python3-fonttools
       - name: Build the jar
         if: github.event_name == 'push'
+        env:
+          # A missing ffmpeg, oggenc, Pillow or fonttools fails the build. Without this the jar quietly comes out bigger and different
+          ATR_SLIM_STRICT: 1
         run: ./gradlew setupFiles build -x runGameTest -x ataTest
       # The page was missing from every ATR jar until this check (AUDIT 4.1): an empty page compiles to a class under 1 KB
       - name: Check the Resource Pack Creator page is in the build
@@ -131,6 +134,9 @@ jobs:
         run: sudo apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y ffmpeg vorbis-tools python3-pil python3-fonttools
       - name: Build the 1.20.4 jar
         if: github.event_name == 'push'
+        env:
+          # A missing ffmpeg, oggenc, Pillow or fonttools fails the build. Without this the jar quietly comes out bigger and different
+          ATR_SLIM_STRICT: 1
         run: ./gradlew setupFiles build -x test -x ataTest -PminecraftVersion=1.20.4
       - name: Check the Resource Pack Creator page is in the build
         run: test "$(stat -c %s fabric/build/classes/java/main/org/mtr/mod/generated/WebserverResources.class)" -gt 100000

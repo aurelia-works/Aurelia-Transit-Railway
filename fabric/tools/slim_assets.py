@@ -200,7 +200,8 @@ def slim_ogg(path):
 	decode = None
 	try:
 		decode = subprocess.Popen(
-			["ffmpeg", "-v", "error", "-i", str(path), "-f", "wav", "-"],
+			# Plain code instead of the processor's own instructions, which round differently from one machine to the next
+			["ffmpeg", "-v", "error", "-cpuflags", "0", "-i", str(path), "-f", "wav", "-"],
 			stdout=subprocess.PIPE,
 		)
 		subprocess.run(

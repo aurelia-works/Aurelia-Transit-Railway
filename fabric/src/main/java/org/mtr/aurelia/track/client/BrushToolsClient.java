@@ -67,6 +67,7 @@ public final class BrushToolsClient {
 	public enum Mode {STOCK, COPY_PASTE, STRETCH}
 
 	private static final String HOVER_INFO = "hover_info";
+	private static final String RAIL_ADVICE = "rail_advice";
 	private static final int HOVER_REFRESH_TICKS = 2;
 	private static final int LINE_HEIGHT = 10;
 	private static final DecimalFormat ONE_DECIMAL = new DecimalFormat("0.#", DecimalFormatSymbols.getInstance(Locale.ROOT));
@@ -81,6 +82,7 @@ public final class BrushToolsClient {
 	private static boolean undoWasDown;
 	private static boolean loaded;
 	private static boolean hoverInfo = true;
+	private static boolean railAdvice = true;
 	private static List<Text> hoverLines = Collections.emptyList();
 	private static int ticks;
 	private static KeyBinding modeKey;
@@ -104,12 +106,28 @@ public final class BrushToolsClient {
 	public static void toggleHoverInfo() {
 		load();
 		hoverInfo = !hoverInfo;
-		final JsonObject json = AureliaSettings.section(AureliaSettings.TRACK_TOOLS);
-		json.addProperty(HOVER_INFO, hoverInfo);
-		AureliaSettings.put(AureliaSettings.TRACK_TOOLS, json);
+		save(HOVER_INFO, hoverInfo);
 		if (!hoverInfo) {
 			hoverLines = Collections.emptyList();
 		}
+	}
+
+	/** Whether the rail connector's preview says why no rail fits ({@link org.mtr.aurelia.client.RailAdviceClient}). */
+	public static boolean railAdvice() {
+		load();
+		return railAdvice;
+	}
+
+	public static void toggleRailAdvice() {
+		load();
+		railAdvice = !railAdvice;
+		save(RAIL_ADVICE, railAdvice);
+	}
+
+	private static void save(String key, boolean value) {
+		final JsonObject json = AureliaSettings.section(AureliaSettings.TRACK_TOOLS);
+		json.addProperty(key, value);
+		AureliaSettings.put(AureliaSettings.TRACK_TOOLS, json);
 	}
 
 	private static void startTick(MinecraftClient client) {
@@ -318,6 +336,9 @@ public final class BrushToolsClient {
 		try {
 			if (json.has(HOVER_INFO)) {
 				hoverInfo = json.get(HOVER_INFO).getAsBoolean();
+			}
+			if (json.has(RAIL_ADVICE)) {
+				railAdvice = json.get(RAIL_ADVICE).getAsBoolean();
 			}
 		} catch (RuntimeException e) {
 			AureliaClient.LOGGER.warn("[ATR] Ignoring a bad track_tools setting", e);

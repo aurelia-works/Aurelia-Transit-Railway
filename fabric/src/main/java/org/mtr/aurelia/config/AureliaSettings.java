@@ -2,7 +2,6 @@ package org.mtr.aurelia.config;
 
 import com.aureliatransit.architecture.client.WrenchSettings;
 import net.fabricmc.loader.api.FabricLoader;
-import org.mtr.aurelia.client.AureliaClient;
 import org.mtr.aurelia.client.PassengerDrawSettings;
 import org.mtr.aurelia.client.map.MapSettings;
 import org.mtr.aurelia.client.ui.AureliaUiSettings;
@@ -15,6 +14,8 @@ import org.mtr.aurelia.vehicle.RoadVehicleSettings;
 import org.mtr.libraries.com.google.gson.JsonElement;
 import org.mtr.libraries.com.google.gson.JsonObject;
 import org.mtr.libraries.com.google.gson.JsonParser;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import javax.annotation.Nullable;
 import java.io.IOException;
@@ -56,6 +57,8 @@ public final class AureliaSettings {
 	public static final String DOORS_CLOSING = "doors_closing";
 	public static final String TRAIN_LIGHTS = "train_lights";
 
+	/** Not AureliaClient's: this class is used on dedicated servers, which cannot load it. */
+	private static final Logger LOGGER = LoggerFactory.getLogger("ATR Aurelia");
 	private static final String FILE = "settings.json";
 	private static final String VERSION_KEY = "version";
 	private static final String MIGRATED_SUFFIX = ".migrated-v1";
@@ -97,9 +100,9 @@ public final class AureliaSettings {
 	private AureliaSettings() {
 	}
 
-	/** Reads the one file, migrating the old ones on the first start. Called once at client init. */
+	/** Reads the one file, migrating the old ones on the first start. Called at client init, and on a server before its road vehicle settings are read. */
 	public static synchronized void load(Path configDir) {
-		final Path nextFile = configDir.resolve(AureliaClient.MOD_ID).resolve(FILE);
+		final Path nextFile = configDir.resolve("aurelia").resolve(FILE);
 		if (nextFile.equals(file)) {
 			return;
 		}
@@ -151,7 +154,7 @@ public final class AureliaSettings {
 		}
 	}
 
-	/** Writes any change now: called as the game stops, and before another file is loaded. A failed write is logged once, not retried every tick. */
+	/** Writes any change now: called as the game stops, before another file is loaded, and when a server's settings change. A failed write is logged once, not retried every tick. */
 	public static synchronized void flush() {
 		if (dirty) {
 			dirty = false;
@@ -180,7 +183,7 @@ public final class AureliaSettings {
 			Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
 			return true;
 		} catch (Exception e) {
-			AureliaClient.LOGGER.error("[ATR] settings.json could not be written; the old files are left as they are", e);
+			LOGGER.error("[ATR] settings.json could not be written; the old files are left as they are", e);
 			return false;
 		}
 	}
@@ -199,7 +202,7 @@ public final class AureliaSettings {
 				used.add(source);
 			} catch (Exception e) {
 				complete = false;
-				AureliaClient.LOGGER.error("[ATR] {} could not be read; it is left alone and settings.json stays on version 0", legacy.fileName, e);
+				LOGGER.error("[ATR] {} could not be read; it is left alone and settings.json stays on version 0", legacy.fileName, e);
 			}
 		}
 		version = complete ? VERSION : 0;
@@ -220,7 +223,7 @@ public final class AureliaSettings {
 		try {
 			Files.move(source, target);
 		} catch (IOException e) {
-			AureliaClient.LOGGER.error("[ATR] {} could not be renamed to {}", source.getFileName(), target.getFileName(), e);
+			LOGGER.error("[ATR] {} could not be renamed to {}", source.getFileName(), target.getFileName(), e);
 		}
 	}
 
@@ -239,7 +242,7 @@ public final class AureliaSettings {
 			final JsonElement root = JsonParser.parseString(Files.readString(path, StandardCharsets.UTF_8));
 			return root.isJsonObject() ? root.getAsJsonObject() : null;
 		} catch (Exception e) {
-			AureliaClient.LOGGER.error("[ATR] {} could not be read", path.getFileName(), e);
+			LOGGER.error("[ATR] {} could not be read", path.getFileName(), e);
 			return null;
 		}
 	}
@@ -249,11 +252,11 @@ public final class AureliaSettings {
 		final Path target = file.resolveSibling(FILE + ".unreadable");
 		try {
 			Files.move(file, target, StandardCopyOption.REPLACE_EXISTING);
-			AureliaClient.LOGGER.error("[ATR] settings.json could not be read; it is kept as {} and the settings start from their defaults", target.getFileName());
+			LOGGER.error("[ATR] settings.json could not be read; it is kept as {} and the settings start from their defaults", target.getFileName());
 		} catch (IOException e) {
 			// could not move it: leave the file alone and refuse to write over it this session
 			locked = true;
-			AureliaClient.LOGGER.error("[ATR] settings.json could not be read or moved aside; it is left alone and will not be overwritten", e);
+			LOGGER.error("[ATR] settings.json could not be read or moved aside; it is left alone and will not be overwritten", e);
 		}
 	}
 }

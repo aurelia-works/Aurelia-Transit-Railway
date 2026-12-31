@@ -108,6 +108,7 @@ public final class AureliaClient implements ClientModInitializer {
 		EngineClient.register();
 		TrackGapClient.register();
 		LineStarterClient.register();
+		RailAdviceClient.register();
 		PassengerDrawSettings.load(FabricLoader.getInstance().getConfigDir());
 		org.mtr.aurelia.client.ui.AureliaUiSettings.load(FabricLoader.getInstance().getConfigDir());
 		// settings.json is written a second after the last change, so a dragged slider writes it once; and again as the game stops
