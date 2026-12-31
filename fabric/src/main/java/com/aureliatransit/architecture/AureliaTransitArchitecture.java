@@ -91,6 +91,7 @@ public final class AureliaTransitArchitecture implements ModInitializer {
 		org.mtr.aurelia.track.BrushTools.registerServer();
 		org.mtr.aurelia.depot.TrackGapSync.registerServer();
 		org.mtr.aurelia.depot.LineStarter.registerServer();
+		org.mtr.aurelia.linebuilder.LineBuilder.registerServer();
 		org.mtr.aurelia.ride.SeatBookingSync.registerServer();
 		org.mtr.aurelia.OperatorCommands.register();
 		org.mtr.aurelia.vehicle.RoadVehicles.register();

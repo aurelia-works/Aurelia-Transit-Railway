@@ -140,6 +140,9 @@ public final class StationBuildJob {
 	private final Map<Long, TreeMap<Integer, BlockPos>> liftColumns = new HashMap<>();
 	private final List<BlockPos> liftButtons = new ArrayList<>();
 
+	/** Told once when the job is over, however it ended. */
+	@Nullable
+	private Runnable whenEnded;
 	private State state = State.RUNNING;
 	private int done;
 	private int pausedTicks;
@@ -393,6 +396,7 @@ public final class StationBuildJob {
 		AirportMtr.remove(world, log.takeAirports());
 		// the platform rails the build laid go with their nodes; a node the player connected on their own stays
 		MtrRailContract.remove(world, log.takeRailNodes());
+		org.mtr.aurelia.linebuilder.LineBuilder.restore(world, log.takeNetworks());
 		// the build said what it added to MTR; undo says what it took away
 		if (!lifts.isEmpty() || !stations.isEmpty()) {
 			out.accept(Text.literal("Removed from MTR: " + (lifts.isEmpty() ? "" : lifts.size() + (lifts.size() == 1 ? " lift" : " lifts"))
@@ -402,6 +406,20 @@ public final class StationBuildJob {
 		final StationBuildJob job = new StationBuildJob(world, owner, Mode.UNDO, List.of(), true, log, log.size(), out, null);
 		job.covered = covered;
 		return job;
+	}
+
+	/** {@code then} runs once when the job is over: done, cancelled or stopped ({@link #state}). */
+	public void whenEnded(Runnable then) {
+		whenEnded = then;
+	}
+
+	/** Called by the sessions when they let go of the finished job. */
+	void tellEnded() {
+		final Runnable then = whenEnded;
+		whenEnded = null;
+		if (then != null) {
+			then.run();
+		}
 	}
 
 	public UUID owner() {

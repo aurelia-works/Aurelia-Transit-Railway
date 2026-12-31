@@ -1,0 +1,587 @@
+package org.mtr.aurelia.linebuilder;
+
+import com.aureliatransit.architecture.AureliaTransitArchitecture;
+import com.aureliatransit.architecture.station.Heading;
+import com.aureliatransit.architecture.station.LocalFrame;
+import com.aureliatransit.architecture.station.PlannedBlock;
+import com.aureliatransit.architecture.station.Role;
+import com.aureliatransit.architecture.station.StationDescriptionParser;
+import com.aureliatransit.architecture.station.StationPlacement;
+import com.aureliatransit.architecture.station.WorldOp;
+import com.aureliatransit.architecture.station.world.BlockStateResolver;
+import com.aureliatransit.architecture.station.world.StationActions;
+import com.aureliatransit.architecture.station.world.StationBuildJob;
+import com.aureliatransit.architecture.station.world.StationCommand;
+import com.aureliatransit.architecture.station.world.StationHologram;
+import com.aureliatransit.architecture.station.world.StationSessions;
+import com.aureliatransit.architecture.station.world.UndoLog;
+import com.aureliatransit.architecture.station.world.WorldSiteProbe;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.network.PacketByteBuf;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.text.MutableText;
+import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.math.BlockPos;
+import org.mtr.aurelia.depot.LineStarter;
+import org.mtr.aurelia.linebuilder.LinePlan.Action;
+import org.mtr.aurelia.linebuilder.LinePlan.Refusal;
+import org.mtr.aurelia.linebuilder.LinePlanner.Choice;
+import org.mtr.aurelia.track.ServerRails;
+import org.mtr.mod.Init;
+
+import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Consumer;
+
+/**
+ * The line builder on the server: look at a place and see the stop that would stand there with its track, click and it is
+ * built, click the next place and the line goes on to it. Everything runs on the server thread; the plan is
+ * {@link LinePlanner}'s, the blocks are one station build job with one undo, and MTR's data is {@link LineData}'s.
+ */
+public final class LineBuilder {
+
+	/** Client to server: the block looked at (or none) and the way the player looks. */
+	public static final Identifier LOOK = AureliaTransitArchitecture.id("line_builder_look");
+	/** Client to server: build at that block; with the trains the client has. */
+	public static final Identifier CLICK = AureliaTransitArchitecture.id("line_builder_click");
+	/** Client to server: {@link Command}. */
+	public static final Identifier COMMAND = AureliaTransitArchitecture.id("line_builder_command");
+	/** Server to client: {@link Said}, then what it says. */
+	public static final Identifier VIEW = AureliaTransitArchitecture.id("line_builder_view");
+
+	/** The order is sent; add new ones at the end. */
+	public enum Command {
+		/** Take back the last click. */
+		UNDO,
+		/** This line is done; the next click begins another. */
+		FINISH,
+		/** The tool was put away. */
+		AWAY
+	}
+
+	/** What a message to the client holds. The order is sent; add new ones at the end. */
+	public enum Said {
+		/** Nothing to show. */
+		NOTHING,
+		/** A {@link View}. */
+		VIEW,
+		/** A line about what was just done. */
+		TEXT
+	}
+
+	/** How far along a player is, for the hint they get. The order is sent; add new ones at the end. */
+	public enum Stage {FIRST_STOP, SECOND_STOP, MORE_STOPS}
+
+	/**
+	 * What the client writes over the hologram.
+	 *
+	 * @param works whether a click builds what is shown
+	 */
+	public record View(BlockPos anchor, Text title, Text text, Stage stage, boolean works) {
+
+		public void write(PacketByteBuf buf) {
+			buf.writeBlockPos(anchor);
+			buf.writeText(title);
+			buf.writeText(text);
+			buf.writeEnumConstant(stage);
+			buf.writeBoolean(works);
+		}
+
+		public static View read(PacketByteBuf buf) {
+			return new View(buf.readBlockPos(), buf.readText(), buf.readText(), buf.readEnumConstant(Stage.class), buf.readBoolean());
+		}
+	}
+
+	private static final String KEY = "message.aurelia_transit_architecture.line_builder.";
+	/** Furthest a player may click, a little more than the client looks. */
+	private static final int MAX_CLICK = 200;
+	/** A click builds the nearest place that works when it is at most this far from where the player looked. */
+	private static final int SNAP = 60;
+	private static final long HOVER_NANOS = 15_000_000;
+	private static final long CLICK_NANOS = 400_000_000;
+	/** Ticks to wait for MTR to find the trains' way. */
+	private static final int MAX_WAIT = 1200;
+	private static final Map<UUID, Session> SESSIONS = new HashMap<>();
+	private static final List<Start> STARTS = new ArrayList<>();
+	private static final Map<String, StopShape> SHAPES = new LinkedHashMap<>(16, 0.75F, true) {
+		@Override
+		protected boolean removeEldestEntry(Map.Entry<String, StopShape> eldest) {
+			return size() > 16;
+		}
+	};
+
+	private LineBuilder() {
+	}
+
+	private static final class Session {
+		private Choice choice = Choice.NONE;
+		/** A click is being built or taken back. */
+		private boolean busy;
+		/** The plan on its way; a newer look waits in {@code next}. */
+		private boolean planning;
+		@Nullable
+		private Runnable next;
+		/** What the hologram shows, so that the same one is not sent twice. */
+		private String shown = "";
+	}
+
+	/** A line whose trains wait for MTR to find their way. */
+	private static final class Start {
+		private final ServerWorld world;
+		private final long depot;
+		private final long before;
+		private final Consumer<Boolean> then;
+		private int ticks;
+		private boolean asked;
+
+		private Start(ServerWorld world, LineData.Changed changed, Consumer<Boolean> then) {
+			this.world = world;
+			depot = changed.depot();
+			before = changed.before();
+			this.then = then;
+		}
+	}
+
+	public static void registerServer() {
+		ServerPlayNetworking.registerGlobalReceiver(LOOK, (server, player, handler, buf, response) -> {
+			final BlockPos pos = buf.readBoolean() ? buf.readBlockPos() : null;
+			final Heading heading = buf.readEnumConstant(Heading.class);
+			server.execute(() -> look(player, pos, heading));
+		});
+		ServerPlayNetworking.registerGlobalReceiver(CLICK, (server, player, handler, buf, response) -> {
+			final BlockPos pos = buf.readBlockPos();
+			final Heading heading = buf.readEnumConstant(Heading.class);
+			final List<LineStarter.Train> trains = LineStarter.readTrains(buf);
+			server.execute(() -> click(player, pos, heading, trains));
+		});
+		ServerPlayNetworking.registerGlobalReceiver(COMMAND, (server, player, handler, buf, response) -> {
+			final Command command = buf.readEnumConstant(Command.class);
+			server.execute(() -> {
+				switch (command) {
+					case UNDO -> undo(player);
+					case FINISH -> finish(player);
+					case AWAY -> clear(player);
+				}
+			});
+		});
+		ServerTickEvents.END_SERVER_TICK.register(server -> tick());
+		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> server.execute(() -> SESSIONS.remove(handler.getPlayer().getUuid())));
+		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+			SESSIONS.clear();
+			STARTS.clear();
+		});
+	}
+
+	private static Session session(ServerPlayerEntity player) {
+		return SESSIONS.computeIfAbsent(player.getUuid(), id -> new Session());
+	}
+
+	private static MutableText text(String key, Object... values) {
+		return Text.translatable(KEY + key, values);
+	}
+
+	/** The words for why a place does not work. */
+	static MutableText words(Refusal refusal) {
+		final String key = "refused." + refusal.reason().name().toLowerCase(Locale.ROOT);
+		return refusal.name().isEmpty() ? text(key) : text(key + ".named", refusal.name());
+	}
+
+	private static void tell(ServerPlayerEntity player, Text text) {
+		if (ServerPlayNetworking.canSend(player, VIEW)) {
+			final PacketByteBuf buf = PacketByteBufs.create();
+			buf.writeEnumConstant(Said.TEXT);
+			buf.writeText(text);
+			ServerPlayNetworking.send(player, VIEW, buf);
+		} else if (!player.isDisconnected()) {
+			player.sendMessage(text, true);
+		}
+	}
+
+	// ---- planning -----------------------------------------------------------------------------------------------------
+
+	private static StopShape shape(StopShape.Size size, String name) {
+		return SHAPES.computeIfAbsent(size + "|" + name, key -> StopShape.plan(size, name));
+	}
+
+	private record Planned(Network network, LinePlan.Answer answer) {
+	}
+
+	/** Reads the railway, then plans on the server thread. {@code then} gets null when MTR could not be read. */
+	private static void plan(ServerPlayerEntity player, BlockPos pos, Heading heading, Choice choice, boolean load, Consumer<Planned> then) {
+		final ServerWorld world = player.getServerWorld();
+		ServerRails.withSimulator(world.getServer(), Init.getWorldId(new org.mtr.mapping.holder.World(world)), simulator -> Network.read(simulator, pos.getX(), pos.getZ()), network -> {
+			if (network == null) {
+				then.accept(null);
+				return;
+			}
+			final String name = StopNames.next(network.places().stream().map(Network.Place::name).toList());
+			then.accept(new Planned(network, LinePlanner.plan(new LinePlanner.Request(pos.getX(), pos.getZ(), heading, name, choice, network, new WorldGround(world, load), LineBuilder::shape, load ? CLICK_NANOS : HOVER_NANOS))));
+		});
+	}
+
+	private static boolean mayBuild(ServerPlayerEntity player, BlockPos pos) {
+		return StationActions.allowed(player) && player.getBlockPos().isWithinDistance(pos, MAX_CLICK);
+	}
+
+	// ---- looking ------------------------------------------------------------------------------------------------------
+
+	private static void look(ServerPlayerEntity player, @Nullable BlockPos pos, Heading heading) {
+		final Session session = session(player);
+		if (session.busy) {
+			return;
+		}
+		if (pos == null) {
+			clear(player);
+			return;
+		}
+		if (!mayBuild(player, pos)) {
+			return;
+		}
+		if (session.planning) {
+			session.next = () -> look(player, pos, heading);
+			return;
+		}
+		session.planning = true;
+		final ServerWorld world = player.getServerWorld();
+		plan(player, pos, heading, session.choice, false, planned -> {
+			session.planning = false;
+			final Runnable next = session.next;
+			session.next = null;
+			if (session.busy || player.isDisconnected() || player.getServerWorld() != world || planned == null) {
+				return;
+			}
+			show(player, session, pos, planned);
+			if (next != null) {
+				next.run();
+			}
+		});
+	}
+
+	private static void show(ServerPlayerEntity player, Session session, BlockPos pos, Planned planned) {
+		final LinePlan plan = planned.answer.plan();
+		if (plan == null) {
+			clear(player);
+			view(player, new View(pos.up(4), text("not_here").formatted(Formatting.RED), words(planned.answer.refusal()), stage(session, planned.network), false));
+			return;
+		}
+		final BlockPos middle = middle(plan, pos);
+		final boolean works = near(plan, pos);
+		final String key = plan.action() + "|" + (plan.stop() == null ? "" : plan.stop().frame() + "|" + plan.stop().shape().size()) + "|" + plan.name() + "|" + plan.tracks();
+		if (!key.equals(session.shown)) {
+			session.shown = key;
+			final LocalFrame frame = plan.stop() != null ? plan.stop().frame() : new LocalFrame(middle.getX(), middle.getY(), middle.getZ(), Heading.NORTH);
+			final List<PlannedBlock> blocks = new ArrayList<>();
+			if (plan.stop() != null) {
+				blocks.addAll(plan.stop().shape().blocks());
+			}
+			if (!plan.tracks().isEmpty()) {
+				final int rail = (int) (plan.source() == null ? middle.getY() + 1 : plan.source().gate().leave().getY());
+				blocks.addAll(LineBlocks.picture(LineBlocks.plan(plan, planned.network, new PreviewSite(player.getServerWorld(), rail), List.of()).ops(), frame));
+			}
+			if (blocks.isEmpty()) {
+				StationHologram.clear(player);
+			} else {
+				StationHologram.show(player, player.getServerWorld(), frame, blocks);
+			}
+		}
+		final Text title = Text.literal(plan.name()).formatted(works ? Formatting.WHITE : Formatting.GOLD);
+		view(player, new View(middle.up(plan.stop() == null ? 6 : 16), title, status(plan, planned.network, pos, works), stage(session, planned.network), works));
+	}
+
+	private static BlockPos middle(LinePlan plan, BlockPos pos) {
+		if (plan.stop() != null) {
+			return new BlockPos((int) plan.stop().area().centerX(), plan.stop().top(), (int) plan.stop().area().centerZ());
+		}
+		return plan.area() != null && plan.action() == Action.PICK ? new BlockPos((int) plan.area().centerX(), pos.getY(), (int) plan.area().centerZ()) : pos;
+	}
+
+	/** Whether the plan is close enough to where the player looks to be what they mean. */
+	private static boolean near(LinePlan plan, BlockPos pos) {
+		return plan.moved() == null || plan.stop() == null || Math.hypot(plan.stop().area().centerX() - pos.getX(), plan.stop().area().centerZ() - pos.getZ()) <= SNAP;
+	}
+
+	/** One line: what a click does, or why it can't and where it can. */
+	private static Text status(LinePlan plan, Network network, BlockPos pos, boolean works) {
+		final String line = plan.source() == null || plan.source().depot() == 0 ? "" : network.line(plan.source().depot()).name();
+		final MutableText does = switch (plan.action()) {
+			case START -> plan.station() == 0 ? text("click.start") : text("click.change");
+			case LINE -> text("click.line", plan.source().name(), plan.length());
+			case GROW -> text("click.grow", line, plan.length());
+			case INSERT -> text("click.insert");
+			case PICK -> line.isEmpty() ? text("click.pick") : text("click.pick_line", line);
+		};
+		if (plan.moved() == null) {
+			return does.formatted(Formatting.GREEN);
+		}
+		final MutableText why = words(plan.moved()).formatted(Formatting.GOLD);
+		if (works) {
+			return why.append(" ").append(text("moved").formatted(Formatting.GREEN));
+		}
+		final double dx = plan.stop().area().centerX() - pos.getX();
+		final double dz = plan.stop().area().centerZ() - pos.getZ();
+		final Heading way = Math.abs(dx) > Math.abs(dz) ? dx > 0 ? Heading.EAST : Heading.WEST : dz > 0 ? Heading.SOUTH : Heading.NORTH;
+		return why.append(" ").append(text("nearest", (int) Math.hypot(dx, dz), text("way." + way.name().toLowerCase(Locale.ROOT))));
+	}
+
+	private static Stage stage(Session session, Network network) {
+		if (session.choice.fresh() || session.choice.depot() == 0 && session.choice.station() == 0) {
+			return network.lines().isEmpty() ? Stage.FIRST_STOP : Stage.MORE_STOPS;
+		}
+		return session.choice.depot() == 0 ? Stage.SECOND_STOP : Stage.MORE_STOPS;
+	}
+
+	private static void view(ServerPlayerEntity player, View view) {
+		if (ServerPlayNetworking.canSend(player, VIEW)) {
+			final PacketByteBuf buf = PacketByteBufs.create();
+			buf.writeEnumConstant(Said.VIEW);
+			view.write(buf);
+			ServerPlayNetworking.send(player, VIEW, buf);
+		}
+	}
+
+	private static void clear(ServerPlayerEntity player) {
+		final Session session = session(player);
+		if (!session.shown.isEmpty()) {
+			session.shown = "";
+			StationHologram.clear(player);
+		}
+		if (ServerPlayNetworking.canSend(player, VIEW)) {
+			final PacketByteBuf buf = PacketByteBufs.create();
+			buf.writeEnumConstant(Said.NOTHING);
+			ServerPlayNetworking.send(player, VIEW, buf);
+		}
+	}
+
+	// ---- clicking -----------------------------------------------------------------------------------------------------
+
+	private static void finish(ServerPlayerEntity player) {
+		final Session session = session(player);
+		if (!session.busy) {
+			session.choice = new Choice(0, 0, true);
+			session.shown = "";
+			tell(player, text("finished"));
+		}
+	}
+
+	/** Builds what the hologram at {@code pos} shows. */
+	public static void click(ServerPlayerEntity player, BlockPos pos, Heading heading, List<LineStarter.Train> trains) {
+		final Session session = session(player);
+		if (!mayBuild(player, pos)) {
+			return;
+		}
+		if (session.busy || StationSessions.job(player.getUuid()) != null || StationSessions.task(player.getUuid()) != null) {
+			tell(player, text("busy"));
+			return;
+		}
+		session.busy = true;
+		final ServerWorld world = player.getServerWorld();
+		plan(player, pos, heading, session.choice, true, planned -> {
+			try {
+				if (planned == null || player.getServerWorld() != world || !build(player, session, world, pos, planned, trains)) {
+					session.busy = false;
+				}
+			} catch (RuntimeException e) {
+				AureliaTransitArchitecture.LOGGER.error("The line builder could not build at {}", pos, e);
+				session.busy = false;
+				tell(player, text("failed").formatted(Formatting.RED));
+			}
+		});
+	}
+
+	/** False when nothing was started. */
+	private static boolean build(ServerPlayerEntity player, Session session, ServerWorld world, BlockPos pos, Planned planned, List<LineStarter.Train> trains) {
+		final LinePlan plan = planned.answer.plan();
+		if (plan == null) {
+			tell(player, words(planned.answer.refusal()).formatted(Formatting.RED));
+			return false;
+		}
+		if (plan.action() == Action.PICK) {
+			session.choice = new Choice(plan.source().depot(), plan.station(), false);
+			session.shown = "";
+			tell(player, text("picked", plan.name()).formatted(Formatting.GREEN));
+			return false;
+		}
+		if (!near(plan, pos)) {
+			tell(player, status(plan, planned.network, pos, false));
+			return false;
+		}
+		if (plan.action() == Action.LINE && trains.isEmpty()) {
+			tell(player, text("no_trains").formatted(Formatting.RED));
+			return false;
+		}
+		final WorldSiteProbe site = WorldSiteProbe.loading(world);
+		final LineBlocks.Result blocks;
+		try {
+			List<WorldOp> stop = List.of();
+			if (plan.stop() != null) {
+				final StationCommand.Design design = StationCommand.design(StationDescriptionParser.parse(plan.stop().shape().size().description(plan.name())));
+				final LocalFrame frame = plan.stop().frame();
+				final StationSessions.Pending pending = StationCommand.place(world, design, layout -> new LocalFrame(frame.ox(), frame.oy() + StationPlacement.depth(design.parse().spec()), frame.oz(), frame.forward()));
+				if (pending.report().hasHardIssue()) {
+					tell(player, text("refused.hard").formatted(Formatting.RED));
+					return false;
+				}
+				stop = pending.report().ops();
+			}
+			blocks = LineBlocks.plan(plan, planned.network, site, stop);
+		} finally {
+			site.release();
+		}
+		final StationBuildJob job = StationBuildJob.build(world, player.getUuid(), BlockStateResolver.resolve(blocks.ops()), true, quiet -> {
+		});
+		final MinecraftServer server = world.getServer();
+		job.whenEnded(() -> {
+			if (job.state() == StationBuildJob.State.DONE) {
+				lay(server, player.getUuid(), session, world, plan, blocks, job.undoLog(), trains);
+			} else {
+				session.busy = false;
+				tell(player, text("stopped").formatted(Formatting.RED));
+			}
+		});
+		if (!StationSessions.start(job)) {
+			return false;
+		}
+		StationSessions.forgetBuilt(player.getUuid());
+		tell(player, text("building", plan.name()));
+		return true;
+	}
+
+	/** The blocks stand: MTR gets the line. */
+	private static void lay(MinecraftServer server, UUID owner, Session session, ServerWorld world, LinePlan plan, LineBlocks.Result blocks, UndoLog log, List<LineStarter.Train> trains) {
+		final List<BlockPos> nodes = new ArrayList<>();
+		for (final WorldOp op : blocks.ops()) {
+			if (op.role() == Role.RAIL_NODE) {
+				nodes.add(new BlockPos(op.x(), op.y(), op.z()));
+			}
+		}
+		log.connect(world, nodes);
+		final long bottom = world.getBottomY();
+		final long top = world.getTopY();
+		ServerRails.withSimulator(server, Init.getWorldId(new org.mtr.mapping.holder.World(world)), simulator -> LineData.apply(simulator, plan, trains, bottom, top), changed -> {
+			session.busy = false;
+			session.shown = "";
+			final ServerPlayerEntity player = server.getPlayerManager().getPlayer(owner);
+			if (changed == null) {
+				if (player != null) {
+					tell(player, text("failed").formatted(Formatting.RED));
+				}
+				return;
+			}
+			log.addNetwork(changed.undo());
+			ClientNetwork.send(world, changed);
+			session.choice = new Choice(changed.depot(), changed.station(), false);
+			if (player != null) {
+				StationHologram.clear(player);
+				if (changed.depot() == 0) {
+					tell(player, (plan.action() == Action.START ? text("built.start", plan.name()) : text("failed")).formatted(plan.action() == Action.START ? Formatting.GREEN : Formatting.RED));
+				} else {
+					tell(player, text(plan.action() == Action.LINE ? "built.line" : "built.stop", plan.name(), changed.line()).formatted(Formatting.GREEN));
+				}
+			}
+			if (changed.depot() != 0) {
+				STARTS.add(new Start(world, changed, running -> {
+					final ServerPlayerEntity now = server.getPlayerManager().getPlayer(owner);
+					if (now != null) {
+						tell(now, running ? text("running", changed.line(), changed.stops()).formatted(Formatting.GREEN) : text("no_way", changed.line()).formatted(Formatting.RED));
+					}
+				}));
+			}
+		});
+	}
+
+	// ---- trains -------------------------------------------------------------------------------------------------------
+
+	private static void tick() {
+		for (final Start start : List.copyOf(STARTS)) {
+			if (++start.ticks > MAX_WAIT) {
+				STARTS.remove(start);
+				start.then.accept(false);
+			} else if (!start.asked && start.ticks % 5 == 0) {
+				start.asked = true;
+				ServerRails.withSimulator(start.world.getServer(), Init.getWorldId(new org.mtr.mapping.holder.World(start.world)), simulator -> LineData.deploy(simulator, start.depot, start.before), running -> {
+					start.asked = false;
+					if (running != null && STARTS.remove(start)) {
+						start.then.accept(running);
+					}
+				});
+			}
+		}
+	}
+
+	// ---- undo ---------------------------------------------------------------------------------------------------------
+
+	/** Takes back the player's last click: blocks, track, routes and trains. */
+	public static void undo(ServerPlayerEntity player) {
+		final Session session = session(player);
+		final UUID id = player.getUuid();
+		if (!StationActions.allowed(player)) {
+			return;
+		}
+		if (session.busy || StationSessions.job(id) != null || StationSessions.task(id) != null) {
+			tell(player, text("busy"));
+			return;
+		}
+		final MinecraftServer server = player.getServer();
+		if (StationSessions.undoable(server, id) == 0) {
+			tell(player, text("undo.nothing"));
+			return;
+		}
+		session.busy = true;
+		StationSessions.startUndo(server, id, (log, covered) -> {
+			final ServerWorld world = server.getWorld(log.dimension());
+			if (world == null) {
+				session.busy = false;
+				return;
+			}
+			final StationBuildJob job = StationBuildJob.undo(world, id, log, covered, quiet -> {
+			});
+			job.whenEnded(() -> {
+				session.busy = false;
+				session.shown = "";
+				session.choice = Choice.NONE;
+				tell(player, text(job.skipped() > 0 ? "undo.some" : "undo.done").formatted(Formatting.YELLOW));
+			});
+			if (!StationSessions.start(job)) {
+				session.busy = false;
+			}
+		}, () -> {
+			session.busy = false;
+			tell(player, text("undo.nothing"));
+		});
+	}
+
+	/** The MTR part of an undo, for every build that has one ({@link StationBuildJob#undo}). */
+	public static void restore(ServerWorld world, List<String> changes) {
+		for (final String undo : changes) {
+			ServerRails.withSimulator(world.getServer(), Init.getWorldId(new org.mtr.mapping.holder.World(world)), simulator -> LineData.restore(simulator, undo), changed -> {
+				if (changed != null) {
+					ClientNetwork.send(world, changed);
+					if (changed.depot() != 0) {
+						STARTS.add(new Start(world, changed, running -> {
+						}));
+					}
+				}
+			});
+		}
+	}
+
+	/** For the game tests: whether the player's last click is built, and laid in MTR. */
+	public static boolean idle(ServerPlayerEntity player) {
+		final Session session = SESSIONS.get(player.getUuid());
+		return session == null || !session.busy;
+	}
+}

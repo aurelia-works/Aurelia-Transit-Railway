@@ -127,6 +127,13 @@ final class MtrRails {
 		}
 	}
 
+	static void connect(ServerWorld world, BlockPos node) {
+		final BlockState state = world.getBlockState(node);
+		if (isNode(state)) {
+			world.setBlockState(node, connected(state, true));
+		}
+	}
+
 	/** MTR's rail node, the block the plan's rail-node cells hold. */
 	private static boolean isNode(BlockState state) {
 		return net.minecraft.registry.Registries.BLOCK.getId(state.getBlock()).toString().equals(StylePalette.MTR_RAIL_NODE);

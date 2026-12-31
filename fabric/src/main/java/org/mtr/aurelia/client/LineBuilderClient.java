@@ -1,0 +1,195 @@
+package org.mtr.aurelia.client;
+
+import com.aureliatransit.architecture.client.WrenchSettings;
+import com.aureliatransit.architecture.station.Heading;
+import com.aureliatransit.architecture.station.world.BlockStateResolver;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.fabricmc.fabric.api.event.client.player.ClientPreAttackCallback;
+import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.font.TextRenderer;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.render.LightmapTextureManager;
+import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.network.PacketByteBuf;
+import net.minecraft.text.Text;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.hit.HitResult;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
+import org.mtr.aurelia.depot.LineStarter;
+import org.mtr.aurelia.linebuilder.LineBuilder;
+import org.mtr.aurelia.linebuilder.LineBuilderItem;
+
+import javax.annotation.Nullable;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * The line builder in the player's hand: tells the server where they look, and writes the stop's name, a hint the first time and
+ * what a click does. The hologram itself comes the way every planned station does.
+ */
+public final class LineBuilderClient {
+
+	/** How far off a place can be clicked. */
+	private static final double REACH = 128;
+	private static final int LOOK_TICKS = 4;
+	/** The same look is sent again this often, as the world may have changed. */
+	private static final int REPEAT_TICKS = 30;
+	/** What the server says stays this long before the line about the click comes back. */
+	private static final int SAY_TICKS = 70;
+	private static final float TITLE_SCALE = 0.0055F;
+	private static final float TEXT_SCALE = 0.0035F;
+
+	private static boolean holding;
+	@Nullable
+	private static BlockPos looked;
+	private static Heading heading = Heading.NORTH;
+	private static int ticks;
+	private static int lastLook;
+	private static int sayUntil;
+	@Nullable
+	private static LineBuilder.View view;
+
+	private LineBuilderClient() {
+	}
+
+	public static void register() {
+		LineBuilderItem.use = LineBuilderClient::use;
+		ClientPlayNetworking.registerGlobalReceiver(LineBuilder.VIEW, (client, handler, buf, response) -> {
+			final LineBuilder.Said said = buf.readEnumConstant(LineBuilder.Said.class);
+			final LineBuilder.View read = said == LineBuilder.Said.VIEW ? LineBuilder.View.read(buf) : null;
+			final Text text = said == LineBuilder.Said.TEXT ? buf.readText() : null;
+			client.execute(() -> {
+				if (text != null) {
+					sayUntil = ticks + SAY_TICKS;
+					client.inGameHud.setOverlayMessage(text, false);
+				} else {
+					view = read;
+				}
+			});
+		});
+		ClientTickEvents.END_CLIENT_TICK.register(LineBuilderClient::tick);
+		WorldRenderEvents.AFTER_ENTITIES.register(LineBuilderClient::render);
+		ClientPreAttackCallback.EVENT.register((client, player, clicks) -> {
+			if (!holds(player)) {
+				return false;
+			}
+			if (clicks > 0) {
+				command(LineBuilder.Command.FINISH);
+			}
+			return true;
+		});
+		ServerLeft.register(() -> {
+			holding = false;
+			looked = null;
+			view = null;
+		});
+	}
+
+	private static boolean holds(@Nullable ClientPlayerEntity player) {
+		return player != null && (player.getMainHandStack().getItem() instanceof LineBuilderItem || player.getOffHandStack().getItem() instanceof LineBuilderItem);
+	}
+
+	private static void tick(MinecraftClient client) {
+		ticks++;
+		final ClientPlayerEntity player = client.player;
+		if (!holds(player)) {
+			if (holding) {
+				holding = false;
+				looked = null;
+				view = null;
+				command(LineBuilder.Command.AWAY);
+			}
+			return;
+		}
+		if (view != null && ticks >= sayUntil && ticks % 10 == 0) {
+			client.inGameHud.setOverlayMessage(view.text(), false);
+		}
+		if (ticks % LOOK_TICKS != 0 || !ClientPlayNetworking.canSend(LineBuilder.LOOK)) {
+			return;
+		}
+		final BlockPos pos = aimed(player);
+		final Heading facing = BlockStateResolver.heading(player.getHorizontalFacing());
+		final boolean moved = !holding || (pos == null ? looked != null : looked == null || !pos.isWithinDistance(looked, 2) || heading != facing);
+		if (moved || ticks - lastLook >= REPEAT_TICKS) {
+			holding = true;
+			if (moved) {
+				looked = pos;
+				heading = facing;
+			}
+			lastLook = ticks;
+			final PacketByteBuf buf = PacketByteBufs.create();
+			buf.writeBoolean(looked != null);
+			if (looked != null) {
+				buf.writeBlockPos(looked);
+			}
+			buf.writeEnumConstant(heading);
+			ClientPlayNetworking.send(LineBuilder.LOOK, buf);
+		}
+	}
+
+	@Nullable
+	private static BlockPos aimed(ClientPlayerEntity player) {
+		return player.raycast(REACH, 1, false) instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK ? hit.getBlockPos() : null;
+	}
+
+	/** A right-click: builds what the hologram shows, which stands where the player looked last. */
+	private static void use(boolean sneaking) {
+		if (sneaking) {
+			command(LineBuilder.Command.UNDO);
+			return;
+		}
+		if (looked == null || !ClientPlayNetworking.canSend(LineBuilder.CLICK)) {
+			return;
+		}
+		if (view != null && view.works()) {
+			WrenchSettings.lineHintDone(view.stage().ordinal());
+		}
+		final List<LineStarter.Train> trains = LineStarterClient.trains();
+		final PacketByteBuf buf = PacketByteBufs.create();
+		buf.writeBlockPos(looked);
+		buf.writeEnumConstant(heading);
+		LineStarter.writeTrains(buf, trains);
+		ClientPlayNetworking.send(LineBuilder.CLICK, buf);
+	}
+
+	private static void command(LineBuilder.Command command) {
+		if (ClientPlayNetworking.canSend(LineBuilder.COMMAND)) {
+			final PacketByteBuf buf = PacketByteBufs.create();
+			buf.writeEnumConstant(command);
+			ClientPlayNetworking.send(LineBuilder.COMMAND, buf);
+		}
+	}
+
+	/** The stop's name over the hologram and, until the player has done it once, what to do. The same size at any distance. */
+	private static void render(WorldRenderContext context) {
+		final MinecraftClient client = MinecraftClient.getInstance();
+		final VertexConsumerProvider consumers = context.consumers();
+		if (view == null || !holding || !WrenchSettings.lineLabels() || consumers == null || client.options.hudHidden) {
+			return;
+		}
+		final Vec3d offset = Vec3d.ofCenter(view.anchor()).subtract(context.camera().getPos());
+		final float distance = (float) Math.max(6, offset.length());
+		final MatrixStack matrices = context.matrixStack();
+		matrices.push();
+		matrices.translate(offset.x, offset.y, offset.z);
+		matrices.multiply(context.camera().getRotation());
+		line(matrices, consumers, client.textRenderer, view.title(), distance * TITLE_SCALE, -10);
+		if (WrenchSettings.lineHint(view.stage().ordinal())) {
+			line(matrices, consumers, client.textRenderer, Text.translatable("hint.aurelia_transit_architecture.line_builder." + view.stage().name().toLowerCase(Locale.ROOT)), distance * TEXT_SCALE, 4);
+		}
+		matrices.pop();
+	}
+
+	private static void line(MatrixStack matrices, VertexConsumerProvider consumers, TextRenderer font, Text text, float scale, float y) {
+		matrices.push();
+		matrices.scale(-scale, -scale, scale);
+		font.draw(text, -font.getWidth(text) / 2F, y, 0xFFFFFFFF, false, matrices.peek().getPositionMatrix(), consumers, TextRenderer.TextLayerType.SEE_THROUGH, 0x90000000, LightmapTextureManager.MAX_LIGHT_COORDINATE);
+		matrices.pop();
+	}
+}

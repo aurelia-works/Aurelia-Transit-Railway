@@ -188,7 +188,7 @@ final class PanelPages {
 		options.add(Option.widget(Text::empty, new LineProgress(step)).wide().enabled(() -> false));
 		options.add(Option.info(() -> PanelHome.stepText(step)));
 		if (step < 2) {
-			options.add(Option.action(heldHand() != null ? "gui.aurelia.home.new.open_wrench" : "gui.aurelia.home.new.get_wrench", this::openStationBuilder).primary());
+			options.add(Option.action("gui.aurelia.home.new.get_line_builder", this::giveLineBuilder).primary().enabled(this::operator));
 		} else if (step == 4) {
 			options.add(Option.action("gui.aurelia.home.new.ride", () -> {
 				LineStarterClient.forget();
@@ -209,6 +209,9 @@ final class PanelPages {
 			}).enabled(() -> ClientOperators.isOperator(client)));
 		}
 		options.add(Option.heading("gui.aurelia.home.new.other"));
+		if (step < 2) {
+			options.add(Option.action(heldHand() != null ? "gui.aurelia.home.new.open_wrench" : "gui.aurelia.home.new.get_wrench", this::openStationBuilder).tile(ModItems.WRENCH));
+		}
 		options.add(Option.action("gui.aurelia.home.new.myself", () -> UnifiedDashboardClient.requestOpen(null)).detail("gui.aurelia.home.new.myself.sub").enabled(() -> UnifiedDashboardClient.canOpenDashboard(client)).tile(org.mtr.mod.Items.RAILWAY_DASHBOARD.get().data));
 		options.add(Option.action("gui.aurelia.home.new.skip", () -> {
 			LineStarterClient.forget();
@@ -216,6 +219,13 @@ final class PanelPages {
 			panel.refresh();
 		}).detail("gui.aurelia.home.new.skip.sub").tile(Items.BOOK));
 		return options;
+	}
+
+	private void giveLineBuilder() {
+		if (client.player != null) {
+			client.player.networkHandler.sendChatCommand("atr_line_builder");
+			panel.close();
+		}
 	}
 
 	private void openStationBuilder() {
@@ -258,6 +268,7 @@ final class PanelPages {
 	private List<Option> stations() {
 		final List<Option> options = new ArrayList<>();
 		final boolean held = heldHand() != null;
+		options.add(Option.action("gui.aurelia.architecture.line_builder", this::giveLineBuilder).detail("gui.aurelia.architecture.line_builder.sub").enabled(this::operator).tile(ModItems.LINE_BUILDER));
 		options.add(Option.action("gui.aurelia.architecture.studio", StationStudioClient::open).detail("gui.aurelia.architecture.studio.tooltip").tile(Items.PAINTING));
 		options.add(Option.action("gui.aurelia.architecture.give", () -> {
 			if (client.player != null) {
@@ -277,6 +288,8 @@ final class PanelPages {
 		if (operator()) {
 			options.add(Option.widget(() -> Text.translatable("gui.aurelia.architecture.pace"), new StationPaceSlider(0, 0, 100)).help("screen.aurelia_transit_architecture.station_wrench.pace.tip"));
 		}
+		options.add(flip("gui.aurelia.architecture.line_labels", WrenchSettings::lineLabels, WrenchSettings::toggleLineLabels));
+		options.add(Option.action("gui.aurelia.architecture.line_hints", WrenchSettings::resetLineHints).advanced());
 		options.add(flip("gui.aurelia.architecture.action_bar", WrenchSettings::actionBar, WrenchSettings::toggleActionBar));
 		options.add(toggle("gui.aurelia.architecture.hologram.tint", HologramSettings::tint, HologramSettings::setTint).advanced());
 		final int all = StationHologramRenderer.minLayer() - 1;

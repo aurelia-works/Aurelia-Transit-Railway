@@ -26,6 +26,10 @@ public final class WrenchSettings {
 	private static final int[] PAINT_WIDTHS = {50, 75, 100, 125};
 	/** The warning lights on bridge towers and pylons: 0 off, 1 steady, 2 flashing at night. */
 	private static int towerLights = 2;
+	/** The name and the words over the line builder's hologram. */
+	private static boolean lineLabels = true;
+	/** Which of the line builder's hints the player has followed, a bit for each. */
+	private static int lineHints;
 
 	private WrenchSettings() {
 	}
@@ -77,6 +81,14 @@ public final class WrenchSettings {
 		if (lights != null && lights.isJsonPrimitive() && lights.getAsJsonPrimitive().isNumber()) {
 			towerLights = Math.max(0, Math.min(2, lights.getAsInt()));
 		}
+		final JsonElement labels = json.get("lineLabels");
+		if (labels != null && labels.isJsonPrimitive() && labels.getAsJsonPrimitive().isBoolean()) {
+			lineLabels = labels.getAsBoolean();
+		}
+		final JsonElement hints = json.get("lineHints");
+		if (hints != null && hints.isJsonPrimitive() && hints.getAsJsonPrimitive().isNumber()) {
+			lineHints = hints.getAsInt();
+		}
 		final JsonElement widthValue = json.get("paintWidth");
 		if (widthValue != null && widthValue.isJsonPrimitive() && widthValue.getAsJsonPrimitive().isNumber()) {
 			paintWidth = Math.max(25, Math.min(200, widthValue.getAsInt()));
@@ -90,6 +102,8 @@ public final class WrenchSettings {
 		curveFill = true;
 		paintWidth = 100;
 		towerLights = 2;
+		lineLabels = true;
+		lineHints = 0;
 	}
 
 	private static JsonObject toJson() {
@@ -100,6 +114,8 @@ public final class WrenchSettings {
 		json.addProperty("curveFill", curveFill);
 		json.addProperty("paintWidth", paintWidth);
 		json.addProperty("towerLights", towerLights);
+		json.addProperty("lineLabels", lineLabels);
+		json.addProperty("lineHints", lineHints);
 		return json;
 	}
 
@@ -134,6 +150,34 @@ public final class WrenchSettings {
 
 	public static void cycleTowerLights() {
 		towerLights = (towerLights + 1) % 3;
+		save();
+	}
+
+	/** Whether the line builder writes the stop's name and its hints over the hologram. */
+	public static boolean lineLabels() {
+		return lineLabels;
+	}
+
+	public static void toggleLineLabels() {
+		lineLabels = !lineLabels;
+		save();
+	}
+
+	/** Whether the player has not done yet what hint {@code number} says. */
+	public static boolean lineHint(int number) {
+		return (lineHints & 1 << number) == 0;
+	}
+
+	public static void lineHintDone(int number) {
+		if (lineHint(number)) {
+			lineHints |= 1 << number;
+			save();
+		}
+	}
+
+	/** Shows every hint once more. */
+	public static void resetLineHints() {
+		lineHints = 0;
 		save();
 	}
 
