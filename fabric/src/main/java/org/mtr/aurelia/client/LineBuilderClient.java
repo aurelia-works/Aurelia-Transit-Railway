@@ -5,12 +5,14 @@ import com.aureliatransit.architecture.station.Heading;
 import com.aureliatransit.architecture.station.world.BlockStateResolver;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.fabricmc.fabric.api.event.client.player.ClientPreAttackCallback;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
+import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.VertexConsumerProvider;
@@ -43,7 +45,8 @@ public final class LineBuilderClient {
 	/** What the server says stays this long before the line about the click comes back. */
 	private static final int SAY_TICKS = 70;
 	private static final float TITLE_SCALE = 0.0055F;
-	private static final float TEXT_SCALE = 0.0035F;
+	/** Above the action bar's line. */
+	private static final int HINT_UP = 88;
 
 	private static boolean holding;
 	@Nullable
@@ -74,7 +77,9 @@ public final class LineBuilderClient {
 			});
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(LineBuilderClient::tick);
-		WorldRenderEvents.AFTER_ENTITIES.register(LineBuilderClient::render);
+		// after the hologram, so that it never lies over the name
+		WorldRenderEvents.LAST.register(LineBuilderClient::render);
+		HudRenderCallback.EVENT.register((context, tickDelta) -> hint(context));
 		ClientPreAttackCallback.EVENT.register((client, player, clicks) -> {
 			if (!holds(player)) {
 				return false;
@@ -166,39 +171,46 @@ public final class LineBuilderClient {
 		}
 	}
 
-	/** The stop's name over the hologram and, until the player has done it once, what to do. The same size at any distance. */
-	private static void render(WorldRenderContext context) {
+	/** Until the player has done it once, what to do; right above the line that says what a click does. */
+	private static void hint(DrawContext context) {
 		final MinecraftClient client = MinecraftClient.getInstance();
-		final VertexConsumerProvider consumers = context.consumers();
-		if (view == null || !holding || !WrenchSettings.lineLabels() || consumers == null || client.options.hudHidden) {
+		if (view == null || !holding || !WrenchSettings.lineLabels() || !WrenchSettings.lineHint(view.stage().ordinal()) || client.options.hudHidden || client.currentScreen != null) {
 			return;
 		}
+		final Text text = Text.translatable("hint.aurelia_transit_architecture.line_builder." + view.stage().name().toLowerCase(Locale.ROOT));
+		final int width = client.textRenderer.getWidth(text);
+		final int x = (context.getScaledWindowWidth() - width) / 2;
+		final int y = context.getScaledWindowHeight() - HINT_UP;
+		context.fill(x - 4, y - 3, x + width + 4, y + 11, 0x90000000);
+		context.drawText(client.textRenderer, text, x, y, 0xFFFFFFFF, false);
+	}
+
+	/** The stop's name, clear above the hologram and the same size at any distance. */
+	private static void render(WorldRenderContext context) {
+		final MinecraftClient client = MinecraftClient.getInstance();
+		if (view == null || !holding || !WrenchSettings.lineLabels() || client.options.hudHidden) {
+			return;
+		}
+		final VertexConsumerProvider.Immediate consumers = client.getBufferBuilders().getEntityVertexConsumers();
 		final Vec3d offset = Vec3d.ofCenter(view.anchor()).subtract(context.camera().getPos());
 		final float distance = (float) Math.max(6, offset.length());
 		final MatrixStack matrices = context.matrixStack();
 		matrices.push();
 		matrices.translate(offset.x, offset.y, offset.z);
 		matrices.multiply(context.camera().getRotation());
-		line(matrices, consumers, client.textRenderer, view.title(), distance * TITLE_SCALE, -10);
-		if (WrenchSettings.lineHint(view.stage().ordinal())) {
-			line(matrices, consumers, client.textRenderer, Text.translatable("hint.aurelia_transit_architecture.line_builder." + view.stage().name().toLowerCase(Locale.ROOT)), distance * TEXT_SCALE, 4);
-		}
+		line(matrices, consumers, client.textRenderer, view.title(), distance * TITLE_SCALE, -22);
 		matrices.pop();
 	}
 
-	private static void line(MatrixStack matrices, VertexConsumerProvider consumers, TextRenderer font, Text text, float scale, float y) {
+	private static void line(MatrixStack matrices, VertexConsumerProvider.Immediate consumers, TextRenderer font, Text text, float scale, float y) {
 		matrices.push();
 		matrices.scale(-scale, -scale, scale);
 		final float x = -font.getWidth(text) / 2F;
 		// the letters after the board behind them: drawn together, the board greys them
 		font.draw(text, x, y, 0x10FFFFFF, false, matrices.peek().getPositionMatrix(), consumers, TextRenderer.TextLayerType.SEE_THROUGH, 0x90000000, LightmapTextureManager.MAX_LIGHT_COORDINATE);
-		if (consumers instanceof VertexConsumerProvider.Immediate immediate) {
-			immediate.draw();
-		}
+		consumers.draw();
 		font.draw(text, x, y, 0xFFFFFFFF, false, matrices.peek().getPositionMatrix(), consumers, TextRenderer.TextLayerType.SEE_THROUGH, 0, LightmapTextureManager.MAX_LIGHT_COORDINATE);
-		if (consumers instanceof VertexConsumerProvider.Immediate immediate) {
-			immediate.draw();
-		}
+		consumers.draw();
 		matrices.pop();
 	}
 }
