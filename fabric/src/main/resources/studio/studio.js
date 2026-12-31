@@ -1228,6 +1228,13 @@
 	}
 
 	async function send(action) {
+		// The server answers asynchronously. In the meantime a second Undo
+		// could undo a different build, or a Cancel could overtake a Build.
+		if (sending || ((action === "plan" || action === "build") && !planReady)) {
+			return;
+		}
+		sending = true;
+		syncGameActions();
 		$("sent").textContent = "Sending…";
 		try {
 			const body = new URLSearchParams(values());
@@ -1236,6 +1243,9 @@
 			$("sent").textContent = await r.text();
 		} catch (e) {
 			$("sent").textContent = "The game did not answer. Is it still running?";
+		} finally {
+			sending = false;
+			syncGameActions();
 		}
 	}
 
@@ -1292,12 +1302,19 @@
 	let planFailed = false;
 	let planReady = false;
 	let exporting = false;
+	let sending = false;
+	function syncGameActions() {
+		for (const b of document.querySelectorAll("[data-send]")) {
+			const needsPlan = b.dataset.send === "plan" || b.dataset.send === "build";
+			b.disabled = sending || (needsPlan && !planReady);
+		}
+	}
 	function setSendable(on) {
 		planReady = on;
 		$("report").classList.toggle("stale", !on);
-		for (const b of document.querySelectorAll("#copyCmd, #exportBtn, [data-send=plan], [data-send=build]")) {
-			b.disabled = !on || (b.id === "exportBtn" && exporting);
-		}
+		$("copyCmd").disabled = !on;
+		$("exportBtn").disabled = !on || exporting;
+		syncGameActions();
 	}
 	// ---- block swaps ----------------------------------------------------------------------------------------------------
 	// Enviro, 10-20: a way to replace the blocks he does not like. The swaps go to the planner as words ("replace X with Y").
