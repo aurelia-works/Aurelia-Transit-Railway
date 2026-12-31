@@ -495,6 +495,25 @@ public final class LineData {
 			}
 		}
 
+		final List<Route> restoredRoutes = new ArrayList<>();
+		boolean routesUntouched = true;
+		for (final JsonElement each : list(json, "routes")) {
+			final JsonObject obj = each.getAsJsonObject();
+			final Route before = new Route(new JsonReader(obj.getAsJsonObject("before")), simulator);
+			final Route current = simulator.routeIdMap.get(before.getId());
+			if (current != null && stops(current).equals(obj.getAsJsonArray("stops"))) {
+				final Route updated = new Route(reader(current), simulator);
+				updated.getRoutePlatforms().clear();
+				updated.getRoutePlatforms().addAll(before.getRoutePlatforms());
+				if (obj.has("after_name") && current.getName().equals(obj.get("after_name").getAsString())) {
+					updated.setName(before.getName());
+				}
+				restoredRoutes.add(updated);
+			} else {
+				routesUntouched = false;
+			}
+		}
+
 		final Map<Long, JsonObject> createdStations = new HashMap<>();
 		for (final JsonElement each : list(json, "created_stations")) {
 			final JsonObject snap = each.getAsJsonObject();
@@ -557,23 +576,7 @@ public final class LineData {
 			request.addSignalModification(signal(new Position(new JsonReader(ends.getAsJsonArray().get(0))), new Position(new JsonReader(ends.getAsJsonArray().get(1))), false));
 		}
 
-		boolean routesUntouched = true;
-		for (final JsonElement each : list(json, "routes")) {
-			final JsonObject obj = each.getAsJsonObject();
-			final Route before = new Route(new JsonReader(obj.getAsJsonObject("before")), simulator);
-			final Route current = simulator.routeIdMap.get(before.getId());
-			if (current != null && stops(current).equals(obj.getAsJsonArray("stops"))) {
-				final Route updated = new Route(reader(current), simulator);
-				updated.getRoutePlatforms().clear();
-				updated.getRoutePlatforms().addAll(before.getRoutePlatforms());
-				if (obj.has("after_name") && current.getName().equals(obj.get("after_name").getAsString())) {
-					updated.setName(before.getName());
-				}
-				request.addRoute(updated);
-			} else {
-				routesUntouched = false;
-			}
-		}
+		restoredRoutes.forEach(request::addRoute);
 
 		long depotId = 0;
 		String depotName = "";
