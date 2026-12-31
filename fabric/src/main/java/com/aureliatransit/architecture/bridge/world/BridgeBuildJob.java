@@ -139,7 +139,11 @@ final class BridgeBuildJob implements BridgeTask {
 			return;
 		}
 		finished = true;
-		BridgeSessions.takeOver(owner, world.getRegistryKey(), cells());
+		if (!undo.isEmpty()) {
+			final LongSet placedCells = new LongOpenHashSet(undo.size());
+			undo.forEach(entry -> placedCells.add(entry.pos().asLong()));
+			BridgeSessions.takeOver(owner, world.getRegistryKey(), placedCells);
+		}
 		BridgeSessions.rememberUndo(owner, world.getRegistryKey(), rail, undo);
 		done.accept(List.copyOf(undo));
 		if (placed == 0 && skipped == 0 && missing == 0) {
