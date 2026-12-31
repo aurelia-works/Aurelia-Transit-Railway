@@ -13,6 +13,7 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import org.mtr.aurelia.dashboard.DashboardPackets;
 import org.mtr.aurelia.track.ServerRails;
+import org.mtr.core.data.Data;
 import org.mtr.core.data.Depot;
 import org.mtr.core.data.Platform;
 import org.mtr.core.data.Position;
@@ -65,7 +66,8 @@ public final class LineStarter {
 	private static final long MAX_NANOS = 100_000_000;
 	private static final int MAX_MIDDLE_CARS = 4;
 	private static final int MAX_TRAINS_SENT = 8;
-	private static final int[] COLORS = {0x2F6BFF, 0xE4002B, 0x00A651, 0xF58220, 0x8E44AD, 0x00A3AD};
+	/** The colours new lines get, one after the other. */
+	public static final int[] COLORS = {0x2F6BFF, 0xE4002B, 0x00A651, 0xF58220, 0x8E44AD, 0x00A3AD};
 	private static final LineStartTurns TURNS = new LineStartTurns();
 
 	private LineStarter() {
@@ -114,11 +116,7 @@ public final class LineStarter {
 		ServerTickEvents.END_SERVER_TICK.register(server -> TURNS.tick());
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> TURNS.clear());
 		ServerPlayNetworking.registerGlobalReceiver(ASK, (server, player, handler, buf, response) -> {
-			final List<Train> trains = new ArrayList<>();
-			final int count = Math.min(MAX_TRAINS_SENT, buf.readVarInt());
-			for (int i = 0; i < count; i++) {
-				trains.add(new Train(readCar(buf), readCar(buf), readCar(buf)));
-			}
+			final List<Train> trains = readTrains(buf);
 			server.execute(() -> start(player, trains));
 		});
 	}
@@ -126,13 +124,26 @@ public final class LineStarter {
 	/** Client: asks for a line, with the trains it may use, best first. */
 	public static PacketByteBuf request(List<Train> trains) {
 		final PacketByteBuf buf = PacketByteBufs.create();
+		writeTrains(buf, trains);
+		return buf;
+	}
+
+	public static void writeTrains(PacketByteBuf buf, List<Train> trains) {
 		buf.writeVarInt(trains.size());
 		trains.forEach(train -> {
 			writeCar(buf, train.front);
 			writeCar(buf, train.middle);
 			writeCar(buf, train.rear);
 		});
-		return buf;
+	}
+
+	public static List<Train> readTrains(PacketByteBuf buf) {
+		final List<Train> trains = new ArrayList<>();
+		final int count = Math.min(MAX_TRAINS_SENT, buf.readVarInt());
+		for (int i = 0; i < count; i++) {
+			trains.add(new Train(readCar(buf), readCar(buf), readCar(buf)));
+		}
+		return trains;
 	}
 
 	/** Client: reads the server's answer. */
@@ -455,43 +466,55 @@ public final class LineStarter {
 		final int color = COLORS[(plan.lineNumber - 1) % COLORS.length];
 		final Route there = route(name + "||" + plan.station2, color, plan.platform1, plan.platform2);
 		final Route back = route(name + "||" + plan.station1, color, plan.platform2, plan.platform1);
-		final Depot depot;
-		if (plan.depot == null) {
-			depot = new Depot(TransportMode.TRAIN, new MinecraftClientData());
-			depot.setName(name);
-			final Position end1 = siding.getRandomPosition();
-			final Position end2 = siding.getOtherPosition(end1);
-			depot.setCorners(new Position(Math.min(end1.getX(), end2.getX()) - 2, world.getBottomY(), Math.min(end1.getZ(), end2.getZ()) - 2),
-					new Position(Math.max(end1.getX(), end2.getX()) + 2, world.getTopY(), Math.max(end1.getZ(), end2.getZ()) + 2));
-		} else {
-			depot = new Depot(new JsonReader(plan.depot), new MinecraftClientData());
-		}
-		depot.getRouteIds().add(there.getId());
-		depot.getRouteIds().add(back.getId());
-		depot.setUseRealTime(false);
-		// the train goes to and fro for good; without this it would go back to its siding after each round
-		depot.setRepeatInfinitely(true);
-		for (int hour = 0; hour < 24; hour++) {
-			depot.setFrequency(hour, 4);
-		}
+		final Depot depot = plan.depot == null ? depot(new MinecraftClientData(), name, siding, world.getBottomY(), world.getTopY()) : new Depot(new JsonReader(plan.depot), new MinecraftClientData());
+		toAndFro(depot, there, back, 4);
 		send(world, new UpdateDataRequest(new MinecraftClientData()).addSiding(siding).addRoute(there).addRoute(back).addDepot(depot), made -> {
 			DepotPaths.generate(new org.mtr.mapping.holder.MinecraftServer(world.getServer()), new org.mtr.mapping.holder.World(world), depot.getId(),
 					() -> turn.reply(new Answer(Outcome.STARTED, name, null)));
 		});
 	}
 
+	/** A depot round a siding. */
+	public static Depot depot(Data data, String name, Siding siding, long bottom, long top) {
+		final Depot depot = new Depot(TransportMode.TRAIN, data);
+		depot.setName(name);
+		final Position end1 = siding.getRandomPosition();
+		final Position end2 = siding.getOtherPosition(end1);
+		depot.setCorners(new Position(Math.min(end1.getX(), end2.getX()) - 2, bottom, Math.min(end1.getZ(), end2.getZ()) - 2),
+				new Position(Math.max(end1.getX(), end2.getX()) + 2, top, Math.max(end1.getZ(), end2.getZ()) + 2));
+		return depot;
+	}
+
+	/** Sends the depot's trains there and back all day, {@code frequency} of them an hour in MTR's count. */
+	public static void toAndFro(Depot depot, Route there, Route back, int frequency) {
+		depot.getRouteIds().add(there.getId());
+		depot.getRouteIds().add(back.getId());
+		depot.setUseRealTime(false);
+		// the train goes to and fro for good; without this it would go back to its siding after each round
+		depot.setRepeatInfinitely(true);
+		for (int hour = 0; hour < 24; hour++) {
+			depot.setFrequency(hour, frequency);
+		}
+	}
+
 	private static Route route(String name, int color, long from, long to) {
-		final Route route = new Route(TransportMode.TRAIN, new MinecraftClientData());
+		return route(new MinecraftClientData(), name, color, from, to);
+	}
+
+	/** A route that calls at {@code platforms} in turn. */
+	public static Route route(Data data, String name, int color, long... platforms) {
+		final Route route = new Route(TransportMode.TRAIN, data);
 		route.setName(name);
 		route.setColor(color);
-		route.getRoutePlatforms().add(new RoutePlatformData(from));
-		route.getRoutePlatforms().add(new RoutePlatformData(to));
+		for (final long platform : platforms) {
+			route.getRoutePlatforms().add(new RoutePlatformData(platform));
+		}
 		return route;
 	}
 
 	/** The first train that fits the siding, as long as the platform lets it be; null when none fits. */
 	@Nullable
-	private static ObjectArrayList<VehicleCar> cars(List<Train> trains, double sidingLength, int platformLength) {
+	public static ObjectArrayList<VehicleCar> cars(List<Train> trains, double sidingLength, int platformLength) {
 		for (final int room : new int[]{(int) Math.min(sidingLength, platformLength), (int) sidingLength}) {
 			for (final Train train : trains) {
 				final double ends = train.front.getLength() + train.rear.getLength();
