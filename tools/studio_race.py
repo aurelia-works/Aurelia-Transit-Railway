@@ -17,7 +17,7 @@ async def main():
   browser=await p.chromium.launch(executable_path=os.environ.get("STUDIO_TEST_CHROMIUM"),headless=True,args=["--no-sandbox","--disable-webgl"])
   page=await browser.new_page(viewport={"width":1440,"height":900})
   await page.add_init_script("crypto.getRandomValues = values => { values.fill(3); return values; };")
-  pending=[]; exports=[]; errors=[]; enabled=[]; calls=[]
+  pending=[]; exports=[]; errors=[]; enabled=[]; calls=[]; sends=[]
   page.on("pageerror",lambda e: errors.append(str(e)))
   async def route(r):
    path=urllib.parse.urlparse(r.request.url).path.strip("/")
@@ -29,6 +29,13 @@ async def main():
     return await r.fulfill(json=fixture(f"Plan {n}"))
    if path=="api/export":
     gate=asyncio.Event(); exports.append(gate); await gate.wait(); return await r.fulfill(status=500,body="Fixture export failure")
+   if path=="api/send":
+    gate=asyncio.Event()
+    fields=urllib.parse.parse_qs(r.request.post_data or "")
+    sends.append((fields["action"][0],gate))
+    await gate.wait()
+    if len(sends)==2: return await r.abort()
+    return await r.fulfill(status=200,body="Fixture action queued")
    if path=="api/stations": return await r.fulfill(json={"stations":[]})
    # Unanswered: the page's heartbeat asks again after a failed plan, which would shift the numbers below.
    if path=="api/version": return await asyncio.Event().wait()
@@ -84,7 +91,47 @@ async def main():
   await page.wait_for_function("!document.querySelector('#exportBtn').disabled")
   await state("export completed with current plan")
 
-  print(json.dumps(dict(states=enabled,errors=errors)))
+  if INGAME=="true":
+   # A game action is asynchronous. A second click can otherwise queue another
+   # undo (of a different build), or a build and a cancel out of order.
+   async def sends_count(n):
+    for _ in range(100):
+     if len(sends)>=n:return
+     await asyncio.sleep(.02)
+    raise AssertionError((len(sends),errors))
+   await page.locator("[data-send=undo]").click()
+   await sends_count(1)
+   # Native HTMLElement.click() mirrors a user's rapid second click: disabled
+   # buttons don't dispatch a click. Do not fake an API-level acknowledgement.
+   await page.locator("[data-send=undo]").evaluate("(b) => b.click()")
+   await page.locator("[data-send=cancel]").evaluate("(b) => b.click()")
+   await asyncio.sleep(.15)
+   assert len(sends)==1, [action for action,_ in sends]
+   assert await page.locator("[data-send]:disabled").count()==4
+   assert await page.locator("#copyCmd").is_enabled()
+   await page.locator("#name").fill("edited during send")
+   await count(7); pending[6].set()
+   await page.wait_for_function("document.querySelector('#topStatus').textContent.includes('Plan 7')")
+   # A new preview must not unlock the world actions before the prior send ends.
+   assert await page.locator("[data-send]:disabled").count()==4
+   assert await page.locator("#copyCmd").is_enabled()
+   sends[0][1].set()
+   await page.wait_for_function("document.querySelectorAll('[data-send]:disabled').length===0")
+   await page.locator("[data-send=build]").click()
+   await sends_count(2)
+   await page.locator("#name").fill("edited before failed send")
+   await count(8)
+   sends[1][1].set()  # transport failure still releases the send lock
+   await page.wait_for_function("document.querySelector('#sent').textContent.includes('did not answer')")
+   assert await page.locator("[data-send=undo]").is_enabled()
+   assert await page.locator("[data-send=cancel]").is_enabled()
+   assert await page.locator("[data-send=plan]").is_disabled()
+   assert await page.locator("[data-send=build]").is_disabled()
+   pending[7].set()
+   await page.wait_for_function("document.querySelectorAll('[data-send]:disabled').length===0")
+   assert [action for action,_ in sends]==["undo","build"]
+
+  print(json.dumps(dict(states=enabled,game_sends=[action for action,_ in sends],errors=errors)))
   await page.screenshot(path=str(OUTPUT/"studio-race.png"))
   await browser.close()
   expected=[(False,False),(True,True),(False,False),(False,False),(False,False),(True,True),(False,False),(False,False),(True,True),(True,False),(True,True)]
