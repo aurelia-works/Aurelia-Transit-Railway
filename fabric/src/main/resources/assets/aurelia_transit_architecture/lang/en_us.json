@@ -331,6 +331,7 @@
   "message.aurelia_transit_architecture.line_builder.undo.some": "Taken back, except what was changed since",
   "message.aurelia_transit_architecture.line_builder.undo.nothing": "Nothing to take back",
   "message.aurelia_transit_architecture.line_builder.refused.hard": "Something here cannot be moved, such as bedrock. Try a little further",
+  "message.aurelia_transit_architecture.line_builder.refused.blocked": "Your %s at %s %s %s is in the way.",
   "message.aurelia_transit_architecture.line_builder.refused.too_near": "Too close to another station.",
   "message.aurelia_transit_architecture.line_builder.refused.too_near.named": "Too close to %s.",
   "message.aurelia_transit_architecture.line_builder.refused.too_far": "Too far for one step.",

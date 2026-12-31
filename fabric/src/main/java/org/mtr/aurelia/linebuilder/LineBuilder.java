@@ -1,17 +1,19 @@
 package org.mtr.aurelia.linebuilder;
 
 import com.aureliatransit.architecture.AureliaTransitArchitecture;
+import com.aureliatransit.architecture.earthworks.StationPad;
 import com.aureliatransit.architecture.station.Heading;
 import com.aureliatransit.architecture.station.LocalFrame;
 import com.aureliatransit.architecture.station.PlannedBlock;
 import com.aureliatransit.architecture.station.Role;
-import com.aureliatransit.architecture.station.StationDescriptionParser;
-import com.aureliatransit.architecture.station.StationPlacement;
+import com.aureliatransit.architecture.station.SiteProbe;
+import com.aureliatransit.architecture.station.SiteSurvey;
+import com.aureliatransit.architecture.station.StationPlan;
+import com.aureliatransit.architecture.station.SurveyReport;
 import com.aureliatransit.architecture.station.WorldOp;
 import com.aureliatransit.architecture.station.world.BlockStateResolver;
 import com.aureliatransit.architecture.station.world.StationActions;
 import com.aureliatransit.architecture.station.world.StationBuildJob;
-import com.aureliatransit.architecture.station.world.StationCommand;
 import com.aureliatransit.architecture.station.world.StationHologram;
 import com.aureliatransit.architecture.station.world.StationSessions;
 import com.aureliatransit.architecture.station.world.UndoLog;
@@ -184,6 +186,11 @@ public final class LineBuilder {
 		});
 		ServerTickEvents.END_SERVER_TICK.register(server -> tick());
 		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> server.execute(() -> SESSIONS.remove(handler.getPlayer().getUuid())));
+		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+			if (ready == null) {
+				ready = CompletableFuture.runAsync(() -> StopShape.plan(StopShape.Size.HALT, ""));
+			}
+		});
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			SESSIONS.clear();
 			STARTS.clear();
@@ -204,6 +211,10 @@ public final class LineBuilder {
 		return refusal.name().isEmpty() ? text(key) : text(key + ".named", refusal.name());
 	}
 
+	private static MutableText blocked(SiteGuard.Blocker blocker) {
+		return text("refused.blocked", blocker.blockName(), blocker.pos().getX(), blocker.pos().getY(), blocker.pos().getZ());
+	}
+
 	private static void tell(ServerPlayerEntity player, Text text) {
 		if (ServerPlayNetworking.canSend(player, VIEW)) {
 			final PacketByteBuf buf = PacketByteBufs.create();
@@ -221,7 +232,7 @@ public final class LineBuilder {
 		return SHAPES.computeIfAbsent(size + "|" + name, key -> StopShape.plan(size, name));
 	}
 
-	private record Planned(Network network, LinePlan.Answer answer) {
+	private record Planned(Network network, LinePlan.Answer answer, @Nullable SiteGuard.Blocker blocker) {
 	}
 
 	/** Reads the railway, then plans on the server thread. {@code then} gets null when MTR could not be read. */
@@ -233,7 +244,9 @@ public final class LineBuilder {
 				return;
 			}
 			final String name = StopNames.next(network.places().stream().map(Network.Place::name).toList());
-			then.accept(new Planned(network, LinePlanner.plan(new LinePlanner.Request(pos.getX(), pos.getZ(), heading, name, choice, network, new WorldGround(world, load), LineBuilder::shape, load ? CLICK_NANOS : HOVER_NANOS))));
+			final WorldGround ground = new WorldGround(world, load);
+			final LinePlan.Answer answer = LinePlanner.plan(new LinePlanner.Request(pos.getX(), pos.getZ(), heading, name, choice, network, ground, LineBuilder::shape, load ? CLICK_NANOS : HOVER_NANOS));
+			then.accept(new Planned(network, answer, ground.blocker()));
 		});
 	}
 
@@ -275,22 +288,50 @@ public final class LineBuilder {
 			if (session.busy || player.isDisconnected() || player.getServerWorld() != world || planned == null) {
 				return;
 			}
-			show(player, session, pos, planned);
+			show(player, session, pos, heading, planned);
 			if (next != null) {
 				next.run();
 			}
 		});
 	}
 
-	private static void show(ServerPlayerEntity player, Session session, BlockPos pos, Planned planned) {
-		final LinePlan plan = planned.answer.plan();
+	private static void show(ServerPlayerEntity player, Session session, BlockPos pos, Heading heading, Planned planned) {
+		LinePlan plan = planned.answer.plan();
+		final ServerWorld world = player.getServerWorld();
 		if (plan == null) {
 			clear(player);
-			view(player, new View(pos.up(4), text("not_here").formatted(Formatting.RED), words(planned.answer.refusal()), stage(session, planned.network), false));
+			final Text why = planned.answer.refusal().reason() == LinePlan.Reason.BUILT && planned.blocker != null
+					? blocked(planned.blocker) : words(planned.answer.refusal());
+			view(player, new View(pos.up(4), text("not_here").formatted(Formatting.RED), why, stage(session, planned.network), false));
 			return;
 		}
+		SiteGuard.Blocker blocker = null;
+		List<WorldOp> trackOps = List.of();
+		if (plan.action() != Action.PICK) {
+			final int rail = (int) (plan.source() == null ? middle(plan, pos).getY() + 1 : plan.source().gate().leave().getY());
+			final PreviewSite preview = new PreviewSite(world, rail);
+			final List<WorldOp> stopOps = plan.stop() != null ? surveyStop(plan.stop(), preview).ops() : List.of();
+			final List<WorldOp> allOps = LineBlocks.plan(plan, planned.network, preview, stopOps).ops();
+			blocker = SiteGuard.findBlocker(world, allOps, false);
+			if (blocker != null) {
+				final LinePlan alternative = replanAround(world, pos, heading, session.choice, planned.network, blocker.pos());
+				if (alternative != null) {
+					plan = alternative;
+					final int altRail = (int) (plan.source() == null ? middle(plan, pos).getY() + 1 : plan.source().gate().leave().getY());
+					final PreviewSite altPreview = new PreviewSite(world, altRail);
+					trackOps = plan.tracks().isEmpty() ? List.of() : LineBlocks.plan(plan, planned.network, altPreview, List.of()).ops();
+				} else {
+					clear(player);
+					view(player, new View(pos.up(4), text("not_here").formatted(Formatting.RED), blocked(blocker), stage(session, planned.network), false));
+					return;
+				}
+			} else if (!plan.tracks().isEmpty()) {
+				trackOps = LineBlocks.plan(plan, planned.network, preview, List.of()).ops();
+			}
+		}
+		final boolean builtRefusal = blocker != null || plan.moved() != null && plan.moved().reason() == LinePlan.Reason.BUILT;
 		final BlockPos middle = middle(plan, pos);
-		final boolean works = near(plan, pos);
+		final boolean works = !builtRefusal && near(plan, pos);
 		final String key = plan.action() + "|" + (plan.stop() == null ? "" : plan.stop().frame() + "|" + plan.stop().shape().size()) + "|" + plan.name() + "|" + plan.tracks();
 		if (!key.equals(session.shown)) {
 			session.shown = key;
@@ -299,18 +340,73 @@ public final class LineBuilder {
 			if (plan.stop() != null) {
 				blocks.addAll(plan.stop().shape().blocks());
 			}
-			if (!plan.tracks().isEmpty()) {
-				final int rail = (int) (plan.source() == null ? middle.getY() + 1 : plan.source().gate().leave().getY());
-				blocks.addAll(LineBlocks.picture(LineBlocks.plan(plan, planned.network, new PreviewSite(player.getServerWorld(), rail), List.of()).ops(), frame));
+			if (!trackOps.isEmpty()) {
+				blocks.addAll(LineBlocks.picture(trackOps, frame));
 			}
 			if (blocks.isEmpty()) {
 				StationHologram.clear(player);
 			} else {
-				StationHologram.show(player, player.getServerWorld(), frame, blocks);
+				StationHologram.show(player, world, frame, blocks);
 			}
 		}
 		final Text title = Text.literal(plan.name()).formatted(works ? Formatting.WHITE : Formatting.GOLD);
-		view(player, new View(middle.up(16), title, status(plan, planned.network, pos, works, session.choice), plan.action() == Action.START ? Stage.FIRST_STOP : stage(session, planned.network), works));
+		final Text line;
+		if (builtRefusal) {
+			final SiteGuard.Blocker shownBlocker = blocker != null ? blocker : planned.blocker;
+			final MutableText why = (shownBlocker != null ? blocked(shownBlocker) : words(plan.moved())).formatted(Formatting.GOLD);
+			line = plan.stop() != null ? why.append(" ").append(nearest(plan, pos)) : why;
+		} else {
+			line = status(plan, planned.network, pos, works, session.choice);
+		}
+		view(player, new View(middle.up(16), title, line, plan.action() == Action.START ? Stage.FIRST_STOP : stage(session, planned.network), works));
+	}
+
+	@Nullable
+	private static LinePlan replanAround(ServerWorld world, BlockPos pos, Heading heading, Choice choice, Network network, BlockPos blocked) {
+		final WorldGround base = new WorldGround(world, false);
+		final Ground avoiding = new Ground() {
+			@Override
+			public int top(int x, int z) {
+				return base.top(x, z);
+			}
+
+			@Override
+			public boolean wet(int x, int z) {
+				return base.wet(x, z);
+			}
+
+			@Override
+			public boolean built(int x, int z) {
+				return Math.abs(x - blocked.getX()) <= 4 && Math.abs(z - blocked.getZ()) <= 4 || base.built(x, z);
+			}
+		};
+		final String name = StopNames.next(network.places().stream().map(Network.Place::name).toList());
+		final LinePlan candidate = LinePlanner.plan(new LinePlanner.Request(pos.getX(), pos.getZ(), heading, name, choice, network, avoiding, LineBuilder::shape, HOVER_NANOS)).plan();
+		if (candidate == null || candidate.action() == Action.PICK) {
+			return null;
+		}
+		final int rail = (int) (candidate.source() == null ? middle(candidate, pos).getY() + 1 : candidate.source().gate().leave().getY());
+		final PreviewSite preview = new PreviewSite(world, rail);
+		final List<WorldOp> stopOps = candidate.stop() != null ? surveyStop(candidate.stop(), preview).ops() : List.of();
+		final List<WorldOp> allOps = LineBlocks.plan(candidate, network, preview, stopOps).ops();
+		return SiteGuard.findBlocker(world, allOps, false) == null ? candidate : null;
+	}
+
+	private static MutableText nearest(LinePlan plan, BlockPos pos) {
+		final double dx = plan.stop().area().centerX() - pos.getX();
+		final double dz = plan.stop().area().centerZ() - pos.getZ();
+		final Heading way = Math.abs(dx) > Math.abs(dz) ? dx > 0 ? Heading.EAST : Heading.WEST : dz > 0 ? Heading.SOUTH : Heading.NORTH;
+		return text("nearest", (int) Math.hypot(dx, dz), text("way." + way.name().toLowerCase(Locale.ROOT)));
+	}
+
+	private static SurveyReport surveyStop(StopShape.Placed stop, SiteProbe site) {
+		final StationPlan stationPlan = stop.shape().stationPlan();
+		final LocalFrame frame = stop.frame();
+		final SiteSurvey.Survey survey = SiteSurvey.start(stationPlan, frame, site, true);
+		survey.step(Long.MAX_VALUE);
+		final StationPad pad = StationPad.start(stationPlan, frame);
+		pad.step(site, Long.MAX_VALUE);
+		return pad.merge(survey.report(), site);
 	}
 
 	private static BlockPos middle(LinePlan plan, BlockPos pos) {
@@ -417,13 +513,20 @@ public final class LineBuilder {
 	private static boolean build(ServerPlayerEntity player, Session session, ServerWorld world, BlockPos pos, Planned planned, List<LineStarter.Train> trains) {
 		final LinePlan plan = planned.answer.plan();
 		if (plan == null) {
-			tell(player, words(planned.answer.refusal()).formatted(Formatting.RED));
+			final MutableText why = planned.answer.refusal().reason() == LinePlan.Reason.BUILT && planned.blocker != null
+					? blocked(planned.blocker) : words(planned.answer.refusal());
+			tell(player, why.formatted(Formatting.RED));
 			return false;
 		}
 		if (plan.action() == Action.PICK) {
 			session.choice = new Choice(plan.source().depot(), plan.station(), false);
 			session.shown = "";
 			tell(player, text("picked", plan.name()).formatted(Formatting.GREEN));
+			return false;
+		}
+		if (plan.moved() != null && plan.moved().reason() == LinePlan.Reason.BUILT) {
+			final MutableText why = planned.blocker != null ? blocked(planned.blocker) : words(plan.moved());
+			tell(player, why.formatted(Formatting.RED));
 			return false;
 		}
 		if (!near(plan, pos)) {
@@ -436,21 +539,25 @@ public final class LineBuilder {
 		}
 		final WorldSiteProbe site = WorldSiteProbe.loading(world);
 		final LineBlocks.Result blocks;
+		final SiteGuard.Blocker blocker;
 		try {
 			List<WorldOp> stop = List.of();
 			if (plan.stop() != null) {
-				final StationCommand.Design design = StationCommand.design(StationDescriptionParser.parse(plan.stop().shape().size().description(plan.name())));
-				final LocalFrame frame = plan.stop().frame();
-				final StationSessions.Pending pending = StationCommand.place(world, design, layout -> new LocalFrame(frame.ox(), frame.oy() + StationPlacement.depth(design.parse().spec()), frame.oz(), frame.forward()));
-				if (pending.report().hasHardIssue()) {
+				final SurveyReport report = surveyStop(plan.stop(), site);
+				if (report.hasHardIssue()) {
 					tell(player, text("refused.hard").formatted(Formatting.RED));
 					return false;
 				}
-				stop = pending.report().ops();
+				stop = report.ops();
 			}
 			blocks = LineBlocks.plan(plan, planned.network, site, stop);
+			blocker = SiteGuard.findBlocker(world, blocks.ops(), true);
 		} finally {
 			site.release();
+		}
+		if (blocker != null) {
+			tell(player, blocked(blocker).formatted(Formatting.RED));
+			return false;
 		}
 		final StationBuildJob job = StationBuildJob.build(world, player.getUuid(), BlockStateResolver.resolve(blocks.ops()), true, quiet -> {
 		});
