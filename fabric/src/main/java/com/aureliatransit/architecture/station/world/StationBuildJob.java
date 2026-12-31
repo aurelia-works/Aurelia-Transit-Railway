@@ -188,12 +188,20 @@ public final class StationBuildJob {
 	}
 
 	/**
-	 * The ops bottom up, one y layer at a time, as a construction site rises; inside a layer the survey's order is kept (clears
-	 * before fills before planned blocks). The sort is stable, so nothing else about the build changes.
+	 * Clears run first top-down so blocks resting on a replaced support (plants, crops, two-high blocks) are logged and removed
+	 * before their support changes; then fills and placements rise bottom-up. On undo (reverse order), supports come back
+	 * before what stood on them.
 	 */
 	private static List<Prepared> layerOrder(List<Prepared> ops) {
 		final List<Prepared> ordered = new ArrayList<>(ops);
-		ordered.sort(Comparator.comparingInt(prepared -> prepared.op().y()));
+		ordered.sort((a, b) -> {
+			final boolean clearA = a.op().kind() == WorldOp.Kind.CLEAR;
+			final boolean clearB = b.op().kind() == WorldOp.Kind.CLEAR;
+			if (clearA != clearB) {
+				return clearA ? -1 : 1;
+			}
+			return clearA ? Integer.compare(b.op().y(), a.op().y()) : Integer.compare(a.op().y(), b.op().y());
+		});
 		return ordered;
 	}
 
@@ -594,9 +602,23 @@ public final class StationBuildJob {
 		if (below.getBlock() instanceof SpreadableBlock && !wanted.isAir()) {
 			log.coverSoil(pos.down(), below);
 		}
-		world.setBlockState(pos, wanted, original != null ? removalFlags(world.getBlockState(pos)) : Block.NOTIFY_ALL);
+		final BlockPos abovePos = pos.up();
+		final BlockState aboveBefore = op.kind() != WorldOp.Kind.CLEAR && !world.isOutOfHeightLimit(abovePos.getY()) ? world.getBlockState(abovePos) : null;
+		final NbtCompound aboveEntity = aboveBefore != null && !aboveBefore.isAir() ? blockEntity(world, abovePos, aboveBefore) : null;
+		final BlockPos above2Pos = abovePos.up();
+		final BlockState above2Before = aboveBefore != null && !aboveBefore.isAir() && !world.isOutOfHeightLimit(above2Pos.getY()) ? world.getBlockState(above2Pos) : null;
+		final NbtCompound above2Entity = above2Before != null && !above2Before.isAir() ? blockEntity(world, above2Pos, above2Before) : null;
+		final int flags = original != null || op.kind() == WorldOp.Kind.CLEAR ? removalFlags(world.getBlockState(pos)) : Block.NOTIFY_ALL;
+		world.setBlockState(pos, wanted, flags);
 		final BlockState after = world.getBlockState(pos);
 		StreetPaint.build(world, pos, op, after, log);
+		// anything resting on this support that popped off goes into the log before this cell, so undo restores the support first
+		if (aboveBefore != null && !aboveBefore.isAir() && world.getBlockState(abovePos).isAir()) {
+			if (above2Before != null && !above2Before.isAir() && world.getBlockState(above2Pos).isAir()) {
+				log.add(new UndoLog.Entry(above2Pos, above2Before, world.getBlockState(above2Pos), above2Entity));
+			}
+			log.add(new UndoLog.Entry(abovePos, aboveBefore, world.getBlockState(abovePos), aboveEntity));
+		}
 		log.add(new UndoLog.Entry(pos, before, after, previousEntity), key(prepared));
 		done++;
 		if (op.kind() != WorldOp.Kind.CLEAR) {
@@ -982,7 +1004,7 @@ public final class StationBuildJob {
 			keptNodes++;
 		} else if (stillPlaced(current, entry.placed())) {
 			final BlockState processed = Block.postProcessState(entry.previous(), world, pos);
-			world.setBlockState(pos, processed.getBlock() == entry.previous().getBlock() ? processed : entry.previous(), removalFlags(current));
+			world.setBlockState(pos, processed.getBlock() == entry.previous().getBlock() ? processed : entry.previous(), removalFlags(current) | removalFlags(entry.previous()));
 			restoreBlockEntity(world, pos, entry.previousEntity());
 			StreetPaint.undo(world, pos, log.previousPaint(pos));
 			restored++;
