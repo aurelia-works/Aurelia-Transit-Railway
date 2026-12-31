@@ -675,13 +675,24 @@ public final class LineBuilder {
 			ServerRails.withSimulator(server, Init.getWorldId(new org.mtr.mapping.holder.World(world)), simulator -> {
 				final List<LineData.Changed> results = new ArrayList<>();
 				for (final String change : networks) {
-					results.add(LineData.restore(simulator, change));
+					final LineData.Changed changed = LineData.restore(simulator, change);
+					results.add(changed);
+					if (changed.refused()) {
+						break;
+					}
 				}
 				return results;
 			}, results -> {
 				if (results == null) {
 					session.busy = false;
 					return;
+				}
+				for (final LineData.Changed changed : results) {
+					if (changed.refused()) {
+						session.busy = false;
+						tell(player, text("undo.used", changed.refusedStation(), changed.refusedLine()).formatted(Formatting.RED));
+						return;
+					}
 				}
 				log.takeNetworks();
 				for (final LineData.Changed changed : results) {
@@ -724,7 +735,7 @@ public final class LineBuilder {
 	public static void restore(ServerWorld world, List<String> changes) {
 		for (final String undo : changes) {
 			ServerRails.withSimulator(world.getServer(), Init.getWorldId(new org.mtr.mapping.holder.World(world)), simulator -> LineData.restore(simulator, undo), changed -> {
-				if (changed != null) {
+				if (changed != null && !changed.refused()) {
 					disconnectFreed(world, changed);
 					ClientNetwork.send(world, changed);
 					if (changed.depot() != 0) {
