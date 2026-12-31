@@ -26,7 +26,11 @@ import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.function.Predicate;
 
 /**
@@ -55,9 +59,17 @@ public final class LineData {
 	 * @param undo    what {@link #restore} needs
 	 * @param updates MTR's answers to its update and {@code deletes} to its delete requests, as JSON for the clients
 	 */
-	public record Changed(String line, long depot, long station, int stops, long before, String undo, List<String> updates, List<String> deletes, List<Position> freedNodes) {
+	public record Changed(String line, long depot, long station, int stops, long before, String undo, List<String> updates, List<String> deletes, List<Position> freedNodes, @Nullable String refusedStation, @Nullable String refusedLine) {
 		public Changed(String line, long depot, long station, int stops, long before, String undo, List<String> updates, List<String> deletes) {
-			this(line, depot, station, stops, before, undo, updates, deletes, List.of());
+			this(line, depot, station, stops, before, undo, updates, deletes, List.of(), null, null);
+		}
+
+		public Changed(String line, long depot, long station, int stops, long before, String undo, List<String> updates, List<String> deletes, List<Position> freedNodes) {
+			this(line, depot, station, stops, before, undo, updates, deletes, freedNodes, null, null);
+		}
+
+		public boolean refused() {
+			return refusedStation != null;
 		}
 	}
 
@@ -77,15 +89,20 @@ public final class LineData {
 		final UpdateDataRequest request = new UpdateDataRequest(simulator);
 		Station station = simulator.stationIdMap.get(plan.station());
 		if (plan.stop() != null && plan.area() != null) {
+			final Station previousStation = station;
 			if (station == null) {
 				station = new Station(simulator);
 				station.setName(plan.name());
-				undo.remove("stations", station.getId());
 			} else {
-				undo.keep("stations", station);
 				station = new Station(reader(station), simulator);
 			}
 			station.setCorners(new Position(plan.area().minX(), Long.MIN_VALUE, plan.area().minZ()), new Position(plan.area().maxX(), Long.MAX_VALUE, plan.area().maxZ()));
+			if (previousStation == null) {
+				undo.remove("stations", station.getId());
+				undo.createdStation(station);
+			} else {
+				undo.station(previousStation, station);
+			}
 			request.addStation(station);
 		}
 		for (final Track track : plan.tracks()) {
@@ -240,11 +257,10 @@ public final class LineData {
 			away.getRoutePlatforms().set(0, new RoutePlatformData(passing.getId()));
 			away.getRoutePlatforms().add(0, new RoutePlatformData(end.getId()));
 		}
-		undo.route(depot.routes.get(0), there);
-		undo.route(depot.routes.get(1), back);
-		undo.keep("depots", depot);
 		towards(simulator, there);
 		towards(simulator, back);
+		undo.route(depot.routes.get(0), there);
+		undo.route(depot.routes.get(1), back);
 		request.addRoute(there).addRoute(back);
 
 		final int stops = there.getRoutePlatforms().size();
@@ -257,17 +273,22 @@ public final class LineData {
 		if (ours) {
 			final Siding old = depot.savedRails.iterator().next();
 			if (old.getMaxVehicles() == Math.max(1, Math.min(MAX_TRAINS, stops - 2))) {
-				undo.keep("sidings", old);
 				final Siding siding = new Siding(reader(old), simulator);
 				siding.setMaxVehicles(trains);
+				undo.siding(old, siding);
 				request.addSiding(siding);
 				final Depot busier = new Depot(reader(depot), simulator);
 				final int frequency = frequency(trains, there.getRoutePlatforms().stream().map(stop -> simulator.platformIdMap.get(platformId(stop))).toList());
 				for (int hour = 0; hour < 24; hour++) {
 					busier.setFrequency(hour, frequency);
 				}
+				undo.depot(depot, busier);
 				request.addDepot(busier);
+			} else {
+				undo.depotId(depot.getId());
 			}
+		} else {
+			undo.depotId(depot.getId());
 		}
 		return depot;
 	}
@@ -349,12 +370,62 @@ public final class LineData {
 			}
 		}
 
-		/** A route goes back only while it still has the stops the click left it with. */
+		/** A route goes back only while it still has the stops the click left it with, preserving dashboard edits. */
 		private void route(Route before, Route after) {
 			final JsonObject route = new JsonObject();
 			route.add("before", Utilities.getJsonObjectFromData(before));
+			route.addProperty("after_name", after.getName());
 			route.add("stops", stops(after));
 			list("routes").add(route);
+		}
+
+		private void createdStation(Station station) {
+			final JsonObject snap = new JsonObject();
+			snap.addProperty("id", station.getId());
+			snap.addProperty("name", station.getName());
+			snap.addProperty("color", station.getColor());
+			snap.addProperty("minX", station.getMinX());
+			snap.addProperty("maxX", station.getMaxX());
+			snap.addProperty("minZ", station.getMinZ());
+			snap.addProperty("maxZ", station.getMaxZ());
+			list("created_stations").add(snap);
+		}
+
+		private void station(Station before, Station after) {
+			final JsonObject diff = new JsonObject();
+			diff.add("before", Utilities.getJsonObjectFromData(before));
+			diff.add("after", Utilities.getJsonObjectFromData(after));
+			list("stations").add(diff);
+		}
+
+		private void depot(Depot before, Depot after) {
+			final JsonObject diff = new JsonObject();
+			diff.addProperty("id", before.getId());
+			diff.add("before_freq", frequencies(before));
+			diff.add("after_freq", frequencies(after));
+			list("depots").add(diff);
+		}
+
+		private void depotId(long id) {
+			final JsonObject ref = new JsonObject();
+			ref.addProperty("id", id);
+			list("depots").add(ref);
+		}
+
+		private void siding(Siding before, Siding after) {
+			final JsonObject diff = new JsonObject();
+			diff.addProperty("id", before.getId());
+			diff.addProperty("before_max", before.getMaxVehicles());
+			diff.addProperty("after_max", after.getMaxVehicles());
+			list("sidings").add(diff);
+		}
+
+		private static JsonArray frequencies(Depot depot) {
+			final JsonArray freqs = new JsonArray();
+			for (int hour = 0; hour < 24; hour++) {
+				freqs.add(depot.getFrequency(hour));
+			}
+			return freqs;
 		}
 
 		private void node(Position position) {
@@ -389,16 +460,45 @@ public final class LineData {
 		return stops;
 	}
 
-	/** Takes back what {@link #apply} did. A route whose stops somebody changed since is left as it is, without the stop that goes. */
+	/** Takes back what {@link #apply} did. Refuses if another line now uses a station or platform this click made; preserves dashboard edits. */
 	public static Changed restore(Simulator simulator, String undo) {
 		final JsonObject json = Utilities.parseJson(undo);
-		final List<JsonObject> routes = new ArrayList<>();
-		boolean untouched = true;
+		final Set<Long> removingStations = new HashSet<>();
+		list(json, "remove_stations").forEach(id -> removingStations.add(id.getAsLong()));
+		final Set<String> removingRails = new HashSet<>();
+		list(json, "remove_rails").forEach(id -> removingRails.add(id.getAsString()));
+		final Set<Long> removingRoutes = new HashSet<>();
+		list(json, "remove_routes").forEach(id -> removingRoutes.add(id.getAsLong()));
+		final Set<Long> revertingRoutes = new HashSet<>();
 		for (final JsonElement each : list(json, "routes")) {
 			final JsonObject before = each.getAsJsonObject().getAsJsonObject("before");
-			final Route current = simulator.routeIdMap.get(new Route(new JsonReader(before), simulator).getId());
-			untouched &= current != null && stops(current).equals(each.getAsJsonObject().getAsJsonArray("stops"));
-			routes.add(before);
+			revertingRoutes.add(new Route(new JsonReader(before), simulator).getId());
+		}
+
+		// refuse if another line now serves a station or platform rail this click created
+		for (final Route route : simulator.routes) {
+			if (removingRoutes.contains(route.getId()) || revertingRoutes.contains(route.getId())) {
+				continue;
+			}
+			for (final RoutePlatformData stop : route.getRoutePlatforms()) {
+				final Platform platform = stop.platform != null ? stop.platform : simulator.platformIdMap.get(platformId(stop));
+				if (platform == null) {
+					continue;
+				}
+				if (platform.area != null && removingStations.contains(platform.area.getId())) {
+					return new Changed("", 0, 0, 0, 0, "", List.of(), List.of(), List.of(), platform.area.getName(), route.getName().split("\\|\\|")[0]);
+				}
+				if (removingRails.contains(platform.getHexId())) {
+					return new Changed("", 0, 0, 0, 0, "", List.of(), List.of(), List.of(),
+							platform.area != null ? platform.area.getName() : "this station", route.getName().split("\\|\\|")[0]);
+				}
+			}
+		}
+
+		final Map<Long, JsonObject> createdStations = new HashMap<>();
+		for (final JsonElement each : list(json, "created_stations")) {
+			final JsonObject snap = each.getAsJsonObject();
+			createdStations.put(snap.get("id").getAsLong(), snap);
 		}
 
 		final DeleteDataRequest delete = new DeleteDataRequest();
@@ -407,23 +507,129 @@ public final class LineData {
 		} else {
 			list(json, "nodes").forEach(node -> delete.addRailNodePosition(new Position(new JsonReader(node))));
 		}
-		list(json, "remove_stations").forEach(id -> delete.addStationId(id.getAsLong()));
+		for (final long id : removingStations) {
+			final Station current = simulator.stationIdMap.get(id);
+			final JsonObject snap = createdStations.get(id);
+			if (current == null || snap == null || sameStation(current, snap)) {
+				delete.addStationId(id);
+			}
+		}
 		list(json, "remove_routes").forEach(id -> delete.addRouteId(id.getAsLong()));
 		list(json, "remove_depots").forEach(id -> delete.addDepotId(id.getAsLong()));
 		final List<String> deletes = List.of(json(delete.delete(simulator)));
 
 		final UpdateDataRequest request = new UpdateDataRequest(simulator);
 		list(json, "rails").forEach(rail -> request.addRail(new Rail(new JsonReader(rail))));
-		each(json, "stations", station -> new Station(new JsonReader(station), simulator), station -> simulator.stationIdMap.containsKey(station.getId())).forEach(request::addStation);
+		for (final JsonElement element : list(json, "stations")) {
+			final JsonObject obj = element.getAsJsonObject();
+			if (obj.has("before") && obj.has("after")) {
+				final Station before = new Station(new JsonReader(obj.getAsJsonObject("before")), simulator);
+				final Station after = new Station(new JsonReader(obj.getAsJsonObject("after")), simulator);
+				final Station current = simulator.stationIdMap.get(before.getId());
+				if (current != null) {
+					final Station updated = new Station(reader(current), simulator);
+					boolean changed = false;
+					if (current.getMinX() == after.getMinX() && current.getMaxX() == after.getMaxX()
+							&& current.getMinZ() == after.getMinZ() && current.getMaxZ() == after.getMaxZ()) {
+						updated.setCorners(new Position(before.getMinX(), Long.MIN_VALUE, before.getMinZ()), new Position(before.getMaxX(), Long.MAX_VALUE, before.getMaxZ()));
+						changed = true;
+					}
+					if (current.getName().equals(after.getName()) && !before.getName().equals(after.getName())) {
+						updated.setName(before.getName());
+						changed = true;
+					}
+					if (current.getColor() == after.getColor() && before.getColor() != after.getColor()) {
+						updated.setColor(before.getColor());
+						changed = true;
+					}
+					if (changed) {
+						request.addStation(updated);
+					}
+				}
+			} else {
+				final Station station = new Station(new JsonReader(obj), simulator);
+				if (simulator.stationIdMap.containsKey(station.getId())) {
+					request.addStation(station);
+				}
+			}
+		}
 		for (final JsonElement ends : list(json, "signals")) {
 			request.addSignalModification(signal(new Position(new JsonReader(ends.getAsJsonArray().get(0))), new Position(new JsonReader(ends.getAsJsonArray().get(1))), false));
 		}
-		final List<Depot> depots = each(json, "depots", depot -> new Depot(new JsonReader(depot), simulator), depot -> simulator.depotIdMap.containsKey(depot.getId()));
-		if (untouched) {
-			routes.forEach(route -> request.addRoute(new Route(new JsonReader(route), simulator)));
-			depots.forEach(request::addDepot);
-			each(json, "sidings", siding -> new Siding(new JsonReader(siding), simulator), siding -> simulator.sidingIdMap.containsKey(siding.getId())).forEach(request::addSiding);
+
+		boolean routesUntouched = true;
+		for (final JsonElement each : list(json, "routes")) {
+			final JsonObject obj = each.getAsJsonObject();
+			final Route before = new Route(new JsonReader(obj.getAsJsonObject("before")), simulator);
+			final Route current = simulator.routeIdMap.get(before.getId());
+			if (current != null && stops(current).equals(obj.getAsJsonArray("stops"))) {
+				final Route updated = new Route(reader(current), simulator);
+				updated.getRoutePlatforms().clear();
+				updated.getRoutePlatforms().addAll(before.getRoutePlatforms());
+				if (obj.has("after_name") && current.getName().equals(obj.get("after_name").getAsString())) {
+					updated.setName(before.getName());
+				}
+				request.addRoute(updated);
+			} else {
+				routesUntouched = false;
+			}
 		}
+
+		long depotId = 0;
+		String depotName = "";
+		for (final JsonElement each : list(json, "depots")) {
+			final JsonObject obj = each.getAsJsonObject();
+			if (obj.has("id") && !obj.has("name")) {
+				final long id = obj.get("id").getAsLong();
+				final Depot current = simulator.depotIdMap.get(id);
+				if (current != null) {
+					if (depotId == 0) {
+						depotId = id;
+						depotName = current.getName();
+					}
+					if (routesUntouched && obj.has("before_freq") && obj.has("after_freq") && !current.getUseRealTime()
+							&& sameFrequencies(current, obj.getAsJsonArray("after_freq"))) {
+						final Depot updated = new Depot(reader(current), simulator);
+						final JsonArray beforeFreq = obj.getAsJsonArray("before_freq");
+						for (int hour = 0; hour < 24 && hour < beforeFreq.size(); hour++) {
+							updated.setFrequency(hour, beforeFreq.get(hour).getAsInt());
+						}
+						request.addDepot(updated);
+					}
+				}
+			} else {
+				final Depot legacy = new Depot(new JsonReader(obj), simulator);
+				if (simulator.depotIdMap.containsKey(legacy.getId())) {
+					if (depotId == 0) {
+						depotId = legacy.getId();
+						depotName = legacy.getName();
+					}
+					if (routesUntouched) {
+						request.addDepot(legacy);
+					}
+				}
+			}
+		}
+
+		if (routesUntouched) {
+			for (final JsonElement each : list(json, "sidings")) {
+				final JsonObject obj = each.getAsJsonObject();
+				if (obj.has("before_max") && obj.has("after_max")) {
+					final Siding current = simulator.sidingIdMap.get(obj.get("id").getAsLong());
+					if (current != null && current.getMaxVehicles() == obj.get("after_max").getAsInt()) {
+						final Siding updated = new Siding(reader(current), simulator);
+						updated.setMaxVehicles(obj.get("before_max").getAsInt());
+						request.addSiding(updated);
+					}
+				} else {
+					final Siding legacy = new Siding(new JsonReader(obj), simulator);
+					if (simulator.sidingIdMap.containsKey(legacy.getId())) {
+						request.addSiding(legacy);
+					}
+				}
+			}
+		}
+
 		final List<String> updates = List.of(json(request.update()));
 		final List<Position> freedNodes = new ArrayList<>();
 		for (final JsonElement node : list(json, "nodes")) {
@@ -433,8 +639,25 @@ public final class LineData {
 				freedNodes.add(pos);
 			}
 		}
-		final long depot = depots.isEmpty() ? 0 : depots.get(0).getId();
-		return new Changed(depots.isEmpty() ? "" : depots.get(0).getName(), depot, 0, 0, generate(simulator, depot), "", updates, deletes, freedNodes);
+		return new Changed(depotName, depotId, 0, 0, generate(simulator, depotId), "", updates, deletes, freedNodes);
+	}
+
+	private static boolean sameStation(Station current, JsonObject snap) {
+		return current.getName().equals(snap.get("name").getAsString())
+				&& current.getColor() == snap.get("color").getAsInt()
+				&& current.getMinX() == snap.get("minX").getAsLong()
+				&& current.getMaxX() == snap.get("maxX").getAsLong()
+				&& current.getMinZ() == snap.get("minZ").getAsLong()
+				&& current.getMaxZ() == snap.get("maxZ").getAsLong();
+	}
+
+	private static boolean sameFrequencies(Depot current, JsonArray expected) {
+		for (int hour = 0; hour < 24 && hour < expected.size(); hour++) {
+			if (current.getFrequency(hour) != expected.get(hour).getAsInt()) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	private static JsonArray list(JsonObject json, String key) {
