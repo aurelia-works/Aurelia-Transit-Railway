@@ -20,6 +20,7 @@ final class BridgeUndoJob implements BridgeTask {
 	private final ServerWorld world;
 	private final UUID owner;
 	private final String rail;
+	private final long buildId;
 	private final List<BridgeBuildJob.Entry> entries;
 	private final int total;
 	private final LongSet cells;
@@ -30,9 +31,14 @@ final class BridgeUndoJob implements BridgeTask {
 	private boolean finished;
 
 	BridgeUndoJob(ServerWorld world, UUID owner, String rail, List<BridgeBuildJob.Entry> entries) {
+		this(world, owner, rail, entries, 0L);
+	}
+
+	BridgeUndoJob(ServerWorld world, UUID owner, String rail, List<BridgeBuildJob.Entry> entries, long buildId) {
 		this.world = world;
 		this.owner = owner;
 		this.rail = rail;
+		this.buildId = buildId;
 		this.entries = new ArrayList<>(entries);
 		Collections.reverse(this.entries);
 		total = this.entries.size();
@@ -62,7 +68,8 @@ final class BridgeUndoJob implements BridgeTask {
 		}
 		do {
 			final BridgeBuildJob.Entry entry = entries.get(index++);
-			if (world.getBlockState(entry.pos()).equals(entry.after())) {
+			if (world.getBlockState(entry.pos()).equals(entry.after())
+					&& !BridgeSessions.neededByOther(world.getRegistryKey(), buildId, rail, entry.pos().asLong(), entry.after())) {
 				if (world.setBlockState(entry.pos(), entry.before())) {
 					restored++;
 				}
@@ -86,6 +93,7 @@ final class BridgeUndoJob implements BridgeTask {
 			return;
 		}
 		finished = true;
+		BridgeSessions.forgetFinished(buildId, world.getRegistryKey(), rail);
 		BridgeSessions.clearUndo(owner);
 		tell("Undo: " + restored + " block" + (restored == 1 ? "" : "s") + " restored"
 				+ (kept == 0 ? "" : ", " + kept + " left as they are because they changed since the build") + ".", false);

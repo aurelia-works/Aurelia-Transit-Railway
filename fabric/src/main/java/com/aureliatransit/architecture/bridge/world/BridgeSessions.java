@@ -1,12 +1,16 @@
 package com.aureliatransit.architecture.bridge.world;
 
+import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongSet;
+import net.minecraft.block.BlockState;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.world.World;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -27,11 +31,16 @@ final class BridgeSessions {
 	static final long NANOS_PER_TICK = 10_000_000L;
 	static final String RAIL_BUSY = "message.aurelia_transit_architecture.bridge.rail_busy";
 
-	private record Undo(RegistryKey<World> dimension, String rail, List<BridgeBuildJob.Entry> entries) {
+	private record Undo(RegistryKey<World> dimension, String rail, List<BridgeBuildJob.Entry> entries, long buildId) {
+	}
+
+	private record Finished(long id, UUID owner, RegistryKey<World> dimension, String rail, Long2ObjectMap<BlockState> needed) {
 	}
 
 	private static final Map<UUID, BridgeTask> JOBS = new LinkedHashMap<>();
 	private static final Map<UUID, Undo> UNDO = new HashMap<>();
+	private static final List<Finished> FINISHED = new ArrayList<>();
+	private static long nextBuildId;
 
 	private BridgeSessions() {
 	}
@@ -123,20 +132,59 @@ final class BridgeSessions {
 		if (JOBS.containsKey(owner)) {
 			return false;
 		}
-		return start(owner, new BridgeUndoJob(world, owner, undo.rail(), undo.entries()));
+		return start(owner, new BridgeUndoJob(world, owner, undo.rail(), undo.entries(), undo.buildId()));
 	}
 
 	/** Keeps a finished build's changes for undo; a build that changed nothing leaves the last log alone. */
 	static void rememberUndo(UUID owner, RegistryKey<World> dimension, String rail, List<BridgeBuildJob.Entry> entries) {
+		rememberUndo(owner, dimension, rail, entries, 0L);
+	}
+
+	static void rememberUndo(UUID owner, RegistryKey<World> dimension, String rail, List<BridgeBuildJob.Entry> entries, long buildId) {
 		if (!entries.isEmpty()) {
-			UNDO.put(owner, new Undo(dimension, rail, List.copyOf(entries)));
+			UNDO.put(owner, new Undo(dimension, rail, List.copyOf(entries), buildId));
+		}
+	}
+
+	/** Remembers every block a finished bridge relies on, including identical blocks already in place, so another bridge's undo leaves them. */
+	static long rememberFinished(UUID owner, RegistryKey<World> dimension, String rail, Long2ObjectMap<BlockState> needed) {
+		if (needed.isEmpty()) {
+			return 0L;
+		}
+		FINISHED.removeIf(finished -> finished.owner().equals(owner) && finished.dimension().equals(dimension) && Objects.equals(finished.rail(), rail));
+		final long id = ++nextBuildId;
+		FINISHED.add(new Finished(id, owner, dimension, rail, new Long2ObjectOpenHashMap<>(needed)));
+		return id;
+	}
+
+	/** Whether another finished bridge in this dimension still needs {@code state} at {@code pos}. */
+	static boolean neededByOther(RegistryKey<World> dimension, long buildId, String rail, long pos, BlockState state) {
+		for (final Finished other : FINISHED) {
+			if (!other.dimension().equals(dimension)) {
+				continue;
+			}
+			if (buildId != 0L ? other.id() == buildId : Objects.equals(other.rail(), rail)) {
+				continue;
+			}
+			if (state.equals(other.needed().get(pos))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	static void forgetFinished(long buildId, RegistryKey<World> dimension, String rail) {
+		if (buildId != 0L) {
+			FINISHED.removeIf(finished -> finished.id() == buildId);
+		} else {
+			FINISHED.removeIf(finished -> finished.dimension().equals(dimension) && Objects.equals(finished.rail(), rail));
 		}
 	}
 
 	/** A finished build's blocks are its own from now on: undoing someone's earlier build would take them out of it. */
 	static void takeOver(UUID owner, RegistryKey<World> dimension, LongSet cells) {
 		UNDO.replaceAll((other, undo) -> other.equals(owner) || !undo.dimension().equals(dimension) ? undo
-				: new Undo(dimension, undo.rail(), undo.entries().stream().filter(entry -> !cells.contains(entry.pos().asLong())).toList()));
+				: new Undo(dimension, undo.rail(), undo.entries().stream().filter(entry -> !cells.contains(entry.pos().asLong())).toList(), undo.buildId()));
 		UNDO.values().removeIf(undo -> undo.entries().isEmpty());
 	}
 
@@ -147,5 +195,6 @@ final class BridgeSessions {
 	static void clear() {
 		JOBS.clear();
 		UNDO.clear();
+		FINISHED.clear();
 	}
 }
