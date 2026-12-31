@@ -71,7 +71,8 @@ public final class LineStarterClient {
 		return answer;
 	}
 
-	private static List<LineStarter.Train> trains() {
+	/** The trains a new line may get, best first. */
+	public static List<LineStarter.Train> trains() {
 		final Map<String, VehicleCar> cars = new HashMap<>();
 		CustomResourceLoader.iterateVehicles(TransportMode.TRAIN, vehicle -> cars.put(vehicle.getId(), car(vehicle)));
 		final List<LineStarter.Train> trains = new ArrayList<>();

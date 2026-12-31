@@ -32,6 +32,11 @@ public final class PacketDeleteData extends PacketRequestResponseBase {
 		super(content);
 	}
 
+	/** An answer of MTR's to a delete, to pass on to a client as it is. */
+	public static PacketDeleteData answer(String content) {
+		return new PacketDeleteData(content);
+	}
+
 	@Override
 	protected void runServerInbound(ServerWorld serverWorld, JsonObject jsonObject) {
 		MapLayerServlet.networkChanged(serverWorld);

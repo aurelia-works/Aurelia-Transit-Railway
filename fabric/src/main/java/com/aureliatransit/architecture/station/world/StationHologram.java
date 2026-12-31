@@ -4,7 +4,7 @@ import com.aureliatransit.architecture.AureliaTransitArchitecture;
 import com.aureliatransit.architecture.network.ModPackets;
 import com.aureliatransit.architecture.station.LocalFrame;
 import com.aureliatransit.architecture.station.PlanCodec;
-import com.aureliatransit.architecture.station.StationPlan;
+import com.aureliatransit.architecture.station.PlannedBlock;
 import io.netty.buffer.Unpooled;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -15,6 +15,7 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 
 import java.io.ByteArrayOutputStream;
+import java.util.List;
 import java.util.zip.Deflater;
 
 /**
@@ -47,13 +48,16 @@ public final class StationHologram {
 		if (world == null || player.getServerWorld() != world) {
 			return;
 		}
-		final StationPlan plan = pending.plan();
-		final LocalFrame frame = pending.frame();
-		final byte[] raw = encode(pending.dimension().getValue().toString(), frame, plan, world);
+		show(player, world, pending.frame(), pending.plan().blocks());
+	}
+
+	/** Sends {@code blocks}, placed in {@code frame}; replaces any hologram the player already had. */
+	public static void show(ServerPlayerEntity player, ServerWorld world, LocalFrame frame, List<PlannedBlock> blocks) {
+		final byte[] raw = encode(world.getRegistryKey().getValue().toString(), frame, blocks, world);
 		final byte[] compressed = deflate(raw);
 		if (compressed.length > MAX_PAYLOAD) {
 			clear(player);
-			AureliaTransitArchitecture.LOGGER.warn("Station hologram for {} is {} compressed bytes; not sent", plan.blocks().size(), compressed.length);
+			AureliaTransitArchitecture.LOGGER.warn("Station hologram for {} is {} compressed bytes; not sent", blocks.size(), compressed.length);
 			return;
 		}
 		final PacketByteBuf out = PacketByteBufs.create();
@@ -73,7 +77,7 @@ public final class StationHologram {
 		ServerPlayNetworking.send(player, ModPackets.STATION_HOLOGRAM, out);
 	}
 
-	private static byte[] encode(String dimension, LocalFrame frame, StationPlan plan, ServerWorld world) {
+	private static byte[] encode(String dimension, LocalFrame frame, List<PlannedBlock> blocks, ServerWorld world) {
 		final PacketByteBuf buf = new PacketByteBuf(Unpooled.buffer());
 		try {
 			buf.writeVarInt(PROTOCOL);
@@ -82,7 +86,7 @@ public final class StationHologram {
 			buf.writeInt(frame.oy());
 			buf.writeInt(frame.oz());
 			buf.writeVarInt(frame.forward().ordinal());
-			buf.writeByteArray(PlanCodec.encode(plan.blocks(), block -> replaces(world, frame.x(block.u(), block.v()), frame.y(block.y()), frame.z(block.u(), block.v()))));
+			buf.writeByteArray(PlanCodec.encode(blocks, block -> replaces(world, frame.x(block.u(), block.v()), frame.y(block.y()), frame.z(block.u(), block.v()))));
 			final byte[] bytes = new byte[buf.readableBytes()];
 			buf.readBytes(bytes);
 			return bytes;

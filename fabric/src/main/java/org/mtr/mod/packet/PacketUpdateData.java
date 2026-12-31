@@ -36,6 +36,11 @@ public final class PacketUpdateData extends PacketRequestResponseBase {
 		super(content);
 	}
 
+	/** An answer of MTR's to an update, to pass on to a client as it is. */
+	public static PacketUpdateData answer(String content) {
+		return new PacketUpdateData(content);
+	}
+
 	@Override
 	protected void runServerInbound(ServerWorld serverWorld, JsonObject jsonObject) {
 		MapLayerServlet.networkChanged(serverWorld);
