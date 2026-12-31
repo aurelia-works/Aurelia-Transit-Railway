@@ -297,7 +297,7 @@
   "tooltip.aurelia_transit_architecture.line_builder.build": "Right-click a place: a station with track and trains",
   "tooltip.aurelia_transit_architecture.line_builder.undo": "Sneak + right-click: take back the last click",
   "tooltip.aurelia_transit_architecture.line_builder.finish": "Left-click: this line is done, begin another",
-  "hint.aurelia_transit_architecture.line_builder.first_stop": "Right-click to build your first station here",
+  "hint.aurelia_transit_architecture.line_builder.first_stop": "Right-click to build the first station of a line here",
   "hint.aurelia_transit_architecture.line_builder.second_stop": "Go to the next place and right-click: the train comes by itself",
   "hint.aurelia_transit_architecture.line_builder.more_stops": "Right-click another place to make the line longer",
   "message.aurelia_transit_architecture.line_builder.click.start": "Right-click: build a station here",
