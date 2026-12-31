@@ -43,6 +43,10 @@ public final class LinePlanner {
 	private static final int NEAR_A_LINE = 400;
 	static final int SIDING_LENGTH = 46;
 	private static final int SIDING_ASIDE = 6;
+	/** Between the tracks of two lines at one station: a line can bend towards the other and bridge it on the straight. */
+	private static final int TO_CROSS = 34;
+	/** Extra straight track before a line turns to cross another. */
+	private static final int[] RUN_UP = {0, 40, 80, 120};
 	/** A track over another one: high enough for a train and the deck. */
 	private static final int OVER = 8;
 	private static final double CLEAR = 6;
@@ -223,7 +227,8 @@ public final class LinePlanner {
 			for (final Heading heading : wide ? new Heading[]{Heading.EAST, Heading.WEST, Heading.SOUTH, Heading.NORTH} : new Heading[]{Heading.SOUTH, Heading.NORTH, Heading.EAST, Heading.WEST}) {
 				for (final Heading side : new Heading[]{heading.left(), heading.right()}) {
 					final long away = (side.alongX() ? area.maxX() - area.minX() : area.maxZ() - area.minZ()) / 2 + shape.halfWidth() + 2;
-					final StopShape.Placed stop = site(shape, (int) (area.centerX() + side.dx() * away), (int) (area.centerZ() + side.dz() * away), heading, place);
+					final long apart = away + Math.max(0, TO_CROSS - trackApart(shape, area, heading, side, away));
+					final StopShape.Placed stop = site(shape, (int) (area.centerX() + side.dx() * apart), (int) (area.centerZ() + side.dz() * apart), heading, place);
 					if (stop == null) {
 						continue;
 					}
@@ -246,6 +251,13 @@ public final class LinePlanner {
 			}
 		}
 		return refuse(refusal);
+	}
+
+	/** From the middle of a station to the nearest track of a stop put {@code away} from it. */
+	private static long trackApart(StopShape shape, Area area, Heading heading, Heading side, long away) {
+		final Position middle = new Position(area.centerX(), 0, area.centerZ());
+		final Gate gate = shape.at((int) (area.centerX() + side.dx() * away), 0, (int) (area.centerZ() + side.dz() * away), heading).gate(heading);
+		return Math.min(Gate.along(gate.leave(), side), Gate.along(gate.arrive(), side)) - Gate.along(middle, side);
 	}
 
 	private static LinePlan dearer(LinePlan plan, double by) {
@@ -410,6 +422,11 @@ public final class LinePlanner {
 		for (final List<Via> way : ways) {
 			best = better(best, lay(end, from, to, target, way, true));
 		}
+		if (best == null) {
+			for (final List<Via> way : longWays(from, to)) {
+				best = better(best, lay(end, from, to, target, way, true));
+			}
+		}
 		return best;
 	}
 
@@ -437,6 +454,36 @@ public final class LinePlanner {
 			}
 		} else if (in == out.opposite() && aside >= 2 * MIN_RADIUS) {
 			ways.add(List.of(via(start, out, Math.max(0, forward) + Math.min(aside / 2, 60), turn, aside / 2, start, goal)));
+		}
+		return ways;
+	}
+
+	/**
+	 * Ways that first go on straight, then turn square to it in one short bend: room to climb, and a straight piece on which to
+	 * cross other track.
+	 */
+	private static List<List<Via>> longWays(Gate from, Gate to) {
+		final Heading out = from.out();
+		final Heading in = to.out().opposite();
+		final Position start = from.leadLeave();
+		final Position goal = to.leadArrive();
+		final long forward = Gate.along(goal, out) - Gate.along(start, out);
+		final long right = Gate.across(goal, out) - Gate.across(start, out);
+		final Heading turn = right > 0 ? out.right() : out.left();
+		final long aside = Math.abs(right);
+		final List<List<Via>> ways = new ArrayList<>();
+		if (aside < 3 * MIN_RADIUS) {
+			return ways;
+		}
+		if (in == turn && forward >= MIN_RADIUS) {
+			ways.add(List.of(via(start, out, forward, turn, MIN_RADIUS, start, start)));
+		} else if (in == out && forward >= 2 * MIN_RADIUS) {
+			ways.add(List.of(via(start, out, forward - MIN_RADIUS, turn, MIN_RADIUS, start, start)));
+			ways.add(List.of(via(start, out, MIN_RADIUS, turn, MIN_RADIUS, start, start)));
+		} else if (in == out.opposite()) {
+			for (final int run : RUN_UP) {
+				ways.add(List.of(via(start, out, Math.max(0, forward) + MIN_RADIUS + run, turn, MIN_RADIUS, start, start)));
+			}
 		}
 		return ways;
 	}
@@ -561,7 +608,14 @@ public final class LinePlanner {
 				for (final Heading heading : Heading.values()) {
 					if (sample.dx() * heading.dx() + sample.dz() * heading.dz() > 0.9999 * Math.hypot(sample.dx(), sample.dz())) {
 						final List<Via> over = new ArrayList<>(way);
-						over.add(i - 1, new Via(new Position(Math.round(sample.x() - 0.5), Math.round(cross.level) + OVER, Math.round(sample.z() - 0.5)), heading));
+						final Via top = new Via(new Position(Math.round(sample.x() - 0.5), Math.round(cross.level) + OVER, Math.round(sample.z() - 0.5)), heading);
+						final Via before = i > 1 ? way.get(i - 2) : null;
+						if (before != null && before.heading == heading && Gate.across(before.left, heading) == Gate.across(top.left, heading)) {
+							// on the same straight: the climb takes in the bend before it too
+							over.set(i - 2, top);
+						} else {
+							over.add(i - 1, top);
+						}
 						return over;
 					}
 				}

@@ -20,6 +20,8 @@ import org.mtr.core.tool.Angle;
 import org.mtr.libraries.it.unimi.dsi.fastutil.objects.ObjectArrayList;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -115,6 +117,12 @@ class LinePlannerTest {
 		return simulator.depotIdMap.get(depot).routes.get(route).getRoutePlatforms().stream().map(stop -> stop.platform.area.getName()).toList();
 	}
 
+	private static List<String> reversed(List<String> stops) {
+		final List<String> reversed = new ArrayList<>(stops);
+		Collections.reverse(reversed);
+		return reversed;
+	}
+
 	/** All of MTR's data that a line is made of. */
 	private String everything() {
 		final TreeSet<String> all = new TreeSet<>();
@@ -139,7 +147,7 @@ class LinePlannerTest {
 		assertEquals(3, longer.stops());
 		final List<String> there = stops(line.depot(), 0);
 		assertEquals(3, new TreeSet<>(there).size(), there::toString);
-		assertEquals(there.reversed(), stops(line.depot(), 1));
+		assertEquals(reversed(there), stops(line.depot(), 1));
 		assertEquals("Line 1||" + there.get(2), simulator.depotIdMap.get(line.depot()).routes.get(0).getName());
 		assertEquals(2, simulator.sidings.iterator().next().getMaxVehicles(), "a longer line has more trains");
 	}
@@ -266,6 +274,23 @@ class LinePlannerTest {
 		assertEquals(3, on.stops());
 	}
 
+	/** Seen in the game: open land straight across the first line was refused, with no other place offered. */
+	@Test
+	void theSecondLineCrossesTheFirstToEitherSide() {
+		for (final int z : new int[]{-220, 220}) {
+			simulator = new Simulator("minecraft/overworld", new String[]{"minecraft/overworld"}, folder.resolve("side" + z), false);
+			choice = Choice.NONE;
+			click(0, 0);
+			click(180, 0);
+			click(450, 0);
+			click(180, 0);
+			final LinePlan.Answer answer = look(180, z);
+			assertNotNull(answer.plan(), () -> "towards " + z + ": " + answer.refusal());
+			assertTrue(Math.hypot(answer.plan().stop().area().centerX() - 180, answer.plan().stop().area().centerZ() - z) <= 60, () -> "far off towards " + z + ": " + answer.plan().moved());
+			build(answer.plan());
+		}
+	}
+
 	@Test
 	void aClickOnTheTrackAddsAStop() {
 		click(0, 0);
@@ -276,7 +301,7 @@ class LinePlannerTest {
 		build(plan);
 		final List<String> after = stops(depot, 0);
 		assertEquals(List.of(before.get(0), plan.name(), before.get(1)), after);
-		assertEquals(after.reversed(), stops(depot, 1));
+		assertEquals(reversed(after), stops(depot, 1));
 	}
 
 	@Test

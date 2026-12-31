@@ -305,6 +305,7 @@
   "message.aurelia_transit_architecture.line_builder.click.line": "Right-click: build this station, %2$s blocks of track to %1$s and a train",
   "message.aurelia_transit_architecture.line_builder.click.grow": "Right-click: %s goes on to here, %s blocks of track",
   "message.aurelia_transit_architecture.line_builder.click.insert": "Right-click: add a station on this track",
+  "message.aurelia_transit_architecture.line_builder.click.next": "Now look at the place for the next station",
   "message.aurelia_transit_architecture.line_builder.click.pick": "Right-click: begin a line at this station",
   "message.aurelia_transit_architecture.line_builder.click.pick_line": "Right-click: make %s longer from here",
   "message.aurelia_transit_architecture.line_builder.moved": "Right-click: build it where the outline is",

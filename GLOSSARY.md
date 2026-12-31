@@ -14,6 +14,10 @@
 
 **Road sign**: a traffic sign beside or above a road (direction, gantry, speed limit, warning, give way). Comes in UK, Europe and US styles. Not a station or wayfinding sign.
 
+**Line Builder**: the tool that builds a running railway, a click for each stop: the station, its track and the trains. Everything it makes is ordinary track, routes and depots.
+
+**Stop** (Line Builder): a station with two tracks, one for each way, and a crossover, so that a line can end or go on there.
+
 **Far land**: the terrain drawn past Minecraft's render distance by a far land mod (Aurelia LOD, Distant Horizons or another). ATR never draws far land itself.
 _Avoid_: LOD terrain, distant terrain
 
