@@ -310,7 +310,7 @@ public final class LineBuilder {
 			}
 		}
 		final Text title = Text.literal(plan.name()).formatted(works ? Formatting.WHITE : Formatting.GOLD);
-		view(player, new View(middle.up(plan.stop() == null ? 6 : 16), title, status(plan, planned.network, pos, works, session.choice), stage(session, planned.network), works));
+		view(player, new View(middle.up(16), title, status(plan, planned.network, pos, works, session.choice), plan.action() == Action.START ? Stage.FIRST_STOP : stage(session, planned.network), works));
 	}
 
 	private static BlockPos middle(LinePlan plan, BlockPos pos) {
