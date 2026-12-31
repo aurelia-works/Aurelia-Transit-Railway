@@ -100,6 +100,34 @@ public final class MtrRailContract {
 		}
 	}
 
+	/** Marks rail nodes connected without registering them for whole-node deletion on undo (used when rails are removed by id). */
+	public static void connectOnly(ServerWorld world, List<BlockPos> nodes) {
+		if (!AVAILABLE || nodes.isEmpty()) {
+			return;
+		}
+		try {
+			for (final BlockPos node : nodes) {
+				MtrRails.connect(world, node);
+			}
+		} catch (RuntimeException | LinkageError e) {
+			AureliaTransitArchitecture.LOGGER.warn("Could not mark rail nodes connected", e);
+		}
+	}
+
+	/** Marks freed rail nodes unconnected so undo can remove their blocks while keeping nodes that still carry other rails. */
+	public static void disconnect(ServerWorld world, List<BlockPos> nodes) {
+		if (!AVAILABLE || nodes.isEmpty()) {
+			return;
+		}
+		try {
+			for (final BlockPos node : nodes) {
+				MtrRails.disconnect(world, node);
+			}
+		} catch (RuntimeException | LinkageError e) {
+			AureliaTransitArchitecture.LOGGER.warn("Could not mark rail nodes unconnected", e);
+		}
+	}
+
 	private static boolean detect() {
 		try {
 			final ClassLoader loader = MtrRailContract.class.getClassLoader();

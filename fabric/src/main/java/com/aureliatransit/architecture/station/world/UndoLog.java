@@ -400,8 +400,19 @@ public final class UndoLog {
 		persist(network(change));
 	}
 
+	public boolean hasNetworks() {
+		return !networks.isEmpty();
+	}
+
+	/** The changes to MTR's data, newest first, without removing them. */
+	public List<String> peekNetworks() {
+		final List<String> copy = new ArrayList<>(networks);
+		java.util.Collections.reverse(copy);
+		return copy;
+	}
+
 	/** The changes to MTR's data, newest first, once: undo takes them back and forgets them. */
-	List<String> takeNetworks() {
+	public List<String> takeNetworks() {
 		final List<String> taken = new ArrayList<>(networks);
 		java.util.Collections.reverse(taken);
 		networks.clear();
