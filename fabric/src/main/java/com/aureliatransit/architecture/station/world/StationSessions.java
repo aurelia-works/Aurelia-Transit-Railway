@@ -358,6 +358,7 @@ public final class StationSessions {
 			// the last build is now another one, whose plan is no longer known, so a rebuild must not pair it with this one's
 			BUILT.remove(job.owner());
 		}
+		job.tellEnded();
 	}
 
 	public static void clear() {

@@ -38,6 +38,7 @@ public final class UndoLog {
 	/** How often a running build may write its journal to disk, and how many records force a write sooner. */
 	private static final long SAVE_INTERVAL_MS = 1000L;
 	private static final int SAVE_RECORDS = 4096;
+	private static final int MAX_STRING = 16000;
 
 	/** @param placed the cell's state read back after the write, so neighbour updates during the write are included */
 	public record Entry(BlockPos pos, BlockState previous, BlockState placed, @Nullable NbtCompound previousEntity) {
@@ -67,6 +68,8 @@ public final class UndoLog {
 	private final List<Long> stations = new ArrayList<>();
 	/** The MTR ids the airport builds added (gate platforms, sidings, route, depot). */
 	private final List<AirportMtr.Ids> airports = new ArrayList<>();
+	/** What line builder clicks changed in MTR's data ({@code LineData}), as JSON. */
+	private final List<String> networks = new ArrayList<>();
 	/** Set once undo has taken the stations: one MTR answers after that is deleted at once instead of kept. */
 	private boolean stationsTaken;
 	/** Set once undo or a rebuild has taken the airports, as {@link #stationsTaken}. */
@@ -216,6 +219,9 @@ public final class UndoLog {
 		}
 		for (final AirportMtr.Ids ids : airports) {
 			batched(airport(ids));
+		}
+		for (final String change : networks) {
+			batched(network(change));
 		}
 		if (replaces != null) {
 			tookOver = true;
@@ -376,6 +382,29 @@ public final class UndoLog {
 	List<BlockPos> takeRailNodes() {
 		final List<BlockPos> taken = List.copyOf(railNodes);
 		railNodes.clear();
+		return taken;
+	}
+
+	/** Marks rail nodes the build placed as joined, and remembers them: undo frees them before it takes the blocks away. */
+	public void connect(net.minecraft.server.world.ServerWorld world, List<BlockPos> nodes) {
+		for (final BlockPos node : nodes) {
+			MtrRails.connect(world, node);
+			railNodes.add(node);
+			record(position("rail", node));
+		}
+		flushNow();
+	}
+
+	public void addNetwork(String change) {
+		networks.add(change);
+		persist(network(change));
+	}
+
+	/** The changes to MTR's data, newest first, once: undo takes them back and forgets them. */
+	List<String> takeNetworks() {
+		final List<String> taken = new ArrayList<>(networks);
+		java.util.Collections.reverse(taken);
+		networks.clear();
 		return taken;
 	}
 
@@ -604,6 +633,17 @@ public final class UndoLog {
 		return record;
 	}
 
+	/** In pieces: a string in NBT holds 65535 bytes. */
+	private static NbtCompound network(String change) {
+		final NbtCompound record = marker("network");
+		final net.minecraft.nbt.NbtList parts = new net.minecraft.nbt.NbtList();
+		for (int at = 0; at < change.length(); at += MAX_STRING) {
+			parts.add(net.minecraft.nbt.NbtString.of(change.substring(at, Math.min(change.length(), at + MAX_STRING))));
+		}
+		record.put("change", parts);
+		return record;
+	}
+
 	private static NbtCompound airport(AirportMtr.Ids ids) {
 		final NbtCompound record = new NbtCompound();
 		record.putString("type", "airport");
@@ -682,6 +722,12 @@ public final class UndoLog {
 				railNodes.clear();
 				stations.clear();
 				airports.clear();
+				networks.clear();
+			}
+			case "network" -> {
+				final StringBuilder change = new StringBuilder();
+				record.getList("change", NbtElement.STRING_TYPE).forEach(part -> change.append(part.asString()));
+				networks.add(change.toString());
 			}
 			case "soil" -> {
 				final BlockState state = state(record.get("state"));

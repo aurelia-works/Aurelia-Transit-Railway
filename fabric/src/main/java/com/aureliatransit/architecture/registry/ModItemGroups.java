@@ -52,6 +52,7 @@ public final class ModItemGroups {
 							if (tab == BlockFamily.Tab.PASSENGER_EQUIPMENT) {
 								entries.add(ModItems.TRANSIT_CARD);
 								entries.add(ModItems.POCKET_TIMETABLE);
+								entries.add(ModItems.LINE_BUILDER);
 								entries.add(ModItems.WRENCH);
 								entries.add(ModItems.TRACK_ROTATOR);
 								entries.add(org.mtr.mod.zip.ZipContent.POLE_ITEM);

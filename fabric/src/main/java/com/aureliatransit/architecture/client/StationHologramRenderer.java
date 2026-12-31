@@ -79,7 +79,8 @@ public final class StationHologramRenderer {
 	private static final int MAX_ID = 256;
 	private static final int SECTION_SHIFT = 5;
 	private static final double FULL_DISTANCE = 48;
-	private static final double BOX_DISTANCE = 160;
+	/** As far as the line builder shows the track to the next stop. */
+	private static final double BOX_DISTANCE = 320;
 	private static final float ALPHA = 0.55F;
 	private static final float BOX_ALPHA = 0.3F;
 	private static final float TINT_R = 1.0F;
@@ -154,8 +155,8 @@ public final class StationHologramRenderer {
 	private static void apply(Update update) {
 		GENERATION.incrementAndGet();
 		rebuildQueued = false;
-		closeSections();
 		if (update.hologram() == null) {
+			closeSections();
 			hologram = null;
 			minLayer = 0;
 			maxLayer = 0;

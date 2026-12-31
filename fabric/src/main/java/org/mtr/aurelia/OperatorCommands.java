@@ -40,5 +40,10 @@ public final class OperatorCommands {
 					context.getSource().getPlayerOrThrow().getInventory().offerOrDrop(new ItemStack(ModItems.WRENCH));
 					return 1;
 				}));
+		dispatcher.register(CommandManager.literal("atr_line_builder").requires(source -> Operators.isOperatorOrCreativeSource(source))
+				.executes(context -> {
+					context.getSource().getPlayerOrThrow().getInventory().offerOrDrop(new ItemStack(ModItems.LINE_BUILDER));
+					return 1;
+				}));
 	}
 }

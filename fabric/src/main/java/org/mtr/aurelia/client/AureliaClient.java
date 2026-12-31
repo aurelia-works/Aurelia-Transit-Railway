@@ -108,6 +108,7 @@ public final class AureliaClient implements ClientModInitializer {
 		EngineClient.register();
 		TrackGapClient.register();
 		LineStarterClient.register();
+		LineBuilderClient.register();
 		RailAdviceClient.register();
 		PassengerDrawSettings.load(FabricLoader.getInstance().getConfigDir());
 		org.mtr.aurelia.client.ui.AureliaUiSettings.load(FabricLoader.getInstance().getConfigDir());

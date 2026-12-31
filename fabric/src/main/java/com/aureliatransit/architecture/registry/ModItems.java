@@ -31,6 +31,9 @@ public final class ModItems {
 	/** Turns a track node 11.25 degrees with its rails (brief: track rotator). */
 	public static final Item TRACK_ROTATOR = Registry.register(Registries.ITEM, AureliaTransitArchitecture.id("track_rotator"),
 			new org.mtr.aurelia.track.TrackRotatorItem(new Item.Settings().maxCount(1)));
+	/** Builds a running railway, a click for each stop; operators and creative mode only. */
+	public static final Item LINE_BUILDER = Registry.register(Registries.ITEM, AureliaTransitArchitecture.id("line_builder"),
+			new org.mtr.aurelia.linebuilder.LineBuilderItem(new Item.Settings().maxCount(1)));
 	/** The retired Station Codex: kept registered so old worlds load; it does nothing. */
 	public static final Item STATION_CODEX = Registry.register(Registries.ITEM, AureliaTransitArchitecture.id("station_codex"),
 			new StationCodexItem(new Item.Settings().maxCount(1)));
