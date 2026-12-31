@@ -1,5 +1,10 @@
 package org.mtr.mod.passenger;
 
+import org.mtr.core.data.Data;
+import org.mtr.core.data.Platform;
+import org.mtr.core.data.Route;
+import org.mtr.core.data.RoutePlatformData;
+import org.mtr.libraries.it.unimi.dsi.fastutil.longs.LongArrayList;
 import org.mtr.mod.Init;
 
 import java.util.Arrays;
@@ -26,6 +31,7 @@ public final class PassengerRouteCache {
 	private final AtomicReference<Finished> finished = new AtomicReference<>();
 	private Map<Long, Long> stationOfPlatform;
 	private Map<Long, long[]> directByPlatform;
+	private LongArrayList stopSnapshot;
 	private int maxChanges = -1;
 	private int generation;
 	private PassengerRoutes routes;
@@ -38,8 +44,35 @@ public final class PassengerRouteCache {
 		this.executor = executor;
 	}
 
+	/** Compare the ordered inputs to destinationsByPlatform before expanding every stop into all later stops. */
+	PassengerRoutes getForNetwork(Map<Long, Long> stationOfPlatform, Data data, int maxChanges) {
+		final LongArrayList stops = new LongArrayList(stopSnapshot == null ? 0 : stopSnapshot.size());
+		for (final Route route : data.routes) {
+			stops.add(route.getRoutePlatforms().size());
+			for (final RoutePlatformData stop : route.getRoutePlatforms()) {
+				final Platform platform = stop.platform;
+				// Prefix each stop with its field count so missing links cannot collide with any real id.
+				if (platform == null) {
+					stops.add(0);
+				} else {
+					stops.add(platform.area == null ? 1 : 2);
+					stops.add(platform.getId());
+					if (platform.area != null) {
+						stops.add(platform.area.getId());
+					}
+				}
+			}
+		}
+		final Map<Long, long[]> direct = stopSnapshot != null && stops.equals(stopSnapshot) ? directByPlatform : PassengerService.destinationsByPlatform(data);
+		final PassengerRoutes result = get(stationOfPlatform, direct, maxChanges);
+		stopSnapshot = stops;
+		return result;
+	}
+
 	/** The same arguments as {@link PassengerRoutes#build}. */
 	public PassengerRoutes get(Map<Long, Long> stationOfPlatform, Map<Long, long[]> directByPlatform, int maxChanges) {
+		// A caller supplying its own destinations has no corresponding network snapshot.
+		stopSnapshot = null;
 		if (routes == null || maxChanges != this.maxChanges || !stationOfPlatform.equals(this.stationOfPlatform) || !same(directByPlatform, this.directByPlatform)) {
 			this.stationOfPlatform = Map.copyOf(stationOfPlatform);
 			this.directByPlatform = copy(directByPlatform);
@@ -68,6 +101,9 @@ public final class PassengerRouteCache {
 	}
 
 	private static boolean same(Map<Long, long[]> a, Map<Long, long[]> b) {
+		if (a == b) {
+			return true;
+		}
 		if (b == null || a.size() != b.size()) {
 			return false;
 		}

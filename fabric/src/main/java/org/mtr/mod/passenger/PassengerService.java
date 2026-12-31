@@ -193,7 +193,7 @@ public final class PassengerService {
 				}
 			});
 			final int maxChanges = EngineSettings.enabled(EngineFeature.PASSENGER_CHANGES) ? PassengerRoutes.MAX_CHANGES : 0;
-			final PassengerRoutes routes = ROUTES.computeIfAbsent(dimension, key -> new PassengerRouteCache()).get(stationOfPlatform, destinationsByPlatform(simulator), maxChanges);
+			final PassengerRoutes routes = ROUTES.computeIfAbsent(dimension, key -> new PassengerRouteCache()).getForNetwork(stationOfPlatform, simulator, maxChanges);
 			final Random random = new Random();
 			final PassengerDemand demand = demand(simulator, stationOfPlatform);
 			routes.destinationsByPlatform().keySet().forEach(platformId -> network.spawn(platformId, routes, demand, minutes, current, now, random));
