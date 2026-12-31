@@ -3,6 +3,8 @@ package com.aureliatransit.architecture.bridge.world;
 import com.aureliatransit.architecture.block.BridgeMemberBlock;
 import com.aureliatransit.architecture.bridge.BridgeStampPlan;
 import com.aureliatransit.architecture.station.StylePalette;
+import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import net.minecraft.block.Block;
@@ -38,6 +40,7 @@ final class BridgeBuildJob implements BridgeTask {
 	private final Map<BlockPos, NbtCompound> entities;
 	private final Consumer<List<Entry>> done;
 	private final List<Entry> undo = new ArrayList<>();
+	private final Long2ObjectMap<BlockState> needed = new Long2ObjectOpenHashMap<>();
 	private final LongSet cells;
 	private int index;
 	private int placed;
@@ -109,6 +112,7 @@ final class BridgeBuildJob implements BridgeTask {
 		final BlockState current = world.getBlockState(pos);
 		final NbtCompound data = entities.get(pos);
 		if (current.equals(target) && data == null) {
+			needed.put(pos.asLong(), target);
 			return;
 		}
 		// a bridge member block is ours to replace; any other block entity is not
@@ -129,7 +133,9 @@ final class BridgeBuildJob implements BridgeTask {
 				world.updateListeners(pos, target, target, Block.NOTIFY_LISTENERS);
 			}
 		}
-		undo.add(new Entry(pos, current, world.getBlockState(pos)));
+		final BlockState after = world.getBlockState(pos);
+		undo.add(new Entry(pos, current, after));
+		needed.put(pos.asLong(), after);
 		placed++;
 	}
 
@@ -144,7 +150,8 @@ final class BridgeBuildJob implements BridgeTask {
 			undo.forEach(entry -> placedCells.add(entry.pos().asLong()));
 			BridgeSessions.takeOver(owner, world.getRegistryKey(), placedCells);
 		}
-		BridgeSessions.rememberUndo(owner, world.getRegistryKey(), rail, undo);
+		final long buildId = BridgeSessions.rememberFinished(owner, world.getRegistryKey(), rail, needed);
+		BridgeSessions.rememberUndo(owner, world.getRegistryKey(), rail, undo, buildId);
 		done.accept(List.copyOf(undo));
 		if (placed == 0 && skipped == 0 && missing == 0) {
 			tell("The bridge already matches the template; nothing changed.", false);
