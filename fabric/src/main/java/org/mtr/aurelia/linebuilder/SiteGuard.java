@@ -154,7 +154,6 @@ final class SiteGuard {
 				|| state.isOf(Blocks.DEAD_BUSH)
 				|| state.isOf(Blocks.FERN)
 				|| state.isOf(Blocks.LARGE_FERN)
-				|| state.isOf(Blocks.GRASS)
 				|| state.isOf(Blocks.TALL_GRASS);
 	}
 
