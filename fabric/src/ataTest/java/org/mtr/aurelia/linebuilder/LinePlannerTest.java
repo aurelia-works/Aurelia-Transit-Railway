@@ -11,6 +11,7 @@ import org.mtr.core.data.Depot;
 import org.mtr.core.data.Platform;
 import org.mtr.core.data.Position;
 import org.mtr.core.data.Rail;
+import org.mtr.core.data.Siding;
 import org.mtr.core.data.Station;
 import org.mtr.core.data.TransportMode;
 import org.mtr.core.data.VehicleCar;
@@ -108,7 +109,10 @@ class LinePlannerTest {
 	private void assertWay(LineData.Changed changed) {
 		final Depot depot = simulator.depotIdMap.get(changed.depot());
 		for (int i = 0; i < 2000 && depot.getLastGeneratedMillis() == changed.before(); i++) {
-			simulator.tick();
+			// not the whole simulation: its tick asks the game client whether it is paused
+			simulator.pathFindingBudget.startTick();
+			depot.tick();
+			depot.savedRails.forEach(Siding::tick);
 		}
 		assertEquals(Depot.GeneratedStatus.SUCCESSFUL, depot.getLastGeneratedStatus(), "MTR found no way over the line");
 	}
