@@ -661,16 +661,17 @@ public final class LineBuilder {
 		}
 		session.busy = true;
 		StationSessions.startUndo(server, id, (log, covered) -> {
+			if (!log.hasNetworks()) {
+				session.busy = false;
+				tell(player, text("undo.nothing"));
+				return;
+			}
 			final ServerWorld world = server.getWorld(log.dimension());
 			if (world == null) {
 				session.busy = false;
 				return;
 			}
 			final List<String> networks = log.peekNetworks();
-			if (networks.isEmpty()) {
-				startUndoJob(player, session, world, id, log, covered);
-				return;
-			}
 			ServerRails.withSimulator(server, Init.getWorldId(new org.mtr.mapping.holder.World(world)), simulator -> {
 				final List<LineData.Changed> results = new ArrayList<>();
 				for (final String change : networks) {
