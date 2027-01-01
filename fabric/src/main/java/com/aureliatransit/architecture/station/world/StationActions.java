@@ -1,5 +1,6 @@
 package com.aureliatransit.architecture.station.world;
 
+import org.mtr.aurelia.linebuilder.LineBuilder;
 import org.mtr.aurelia.Operators;
 import com.aureliatransit.architecture.AureliaTransitArchitecture;
 import com.aureliatransit.architecture.station.Facing;
@@ -404,6 +405,11 @@ public final class StationActions {
 		final Consumer<Text> out = message(player);
 		final boolean[] failed = {false};
 		StationSessions.startUndo(server, id, (log, covered) -> {
+			if (log.isLineClick()) {
+				// its stations and track may serve another line by now, which only the line builder checks
+				LineBuilder.takeBack(player, log, covered);
+				return;
+			}
 			final ServerWorld world = server.getWorld(log.dimension());
 			if (world == null) {
 				failed[0] = true;

@@ -70,6 +70,8 @@ public final class UndoLog {
 	private final List<AirportMtr.Ids> airports = new ArrayList<>();
 	/** What line builder clicks changed in MTR's data ({@code LineData}), as JSON. */
 	private final List<String> networks = new ArrayList<>();
+	/** A line builder click made this build. It says so before the first block, so one that stopped halfway is known too. */
+	private boolean lineClick;
 	/** Set once undo has taken the stations: one MTR answers after that is deleted at once instead of kept. */
 	private boolean stationsTaken;
 	/** Set once undo or a rebuild has taken the airports, as {@link #stationsTaken}. */
@@ -222,6 +224,9 @@ public final class UndoLog {
 		}
 		for (final String change : networks) {
 			batched(network(change));
+		}
+		if (lineClick) {
+			batched(marker("line_click"));
 		}
 		if (replaces != null) {
 			tookOver = true;
@@ -400,8 +405,15 @@ public final class UndoLog {
 		persist(network(change));
 	}
 
-	public boolean hasNetworks() {
-		return !networks.isEmpty();
+	/** Marks the build as a line builder click. */
+	public void markLineClick() {
+		lineClick = true;
+		record(marker("line_click"));
+	}
+
+	/** Whether a line builder click made this build, finished or not. */
+	public boolean isLineClick() {
+		return lineClick || !networks.isEmpty();
 	}
 
 	/** The changes to MTR's data, newest first, without removing them. */
@@ -722,6 +734,7 @@ public final class UndoLog {
 				}
 			}
 			case "took_over" -> tookOver = true;
+			case "line_click" -> lineClick = true;
 			case "dropped" -> {
 				final int at = Math.min(entries.size(), Math.max(0, record.getInt("at")));
 				entries.subList(at, Math.min(entries.size(), at + Math.max(0, record.getInt("count")))).clear();
