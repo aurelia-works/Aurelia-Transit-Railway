@@ -1,0 +1,68 @@
+ATR 1.2.1 (6e6e941e6) against 1.2.0 (tag v1.2.0), 2027-01-01
+Machine: NVIDIA GeForce RTX 5060 8 GB, 15.8 GB memory, Windows 11, Minecraft 1.20.1, Sodium 0.5.13, Iris 1.7.6, AureliaShaders 2.0
+Scene: runPerfbench, atr.scene=trains: ten 12-car trains (sp1900_trailer) at their platforms, new superflat world, 12 chunks, no frame cap.
+Runs: 1.2.0, 1.2.1, 1.2.0, 1.2.1, each in a fresh start of the game on a desktop of its own; both values are given, the percentage compares the means.
+1.2.0 ran with 1.2.1's bench classes TrainsBench and BenchScene, so that both measure the same scene.
+Not measured: moving trains, a world with many stations, 1.20.4, other graphics cards.
+
+shaders view   | frame ms 1.2.0 -> 1.2.1      | 1% low ms                 | MTR ms                | draws
+on  north  | 5.49/4.84 -> 4.02/3.93 (-23%) | 9.88/10.84 -> 7.64/8.49 | 3.73/3.32 -> 2.64/2.54 | 1016 -> 1016
+on  south  | 3.00/2.45 -> 2.17/2.01 (-23%) | 5.77/4.65 -> 4.25/4.25 | 1.61/1.37 -> 1.09/0.99 | 446 -> 446
+on  east   | 5.28/4.40 -> 3.77/3.65 (-23%) | 9.27/7.83 -> 6.95/6.21 | 3.49/3.02 -> 2.45/2.36 | 904 -> 904
+on  high   | 7.27/6.28 -> 5.43/5.18 (-22%) | 10.95/9.27 -> 9.21/9.03 | 4.89/4.27 -> 3.42/3.25 | 1005 -> 1005
+off north  | 4.16/3.62 -> 2.28/2.18 (-43%) | 7.23/6.90 -> 4.96/4.32 | 3.20/2.88 -> 1.67/1.59 | 1101 -> 433
+off south  | 2.08/1.84 -> 1.30/1.22 (-36%) | 4.22/3.44 -> 4.04/2.78 | 1.39/1.29 -> 0.79/0.73 | 461 -> 151
+off east   | 3.73/3.34 -> 2.18/2.02 (-41%) | 7.87/6.15 -> 4.24/4.41 | 2.87/2.64 -> 1.58/1.46 | 981 -> 383
+off high   | 5.27/4.55 -> 2.86/2.59 (-45%) | 9.45/8.77 -> 5.43/5.55 | 4.12/3.62 -> 2.10/1.87 | 1132 -> 320
+
+As written by the bench:
+
+== 1.2.0 run 1
+Trains and tracks scene at 0 260 4000, view distance 12 chunks, building the scene
+Car type sp1900_trailer, 25.0 m long, 12 cars per train
+10 of 10 trains standing at their platforms
+shaders on  north:   5.49 ms/frame ( 182.1 fps), 1% low   9.88 ms ( 101.2 fps), MTR  3.73 ms/frame,    81 cars/frame,   3284 rail pieces/frame,  1016 MTR draws/frame, 1821 frames
+shaders on  south:   3.00 ms/frame ( 333.6 fps), 1% low   5.77 ms ( 173.4 fps), MTR  1.61 ms/frame,    38 cars/frame,    833 rail pieces/frame,   446 MTR draws/frame, 3336 frames
+shaders on  east :   5.28 ms/frame ( 189.3 fps), 1% low   9.27 ms ( 107.9 fps), MTR  3.49 ms/frame,    74 cars/frame,   3353 rail pieces/frame,   904 MTR draws/frame, 1892 frames
+shaders on  high :   7.27 ms/frame ( 137.5 fps), 1% low  10.95 ms (  91.3 fps), MTR  4.89 ms/frame,   117 cars/frame,   4720 rail pieces/frame,  1005 MTR draws/frame, 1375 frames
+shaders off north:   4.16 ms/frame ( 240.4 fps), 1% low   7.23 ms ( 138.3 fps), MTR  3.20 ms/frame,    81 cars/frame,   3284 rail pieces/frame,  1101 MTR draws/frame, 2404 frames
+shaders off south:   2.08 ms/frame ( 481.5 fps), 1% low   4.22 ms ( 237.2 fps), MTR  1.39 ms/frame,    38 cars/frame,    833 rail pieces/frame,   461 MTR draws/frame, 4814 frames
+shaders off east :   3.73 ms/frame ( 267.9 fps), 1% low   7.87 ms ( 127.1 fps), MTR  2.87 ms/frame,    74 cars/frame,   3353 rail pieces/frame,   981 MTR draws/frame, 2679 frames
+shaders off high :   5.27 ms/frame ( 189.6 fps), 1% low   9.45 ms ( 105.8 fps), MTR  4.12 ms/frame,   117 cars/frame,   4720 rail pieces/frame,  1132 MTR draws/frame, 1896 frames
+
+== 1.2.1 run 1
+Trains and tracks scene at 0 260 4000, view distance 12 chunks, building the scene
+Car type sp1900_trailer, 25.0 m long, 12 cars per train
+10 of 10 trains standing at their platforms
+shaders on  north:   4.02 ms/frame ( 248.9 fps), 1% low   7.64 ms ( 130.9 fps), MTR  2.64 ms/frame,    81 cars/frame,   3201 rail pieces/frame,  1016 MTR draws/frame, 2489 frames
+shaders on  south:   2.17 ms/frame ( 460.3 fps), 1% low   4.25 ms ( 235.2 fps), MTR  1.09 ms/frame,    38 cars/frame,    802 rail pieces/frame,   446 MTR draws/frame, 4603 frames
+shaders on  east :   3.77 ms/frame ( 265.1 fps), 1% low   6.95 ms ( 143.8 fps), MTR  2.45 ms/frame,    74 cars/frame,   3333 rail pieces/frame,   904 MTR draws/frame, 2651 frames
+shaders on  high :   5.43 ms/frame ( 184.2 fps), 1% low   9.21 ms ( 108.6 fps), MTR  3.42 ms/frame,   117 cars/frame,   4714 rail pieces/frame,  1005 MTR draws/frame, 1842 frames
+shaders off north:   2.28 ms/frame ( 439.0 fps), 1% low   4.96 ms ( 201.7 fps), MTR  1.67 ms/frame,    81 cars/frame,   1123 rail pieces/frame,   433 MTR draws/frame, 4390 frames
+shaders off south:   1.30 ms/frame ( 767.6 fps), 1% low   4.04 ms ( 247.4 fps), MTR  0.79 ms/frame,    38 cars/frame,    354 rail pieces/frame,   151 MTR draws/frame, 7686 frames
+shaders off east :   2.18 ms/frame ( 457.7 fps), 1% low   4.24 ms ( 235.9 fps), MTR  1.58 ms/frame,    74 cars/frame,   1165 rail pieces/frame,   383 MTR draws/frame, 4577 frames
+shaders off high :   2.86 ms/frame ( 350.2 fps), 1% low   5.43 ms ( 184.0 fps), MTR  2.10 ms/frame,   117 cars/frame,   1414 rail pieces/frame,   320 MTR draws/frame, 3503 frames
+
+== 1.2.0 run 2
+Trains and tracks scene at 0 260 4000, view distance 12 chunks, scene already built
+10 of 10 trains standing at their platforms
+shaders on  north:   4.84 ms/frame ( 206.5 fps), 1% low  10.84 ms (  92.3 fps), MTR  3.32 ms/frame,    81 cars/frame,   3284 rail pieces/frame,  1016 MTR draws/frame, 2065 frames
+shaders on  south:   2.45 ms/frame ( 407.4 fps), 1% low   4.65 ms ( 215.1 fps), MTR  1.37 ms/frame,    38 cars/frame,    833 rail pieces/frame,   446 MTR draws/frame, 4074 frames
+shaders on  east :   4.40 ms/frame ( 227.4 fps), 1% low   7.83 ms ( 127.7 fps), MTR  3.02 ms/frame,    74 cars/frame,   3353 rail pieces/frame,   904 MTR draws/frame, 2273 frames
+shaders on  high :   6.28 ms/frame ( 159.2 fps), 1% low   9.27 ms ( 107.9 fps), MTR  4.27 ms/frame,   117 cars/frame,   4720 rail pieces/frame,  1005 MTR draws/frame, 1593 frames
+shaders off north:   3.62 ms/frame ( 276.3 fps), 1% low   6.90 ms ( 144.8 fps), MTR  2.88 ms/frame,    81 cars/frame,   3284 rail pieces/frame,  1101 MTR draws/frame, 2763 frames
+shaders off south:   1.84 ms/frame ( 544.2 fps), 1% low   3.44 ms ( 290.3 fps), MTR  1.29 ms/frame,    38 cars/frame,    833 rail pieces/frame,   461 MTR draws/frame, 5441 frames
+shaders off east :   3.34 ms/frame ( 299.5 fps), 1% low   6.15 ms ( 162.5 fps), MTR  2.64 ms/frame,    74 cars/frame,   3353 rail pieces/frame,   981 MTR draws/frame, 2995 frames
+shaders off high :   4.55 ms/frame ( 219.7 fps), 1% low   8.77 ms ( 114.0 fps), MTR  3.62 ms/frame,   117 cars/frame,   4720 rail pieces/frame,  1132 MTR draws/frame, 2197 frames
+
+== 1.2.1 run 2
+Trains and tracks scene at 0 260 4000, view distance 12 chunks, scene already built
+10 of 10 trains standing at their platforms
+shaders on  north:   3.93 ms/frame ( 254.4 fps), 1% low   8.49 ms ( 117.9 fps), MTR  2.54 ms/frame,    81 cars/frame,   3201 rail pieces/frame,  1016 MTR draws/frame, 2544 frames
+shaders on  south:   2.01 ms/frame ( 497.5 fps), 1% low   4.25 ms ( 235.0 fps), MTR  0.99 ms/frame,    38 cars/frame,    802 rail pieces/frame,   446 MTR draws/frame, 4976 frames
+shaders on  east :   3.65 ms/frame ( 273.8 fps), 1% low   6.21 ms ( 161.1 fps), MTR  2.36 ms/frame,    74 cars/frame,   3333 rail pieces/frame,   904 MTR draws/frame, 2737 frames
+shaders on  high :   5.18 ms/frame ( 193.0 fps), 1% low   9.03 ms ( 110.8 fps), MTR  3.25 ms/frame,   117 cars/frame,   4714 rail pieces/frame,  1005 MTR draws/frame, 1931 frames
+shaders off north:   2.18 ms/frame ( 458.6 fps), 1% low   4.32 ms ( 231.6 fps), MTR  1.59 ms/frame,    81 cars/frame,   1123 rail pieces/frame,   433 MTR draws/frame, 4585 frames
+shaders off south:   1.22 ms/frame ( 818.3 fps), 1% low   2.78 ms ( 359.3 fps), MTR  0.73 ms/frame,    38 cars/frame,    354 rail pieces/frame,   151 MTR draws/frame, 8183 frames
+shaders off east :   2.02 ms/frame ( 495.2 fps), 1% low   4.41 ms ( 227.0 fps), MTR  1.46 ms/frame,    74 cars/frame,   1165 rail pieces/frame,   383 MTR draws/frame, 4951 frames
+shaders off high :   2.59 ms/frame ( 385.8 fps), 1% low   5.55 ms ( 180.3 fps), MTR  1.87 ms/frame,   117 cars/frame,   1414 rail pieces/frame,   320 MTR draws/frame, 3858 frames
