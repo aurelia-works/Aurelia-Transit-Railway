@@ -5,7 +5,10 @@ import com.aureliatransit.architecture.station.world.StationActions;
 import com.aureliatransit.architecture.station.world.StationHologram;
 import com.aureliatransit.architecture.station.world.StationSessions;
 import com.mojang.authlib.GameProfile;
+import net.fabricmc.fabric.api.entity.event.v1.ServerEntityWorldChangeEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.network.ClientConnection;
 import net.minecraft.network.NetworkSide;
 import net.minecraft.network.PacketByteBuf;
@@ -15,17 +18,19 @@ import net.minecraft.network.packet.s2c.play.CustomPayloadS2CPacket;
 import net.minecraft.network.packet.s2c.play.GameMessageS2CPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.GameMode;
+import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/** Pending station previews survive a server rejoin and tell the player when a plan is too large to preview. */
+/** Pending station previews survive server rejoins/dimension changes, bound offline plans, and explain oversized plans. */
 public final class StationPreviewGameTests implements FabricGameTest {
 
 	private static final class RecordingConnection extends ClientConnection {
@@ -53,13 +58,20 @@ public final class StationPreviewGameTests implements FabricGameTest {
 		}
 	}
 
-	private static ServerPlayerEntity join(TestContext context, UUID id, RecordingConnection connection, BlockPos at) {
+	private static ServerPlayerEntity join(TestContext context, UUID id, RecordingConnection connection, ServerWorld world, BlockPos at) {
 		final MinecraftServer server = context.getWorld().getServer();
-		final ServerPlayerEntity player = new ServerPlayerEntity(server, context.getWorld(), new GameProfile(id, "atr-preview-player"));
+		final ServerPlayerEntity player = new ServerPlayerEntity(server, world, new GameProfile(id, "atr-preview-player"));
 		server.getPlayerManager().onPlayerConnect(connection, player);
 		player.changeGameMode(GameMode.CREATIVE);
 		player.refreshPositionAndAngles(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
 		return player;
+	}
+
+	/** Fires Fabric's real DISCONNECT event (which invokes StationSessions.forgetPlayer) before removing the player. */
+	private static void disconnect(ServerPlayerEntity player) {
+		final MinecraftServer server = player.getServer();
+		ServerPlayConnectionEvents.DISCONNECT.invoker().onPlayDisconnect(player.networkHandler, server);
+		server.getPlayerManager().remove(player);
 	}
 
 	@GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 400)
@@ -67,7 +79,7 @@ public final class StationPreviewGameTests implements FabricGameTest {
 		final UUID id = UUID.randomUUID();
 		final BlockPos at = context.getAbsolutePos(new BlockPos(2, 2, 2));
 		final RecordingConnection firstConn = new RecordingConnection();
-		final ServerPlayerEntity first = join(context, id, firstConn, at);
+		final ServerPlayerEntity first = join(context, id, firstConn, context.getWorld(), at);
 
 		context.assertTrue(StationActions.plan(first, "2 tracks, 30m", null), "expected station plan to succeed");
 		final int[] stage = {0};
@@ -79,7 +91,8 @@ public final class StationPreviewGameTests implements FabricGameTest {
 				}
 				context.assertTrue(firstConn.hologramTypes.contains(StationHologram.TYPE_PLAN),
 						"expected hologram packet on initial plan, saw " + firstConn.hologramTypes + ", chat=" + firstConn.messages);
-				first.getServer().getPlayerManager().remove(first);
+				StationSessions.setParticlePreview(id, true);
+				disconnect(first);
 				stage[0] = 1;
 				wait[0] = 5;
 			} else if (stage[0] == 1) {
@@ -87,17 +100,167 @@ public final class StationPreviewGameTests implements FabricGameTest {
 					return;
 				}
 				stage[0] = 2;
-				context.assertTrue(StationSessions.pending(id) != null, "pending plan must survive player disconnect");
+				context.assertTrue(StationSessions.pending(id) != null, "pending plan must survive real DISCONNECT");
+				context.assertTrue(!StationSessions.particlePreview(id), "particle choice must be forgotten on disconnect");
 				final RecordingConnection secondConn = new RecordingConnection();
-				final ServerPlayerEntity rejoined = join(context, id, secondConn, at);
+				final ServerPlayerEntity rejoined = join(context, id, secondConn, context.getWorld(), at);
 				try {
 					context.assertTrue(secondConn.hologramTypes.contains(StationHologram.TYPE_PLAN),
 							"expected hologram packet to be sent again on rejoin, saw " + secondConn.hologramTypes);
 					context.assertTrue(StationActions.cancel(rejoined), "expected cancel to clear the kept plan");
 					context.assertTrue(StationSessions.pending(id) == null, "expected pending plan gone after cancel");
 				} finally {
-					rejoined.getServer().getPlayerManager().remove(rejoined);
+					disconnect(rejoined);
 				}
+				context.complete();
+			}
+		});
+	}
+
+	@GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 400)
+	public void rejoinInOtherDimensionTellsPlayerAndReturningShowsPreview(TestContext context) {
+		final UUID id = UUID.randomUUID();
+		final ServerWorld overworld = context.getWorld();
+		final ServerWorld nether = overworld.getServer().getWorld(World.NETHER);
+		context.assertTrue(nether != null, "expected Nether world to be loaded");
+		final BlockPos at = context.getAbsolutePos(new BlockPos(2, 2, 2));
+		final RecordingConnection firstConn = new RecordingConnection();
+		final ServerPlayerEntity first = join(context, id, firstConn, overworld, at);
+
+		context.assertTrue(StationActions.plan(first, "2 tracks, 30m", null), "expected station plan to succeed");
+		final int[] stage = {0};
+		final int[] wait = {0};
+		context.runAtEveryTick(() -> {
+			if (stage[0] == 0) {
+				if (StationSessions.pending(id) == null) {
+					return;
+				}
+				// Travel to the Nether before disconnecting so playerdata saves the Nether as their rejoin dimension.
+				first.setServerWorld(nether);
+				disconnect(first);
+				stage[0] = 1;
+				wait[0] = 5;
+			} else if (stage[0] == 1) {
+				if (wait[0]-- > 0) {
+					return;
+				}
+				stage[0] = 2;
+				final RecordingConnection secondConn = new RecordingConnection();
+				final ServerPlayerEntity rejoined = join(context, id, secondConn, nether, at);
+				try {
+					context.assertTrue(rejoined.getServerWorld() == nether,
+							"expected player to rejoin in the Nether, got " + rejoined.getServerWorld().getRegistryKey().getValue());
+					context.assertTrue(!secondConn.hologramTypes.contains(StationHologram.TYPE_PLAN),
+							"must not send hologram while player is in another dimension");
+					context.assertTrue(secondConn.messages.stream().anyMatch(m -> m.contains("minecraft:overworld") && m.contains("preview")),
+							"rejoining in another dimension must tell the player where the plan is, saw " + secondConn.messages);
+
+					rejoined.setServerWorld(overworld);
+					ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.invoker().afterChangeWorld(rejoined, nether, overworld);
+					context.assertTrue(secondConn.hologramTypes.contains(StationHologram.TYPE_PLAN),
+							"travelling back to the plan's dimension must reshow the hologram, saw " + secondConn.hologramTypes);
+
+					secondConn.hologramTypes.clear();
+					ServerPlayerEvents.AFTER_RESPAWN.invoker().afterRespawn(rejoined, rejoined, false);
+					context.assertTrue(secondConn.hologramTypes.contains(StationHologram.TYPE_PLAN),
+							"respawning into the plan's dimension must reshow the hologram, saw " + secondConn.hologramTypes);
+					StationActions.cancel(rejoined);
+				} finally {
+					disconnect(rejoined);
+				}
+				context.complete();
+			}
+		});
+	}
+
+	@GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 400, batchId = "station_preview_bound")
+	public void offlinePendingPlansAreBoundedToSixteenOldestFirst(TestContext context) {
+		final UUID seedId = UUID.randomUUID();
+		final BlockPos at = context.getAbsolutePos(new BlockPos(2, 2, 2));
+		final RecordingConnection seedConn = new RecordingConnection();
+		final ServerPlayerEntity seed = join(context, seedId, seedConn, context.getWorld(), at);
+
+		context.assertTrue(StationActions.plan(seed, "2 tracks, 30m", null), "expected seed plan to succeed");
+		context.runAtEveryTick(() -> {
+			final StationSessions.Pending template = StationSessions.pending(seedId);
+			if (template == null) {
+				return;
+			}
+			StationSessions.discard(seedId);
+			disconnect(seed);
+
+			final List<UUID> ids = new ArrayList<>();
+			for (int i = 0; i < StationSessions.MAX_OFFLINE_PENDING + 3; i++) {
+				ids.add(UUID.randomUUID());
+			}
+			try {
+				for (int i = 0; i < StationSessions.MAX_OFFLINE_PENDING + 1; i++) {
+					StationSessions.setPending(ids.get(i), template);
+					StationSessions.forgetPlayer(ids.get(i));
+				}
+				context.assertTrue(StationSessions.pending(ids.get(0)) == null,
+						"oldest offline pending plan must be evicted past the bound of " + StationSessions.MAX_OFFLINE_PENDING);
+				context.assertTrue(StationSessions.pending(ids.get(1)) != null, "second oldest offline plan must stay");
+				context.assertTrue(StationSessions.pending(ids.get(StationSessions.MAX_OFFLINE_PENDING)) != null, "newest offline plan must stay");
+
+				// Returning removes the player from the offline count, so one more offline player fits without evicting.
+				StationSessions.playerReturned(ids.get(1));
+				final UUID seventeenth = ids.get(StationSessions.MAX_OFFLINE_PENDING + 1);
+				StationSessions.setPending(seventeenth, template);
+				StationSessions.forgetPlayer(seventeenth);
+				context.assertTrue(StationSessions.pending(ids.get(1)) != null, "returning player's plan must stay");
+				context.assertTrue(StationSessions.pending(ids.get(2)) != null, "returning player frees an offline slot");
+
+				// One more offline player now evicts ids[2] (oldest still offline), never ids[1] (returned).
+				final UUID eighteenth = ids.get(StationSessions.MAX_OFFLINE_PENDING + 2);
+				StationSessions.setPending(eighteenth, template);
+				StationSessions.forgetPlayer(eighteenth);
+				context.assertTrue(StationSessions.pending(ids.get(1)) != null, "online player's plan must not be evicted");
+				context.assertTrue(StationSessions.pending(ids.get(2)) == null, "oldest remaining offline plan must be evicted");
+				context.assertTrue(StationSessions.pending(eighteenth) != null, "newest offline plan must stay");
+			} finally {
+				ids.forEach(StationSessions::discard);
+			}
+			context.complete();
+		});
+	}
+
+	@GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 400)
+	public void quittingDuringSurveyDropsSupersededPendingPlan(TestContext context) {
+		final UUID id = UUID.randomUUID();
+		final BlockPos at = context.getAbsolutePos(new BlockPos(2, 2, 2));
+		final RecordingConnection conn = new RecordingConnection();
+		final ServerPlayerEntity player = join(context, id, conn, context.getWorld(), at);
+
+		context.assertTrue(StationActions.plan(player, "2 tracks, 30m", null), "expected initial plan to succeed");
+		final int[] stage = {0};
+		final int[] wait = {0};
+		context.runAtEveryTick(() -> {
+			if (stage[0] == 0) {
+				if (StationSessions.pending(id) == null) {
+					return;
+				}
+				// Simulate a newer plan still being surveyed when the player disconnects.
+				StationSessions.startTask(id, new StationSessions.Task() {
+					@Override
+					public boolean step(long deadline) {
+						return false;
+					}
+
+					@Override
+					public void cancel() {
+					}
+				});
+				disconnect(player);
+				stage[0] = 1;
+				wait[0] = 5;
+			} else if (stage[0] == 1) {
+				if (wait[0]-- > 0) {
+					return;
+				}
+				stage[0] = 2;
+				context.assertTrue(StationSessions.pending(id) == null,
+						"quitting while a newer plan is still being surveyed must drop the superseded older plan");
 				context.complete();
 			}
 		});
@@ -108,7 +271,7 @@ public final class StationPreviewGameTests implements FabricGameTest {
 		final UUID id = UUID.randomUUID();
 		final BlockPos at = context.getAbsolutePos(new BlockPos(2, 2, 2));
 		final RecordingConnection conn = new RecordingConnection();
-		final ServerPlayerEntity player = join(context, id, conn, at);
+		final ServerPlayerEntity player = join(context, id, conn, context.getWorld(), at);
 		try {
 			final boolean splitSent = StationHologram.sendCompressed(player, 1200, 4096, new byte[2500], 1000, 10_000);
 			context.assertTrue(splitSent, "expected compressed plan over chunk limit to be split and sent");
@@ -124,7 +287,7 @@ public final class StationPreviewGameTests implements FabricGameTest {
 			context.assertTrue(conn.messages.stream().anyMatch(m -> m.contains("too large") && m.contains("preview")),
 					"player must be told in plain words why the preview cannot be shown, saw " + conn.messages);
 		} finally {
-			player.getServer().getPlayerManager().remove(player);
+			disconnect(player);
 		}
 		context.complete();
 	}

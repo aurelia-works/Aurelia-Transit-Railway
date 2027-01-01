@@ -2,6 +2,8 @@ package com.aureliatransit.architecture.station.world;
 
 import com.aureliatransit.architecture.network.ModPackets;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.entity.event.v1.ServerEntityWorldChangeEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -32,8 +34,12 @@ public final class StationSystems {
 		});
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
 			ModPackets.sendStationPace(handler.getPlayer());
-			StationActions.reshowPreview(handler.getPlayer());
+			StationActions.reshowPreview(handler.getPlayer(), true);
 		});
+		ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register((player, origin, destination) ->
+				StationActions.reshowPreview(player, false));
+		ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) ->
+				StationActions.reshowPreview(newPlayer, false));
 		ServerTickEvents.END_SERVER_TICK.register(StationSessions::tick);
 		AttackBlockCallback.EVENT.register((player, world, hand, pos, direction) -> StationWrenchItem.attack(player, world, hand));
 		// Fires on the connection's network thread; the maps belong to the server thread

@@ -13,6 +13,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import io.netty.buffer.Unpooled;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import net.fabricmc.fabric.api.client.networking.v1.C2SPlayChannelEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
@@ -123,6 +124,11 @@ public final class StationHologramRenderer {
 			final Update update = read(buf);
 			if (update != null) {
 				client.execute(() -> apply(update));
+			}
+		});
+		C2SPlayChannelEvents.REGISTER.register((handler, sender, client, channels) -> {
+			if (channels.contains(ModPackets.STATION_HOLOGRAM_SETTINGS) && HologramSettings.particles()) {
+				client.execute(StationHologramRenderer::sendParticlesSetting);
 			}
 		});
 		ServerLeft.register(StationHologramRenderer::clear);

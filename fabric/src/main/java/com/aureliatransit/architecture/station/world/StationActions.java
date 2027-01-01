@@ -200,18 +200,48 @@ public final class StationActions {
 		return true;
 	}
 
-	/** Shows the player's pending plan again (for example after rejoining a running server); true when a preview was started or sent. */
+	/** Drops an in-flight background plan for a player who left; true when one was running. */
+	static boolean cancelPlanning(UUID player) {
+		if (PLANNING.remove(player)) {
+			REQUESTS.merge(player, 1L, Long::sum);
+			return true;
+		}
+		return false;
+	}
+
+	static void forgetPlannedWords(UUID player) {
+		PLANNED_WORDS.remove(player);
+	}
+
+	static void clearPlannedWords() {
+		PLANNED_WORDS.clear();
+	}
+
+	/** Shows the player's pending plan again; true when a preview was started or sent. */
 	public static boolean reshowPreview(ServerPlayerEntity player) {
+		return reshowPreview(player, false);
+	}
+
+	/**
+	 * Shows the player's pending plan again (on rejoin, dimension change or respawn); true when a preview was started or sent.
+	 * When {@code tellDimension} is true and the plan lies in another dimension, tells the player where it is.
+	 */
+	public static boolean reshowPreview(ServerPlayerEntity player, boolean tellDimension) {
 		final UUID id = player.getUuid();
+		StationSessions.playerReturned(id);
 		final StationSessions.Pending pending = StationSessions.pending(id);
 		if (pending == null) {
 			return false;
 		}
-		if (StationSessions.particlePreview(id)) {
-			final ServerWorld world = player.getServer() == null ? null : player.getServer().getWorld(pending.dimension());
-			if (world == null || player.getServerWorld() != world) {
-				return false;
+		final ServerWorld world = player.getServer() == null ? null : player.getServer().getWorld(pending.dimension());
+		if (world == null || player.getServerWorld() != world) {
+			if (tellDimension) {
+				player.sendMessage(Text.literal("Your planned station is in " + pending.dimension().getValue()
+						+ "; go back there to see its preview.").formatted(Formatting.GRAY), false);
 			}
+			return false;
+		}
+		if (StationSessions.particlePreview(id)) {
 			StationSessions.startPreview(new StationPreview(id, pending.dimension(), pending.plan(), pending.frame(), pending.report()));
 			return true;
 		}

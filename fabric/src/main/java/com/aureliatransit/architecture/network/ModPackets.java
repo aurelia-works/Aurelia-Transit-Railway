@@ -299,7 +299,10 @@ public final class ModPackets {
 		}
 		if (particles) {
 			StationHologram.clear(player);
-			StationSessions.startPreview(new StationPreview(player.getUuid(), pending.dimension(), pending.plan(), pending.frame(), pending.report()));
+			final ServerWorld world = player.getServer() == null ? null : player.getServer().getWorld(pending.dimension());
+			if (world != null && player.getServerWorld() == world) {
+				StationSessions.startPreview(new StationPreview(player.getUuid(), pending.dimension(), pending.plan(), pending.frame(), pending.report()));
+			}
 		} else {
 			StationHologram.show(player, pending);
 		}

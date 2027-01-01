@@ -8,9 +8,13 @@ import com.aureliatransit.architecture.station.PlannedBlock;
 import com.aureliatransit.architecture.station.Role;
 import com.aureliatransit.architecture.station.world.StationHologram;
 import io.netty.buffer.Unpooled;
+import net.fabricmc.fabric.api.resource.IdentifiableResourceReloadListener;
 import net.fabricmc.fabric.api.resource.ResourceReloadListenerKeys;
 import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
+import net.fabricmc.fabric.impl.resource.loader.ResourceManagerHelperImpl;
 import net.minecraft.network.PacketByteBuf;
+import net.minecraft.resource.ResourceReloader;
+import net.minecraft.resource.ResourceType;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -134,9 +138,29 @@ final class StationHologramPreviewTest {
 	}
 
 	@Test
-	void resourceReloadRebuildsActiveHologramAndDependsOnModels() {
-		final SimpleSynchronousResourceReloadListener listener = StationHologramRenderer.reloadListener();
-		assertEquals(AureliaTransitArchitecture.id("station_hologram"), listener.getFabricId());
+	void resourceReloadListenerIsRegisteredByInitAndRebuildsActiveHologram() {
+		StationHologramRenderer.init();
+		final List<ResourceReloader> reloaders = new ArrayList<>();
+		// Seed the vanilla MODELS reloader so ResourceManagerHelperImpl.sort resolves our MODELS dependency and orders us after it.
+		reloaders.add(new SimpleSynchronousResourceReloadListener() {
+			@Override
+			public net.minecraft.util.Identifier getFabricId() {
+				return ResourceReloadListenerKeys.MODELS;
+			}
+
+			@Override
+			public void reload(net.minecraft.resource.ResourceManager manager) {
+			}
+		});
+		final List<ResourceReloader> sorted = ResourceManagerHelperImpl.sort(ResourceType.CLIENT_RESOURCES, reloaders);
+		final SimpleSynchronousResourceReloadListener listener = sorted.stream()
+				.filter(SimpleSynchronousResourceReloadListener.class::isInstance)
+				.map(SimpleSynchronousResourceReloadListener.class::cast)
+				.filter(r -> AureliaTransitArchitecture.id("station_hologram").equals(((IdentifiableResourceReloadListener) r).getFabricId()))
+				.findFirst()
+				.orElse(null);
+		assertNotNull(listener, "StationHologramRenderer.init() must register its client resource reload listener");
+		assertTrue(sorted.indexOf(listener) > 0, "station_hologram listener must sort after MODELS");
 		assertTrue(listener.getFabricDependencies().contains(ResourceReloadListenerKeys.MODELS),
 				"reload listener must run after models and the block atlas finish reloading");
 

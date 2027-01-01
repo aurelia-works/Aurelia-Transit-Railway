@@ -20,8 +20,10 @@ import java.util.Deque;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -68,7 +70,12 @@ public final class StationSessions {
 	public record Built(StationPlan plan, StationSpec spec, LocalFrame frame, RegistryKey<World> dimension, boolean railSkipped) {
 	}
 
+	/** Maximum number of offline players whose pending plans stay in memory; oldest left goes first. */
+	public static final int MAX_OFFLINE_PENDING = 16;
+
 	private static final Map<UUID, Pending> PENDING = new HashMap<>();
+	/** Offline players who still have a pending plan, in the order they left (oldest first). */
+	private static final Set<UUID> OFFLINE_PENDING = new LinkedHashSet<>();
 	private static final Map<UUID, StationPreview> PREVIEWS = new HashMap<>();
 	/** Players who chose the old particle outline instead of the hologram on the dev panel. */
 	private static final Map<UUID, Boolean> PARTICLE_PREVIEW = new HashMap<>();
@@ -93,6 +100,12 @@ public final class StationSessions {
 
 	public static void setPending(UUID player, Pending pending) {
 		PENDING.put(player, pending);
+		OFFLINE_PENDING.remove(player);
+	}
+
+	/** A returning player's pending plan no longer counts against the offline bound. */
+	public static void playerReturned(UUID player) {
+		OFFLINE_PENDING.remove(player);
 	}
 
 	public static Pending pending(UUID player) {
@@ -116,6 +129,8 @@ public final class StationSessions {
 	/** Drops the pending plan and its preview; true when there was a plan. */
 	public static boolean discard(UUID player) {
 		PREVIEWS.remove(player);
+		OFFLINE_PENDING.remove(player);
+		StationActions.forgetPlannedWords(player);
 		return PENDING.remove(player) != null;
 	}
 
@@ -145,12 +160,26 @@ public final class StationSessions {
 		}
 	}
 
-	/** A player left: their site task and particle ticks stop, while their pending plan and running jobs stay for rejoin. */
+	/**
+	 * A player left: their site task, particle ticks and particle preference go, while a finished pending plan stays for
+	 * rejoin (up to {@link #MAX_OFFLINE_PENDING} offline players, oldest evicted first). If a newer plan was still being
+	 * planned or surveyed when they left, the superseded earlier plan is dropped too.
+	 */
 	public static void forgetPlayer(UUID player) {
-		cancelTask(player);
+		final boolean interrupted = cancelTask(player) | StationActions.cancelPlanning(player);
 		stopPreview(player);
 		BUILT.remove(player);
 		LAST_CANCEL.remove(player);
+		PARTICLE_PREVIEW.remove(player);
+		if (interrupted) {
+			discard(player);
+		} else if (PENDING.containsKey(player)) {
+			OFFLINE_PENDING.remove(player);
+			OFFLINE_PENDING.add(player);
+			while (OFFLINE_PENDING.size() > MAX_OFFLINE_PENDING) {
+				discard(OFFLINE_PENDING.iterator().next());
+			}
+		}
 	}
 
 	/** True (and starts the cooldown) when the player's last wrench cancel is at least {@code cooldown} ticks old. */
@@ -362,6 +391,7 @@ public final class StationSessions {
 
 	public static void clear() {
 		PENDING.clear();
+		OFFLINE_PENDING.clear();
 		PREVIEWS.clear();
 		PARTICLE_PREVIEW.clear();
 		BUILT.clear();
@@ -371,6 +401,7 @@ public final class StationSessions {
 		UNDO.clear();
 		UNSAVED.clear();
 		LAST_CANCEL.clear();
+		StationActions.clearPlannedWords();
 	}
 
 	// ---- the one tick ----------------------------------------------------------------------------------------------
