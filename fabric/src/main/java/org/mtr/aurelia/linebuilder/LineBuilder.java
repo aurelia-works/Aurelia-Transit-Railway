@@ -562,6 +562,7 @@ public final class LineBuilder {
 		}
 		final StationBuildJob job = StationBuildJob.build(world, player.getUuid(), BlockStateResolver.resolve(blocks.ops()), true, quiet -> {
 		});
+		job.undoLog().markLineClick();
 		final MinecraftServer server = world.getServer();
 		job.whenEnded(() -> {
 			if (job.state() == StationBuildJob.State.DONE) {
@@ -661,53 +662,65 @@ public final class LineBuilder {
 		}
 		session.busy = true;
 		StationSessions.startUndo(server, id, (log, covered) -> {
-			if (!log.hasNetworks()) {
-				session.busy = false;
+			session.busy = false;
+			if (log.isLineClick()) {
+				takeBack(player, log, covered);
+			} else {
 				tell(player, text("undo.nothing"));
-				return;
 			}
-			final ServerWorld world = server.getWorld(log.dimension());
-			if (world == null) {
-				session.busy = false;
-				return;
-			}
-			final List<String> networks = log.peekNetworks();
-			ServerRails.withSimulator(server, Init.getWorldId(new org.mtr.mapping.holder.World(world)), simulator -> {
-				final List<LineData.Changed> results = new ArrayList<>();
-				for (final String change : networks) {
-					final LineData.Changed changed = LineData.restore(simulator, change);
-					results.add(changed);
-					if (changed.refused()) {
-						break;
-					}
-				}
-				return results;
-			}, results -> {
-				if (results == null) {
-					session.busy = false;
-					return;
-				}
-				for (final LineData.Changed changed : results) {
-					if (changed.refused()) {
-						session.busy = false;
-						tell(player, text("undo.used", changed.refusedStation(), changed.refusedLine()).formatted(Formatting.RED));
-						return;
-					}
-				}
-				log.takeNetworks();
-				for (final LineData.Changed changed : results) {
-					disconnectFreed(world, changed);
-					ClientNetwork.send(world, changed);
-					if (changed.depot() != 0) {
-						STARTS.add(new Start(world, changed, running -> {
-						}));
-					}
-				}
-				startUndoJob(player, session, world, id, log, covered);
-			});
 		}, () -> {
 			session.busy = false;
 			tell(player, text("undo.nothing"));
+		});
+	}
+
+	/** Undoes one line builder click, unless another line uses what it made. Every undo of such a click comes through here. */
+	public static void takeBack(ServerPlayerEntity player, UndoLog log, it.unimi.dsi.fastutil.longs.LongSet covered) {
+		final Session session = session(player);
+		final UUID id = player.getUuid();
+		final MinecraftServer server = player.getServer();
+		if (session.busy) {
+			tell(player, text("busy"));
+			return;
+		}
+		final ServerWorld world = server.getWorld(log.dimension());
+		if (world == null) {
+			return;
+		}
+		session.busy = true;
+		final List<String> networks = log.peekNetworks();
+		ServerRails.withSimulator(server, Init.getWorldId(new org.mtr.mapping.holder.World(world)), simulator -> {
+			final List<LineData.Changed> results = new ArrayList<>();
+			for (final String change : networks) {
+				final LineData.Changed changed = LineData.restore(simulator, change);
+				results.add(changed);
+				if (changed.refused()) {
+					break;
+				}
+			}
+			return results;
+		}, results -> {
+			if (results == null) {
+				session.busy = false;
+				return;
+			}
+			for (final LineData.Changed changed : results) {
+				if (changed.refused()) {
+					session.busy = false;
+					tell(player, text("undo.used", changed.refusedStation(), changed.refusedLine()).formatted(Formatting.RED));
+					return;
+				}
+			}
+			log.takeNetworks();
+			for (final LineData.Changed changed : results) {
+				disconnectFreed(world, changed);
+				ClientNetwork.send(world, changed);
+				if (changed.depot() != 0) {
+					STARTS.add(new Start(world, changed, running -> {
+					}));
+				}
+			}
+			startUndoJob(player, session, world, id, log, covered);
 		});
 	}
 
