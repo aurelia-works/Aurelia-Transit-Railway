@@ -11,9 +11,15 @@ import net.minecraft.block.LeavesBlock;
 import net.minecraft.block.NetherWartBlock;
 import net.minecraft.block.StemBlock;
 import net.minecraft.registry.Registries;
+import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.BlockTags;
+import net.minecraft.server.world.ServerChunkManager;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.ChunkPos;
+import net.minecraft.world.Heightmap;
+import net.minecraft.world.biome.Biome;
+import net.minecraft.world.biome.BiomeKeys;
 
 import javax.annotation.Nullable;
 import java.util.ArrayDeque;
@@ -32,8 +38,14 @@ import java.util.Set;
  */
 final class SiteGuard {
 
-	/** Maximum connected logs walked when deciding whether a log belongs to a natural tree. */
-	private static final int MAX_TRUNK = 64;
+	/** Connected logs walked when deciding whether a log belongs to a natural tree. The tallest trees have about 200. */
+	private static final int MAX_TRUNK = 512;
+
+	/** What one look at a site found out already. */
+	static final class Seen {
+		private final Map<BlockPos, Boolean> logs = new HashMap<>();
+		private final Map<Long, Integer> generated = new HashMap<>();
+	}
 
 	record Blocker(BlockPos pos, BlockState state) {
 		String blockName() {
@@ -52,7 +64,7 @@ final class SiteGuard {
 	 */
 	@Nullable
 	static Blocker findBlocker(ServerWorld world, List<WorldOp> ops, boolean load) {
-		final Map<BlockPos, Boolean> logCache = new HashMap<>();
+		final Seen seen = new Seen();
 		final Set<Long> planned = new HashSet<>(ops.size() * 2);
 		for (final WorldOp op : ops) {
 			planned.add(BlockPos.asLong(op.x(), op.y(), op.z()));
@@ -66,7 +78,7 @@ final class SiteGuard {
 			if (op.kind() == WorldOp.Kind.CLEAR && state.isAir()) {
 				continue;
 			}
-			if (playerPlaced(world, pos, state, logCache)) {
+			if (playerPlaced(world, pos, state, seen)) {
 				return new Blocker(pos, state);
 			}
 			final BlockPos above = pos.up();
@@ -74,7 +86,7 @@ final class SiteGuard {
 				final BlockState aboveState = world.getBlockState(above);
 				if (!aboveState.isAir()
 						&& !(op.kind() != WorldOp.Kind.CLEAR && isRailNode(aboveState))
-						&& playerPlaced(world, above, aboveState, logCache)) {
+						&& playerPlaced(world, above, aboveState, seen)) {
 					return new Blocker(above, aboveState);
 				}
 			}
@@ -82,23 +94,56 @@ final class SiteGuard {
 		return null;
 	}
 
-	static boolean playerPlaced(ServerWorld world, BlockPos pos, BlockState state, Map<BlockPos, Boolean> logCache) {
+	static boolean playerPlaced(ServerWorld world, BlockPos pos, BlockState state, Seen seen) {
 		if (state.isAir()) {
+			return false;
+		}
+		// before the block entities: a wild bee nest is one
+		if (isFluid(state) || wildPlant(state)) {
 			return false;
 		}
 		if (state.hasBlockEntity()) {
 			return true;
 		}
-		if (isFluid(state) || natural(state) || wildPlant(state)) {
-			return false;
+		if (natural(state)) {
+			return standsLikeAWall(world, pos, state) && aboveTheLand(world, pos, state, seen);
 		}
 		if (state.isIn(BlockTags.LEAVES)) {
 			return state.contains(LeavesBlock.PERSISTENT) && state.get(LeavesBlock.PERSISTENT);
 		}
 		if (state.isIn(BlockTags.LOGS)) {
-			return !naturalTree(world, pos.toImmutable(), logCache);
+			return !naturalTree(world, pos.toImmutable(), seen.logs);
 		}
 		return true;
+	}
+
+	/** A roof, a wall or a post: open below, or on two opposite sides. Hills and cliffs hardly ever are. */
+	private static boolean standsLikeAWall(ServerWorld world, BlockPos pos, BlockState state) {
+		return state.isFullCube(world, pos) && (open(world, pos.down())
+				|| open(world, pos.west()) && open(world, pos.east())
+				|| open(world, pos.north()) && open(world, pos.south()));
+	}
+
+	private static boolean open(ServerWorld world, BlockPos pos) {
+		return !world.isOutOfHeightLimit(pos.getY()) && world.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4)
+				&& world.getBlockState(pos).getCollisionShape(world, pos).isEmpty();
+	}
+
+	/** Whether the cell is higher than the land the world generated there, so somebody put it there. */
+	private static boolean aboveTheLand(ServerWorld world, BlockPos pos, BlockState state, Seen seen) {
+		final int top = seen.generated.computeIfAbsent(ChunkPos.toLong(pos.getX(), pos.getZ()), column -> {
+			final ServerChunkManager chunks = world.getChunkManager();
+			return chunks.getChunkGenerator().getHeight(pos.getX(), pos.getZ(), Heightmap.Type.WORLD_SURFACE_WG, world, chunks.getNoiseConfig());
+		});
+		return pos.getY() > top && !spires(world, pos, state);
+	}
+
+	/** Pillars of clay and ice that grow on top of the land in a few biomes. */
+	private static boolean spires(ServerWorld world, BlockPos pos, BlockState state) {
+		final RegistryEntry<Biome> biome = world.getBiome(pos);
+		return state.isIn(BlockTags.TERRACOTTA) ? biome.matchesKey(BiomeKeys.ERODED_BADLANDS)
+				: (state.isIn(BlockTags.ICE) || state.isIn(BlockTags.SNOW))
+				&& (biome.matchesKey(BiomeKeys.ICE_SPIKES) || biome.matchesKey(BiomeKeys.FROZEN_OCEAN) || biome.matchesKey(BiomeKeys.DEEP_FROZEN_OCEAN));
 	}
 
 	static boolean isFluid(BlockState state) {
@@ -121,6 +166,8 @@ final class SiteGuard {
 				|| state.isIn(BlockTags.FLOWERS)
 				|| state.isIn(BlockTags.REPLACEABLE_BY_TREES)
 				|| state.isOf(Blocks.CACTUS)
+				|| state.isOf(Blocks.COCOA)
+				|| state.isOf(Blocks.BEE_NEST)
 				|| state.isOf(Blocks.BAMBOO)
 				|| state.isOf(Blocks.BAMBOO_SAPLING)
 				|| state.isOf(Blocks.SUGAR_CANE)
@@ -178,6 +225,7 @@ final class SiteGuard {
 				|| state.isOf(Blocks.NETHER_QUARTZ_ORE)
 				|| state.isOf(Blocks.ANCIENT_DEBRIS)
 				|| state.isOf(Blocks.GRAVEL)
+				|| state.isOf(Blocks.MOSSY_COBBLESTONE)
 				|| state.isOf(Blocks.CLAY)
 				|| state.isOf(Blocks.SANDSTONE)
 				|| state.isOf(Blocks.RED_SANDSTONE)
@@ -199,7 +247,10 @@ final class SiteGuard {
 				|| state.isOf(Blocks.SCULK_VEIN);
 	}
 
-	/** A log belongs to a natural tree only if non-persistent leaves hang on its connected trunk. */
+	/**
+	 * A log belongs to a natural tree when wild leaves hang on its connected trunk and nothing about that trunk is a building:
+	 * no row of three logs stands on the ground, and no door, plank or other made block touches it.
+	 */
 	private static boolean naturalTree(ServerWorld world, BlockPos start, Map<BlockPos, Boolean> cache) {
 		final Boolean cached = cache.get(start);
 		if (cached != null) {
@@ -210,35 +261,54 @@ final class SiteGuard {
 		final List<BlockPos> trunk = new ArrayList<>();
 		queue.add(start);
 		visited.add(start);
-		boolean natural = false;
-		while (!queue.isEmpty() && trunk.size() < MAX_TRUNK && !natural) {
+		boolean leaves = false;
+		boolean building = false;
+		while (!queue.isEmpty() && trunk.size() < MAX_TRUNK && !building) {
 			final BlockPos current = queue.poll();
 			trunk.add(current);
-			for (int dx = -1; dx <= 1 && !natural; dx++) {
-				for (int dy = -1; dy <= 1 && !natural; dy++) {
-					for (int dz = -1; dz <= 1 && !natural; dz++) {
-						if (dx == 0 && dy == 0 && dz == 0) {
-							continue;
-						}
-						final BlockPos next = current.add(dx, dy, dz);
-						if (world.isOutOfHeightLimit(next.getY()) || !world.isChunkLoaded(next.getX() >> 4, next.getZ() >> 4)) {
-							continue;
-						}
-						final BlockState nextState = world.getBlockState(next);
-						if (nextState.isIn(BlockTags.LEAVES)
-								&& (!nextState.contains(LeavesBlock.PERSISTENT) || !nextState.get(LeavesBlock.PERSISTENT))) {
-							natural = true;
-						} else if (nextState.isIn(BlockTags.LOGS) && visited.add(next)) {
-							queue.add(next);
-						}
+			building = rowOnTheGround(world, current, 1, 0) || rowOnTheGround(world, current, 0, 1);
+			for (final BlockPos near : BlockPos.iterate(current.add(-1, -1, -1), current.add(1, 1, 1))) {
+				if (near.equals(current) || world.isOutOfHeightLimit(near.getY()) || !world.isChunkLoaded(near.getX() >> 4, near.getZ() >> 4)) {
+					continue;
+				}
+				final BlockState state = world.getBlockState(near);
+				if (state.isIn(BlockTags.LOGS)) {
+					if (!visited.contains(near)) {
+						final BlockPos next = near.toImmutable();
+						visited.add(next);
+						queue.add(next);
 					}
+				} else if (state.isIn(BlockTags.LEAVES)) {
+					leaves |= !state.contains(LeavesBlock.PERSISTENT) || !state.get(LeavesBlock.PERSISTENT);
+				} else if (near.getManhattanDistance(current) == 1 && made(state)) {
+					building = true;
 				}
 			}
 		}
+		final boolean natural = leaves && !building;
 		for (final BlockPos log : trunk) {
 			cache.put(log, natural);
 		}
 		return natural;
+	}
+
+	/** Three logs side by side with something solid under each, as the bottom of a log wall. A 2x2 trunk has two. */
+	private static boolean rowOnTheGround(ServerWorld world, BlockPos first, int dx, int dz) {
+		for (int i = 0; i < 3; i++) {
+			final BlockPos log = first.add(dx * i, 0, dz * i);
+			if (!world.isChunkLoaded(log.getX() >> 4, log.getZ() >> 4) || !world.getBlockState(log).isIn(BlockTags.LOGS)) {
+				return false;
+			}
+			final BlockState below = world.getBlockState(log.down());
+			if (below.isIn(BlockTags.LOGS) || below.isIn(BlockTags.LEAVES) || below.isOf(Blocks.MANGROVE_ROOTS) || open(world, log.down())) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private static boolean made(BlockState state) {
+		return !state.isAir() && !natural(state) && !isFluid(state) && !wildPlant(state);
 	}
 
 	private static boolean isRailNode(BlockState state) {
