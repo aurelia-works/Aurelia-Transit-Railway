@@ -52,6 +52,11 @@ def passed(commit):
     return None
 
 
+def finished(commit):
+    """The runs that are over and can't answer any more. One that is still going is waited for: GitHub starts no second one for the same push."""
+    return {run["id"] for run in runs(commit) if run["status"] == "completed"}
+
+
 def wait_for(commit, known):
     began = time.time()
     while time.time() - began < LIMIT:
@@ -70,7 +75,7 @@ def main():
     result = passed(commit)
     if not result:
         branch = f"refs/heads/landing/{commit[:12]}"
-        known = {run["id"] for run in runs(commit)}
+        known = finished(commit)
         subprocess.run(["git", "push", "-q", URL, f"{commit}:{branch}"], check=True)
         try:
             result = wait_for(commit, known)

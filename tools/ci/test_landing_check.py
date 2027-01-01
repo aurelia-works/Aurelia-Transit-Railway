@@ -33,6 +33,11 @@ class LandingCheckTest(unittest.TestCase):
         for job in landing_check.JOBS - {'ata-gametest'}:
             self.assertIsNone(self.passed(landing_check.JOBS - {job} | {'something new'}), job)
 
+    def test_a_run_that_is_still_going_is_waited_for(self):
+        going = [{'id': 1, 'status': 'completed'}, {'id': 2, 'status': 'in_progress'}, {'id': 3, 'status': 'queued'}]
+        with mock.patch.object(landing_check, 'runs', lambda _: going):
+            self.assertEqual({1}, landing_check.finished(COMMIT))
+
 
 if __name__ == '__main__':
     unittest.main()
