@@ -19,7 +19,7 @@ CI_JOBS = ('changes', 'build', 'build-1204', 'ata-unit (1/4)', 'ata-unit (2/4)',
 
 # The gates no workflow can check. Whoever checked one records it on the commit (docs/regression.md says how).
 RECORDED = {
-    'release-gate/reviews': 'every merged PR has an independent PASS on its head',
+    'release-gate/reviews': 'every change that landed has an independent PASS on its head where the landing asks for one',
     'release-gate/engine-jar': "the engine jar matches the engine branch's CI-green head",
     'release-gate/benchmarks': 'no benchmark regression beyond noise',
     'release-gate/in-game': 'the two-player in-game checks were run',

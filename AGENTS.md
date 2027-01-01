@@ -41,12 +41,12 @@ A fork of Minecraft Transit Railway 4.0.5 for Fabric 1.20.1 and 1.20.4. The mod 
 - Never write a test only to get a green run or to cover code you just wrote.
 - Never skip, disable or weaken a test to make CI pass. Fix the code. If the behaviour was changed on purpose and the test guards the old behaviour, say so and let Jahmeer decide about the test.
 
-## Pull requests
-- Target `aurelia-works/Aurelia-Transit-Railway` on `master`. Confirm the repository before opening the PR and return its URL. GitHub's branch comparison links may target upstream MTR. Never post there or to upstream Core.
-- Use T3 Code PR tools when available. The CLI equivalent is `gh pr create -R aurelia-works/Aurelia-Transit-Railway --base master`.
-- Never merge locally into `master` or push to it. Follow [TEAM.md](TEAM.md) for delegation and merge authority.
+## Landing
+- Finished work lands on `master` of `aurelia-works/Aurelia-Transit-Railway` without a pull request: `python "$HOME/.local/share/jahrix-stack/intent-first/tools/land.py" run . BRANCH --push`. It has GitHub run all of CI on exactly the commit that lands ([landing_check.py](tools/ci/landing_check.py)) and moves `master` only when `ci-ok` is green.
+- A change needs an independent PASS on its head first ([TEAM.md](TEAM.md)). Only documentation outside the core list in [land.json](.agents/land.json) and tests in new files land without one; the landing refuses the rest.
+- Never push to `master` any other way. Never post to upstream MTR or Core: this repository is a fork, and GitHub's comparison links may target upstream.
+- Pull requests are for people outside the team. Target `master` here and use the [evidence headings](.github/workflows/pr-evidence.yml) What changed, Testing, Risk and How to revert.
 
 ## CI
-- [CI](.github/workflows/ci.yml) defines build targets, four ATA shards, game tests, documentation skips and merge queue behavior. Check the actual event and `ci-ok` before merging.
-- Use the [evidence headings](.github/workflows/pr-evidence.yml) What changed, Testing, Risk and How to revert.
-- One coherent change per branch and PR. Merge commits, never squash.
+- [CI](.github/workflows/ci.yml) defines build targets, four ATA shards, game tests, documentation skips and merge queue behavior.
+- One coherent change per branch, as a straight line of commits. Nothing is squashed.

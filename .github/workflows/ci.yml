@@ -1,7 +1,8 @@
 name: CI
 on:
   push:
-    branches: [master]
+    # landing/<commit>: tools/ci/landing_check.py has a commit checked in full before it lands on master
+    branches: [master, 'landing/**']
   pull_request:
   merge_group:
 env:

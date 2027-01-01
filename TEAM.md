@@ -28,8 +28,8 @@ On a shared machine, reserve heavy builds, game runs, renders and benchmarks one
 - Try to break the change. Report severity (1–3), reproduction, impact and any unverified claims. Record PASS or FAIL with evidence against the exact head. A push needs a fresh verdict, which covers what changed since the last one.
 - Fix substantiated findings without waiting to be asked, and answer the others with evidence. At most three rounds; then report what is still open. Do not repeat a review of an unchanged head.
 - For gameplay changes verify a build and launch with no new errors. For other changes name the affected test classes and `DropInSignaturesTest`. Follow the documentation exception in [CI](.github/workflows/ci.yml).
-- Jahmeer controls merges. An agent may merge only with explicit authorization covering that PR, independent PASS, green `ci-ok`, all required checks and reviews, and no outstanding objections. Recheck the head immediately before merging. Never bypass protections.
-- Inside an approved outcome the owner makes the visual and architectural choices and shows them. Jahmeer has the last word on how it looks, and alone decides on merges, public releases, waived requirements, compatibility breaks and existing worlds. Without that approval, stop the affected part and go on with the rest.
+- Reviewed work lands without waiting for Jahmeer (decided 1 January 2027): an independent PASS on the head, no outstanding objection, then [the landing](AGENTS.md#landing), which needs a green `ci-ok` on the exact commit. What is under "Never touch without asking Jahmeer" still needs his yes first. Never bypass protections.
+- Inside an approved outcome the owner makes the visual and architectural choices and shows them. Jahmeer has the last word on how it looks, and alone decides on public releases, waived requirements, compatibility breaks and existing worlds. Without that approval, stop the affected part and go on with the rest.
 
 Never commit build output, jars, worlds, logs, secrets or environment files. Run `git status --short` before committing.
 
@@ -42,7 +42,7 @@ These change how everything else builds or loads, so a mistake here is not a nor
   `fabric/src/perfbench/resources/fabric.mod.json` — what the mod declares it needs and provides.
 - `fabric/src/main/resources/*.mixins.json` and `fabric/src/main/resources/mtr.accesswidener` — a bad entry crashes at
   launch, before any test runs.
-- `.github/workflows/**` and `.github/actions/**` — CI; a bad change can block every pull request.
+- `.github/workflows/**` and `.github/actions/**` — CI; a bad change can block every landing.
 - `libs/*.jar` — the Transport Simulation Core the whole mod compiles against.
 - `buildSrc/**` — schema generators; a change there silently regenerates source.
 - `fabric/ata-test-times.properties` — the CI shard balance.

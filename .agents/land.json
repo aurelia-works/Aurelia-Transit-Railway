@@ -1,0 +1,17 @@
+{
+  "trunk": "master",
+  "core": [
+    "build.gradle", "settings.gradle", "gradle.properties", "gradle/*", "buildSrc/*", "versions/*", "libs/*",
+    "fabric/build.gradle",
+    "fabric/src/main/fabric.mod.template.json", "fabric/src/perfbench/resources/fabric.mod.json",
+    "fabric/src/main/resources/*",
+    "fabric/ata-test-times.properties",
+    "tools/ci/*",
+    "*license*", "NOTICE.md", "AGENTS.md", "TEAM.md", "CLAUDE.md"
+  ],
+  "tests": ["fabric/src/test/*", "fabric/src/ataTest/*", "fabric/src/gametest/*"],
+  "gate": [
+    {"run": ["python", "-m", "unittest", "discover", "-s", "tools/ci"], "count": "Ran (\\d+) tests", "min": 8, "timeout": 120},
+    {"run": ["python", "tools/ci/landing_check.py"], "count": "(\\d+) game tests passed", "min": 27, "timeout": 3900}
+  ]
+}
