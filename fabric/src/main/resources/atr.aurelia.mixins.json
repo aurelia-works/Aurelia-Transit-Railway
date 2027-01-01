@@ -5,6 +5,7 @@
 	"compatibilityLevel": "JAVA_8",
 	"refmap": "mtr.refmap.json",
 	"client": [
+		"AfterShadersMixin",
 		"WrenchScrollMixin"
 	],
 	"injectors": {

@@ -15,8 +15,6 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.fabricmc.fabric.api.client.networking.v1.C2SPlayChannelEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
 import net.fabricmc.fabric.api.resource.ResourceReloadListenerKeys;
 import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
@@ -133,7 +131,7 @@ public final class StationHologramRenderer {
 		});
 		ServerLeft.register(StationHologramRenderer::clear);
 		ResourceManagerHelper.get(ResourceType.CLIENT_RESOURCES).registerReloadListener(reloadListener());
-		WorldRenderEvents.AFTER_TRANSLUCENT.register(StationHologramRenderer::render);
+		AfterShaders.register(StationHologramRenderer::render);
 	}
 
 	/** Rebuilds the hologram mesh after F3+T or a resource pack change re-stitches the block atlas and re-bakes models. */
@@ -637,7 +635,7 @@ public final class StationHologramRenderer {
 
 	// ---- drawing, on the render thread -------------------------------------------------------------------------------
 
-	private static void render(WorldRenderContext context) {
+	private static void render(AfterShaders.View view) {
 		if (!HologramSettings.enabled() || hologram == null || sections.isEmpty()) {
 			return;
 		}
@@ -645,13 +643,10 @@ public final class StationHologramRenderer {
 		if (client.world == null || !hologram.dimension().equals(client.world.getRegistryKey().getValue().toString())) {
 			return;
 		}
-		final Frustum frustum = context.frustum();
-		if (context.camera() == null || frustum == null) {
-			return;
-		}
-		final Vec3d camera = context.camera().getPos();
-		final Matrix4f base = context.matrixStack().peek().getPositionMatrix();
-		final Matrix4f projection = context.projectionMatrix();
+		final Frustum frustum = view.frustum();
+		final Vec3d camera = view.camera();
+		final Matrix4f base = view.base();
+		final Matrix4f projection = view.projection();
 		final float[] shaderColor = RenderSystem.getShaderColor();
 		final float red = shaderColor[0];
 		final float green = shaderColor[1];

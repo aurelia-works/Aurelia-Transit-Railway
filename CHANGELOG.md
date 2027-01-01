@@ -37,6 +37,7 @@
 
 ### Fixed
 - The preview of a planned station stays until you build or cancel it. It comes back after you rejoin a running server, respawn, return from another dimension, reload textures or put the Line Builder away. If leaving stopped a plan or a survey that was not finished, you are told so. Plans are still forgotten when the server stops or you quit a single-player world.
+- Station previews and the Line Builder's outline look the same with a shader pack as without one. Depending on the pack they were black by day, glaring at night or not there at all.
 - A damaged train preset file is no longer replaced by an empty one. ATR keeps a copy of it before it saves anything new.
 - In Station Studio a second press of Build, Undo or Cancel waits for the first one. It could undo another build.
 - Every change to a station, platform, route or depot is saved. A few renames, such as "Platform 1a" to "Platform 2B", were back to the old name after a restart.

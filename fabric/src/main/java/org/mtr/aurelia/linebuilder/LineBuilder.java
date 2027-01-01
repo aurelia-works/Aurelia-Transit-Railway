@@ -621,6 +621,10 @@ public final class LineBuilder {
 		final WorldSiteProbe site = WorldSiteProbe.loading(world);
 		try {
 			return SiteGuard.findBlocker(world, LineBlocks.plan(plan, planned.network, site, List.of()).ops(), true) != null;
+		} catch (RuntimeException e) {
+			// the search with all land loaded, or the build after it, says what is wrong
+			AureliaTransitArchitecture.LOGGER.error("The line builder could not check the way", e);
+			return true;
 		} finally {
 			site.release();
 		}

@@ -1,13 +1,12 @@
 package org.mtr.aurelia.client;
 
+import com.aureliatransit.architecture.client.AfterShaders;
 import com.aureliatransit.architecture.client.WrenchSettings;
 import com.aureliatransit.architecture.station.Heading;
 import com.aureliatransit.architecture.station.world.BlockStateResolver;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.fabricmc.fabric.api.event.client.player.ClientPreAttackCallback;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.minecraft.client.MinecraftClient;
@@ -78,7 +77,7 @@ public final class LineBuilderClient {
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(LineBuilderClient::tick);
 		// after the hologram, so that it never lies over the name
-		WorldRenderEvents.LAST.register(LineBuilderClient::render);
+		AfterShaders.registerLabel(LineBuilderClient::render);
 		HudRenderCallback.EVENT.register((context, tickDelta) -> hint(context));
 		ClientPreAttackCallback.EVENT.register((client, player, clicks) -> {
 			if (!holds(player)) {
@@ -186,20 +185,19 @@ public final class LineBuilderClient {
 	}
 
 	/** The stop's name, clear above the hologram and the same size at any distance. */
-	private static void render(WorldRenderContext context) {
+	private static void render(AfterShaders.View from) {
 		final MinecraftClient client = MinecraftClient.getInstance();
 		if (view == null || !holding || !WrenchSettings.lineLabels() || client.options.hudHidden) {
 			return;
 		}
 		final VertexConsumerProvider.Immediate consumers = client.getBufferBuilders().getEntityVertexConsumers();
-		final Vec3d offset = Vec3d.ofCenter(view.anchor()).subtract(context.camera().getPos());
+		final Vec3d offset = Vec3d.ofCenter(view.anchor()).subtract(from.camera());
 		final float distance = (float) Math.max(6, offset.length());
-		final MatrixStack matrices = context.matrixStack();
-		matrices.push();
+		final MatrixStack matrices = new MatrixStack();
+		matrices.multiplyPositionMatrix(from.base());
 		matrices.translate(offset.x, offset.y, offset.z);
-		matrices.multiply(context.camera().getRotation());
+		matrices.multiply(client.gameRenderer.getCamera().getRotation());
 		line(matrices, consumers, client.textRenderer, view.title(), distance * TITLE_SCALE, -22);
-		matrices.pop();
 	}
 
 	private static void line(MatrixStack matrices, VertexConsumerProvider.Immediate consumers, TextRenderer font, Text text, float scale, float y) {
