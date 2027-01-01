@@ -142,6 +142,8 @@ public final class LineBuilderPreviewGameTests implements FabricGameTest {
 		final BlockPos corner = context.getAbsolutePos(BlockPos.ORIGIN).add(-14_000, 0, 18_000);
 		keepLoaded(world, corner, true);
 		final BlockPos ground = world.getTopPosition(Heightmap.Type.WORLD_SURFACE, corner).down();
+		// clear of the planned station: the preview marks blocks that stand where it would be built
+		final BlockPos place = ground.add(-70, 0, -70);
 		final UUID id = UUID.randomUUID();
 		final Screen before = new Screen();
 		final Screen after = new Screen();
@@ -159,11 +161,11 @@ public final class LineBuilderPreviewGameTests implements FabricGameTest {
 			context.assertTrue(System.currentTimeMillis() - started < PATIENCE_MILLIS, "stuck in step " + step[0]);
 			if (step[0] == 0 && StationSessions.pending(id) != null) {
 				station[0] = before.last;
-				look(player[0], ground);
+				look(player[0], place);
 				step[0]++;
 			} else if (step[0] == 1 && !before.empty() && !Arrays.equals(before.last, station[0])) {
 				final PacketByteBuf buf = PacketByteBufs.create();
-				buf.writeBlockPos(ground);
+				buf.writeBlockPos(place);
 				buf.writeEnumConstant(Heading.EAST);
 				LineStarter.writeTrains(buf, List.of());
 				GameTestPlayers.send(player[0], LineBuilder.CLICK, buf);
@@ -172,7 +174,7 @@ public final class LineBuilderPreviewGameTests implements FabricGameTest {
 				ServerPlayConnectionEvents.DISCONNECT.invoker().onPlayDisconnect(player[0].networkHandler, world.getServer());
 				GameTestPlayers.leave(player[0]);
 				player[0] = join(world, id, after, ground);
-				context.assertTrue(Arrays.equals(after.last, station[0]), "the planned station must be shown after the rejoin");
+				context.assertTrue(Arrays.equals(after.last, station[0]), "the planned station must be shown after the rejoin, got " + after.last.length + " bytes of type " + (after.last.length == 0 ? "none" : after.last[0]) + " instead of " + station[0].length);
 				step[0]++;
 			} else if (step[0] == 3 && StationSessions.job(id) == null) {
 				// MTR lays the line after the last block
