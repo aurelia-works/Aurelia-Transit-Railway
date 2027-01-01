@@ -22,11 +22,17 @@ final class WorldGround implements Ground {
 	private final SiteGuard.Seen seen = new SiteGuard.Seen();
 	@Nullable
 	private SiteGuard.Blocker firstBlocker;
+	private boolean missing;
 
 	/** @param load whether chunks that are not loaded are loaded; a preview leaves them alone */
 	WorldGround(ServerWorld world, boolean load) {
 		this.world = world;
 		this.load = load;
+	}
+
+	/** Whether land was asked for that is not loaded. */
+	boolean missing() {
+		return missing;
 	}
 
 	@Nullable
@@ -62,6 +68,7 @@ final class WorldGround implements Ground {
 
 	private long read(int x, int z) {
 		if (!load && !world.isChunkLoaded(x >> 4, z >> 4)) {
+			missing = true;
 			return NONE;
 		}
 		final BlockPos.Mutable pos = new BlockPos.Mutable(x, 0, z);

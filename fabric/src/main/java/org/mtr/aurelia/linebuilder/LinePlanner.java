@@ -64,7 +64,7 @@ public final class LinePlanner {
 	 * @param look   the way the player looks; the first stop of a line lies along it
 	 * @param name   the name for a new stop
 	 * @param shapes the stop of a size with a name on its signs
-	 * @param nanos  how long to go on looking for another place
+	 * @param nanos  how long to go on looking for another place, all steps together
 	 */
 	public record Request(int x, int z, Heading look, String name, Choice choice, Network network, Ground ground, BiFunction<StopShape.Size, String, StopShape> shapes, long nanos) {
 	}
@@ -72,7 +72,20 @@ public final class LinePlanner {
 	private final Request request;
 	private final Network network;
 	private final Ground ground;
-	private final long deadline;
+	private long deadline;
+	/** What is left of the request's time. */
+	private long left;
+	@Nullable
+	private Answer answer;
+	private boolean begun;
+	/** Where the search for another place is: why not at the click itself, the ring and the way from it, and the best of this ring. */
+	private List<End> ends = List.of();
+	@Nullable
+	private Refusal why;
+	private int ring;
+	private int turn;
+	@Nullable
+	private LinePlan best;
 	@Nullable
 	private Refusal refusal;
 	private double refusalCost = Double.POSITIVE_INFINITY;
@@ -81,16 +94,50 @@ public final class LinePlanner {
 		this.request = request;
 		network = request.network;
 		ground = request.ground;
-		deadline = System.nanoTime() + request.nanos;
+		left = request.nanos;
 	}
 
+	/** The whole search in one go. */
 	public static Answer plan(Request request) {
-		return new LinePlanner(request).plan();
+		final LinePlanner planner = new LinePlanner(request);
+		Answer answer = null;
+		while (answer == null) {
+			answer = planner.step(Long.MAX_VALUE);
+		}
+		return answer;
 	}
 
-	private Answer plan() {
+	/** A search to go through with {@link #step}, so that no tick waits for all of it. */
+	static LinePlanner start(Request request) {
+		return new LinePlanner(request);
+	}
+
+	/** Looks on for about {@code nanos}, at one place at least; null when there is more to look at. The steps end where {@link #plan} does. */
+	@Nullable
+	Answer step(long nanos) {
+		if (answer != null) {
+			return answer;
+		}
+		final long started = System.nanoTime();
+		final long now = Math.min(nanos, left);
+		deadline = started + now;
+		if (!begun) {
+			begun = true;
+			answer = begin();
+		} else if (left <= 0) {
+			answer = answer(best);
+		} else {
+			answer = elsewhere();
+		}
+		left -= System.nanoTime() - started;
+		return answer;
+	}
+
+	/** The click's own place; null when it does not work, and others have to be looked at. */
+	@Nullable
+	private Answer begin() {
 		final Place place = network.at(request.x, request.z, STATION_MARGIN);
-		final List<End> ends = ends();
+		ends = ends();
 		if (place != null) {
 			return atStation(place, ends);
 		}
@@ -98,11 +145,12 @@ public final class LinePlanner {
 		if (leg != null) {
 			return insert(leg);
 		}
-		LinePlan plan = tryAt(request.x, request.z, ends);
-		final Refusal why = refusal;
-		if (plan == null) {
-			plan = elsewhere(ends);
-		}
+		final LinePlan plan = tryAt(request.x, request.z, ends);
+		why = refusal;
+		return plan == null ? null : answer(plan);
+	}
+
+	private Answer answer(@Nullable LinePlan plan) {
 		return plan == null ? refuse(why) : new Answer(plan.because(plan.stop() != null && middle(plan.stop(), request.x, request.z) ? null : why), null);
 	}
 
@@ -302,37 +350,42 @@ public final class LinePlanner {
 		return Math.hypot(end.gate().leave().getX() - x, end.gate().leave().getZ() - z) > MAX_DISTANCE;
 	}
 
-	/** The nearest place round the click where a stop works. */
+	/** The nearest place round the click where a stop works; null when the time for now is up before that is known. */
 	@Nullable
-	private LinePlan elsewhere(List<End> ends) {
-		if (refusal != null && refusal.reason() == Reason.TOO_FAR) {
+	private Answer elsewhere() {
+		if (why != null && why.reason() == Reason.TOO_FAR) {
 			final Position from = ends.get(0).gate().leave();
 			final double distance = Math.hypot(request.x - from.getX(), request.z - from.getZ());
-			for (int length = MAX_DISTANCE - 20; length > 200 && System.nanoTime() < deadline; length -= 60) {
+			for (int length = MAX_DISTANCE - 20 - ring * 60; length > 200; length -= 60) {
+				ring++;
 				final LinePlan plan = tryAt((int) (from.getX() + (request.x - from.getX()) * length / distance), (int) (from.getZ() + (request.z - from.getZ()) * length / distance), ends);
 				if (plan != null) {
-					return plan;
+					return answer(plan);
+				}
+				if (System.nanoTime() >= deadline) {
+					return null;
 				}
 			}
-			return null;
+			return answer(null);
 		}
-		for (final int away : AWAY) {
-			LinePlan best = null;
-			for (int turn = 0; turn < 8; turn++) {
-				if (System.nanoTime() > deadline) {
-					return best;
-				}
-				final int x = request.x + (int) Math.round(away * Math.cos(turn * Math.PI / 4));
-				final int z = request.z + (int) Math.round(away * Math.sin(turn * Math.PI / 4));
-				if (network.at(x, z, STATION_MARGIN) == null) {
-					best = better(best, tryAt(x, z, ends));
-				}
+		while (ring < AWAY.length) {
+			final int x = request.x + (int) Math.round(AWAY[ring] * Math.cos(turn * Math.PI / 4));
+			final int z = request.z + (int) Math.round(AWAY[ring] * Math.sin(turn * Math.PI / 4));
+			if (network.at(x, z, STATION_MARGIN) == null) {
+				best = better(best, tryAt(x, z, ends));
 			}
-			if (best != null) {
-				return best;
+			if (++turn == 8) {
+				if (best != null) {
+					return answer(best);
+				}
+				turn = 0;
+				ring++;
+			}
+			if (System.nanoTime() >= deadline) {
+				return null;
 			}
 		}
-		return null;
+		return answer(null);
 	}
 
 	/** The stop placed on its land, or null after noting what is wrong with the land. */

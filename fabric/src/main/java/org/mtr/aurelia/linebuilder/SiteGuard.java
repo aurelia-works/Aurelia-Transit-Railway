@@ -2,6 +2,7 @@ package org.mtr.aurelia.linebuilder;
 
 import com.aureliatransit.architecture.station.StylePalette;
 import com.aureliatransit.architecture.station.WorldOp;
+import it.unimi.dsi.fastutil.longs.Long2IntLinkedOpenHashMap;
 import net.minecraft.block.AttachedStemBlock;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -31,6 +32,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.WeakHashMap;
 
 /**
  * Decides whether a cell holds something a player probably placed (as opposed to air, water, natural terrain, wild plants
@@ -41,10 +43,14 @@ final class SiteGuard {
 	/** Connected logs walked when deciding whether a log belongs to a natural tree. The tallest trees have about 200. */
 	private static final int MAX_TRUNK = 512;
 
+	/** About 2 MB for a world. */
+	private static final int MAX_GENERATED = 1 << 16;
+	/** Server thread only. */
+	private static final Map<ServerWorld, Long2IntLinkedOpenHashMap> GENERATED = new WeakHashMap<>();
+
 	/** What one look at a site found out already. */
 	static final class Seen {
 		private final Map<BlockPos, Boolean> logs = new HashMap<>();
-		private final Map<Long, Integer> generated = new HashMap<>();
 	}
 
 	record Blocker(BlockPos pos, BlockState state) {
@@ -106,7 +112,7 @@ final class SiteGuard {
 			return true;
 		}
 		if (natural(state)) {
-			return standsLikeAWall(world, pos, state) && aboveTheLand(world, pos, state, seen);
+			return !(state.isOf(Blocks.ICE) && world.getBlockState(pos.down()).isOf(Blocks.WATER)) && standsLikeAWall(world, pos, state) && aboveTheLand(world, pos, state);
 		}
 		if (state.isIn(BlockTags.LEAVES)) {
 			return state.contains(LeavesBlock.PERSISTENT) && state.get(LeavesBlock.PERSISTENT);
@@ -130,12 +136,24 @@ final class SiteGuard {
 	}
 
 	/** Whether the cell is higher than the land the world generated there, so somebody put it there. */
-	private static boolean aboveTheLand(ServerWorld world, BlockPos pos, BlockState state, Seen seen) {
-		final int top = seen.generated.computeIfAbsent(ChunkPos.toLong(pos.getX(), pos.getZ()), column -> {
-			final ServerChunkManager chunks = world.getChunkManager();
-			return chunks.getChunkGenerator().getHeight(pos.getX(), pos.getZ(), Heightmap.Type.WORLD_SURFACE_WG, world, chunks.getNoiseConfig());
-		});
-		return pos.getY() > top && !spires(world, pos, state);
+	private static boolean aboveTheLand(ServerWorld world, BlockPos pos, BlockState state) {
+		return pos.getY() > generatedTop(world, pos.getX(), pos.getZ()) && !spires(world, pos, state);
+	}
+
+	/** The land's height as the world generated it. Working it out takes milliseconds and it never changes, so it is kept. */
+	private static int generatedTop(ServerWorld world, int x, int z) {
+		final Long2IntLinkedOpenHashMap heights = GENERATED.computeIfAbsent(world, key -> new Long2IntLinkedOpenHashMap());
+		final long column = ChunkPos.toLong(x, z);
+		if (heights.containsKey(column)) {
+			return heights.getAndMoveToLast(column);
+		}
+		final ServerChunkManager chunks = world.getChunkManager();
+		final int top = chunks.getChunkGenerator().getHeight(x, z, Heightmap.Type.WORLD_SURFACE_WG, world, chunks.getNoiseConfig());
+		if (heights.size() >= MAX_GENERATED) {
+			heights.removeFirstInt();
+		}
+		heights.put(column, top);
+		return top;
 	}
 
 	/** Pillars of clay and ice that grow on top of the land in a few biomes. */

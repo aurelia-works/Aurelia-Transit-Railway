@@ -8,6 +8,7 @@ import com.aureliatransit.architecture.station.world.StationSessions;
 import com.mojang.authlib.GameProfile;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.network.ClientConnection;
 import net.minecraft.network.NetworkSide;
 import net.minecraft.network.PacketByteBuf;
@@ -22,9 +23,11 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.GameMode;
 import net.minecraft.world.Heightmap;
 import org.jetbrains.annotations.Nullable;
+import org.mtr.aurelia.depot.LineStarter;
 import org.mtr.aurelia.linebuilder.LineBuilder;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
 
 /** Trying the line builder does not cost a player the preview of the station they planned. */
@@ -66,10 +69,7 @@ public final class LineBuilderPreviewGameTests implements FabricGameTest {
 		final BlockPos ground = world.getTopPosition(Heightmap.Type.WORLD_SURFACE, corner).down();
 		final Screen screen = new Screen();
 		final UUID id = UUID.randomUUID();
-		final ServerPlayerEntity player = new ServerPlayerEntity(world.getServer(), world, new GameProfile(id, "atr-preview-player"));
-		world.getServer().getPlayerManager().onPlayerConnect(screen, player);
-		player.changeGameMode(GameMode.CREATIVE);
-		player.refreshPositionAndAngles(ground.getX() + 0.5, ground.getY() + 1, ground.getZ() + 0.5, 0, 0);
+		final ServerPlayerEntity player = join(world, id, screen, ground);
 		context.assertTrue(StationActions.plan(player, "2 tracks, 30m", null), "expected the station plan to succeed");
 
 		final byte[][] station = {null};
@@ -103,11 +103,22 @@ public final class LineBuilderPreviewGameTests implements FabricGameTest {
 					}
 				}
 				case 2 -> {
+					// looking up at the sky calls a search off
+					look(player, ground);
+					look(player, null);
+					waitUntil[0] = System.currentTimeMillis() + 2000;
+					step[0] = 20;
+				}
+				case 20 -> {
+					context.assertTrue(Arrays.equals(screen.last, station[0]), "no outline may come up for a place the player looked away from");
+					step[0] = 21;
+				}
+				case 21 -> {
 					context.assertTrue(Arrays.equals(screen.last, station[0]), "a late outline must not replace the planned station");
 					StationActions.cancel(player);
 					context.assertTrue(screen.empty(), "cancelling the plan must clear the preview");
 					look(player, ground);
-					step[0]++;
+					step[0] = 3;
 				}
 				case 3 -> {
 					if (!screen.empty()) {
@@ -125,6 +136,71 @@ public final class LineBuilderPreviewGameTests implements FabricGameTest {
 		});
 	}
 
+	@GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 1_000_000, batchId = "line_builder_preview_rejoin")
+	public void aClickThatIsBuiltAfterARejoinLeavesTheStationPreview(TestContext context) {
+		final ServerWorld world = context.getWorld();
+		final BlockPos corner = context.getAbsolutePos(BlockPos.ORIGIN).add(-14_000, 0, 18_000);
+		keepLoaded(world, corner, true);
+		final BlockPos ground = world.getTopPosition(Heightmap.Type.WORLD_SURFACE, corner).down();
+		final UUID id = UUID.randomUUID();
+		final Screen before = new Screen();
+		final Screen after = new Screen();
+		final ServerPlayerEntity[] player = {join(world, id, before, ground)};
+		context.assertTrue(StationActions.plan(player[0], "2 tracks, 30m", null), "expected the station plan to succeed");
+
+		final byte[][] station = {null};
+		final long started = System.currentTimeMillis();
+		final long[] waitUntil = {0};
+		final int[] step = {0};
+		context.runAtEveryTick(() -> {
+			if (System.currentTimeMillis() < waitUntil[0]) {
+				return;
+			}
+			context.assertTrue(System.currentTimeMillis() - started < PATIENCE_MILLIS, "stuck in step " + step[0]);
+			if (step[0] == 0 && StationSessions.pending(id) != null) {
+				station[0] = before.last;
+				look(player[0], ground);
+				step[0]++;
+			} else if (step[0] == 1 && !before.empty() && !Arrays.equals(before.last, station[0])) {
+				final PacketByteBuf buf = PacketByteBufs.create();
+				buf.writeBlockPos(ground);
+				buf.writeEnumConstant(Heading.EAST);
+				LineStarter.writeTrains(buf, List.of());
+				GameTestPlayers.send(player[0], LineBuilder.CLICK, buf);
+				step[0]++;
+			} else if (step[0] == 2 && StationSessions.job(id) != null) {
+				ServerPlayConnectionEvents.DISCONNECT.invoker().onPlayDisconnect(player[0].networkHandler, world.getServer());
+				GameTestPlayers.leave(player[0]);
+				player[0] = join(world, id, after, ground);
+				context.assertTrue(Arrays.equals(after.last, station[0]), "the planned station must be shown after the rejoin");
+				step[0]++;
+			} else if (step[0] == 3 && StationSessions.job(id) == null) {
+				// MTR lays the line after the last block
+				waitUntil[0] = System.currentTimeMillis() + 2000;
+				step[0]++;
+			} else if (step[0] == 4) {
+				context.assertTrue(Arrays.equals(after.last, station[0]), "the finished click must leave the planned station's preview alone");
+				LineBuilder.undo(player[0]);
+				waitUntil[0] = System.currentTimeMillis() + 2000;
+				step[0]++;
+			} else if (step[0] == 5 && LineBuilder.idle(player[0]) && StationSessions.job(id) == null) {
+				GameTestPlayers.leave(player[0]);
+				StationSessions.discard(id);
+				keepLoaded(world, corner, false);
+				step[0]++;
+				context.complete();
+			}
+		});
+	}
+
+	private static ServerPlayerEntity join(ServerWorld world, UUID id, Screen screen, BlockPos ground) {
+		final ServerPlayerEntity player = new ServerPlayerEntity(world.getServer(), world, new GameProfile(id, "atr-preview-player"));
+		world.getServer().getPlayerManager().onPlayerConnect(screen, player);
+		player.changeGameMode(GameMode.CREATIVE);
+		player.refreshPositionAndAngles(ground.getX() + 0.5, ground.getY() + 1, ground.getZ() + 0.5, 0, 0);
+		return player;
+	}
+
 	private static void keepLoaded(ServerWorld world, BlockPos middle, boolean on) {
 		for (int x = -8; x <= 8; x++) {
 			for (int z = -8; z <= 8; z++) {
@@ -133,10 +209,12 @@ public final class LineBuilderPreviewGameTests implements FabricGameTest {
 		}
 	}
 
-	private static void look(ServerPlayerEntity player, BlockPos at) {
+	private static void look(ServerPlayerEntity player, @Nullable BlockPos at) {
 		final PacketByteBuf buf = PacketByteBufs.create();
-		buf.writeBoolean(true);
-		buf.writeBlockPos(at);
+		buf.writeBoolean(at != null);
+		if (at != null) {
+			buf.writeBlockPos(at);
+		}
 		buf.writeEnumConstant(Heading.EAST);
 		GameTestPlayers.send(player, LineBuilder.LOOK, buf);
 	}

@@ -49,6 +49,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /**
@@ -115,8 +116,12 @@ public final class LineBuilder {
 	private static final int MAX_CLICK = 200;
 	/** A click builds the nearest place that works when it is at most this far from where the player looked. */
 	private static final int SNAP = 60;
-	private static final long HOVER_NANOS = 40_000_000;
-	private static final long CLICK_NANOS = 400_000_000;
+	/** For another way round one block that is in the way; not spread over ticks. */
+	private static final long ROUND_NANOS = 40_000_000;
+	/** What all searches together may take of one tick. */
+	private static final long TICK_NANOS = 20_000_000;
+	/** Enough to look at every place round the click, which takes about 0.2 s on hills. */
+	private static final long SEARCH_NANOS = 2_000_000_000L;
 	/** Ticks to wait for MTR to find the trains' way. */
 	private static final int MAX_WAIT = 1200;
 	/** Whether the station generator is warm; null until somebody first holds the tool. */
@@ -124,6 +129,7 @@ public final class LineBuilder {
 	private static CompletableFuture<Void> ready;
 	private static final Map<UUID, Session> SESSIONS = new HashMap<>();
 	private static final List<Start> STARTS = new ArrayList<>();
+	private static final List<Search> SEARCHES = new ArrayList<>();
 	private static final Map<String, StopShape> SHAPES = new LinkedHashMap<>(16, 0.75F, true) {
 		@Override
 		protected boolean removeEldestEntry(Map.Entry<String, StopShape> eldest) {
@@ -138,12 +144,19 @@ public final class LineBuilder {
 		private Choice choice = Choice.NONE;
 		/** A click is being built or taken back. */
 		private boolean busy;
-		/** The plan on its way; a newer look waits in {@code next}. */
+		/** The plan on its way for a look at {@code lookedAt}; a newer look waits in {@code next}. */
 		private boolean planning;
+		@Nullable
+		private BlockPos lookedAt;
+		@Nullable
+		private Heading lookedAlong;
 		@Nullable
 		private Runnable next;
 		/** What the hologram shows, so that the same one is not sent twice. */
 		private String shown = "";
+		/** Where the player looked for it. */
+		@Nullable
+		private BlockPos shownFor;
 		/** The line's outline took the place of the player's station preview, which comes back when the tool is put away. */
 		private boolean covered;
 		/** The tool is put away: a plan still on its way is not shown any more. */
@@ -199,6 +212,7 @@ public final class LineBuilder {
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			SESSIONS.clear();
 			STARTS.clear();
+			SEARCHES.clear();
 		});
 	}
 
@@ -237,11 +251,59 @@ public final class LineBuilder {
 		return SHAPES.computeIfAbsent(size + "|" + name, key -> StopShape.plan(size, name));
 	}
 
-	private record Planned(Network network, LinePlan.Answer answer, @Nullable SiteGuard.Blocker blocker) {
+	private record Planned(Network network, LinePlan.Answer answer, @Nullable SiteGuard.Blocker blocker, boolean missing) {
 	}
 
-	/** Reads the railway, then plans on the server thread. {@code then} gets null when MTR could not be read. */
-	private static void plan(ServerPlayerEntity player, BlockPos pos, Heading heading, Choice choice, boolean load, Consumer<Planned> then) {
+	/** A place looked for over several ticks; {@code slow} runs once when the first was not enough. */
+	private static final class Search {
+		private final LinePlanner planner;
+		private final Network network;
+		private final WorldGround ground;
+		private final BooleanSupplier gone;
+		private final Consumer<Planned> then;
+		@Nullable
+		private Runnable slow;
+
+		private Search(LinePlanner planner, Network network, WorldGround ground, BooleanSupplier gone, Runnable slow, Consumer<Planned> then) {
+			this.planner = planner;
+			this.network = network;
+			this.ground = ground;
+			this.gone = gone;
+			this.slow = slow;
+			this.then = then;
+		}
+
+		/** True when it is over, one way or the other. */
+		private boolean step(long nanos) {
+			if (gone.getAsBoolean()) {
+				then.accept(null);
+				return true;
+			}
+			final LinePlan.Answer answer;
+			try {
+				answer = planner.step(nanos);
+			} catch (RuntimeException e) {
+				AureliaTransitArchitecture.LOGGER.error("The line builder could not plan", e);
+				then.accept(null);
+				return true;
+			}
+			if (answer == null) {
+				if (slow != null) {
+					slow.run();
+					slow = null;
+				}
+				return false;
+			}
+			then.accept(new Planned(network, answer, ground.blocker(), ground.missing()));
+			return true;
+		}
+	}
+
+	/**
+	 * Reads the railway, then plans on the server thread, over as many ticks as it takes. A look and a click search the same
+	 * way, so that the outline shows what the click builds. {@code then} gets null when MTR could not be read, or once {@code gone}.
+	 */
+	private static void plan(ServerPlayerEntity player, BlockPos pos, Heading heading, Choice choice, boolean load, BooleanSupplier gone, Runnable slow, Consumer<Planned> then) {
 		final ServerWorld world = player.getServerWorld();
 		ServerRails.withSimulator(world.getServer(), Init.getWorldId(new org.mtr.mapping.holder.World(world)), simulator -> Network.read(simulator, pos.getX(), pos.getZ()), network -> {
 			if (network == null) {
@@ -250,8 +312,8 @@ public final class LineBuilder {
 			}
 			final String name = StopNames.next(network.places().stream().map(Network.Place::name).toList());
 			final WorldGround ground = new WorldGround(world, load);
-			final LinePlan.Answer answer = LinePlanner.plan(new LinePlanner.Request(pos.getX(), pos.getZ(), heading, name, choice, network, ground, LineBuilder::shape, load ? CLICK_NANOS : HOVER_NANOS));
-			then.accept(new Planned(network, answer, ground.blocker()));
+			final LinePlanner planner = LinePlanner.start(new LinePlanner.Request(pos.getX(), pos.getZ(), heading, name, choice, network, ground, LineBuilder::shape, SEARCH_NANOS));
+			SEARCHES.add(new Search(planner, network, ground, gone, slow, then));
 		});
 	}
 
@@ -268,6 +330,11 @@ public final class LineBuilder {
 		}
 		session.away = false;
 		if (pos == null) {
+			if (session.planning) {
+				// nothing takes its place, and its outline must not come up any more
+				session.next = () -> {
+				};
+			}
 			clear(player);
 			return;
 		}
@@ -286,19 +353,29 @@ public final class LineBuilder {
 			return;
 		}
 		if (session.planning) {
-			session.next = () -> look(player, pos, heading);
+			// the client repeats a look that has not moved
+			session.next = pos.equals(session.lookedAt) && heading == session.lookedAlong ? null : () -> look(player, pos, heading);
 			return;
 		}
 		session.planning = true;
+		session.lookedAt = pos;
+		session.lookedAlong = heading;
 		final ServerWorld world = player.getServerWorld();
-		plan(player, pos, heading, session.choice, false, planned -> {
+		plan(player, pos, heading, session.choice, false, () -> session.next != null || session.busy || session.away || player.isDisconnected(), () -> {
+			// what stands there for another place is not what a click builds now
+			if (!session.shown.isEmpty() && !pos.equals(session.shownFor)) {
+				clear(player);
+			}
+		}, planned -> {
 			session.planning = false;
 			final Runnable next = session.next;
 			session.next = null;
-			if (session.busy || session.away || player.isDisconnected() || player.getServerWorld() != world || planned == null) {
+			if (session.busy || session.away || player.isDisconnected() || player.getServerWorld() != world) {
 				return;
 			}
-			show(player, session, pos, heading, planned);
+			if (planned != null) {
+				show(player, session, pos, heading, planned);
+			}
 			if (next != null) {
 				next.run();
 			}
@@ -345,6 +422,7 @@ public final class LineBuilder {
 		final String key = plan.action() + "|" + (plan.stop() == null ? "" : plan.stop().frame() + "|" + plan.stop().shape().size()) + "|" + plan.name() + "|" + plan.tracks();
 		if (!key.equals(session.shown)) {
 			session.shown = key;
+			session.shownFor = pos;
 			session.covered = true;
 			final LocalFrame frame = plan.stop() != null ? plan.stop().frame() : new LocalFrame(middle.getX(), middle.getY(), middle.getZ(), Heading.NORTH);
 			final List<PlannedBlock> blocks = new ArrayList<>();
@@ -392,7 +470,7 @@ public final class LineBuilder {
 			}
 		};
 		final String name = StopNames.next(network.places().stream().map(Network.Place::name).toList());
-		final LinePlan candidate = LinePlanner.plan(new LinePlanner.Request(pos.getX(), pos.getZ(), heading, name, choice, network, avoiding, LineBuilder::shape, HOVER_NANOS)).plan();
+		final LinePlan candidate = LinePlanner.plan(new LinePlanner.Request(pos.getX(), pos.getZ(), heading, name, choice, network, avoiding, LineBuilder::shape, ROUND_NANOS)).plan();
 		if (candidate == null || candidate.action() == Action.PICK) {
 			return null;
 		}
@@ -522,17 +600,45 @@ public final class LineBuilder {
 		}
 		session.busy = true;
 		final ServerWorld world = player.getServerWorld();
-		plan(player, pos, heading, session.choice, true, planned -> {
-			try {
-				if (planned == null || player.getServerWorld() != world || !build(player, session, world, pos, planned, trains)) {
-					session.busy = false;
-				}
-			} catch (RuntimeException e) {
-				AureliaTransitArchitecture.LOGGER.error("The line builder could not build at {}", pos, e);
-				session.busy = false;
-				tell(player, text("failed").formatted(Formatting.RED));
+		final BooleanSupplier gone = () -> player.isDisconnected() || player.getServerWorld() != world;
+		final Runnable slow = () -> tell(player, text("searching"));
+		// What the look before it found is built. Land out of sight is not loaded for that; only when there is nothing to build, or
+		// something out of sight is in the way, it is, and then the line goes round that.
+		plan(player, pos, heading, session.choice, false, gone, slow, seen -> {
+			if (seen == null || !seen.missing || seen.answer.plan() != null && !blockedOutOfSight(world, seen)) {
+				build(player, session, world, pos, trains, seen);
+			} else {
+				plan(player, pos, heading, session.choice, true, gone, slow, all -> build(player, session, world, pos, trains, all));
 			}
 		});
+	}
+
+	private static boolean blockedOutOfSight(ServerWorld world, Planned planned) {
+		final LinePlan plan = planned.answer.plan();
+		if (plan.action() == Action.PICK || plan.tracks().isEmpty()) {
+			return false;
+		}
+		final WorldSiteProbe site = WorldSiteProbe.loading(world);
+		try {
+			return SiteGuard.findBlocker(world, LineBlocks.plan(plan, planned.network, site, List.of()).ops(), true) != null;
+		} finally {
+			site.release();
+		}
+	}
+
+	private static void build(ServerPlayerEntity player, Session session, ServerWorld world, BlockPos pos, List<LineStarter.Train> trains, @Nullable Planned planned) {
+		try {
+			if (planned == null || player.getServerWorld() != world || !build(player, session, world, pos, planned, trains)) {
+				session.busy = false;
+				if (planned == null) {
+					tell(player, text("not_here").formatted(Formatting.RED));
+				}
+			}
+		} catch (RuntimeException e) {
+			AureliaTransitArchitecture.LOGGER.error("The line builder could not build at {}", pos, e);
+			session.busy = false;
+			tell(player, text("failed").formatted(Formatting.RED));
+		}
 	}
 
 	/** False when nothing was started. */
@@ -606,7 +712,7 @@ public final class LineBuilder {
 	}
 
 	/** The blocks stand: MTR gets the line. */
-	private static void lay(MinecraftServer server, UUID owner, Session session, ServerWorld world, LinePlan plan, LineBlocks.Result blocks, UndoLog log, List<LineStarter.Train> trains) {
+	private static void lay(MinecraftServer server, UUID owner, Session building, ServerWorld world, LinePlan plan, LineBlocks.Result blocks, UndoLog log, List<LineStarter.Train> trains) {
 		final List<BlockPos> nodes = new ArrayList<>();
 		for (final WorldOp op : blocks.ops()) {
 			if (op.role() == Role.RAIL_NODE) {
@@ -617,9 +723,11 @@ public final class LineBuilder {
 		final long bottom = world.getBottomY();
 		final long top = world.getTopY();
 		ServerRails.withSimulator(server, Init.getWorldId(new org.mtr.mapping.holder.World(world)), simulator -> LineData.apply(simulator, plan, trains, bottom, top), changed -> {
-			session.busy = false;
-			session.shown = "";
+			building.busy = false;
 			final ServerPlayerEntity player = server.getPlayerManager().getPlayer(owner);
+			// somebody who left and came back meanwhile has a new session, and goes on with this line in it
+			final Session session = player == null ? building : session(player);
+			session.shown = "";
 			if (changed == null) {
 				if (player != null) {
 					tell(player, text("failed").formatted(Formatting.RED));
@@ -630,7 +738,7 @@ public final class LineBuilder {
 			ClientNetwork.send(world, changed);
 			session.choice = new Choice(changed.depot(), changed.station(), false);
 			if (player != null) {
-				if (session.covered) {
+				if (session.covered && !session.away) {
 					StationHologram.clear(player);
 				}
 				if (changed.depot() == 0) {
@@ -653,6 +761,20 @@ public final class LineBuilder {
 	// ---- trains -------------------------------------------------------------------------------------------------------
 
 	private static void tick() {
+		if (!SEARCHES.isEmpty()) {
+			final List<Search> searches = List.copyOf(SEARCHES);
+			SEARCHES.clear();
+			for (final Search search : searches) {
+				try {
+					if (!search.step(TICK_NANOS / searches.size())) {
+						SEARCHES.add(search);
+					}
+				} catch (RuntimeException e) {
+					// in a tick it would stop the server
+					AureliaTransitArchitecture.LOGGER.error("The line builder could not show a plan", e);
+				}
+			}
+		}
 		for (final Start start : List.copyOf(STARTS)) {
 			if (++start.ticks > MAX_WAIT) {
 				STARTS.remove(start);

@@ -316,6 +316,7 @@
   "message.aurelia_transit_architecture.line_builder.way.west": "west",
   "message.aurelia_transit_architecture.line_builder.not_here": "Not here",
   "message.aurelia_transit_architecture.line_builder.busy": "One moment, still building",
+  "message.aurelia_transit_architecture.line_builder.searching": "Looking for the best place",
   "message.aurelia_transit_architecture.line_builder.building": "Building %s",
   "message.aurelia_transit_architecture.line_builder.stopped": "The build stopped. Sneak + right-click takes back what was built",
   "message.aurelia_transit_architecture.line_builder.failed": "Something went wrong. Sneak + right-click takes back what was built",
