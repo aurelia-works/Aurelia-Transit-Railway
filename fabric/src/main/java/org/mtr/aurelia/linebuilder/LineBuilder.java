@@ -144,6 +144,10 @@ public final class LineBuilder {
 		private Runnable next;
 		/** What the hologram shows, so that the same one is not sent twice. */
 		private String shown = "";
+		/** The line's outline took the place of the player's station preview, which comes back when the tool is put away. */
+		private boolean covered;
+		/** The tool is put away: a plan still on its way is not shown any more. */
+		private boolean away;
 	}
 
 	/** A line whose trains wait for MTR to find their way. */
@@ -181,7 +185,7 @@ public final class LineBuilder {
 				switch (command) {
 					case UNDO -> undo(player);
 					case FINISH -> finish(player);
-					case AWAY -> clear(player);
+					case AWAY -> putAway(player);
 				}
 			});
 		});
@@ -262,6 +266,7 @@ public final class LineBuilder {
 		if (session.busy) {
 			return;
 		}
+		session.away = false;
 		if (pos == null) {
 			clear(player);
 			return;
@@ -271,7 +276,11 @@ public final class LineBuilder {
 		}
 		if (ready == null) {
 			// the first station a game plans takes seconds; not on the server thread, and shown as soon as it is there
-			ready = CompletableFuture.runAsync(() -> StopShape.plan(StopShape.Size.HALT, "")).whenComplete((done, error) -> player.getServer().execute(() -> look(player, pos, heading)));
+			ready = CompletableFuture.runAsync(() -> StopShape.plan(StopShape.Size.HALT, "")).whenComplete((done, error) -> player.getServer().execute(() -> {
+				if (!session.away) {
+					look(player, pos, heading);
+				}
+			}));
 		}
 		if (!ready.isDone()) {
 			return;
@@ -286,7 +295,7 @@ public final class LineBuilder {
 			session.planning = false;
 			final Runnable next = session.next;
 			session.next = null;
-			if (session.busy || player.isDisconnected() || player.getServerWorld() != world || planned == null) {
+			if (session.busy || session.away || player.isDisconnected() || player.getServerWorld() != world || planned == null) {
 				return;
 			}
 			show(player, session, pos, heading, planned);
@@ -336,6 +345,7 @@ public final class LineBuilder {
 		final String key = plan.action() + "|" + (plan.stop() == null ? "" : plan.stop().frame() + "|" + plan.stop().shape().size()) + "|" + plan.name() + "|" + plan.tracks();
 		if (!key.equals(session.shown)) {
 			session.shown = key;
+			session.covered = true;
 			final LocalFrame frame = plan.stop() != null ? plan.stop().frame() : new LocalFrame(middle.getX(), middle.getY(), middle.getZ(), Heading.NORTH);
 			final List<PlannedBlock> blocks = new ArrayList<>();
 			if (plan.stop() != null) {
@@ -474,6 +484,21 @@ public final class LineBuilder {
 		}
 	}
 
+	/** The tool is no longer held: the outline goes, and the preview of a planned station is back where it was. */
+	private static void putAway(ServerPlayerEntity player) {
+		final Session session = session(player);
+		session.away = true;
+		session.next = null;
+		clear(player);
+		if (session.covered) {
+			session.covered = false;
+			StationHologram.clear(player);
+			if (!StationSessions.particlePreview(player.getUuid())) {
+				StationActions.reshowPreview(player);
+			}
+		}
+	}
+
 	// ---- clicking -----------------------------------------------------------------------------------------------------
 
 	private static void finish(ServerPlayerEntity player) {
@@ -605,7 +630,9 @@ public final class LineBuilder {
 			ClientNetwork.send(world, changed);
 			session.choice = new Choice(changed.depot(), changed.station(), false);
 			if (player != null) {
-				StationHologram.clear(player);
+				if (session.covered) {
+					StationHologram.clear(player);
+				}
 				if (changed.depot() == 0) {
 					tell(player, (plan.action() == Action.START ? text("built.start", plan.name()) : text("failed")).formatted(plan.action() == Action.START ? Formatting.GREEN : Formatting.RED));
 				} else {

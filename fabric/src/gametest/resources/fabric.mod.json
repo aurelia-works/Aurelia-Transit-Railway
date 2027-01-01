@@ -13,6 +13,7 @@
 			"com.aureliatransit.architecture.gametest.AureliaGameTests",
 			"com.aureliatransit.architecture.gametest.UndoHistoryGameTests",
 			"com.aureliatransit.architecture.gametest.StationPreviewGameTests",
+			"com.aureliatransit.architecture.gametest.LineBuilderPreviewGameTests",
 			"com.aureliatransit.architecture.gametest.JetBridgeDeckGameTests",
 			"com.aureliatransit.architecture.gametest.PocketTimetableGameTests",
 			"com.aureliatransit.architecture.gametest.LineBuilderGameTests",
