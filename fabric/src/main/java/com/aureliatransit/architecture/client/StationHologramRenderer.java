@@ -128,7 +128,7 @@ public final class StationHologramRenderer {
 		});
 		C2SPlayChannelEvents.REGISTER.register((handler, sender, client, channels) -> {
 			if (channels.contains(ModPackets.STATION_HOLOGRAM_SETTINGS) && HologramSettings.particles()) {
-				client.execute(StationHologramRenderer::sendParticlesSetting);
+				sender.sendPacket(ModPackets.STATION_HOLOGRAM_SETTINGS, ModPackets.writeHologramSettings(true));
 			}
 		});
 		ServerLeft.register(StationHologramRenderer::clear);

@@ -29,6 +29,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 
 /** Pending station previews survive server rejoins/dimension changes, bound offline plans, and explain oversized plans. */
 public final class StationPreviewGameTests implements FabricGameTest {
@@ -107,6 +108,8 @@ public final class StationPreviewGameTests implements FabricGameTest {
 				try {
 					context.assertTrue(secondConn.hologramTypes.contains(StationHologram.TYPE_PLAN),
 							"expected hologram packet to be sent again on rejoin, saw " + secondConn.hologramTypes);
+				context.assertTrue(secondConn.messages.stream().noneMatch(m -> m.contains("stopped when you left")),
+						"nothing was stopped, so nothing must be said, saw " + secondConn.messages);
 					context.assertTrue(StationActions.cancel(rejoined), "expected cancel to clear the kept plan");
 					context.assertTrue(StationSessions.pending(id) == null, "expected pending plan gone after cancel");
 				} finally {
@@ -226,43 +229,70 @@ public final class StationPreviewGameTests implements FabricGameTest {
 	}
 
 	@GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 400)
-	public void quittingDuringSurveyDropsSupersededPendingPlan(TestContext context) {
+	public void quittingDuringASurveyKeepsThePlanAndSaysSo(TestContext context) {
+		// Confirm on a big site surveys it first, as a site task of the same player's
+		final int[] cancelled = {0};
+		keepsFinishedPlanWhenLeavingStops(context, (player, id) -> StationSessions.startTask(id, new StationSessions.Task() {
+			@Override
+			public boolean step(long deadline) {
+				return false;
+			}
+
+			@Override
+			public void cancel() {
+				cancelled[0]++;
+			}
+		}), () -> context.assertTrue(cancelled[0] == 1, "leaving must stop the survey once, saw " + cancelled[0]));
+	}
+
+	@GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 400)
+	public void quittingWhileABigStationIsPlannedKeepsTheFinishedPlanAndSaysSo(TestContext context) {
+		// big enough for the planner thread, so it cannot be finished yet when the player leaves in the same tick
+		keepsFinishedPlanWhenLeavingStops(context, (player, id) -> {
+			context.assertTrue(StationActions.plan(player, "8 tracks, 300m", null), "expected the big plan to start");
+			context.assertTrue(StationSessions.task(id) == null && StationSessions.pending(id) != null, "the big plan must still be on the planner thread");
+		}, () -> {
+		});
+	}
+
+	private static void keepsFinishedPlanWhenLeavingStops(TestContext context, BiConsumer<ServerPlayerEntity, UUID> work, Runnable afterLeaving) {
 		final UUID id = UUID.randomUUID();
 		final BlockPos at = context.getAbsolutePos(new BlockPos(2, 2, 2));
-		final RecordingConnection conn = new RecordingConnection();
-		final ServerPlayerEntity player = join(context, id, conn, context.getWorld(), at);
+		final ServerPlayerEntity player = join(context, id, new RecordingConnection(), context.getWorld(), at);
 
 		context.assertTrue(StationActions.plan(player, "2 tracks, 30m", null), "expected initial plan to succeed");
-		final int[] stage = {0};
+		final StationSessions.Pending[] finished = {null};
 		final int[] wait = {0};
 		context.runAtEveryTick(() -> {
-			if (stage[0] == 0) {
-				if (StationSessions.pending(id) == null) {
+			if (finished[0] == null) {
+				finished[0] = StationSessions.pending(id);
+				if (finished[0] == null) {
 					return;
 				}
-				// Simulate a newer plan still being surveyed when the player disconnects.
-				StationSessions.startTask(id, new StationSessions.Task() {
-					@Override
-					public boolean step(long deadline) {
-						return false;
-					}
-
-					@Override
-					public void cancel() {
-					}
-				});
+				work.accept(player, id);
 				disconnect(player);
-				stage[0] = 1;
-				wait[0] = 5;
-			} else if (stage[0] == 1) {
-				if (wait[0]-- > 0) {
-					return;
-				}
-				stage[0] = 2;
-				context.assertTrue(StationSessions.pending(id) == null,
-						"quitting while a newer plan is still being surveyed must drop the superseded older plan");
-				context.complete();
+				afterLeaving.run();
+				wait[0] = 60;
+				return;
 			}
+			if (wait[0]-- != 0) {
+				return;
+			}
+			context.assertTrue(StationSessions.pending(id) == finished[0], "the finished plan must stay, and the stopped one must not replace it");
+			final RecordingConnection secondConn = new RecordingConnection();
+			final ServerPlayerEntity rejoined = join(context, id, secondConn, context.getWorld(), at);
+			try {
+				context.assertTrue(secondConn.hologramTypes.contains(StationHologram.TYPE_PLAN), "expected the kept plan's preview, saw " + secondConn.hologramTypes);
+				context.assertTrue(secondConn.messages.stream().filter(m -> m.contains("stopped when you left")).count() == 1,
+						"the player must be told once that something was stopped, saw " + secondConn.messages);
+				secondConn.messages.clear();
+				StationActions.reshowPreview(rejoined, true);
+				context.assertTrue(secondConn.messages.isEmpty(), "must not be told again, saw " + secondConn.messages);
+				StationActions.cancel(rejoined);
+			} finally {
+				disconnect(rejoined);
+			}
+			context.complete();
 		});
 	}
 

@@ -18,6 +18,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -76,6 +77,8 @@ public final class StationSessions {
 	private static final Map<UUID, Pending> PENDING = new HashMap<>();
 	/** Offline players who still have a pending plan, in the order they left (oldest first). */
 	private static final Set<UUID> OFFLINE_PENDING = new LinkedHashSet<>();
+	/** Players with a pending plan whose newer plan, survey or undo was stopped by leaving; they are told when they return. */
+	private static final Set<UUID> INTERRUPTED = new HashSet<>();
 	private static final Map<UUID, StationPreview> PREVIEWS = new HashMap<>();
 	/** Players who chose the old particle outline instead of the hologram on the dev panel. */
 	private static final Map<UUID, Boolean> PARTICLE_PREVIEW = new HashMap<>();
@@ -103,9 +106,13 @@ public final class StationSessions {
 		OFFLINE_PENDING.remove(player);
 	}
 
-	/** A returning player's pending plan no longer counts against the offline bound. */
-	public static void playerReturned(UUID player) {
+	/**
+	 * A returning player's pending plan no longer counts against the offline bound. True, once, when leaving stopped
+	 * something that was still being worked out.
+	 */
+	public static boolean playerReturned(UUID player) {
 		OFFLINE_PENDING.remove(player);
+		return INTERRUPTED.remove(player);
 	}
 
 	public static Pending pending(UUID player) {
@@ -130,6 +137,7 @@ public final class StationSessions {
 	public static boolean discard(UUID player) {
 		PREVIEWS.remove(player);
 		OFFLINE_PENDING.remove(player);
+		INTERRUPTED.remove(player);
 		StationActions.forgetPlannedWords(player);
 		return PENDING.remove(player) != null;
 	}
@@ -162,8 +170,8 @@ public final class StationSessions {
 
 	/**
 	 * A player left: their site task, particle ticks and particle preference go, while a finished pending plan stays for
-	 * rejoin (up to {@link #MAX_OFFLINE_PENDING} offline players, oldest evicted first). If a newer plan was still being
-	 * planned or surveyed when they left, the superseded earlier plan is dropped too.
+	 * rejoin (up to {@link #MAX_OFFLINE_PENDING} offline players, oldest evicted first). A site task may be the survey of
+	 * that very plan's build, so stopping one never drops the plan; the player is told on rejoin instead.
 	 */
 	public static void forgetPlayer(UUID player) {
 		final boolean interrupted = cancelTask(player) | StationActions.cancelPlanning(player);
@@ -171,9 +179,10 @@ public final class StationSessions {
 		BUILT.remove(player);
 		LAST_CANCEL.remove(player);
 		PARTICLE_PREVIEW.remove(player);
-		if (interrupted) {
-			discard(player);
-		} else if (PENDING.containsKey(player)) {
+		if (PENDING.containsKey(player)) {
+			if (interrupted) {
+				INTERRUPTED.add(player);
+			}
 			OFFLINE_PENDING.remove(player);
 			OFFLINE_PENDING.add(player);
 			while (OFFLINE_PENDING.size() > MAX_OFFLINE_PENDING) {
@@ -392,6 +401,7 @@ public final class StationSessions {
 	public static void clear() {
 		PENDING.clear();
 		OFFLINE_PENDING.clear();
+		INTERRUPTED.clear();
 		PREVIEWS.clear();
 		PARTICLE_PREVIEW.clear();
 		BUILT.clear();

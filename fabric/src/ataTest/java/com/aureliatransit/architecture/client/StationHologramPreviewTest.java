@@ -7,7 +7,10 @@ import com.aureliatransit.architecture.station.PlanCodec;
 import com.aureliatransit.architecture.station.PlannedBlock;
 import com.aureliatransit.architecture.station.Role;
 import com.aureliatransit.architecture.station.world.StationHologram;
+import com.aureliatransit.architecture.network.ModPackets;
 import io.netty.buffer.Unpooled;
+import net.fabricmc.fabric.api.client.networking.v1.C2SPlayChannelEvents;
+import net.fabricmc.fabric.api.networking.v1.PacketSender;
 import net.fabricmc.fabric.api.resource.IdentifiableResourceReloadListener;
 import net.fabricmc.fabric.api.resource.ResourceReloadListenerKeys;
 import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
@@ -19,6 +22,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;
+import java.lang.reflect.Field;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.zip.Deflater;
@@ -186,5 +191,39 @@ final class StationHologramPreviewTest {
 		final int afterClear = StationHologramRenderer.generation();
 		listener.reload(null);
 		assertEquals(afterClear, StationHologramRenderer.generation(), "resource reload should do nothing when no hologram is shown");
+	}
+
+	@Test
+	void particleChoiceIsSentAgainToEveryServerThatTakesIt() throws ReflectiveOperationException {
+		StationHologramRenderer.init();
+		final List<Object> sentTo = new ArrayList<>();
+		final PacketSender sender = (PacketSender) Proxy.newProxyInstance(PacketSender.class.getClassLoader(), new Class<?>[]{PacketSender.class}, (proxy, method, args) -> {
+			if (method.getName().equals("sendPacket")) {
+				sentTo.add(args[0]);
+				assertTrue(ModPackets.STATION_HOLOGRAM_SETTINGS.equals(args[0]) && ((PacketByteBuf) args[1]).readBoolean(), "must say particles on");
+			}
+			return null;
+		});
+		final boolean before = HologramSettings.particles();
+		try {
+			chooseParticles(true);
+			C2SPlayChannelEvents.REGISTER.invoker().onChannelRegister(null, sender, null, List.of(AureliaTransitArchitecture.id("something_else")));
+			assertTrue(sentTo.isEmpty(), "a server without the mod must get nothing");
+			chooseParticles(false);
+			C2SPlayChannelEvents.REGISTER.invoker().onChannelRegister(null, sender, null, List.of(ModPackets.STATION_HOLOGRAM_SETTINGS));
+			assertTrue(sentTo.isEmpty(), "the server's own default needs no packet");
+			chooseParticles(true);
+			C2SPlayChannelEvents.REGISTER.invoker().onChannelRegister(null, sender, null, List.of(ModPackets.STATION_HOLOGRAM_SETTINGS));
+			assertFalse(sentTo.isEmpty(), "joining a server must send the particle choice again");
+		} finally {
+			chooseParticles(before);
+		}
+	}
+
+	/** Sets the choice only; the setter also tells the server, which needs a running game. */
+	private static void chooseParticles(boolean on) throws ReflectiveOperationException {
+		final Field field = HologramSettings.class.getDeclaredField("particles");
+		field.setAccessible(true);
+		field.setBoolean(null, on);
 	}
 }

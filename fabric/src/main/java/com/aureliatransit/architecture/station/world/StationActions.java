@@ -228,10 +228,13 @@ public final class StationActions {
 	 */
 	public static boolean reshowPreview(ServerPlayerEntity player, boolean tellDimension) {
 		final UUID id = player.getUuid();
-		StationSessions.playerReturned(id);
+		final boolean interrupted = StationSessions.playerReturned(id);
 		final StationSessions.Pending pending = StationSessions.pending(id);
 		if (pending == null) {
 			return false;
+		}
+		if (interrupted) {
+			player.sendMessage(Text.literal("Planning or surveying stopped when you left. Your last finished plan is still here.").formatted(Formatting.YELLOW), false);
 		}
 		final ServerWorld world = player.getServer() == null ? null : player.getServer().getWorld(pending.dimension());
 		if (world == null || player.getServerWorld() != world) {
