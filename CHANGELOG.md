@@ -38,7 +38,8 @@
 ### Fixed
 - The preview of a planned station stays until you build or cancel it. It comes back after you rejoin a running server, respawn, return from another dimension, reload textures or put the Line Builder away. If leaving stopped a plan or a survey that was not finished, you are told so. Plans are still forgotten when the server stops or you quit a single-player world.
 - Station previews and the Line Builder's outline look the same with a shader pack as without one. Depending on the pack they were black by day, glaring at night or not there at all.
-- On a dedicated server another player or an animal could be invisible to you after you joined. ATR's own drawing entity had taken their place.
+- The trains of a new line always run. About one line in eighteen made with the Line Builder, or started with "Instant deploy", had its trains stand on top of each other at a terminus and never move.
+- On a server, or in a friend's world opened to LAN, another player or an animal could be invisible to you after you joined. ATR's own drawing entity had taken their place.
 - After joining a world you see the rails and trains around you at once. Sometimes a station stood there with an empty trackbed until you walked a little.
 - A damaged train preset file is no longer replaced by an empty one. ATR keeps a copy of it before it saves anything new.
 - In Station Studio a second press of Build, Undo or Cancel waits for the first one. It could undo another build.

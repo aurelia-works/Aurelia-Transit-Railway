@@ -42,8 +42,9 @@ The 2026-11-23 jar was built without the website, so the map page came up empty 
 
 ## What the bundled jar holds now (ATR 1.2.1)
 
-The jar is one full `atrJar` of the fork commit `2c1a280`, merged into `atr` with [#22](https://github.com/aurelia-works/Transport-Simulation-Core/pull/22) (`86f313d`, same files), sha256
-`29e70ce1b1532a44a8d624902b9db0cbd146521ca4e29b7a4ba6de6cf7968aad`. No classes are swapped in by hand any more. That commit is `atr` at
+The jar is one full `atrJar` of the fork commit `ed90c5d`, sha256
+`4a99b13a8d8a13e537c472c5fa638b58624adb0fa22f6aad96771c8f8e1cd5f0`. No classes are swapped in by hand any more. That commit is `86f313d`
+([#22](https://github.com/aurelia-works/Transport-Simulation-Core/pull/22), same files as `2c1a280`) with one fix on top. `2c1a280` is `atr` at
 `af59cd4f3` with the heads of these pull requests merged, plus two commits that fix defects found while reviewing #17:
 
 - #11 (`d7f812457`) MessagePack integers stored in decimal fields are read.
@@ -61,6 +62,9 @@ The jar is one full `atrJar` of the fork commit `2c1a280`, merged into `atr` wit
   killed game lost the object.
 - `2c1a280` the autosave compares 64-bit hashes. Two edits with the same 32-bit hash ("Platform 1a" and "Platform 2B") counted as no change and were not saved.
   Against the jar of `d1a1896` these two change `FileLoader` and nothing else.
+- `ed90c5d` trains that are spread over a line at once ("Instant deploy", the Line Builder) never block each other for good. While a day is run
+  through they pass through each other, and at about one moment in eighteen two ended on the same track or one in the other's only way out.
+  Against the jar of `2c1a280` this adds `Siding.holdTrack`, `Vehicle.isOnHeldTrack` and `holdTrack` and private helpers; no method or lambda changed its name.
 - #21 (`99cef81`, here as `d1a1896`) a siding joined straight to a platform has a path out and back; it was "path not found" before. Against the
   jar of `ed525d9` this changes `SidingPathFinder` and its inner `PositionAndAngle`, nothing else.
 

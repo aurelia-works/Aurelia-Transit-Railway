@@ -17,6 +17,7 @@
 			"com.aureliatransit.architecture.gametest.JetBridgeDeckGameTests",
 			"com.aureliatransit.architecture.gametest.PocketTimetableGameTests",
 			"com.aureliatransit.architecture.gametest.LineBuilderGameTests",
+			"com.aureliatransit.architecture.gametest.LineTrainsKeepRunningGameTests",
 			"com.aureliatransit.architecture.gametest.LineSafetyGameTests",
 			"com.aureliatransit.architecture.gametest.LineHistoryGameTests",
 			"com.aureliatransit.architecture.gametest.LineTakeBackGameTests",
