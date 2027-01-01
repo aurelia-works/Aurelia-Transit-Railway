@@ -10,6 +10,7 @@
 - Route control and depot options can no longer grow until nobody can join the world.
 
 ### Added
+- The Line Builder makes a railway with clicks alone. Hold it and an outline shows the station that would stand where you look, with its track; right-click builds it. Each further click adds a station and the track to it, over water and through hills, and a train comes by itself. Sneak + right-click takes back exactly the last click, and left-click ends the line so that the next click begins another. It refuses to build through things players made. "Get Line Builder" is on the panel's Home page.
 - "Start my trains" on the Home page turns two stations joined by track into a running line. ATR adds the siding, the depot, a train that fits the platforms, the route there and back and the timetable. The page follows the player's progress step by step and says what is missing, such as a break in the track or no room for a train.
 - Eleven real stations are built from their measurements at 1.5 blocks to the metre, building and railway both: Woking, Surbiton, Amsterdam Centraal, Milano Centrale, Frankfurt Hbf, Zürich HB, Paris Gare du Nord, Mumbai CSMT, London St Pancras with its 82 m clock tower, Hamburg Hbf and Utrecht Centraal.
 - Undo goes back more than one build. Each press takes away the last station, airport or earthworks that still stands, up to 20 builds back, also after a restart. Blocks changed since stay as they are and are counted, and so does another player's newer build on the same spot. The oldest builds leave the history first when it takes more than 512 MB for one player or 2 GB for the world.
@@ -35,6 +36,9 @@
 - Flat 2D rails, and the coloured track shown while you hold a rail item, are drawn from buffers instead of piece by piece every frame. In a test scene with ten trains, holding a rail item takes up to about 10 % less time per frame, depending on the view.
 
 ### Fixed
+- The preview of a planned station stays until you build or cancel it. It comes back after you rejoin a running server, respawn, return from another dimension, reload textures or put the Line Builder away. If leaving stopped a plan or a survey that was not finished, you are told so. Plans are still forgotten when the server stops or you quit a single-player world.
+- A damaged train preset file is no longer replaced by an empty one. ATR keeps a copy of it before it saves anything new.
+- In Station Studio a second press of Build, Undo or Cancel waits for the first one. It could undo another build.
 - Every change to a station, platform, route or depot is saved. A few renames, such as "Platform 1a" to "Platform 2B", were back to the old name after a restart.
 - The daily fare cap holds however often you travel. After eight journeys a card could be charged past it.
 - Six recorded train sounds that shipped but never played can be heard.

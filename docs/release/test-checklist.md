@@ -1,20 +1,18 @@
-# 1.1.0: in-game test checklist
+# 1.2.1: in-game test checklist
 
-About an hour, riskiest first. Stop and file a bug at the first crash. Use a copy of a world, never the only one.
+About 45 minutes, most important first. Stop and file a bug at the first crash. Use a new superflat world where nothing else is said, and a copy of an old world, never the only one.
 
-Set up first (5 min): the release jar `ATR-fabric-4.0.5+atr.1.1.0-mc1.20.1.jar`, Fabric Loader 0.20.1, Fabric API for 1.20.1, and no other `mtr` jar. Keep `logs/latest.log` from every run.
+Set up first (5 min): the release jar `ATR-fabric-4.0.5+atr.1.2.1-mc1.20.1.jar`, Fabric Loader, Fabric API for 1.20.1, and no other `mtr` jar. Keep `logs/latest.log` from every run. The game tests cover the blocks, the track and the trains of test 1 and the packets of test 2. What only a person can judge is how it looks and whether it is clear.
 
 | # | Test | What to do | Pass |
 |---|---|---|---|
-| 1 | Add-ons (10 min) | Add MTR Rail Works 0.2.3 and MAGIC 1.5.1 to `mods`, launch, open a world, and click a few nodes with the Rail Builder. | The game reaches the title screen and the world with no crash. Rail Builder clicks build rails. MRW builds at the default size, which is expected. |
-| 2 | Old world with cut blocks (5 min) | Open a world from 1.0.3 or a 1.1.0 beta build that has a cargo loader, a cargo unloader, a driver key box and a Station Codex in it. | The world loads. The cargo blocks are still there and move no items. Right-clicking the key box opens MTR's checkbox screen. The Codex is named "(retired)" and does nothing. |
-| 3 | Key box (3 min) | In a depot, power a driver key box with redstone. | MTR's keys drop out, and the box shows MTR's spinning keys, not keys on hooks. |
-| 4 | Two players (10 min) | Open to LAN (or run a server), join from a second account, both ride one train, and have one player build a small station. | Both players see the same train position and doors. The other player sees the build rise, and nobody gets kicked or desynced. |
-| 5 | Station Studio build (8 min) | From the wrench's Station page, open Station Studio. Change tracks and the city, press Build it, then undo. Then make a plan with the wrench, change Studio, and press Build it again. | The built station matches the Studio preview, and undo puts the ground back. If the pending plan differs from Studio, chat asks you to check it and press Build it again, instead of building the old plan. |
-| 6 | Bridge mode (5 min) | Lay a rail across a valley, choose Bridge in the wrench, click its two nodes, build a viaduct, then undo. Repeat with a suspension span. | The deck follows the rail with piers on the ground. Undo removes it all, and the rail is untouched. |
-| 7 | Road categories (6 min) | Open the road hub (**B**) and build City 17, Bus lanes 29, Rural 21 and Highway 33. Add a junction on the rural road. | Each road shows its own markings (bus lanes, centre line, hard shoulders). The junction joins the rural road. The junction tool refuses bus-lane and highway arms, which is expected. |
-| 8 | New fronts (5 min) | In Studio, build city cards for Hong Kong (terminus), St Pancras (6+ tracks), Bangkok, Munich and Antwerp. | Hong Kong has West Kowloon's sweeping glass roof, St Pancras has its gable front with nothing floating, and Bangkok has its arch clear of the concourse. Munich and Antwerp are each distinct, not a box with a clock tower. |
-| 9 | New halls (5 min) | Walk inside a Utrecht, an Amsterdam Centraal and a Hamburg station. | Utrecht has white tree columns under a white ceiling. Amsterdam has blue and white Delft tile walls over a dark stone floor. Hamburg has steel trusses under a grey coffered ceiling. Nothing blocks a door, stair or gate. |
-| 10 | Airport curves (3 min) | Plan an airport and fly or walk over a taxiway bend. | The yellow centre and edge lines curve as one joined line, with no notches or corners sticking out. |
-
-If time is left: restart the game and undo the last build. Pass is that it undoes.
+| 1 | First railway (8 min) | New superflat world, creative. Panel, Home, "Get Line Builder". Right-click three places 100 to 250 blocks apart, doing only what the screen says. Ride the train. Then sneak + right-click three times. | You never have to guess the next step. Each place becomes a station, a train comes and stops at all three. Afterwards the land is as it was. |
+| 2 | The preview stays (6 min) | Plan a station with the wrench. Walk 200 blocks away and back, press F3+T, go to the Nether and back, hold the Line Builder and put it away. On a server or LAN world that stays open, leave and rejoin. | The preview is there each time. In the Nether after a rejoin, chat says where the plan is. |
+| 3 | Shader pack (4 min) | Turn on a shader pack with Iris. Plan a station, then hold the Line Builder. | Both previews can be seen by day and by night. |
+| 4 | Real land (6 min) | In a normal world, use the Line Builder across a river, up a hill, along a cliff and over a cave. | The game does not stop for a moment when you look or click. The stations stand on the land, and the track has no gaps. |
+| 5 | Your own buildings (3 min) | Put a small house with a door where the next station would go, and click there. | It refuses and names a block that is in the way. The house is untouched. |
+| 6 | Old world (5 min) | Open a copy of a world from 1.2.0 with lines and built stations. | Trains run, stations look the same, and nothing is missing. |
+| 7 | Two players (8 min) | On a server, both ride one train. One plans and builds a station while the other builds a line. One leaves halfway and rejoins. | Both see the same train, doors and buildings. Nobody is kicked. Each undo takes back only that player's work. |
+| 8 | Dashboard and map (4 min) | Open both. Search a station, click a line, rename a platform, restart the game. | Lines and trains show in the right place, and the new name is still there. |
+| 9 | Station Studio (4 min) | Change tracks and city, press Build it, then undo. | The station matches the picture in the Studio, and undo puts the land back. |
+| 10 | 1.20.4 (5 min) | Repeat test 1 with the 1.20.4 jar. | As in test 1. |
