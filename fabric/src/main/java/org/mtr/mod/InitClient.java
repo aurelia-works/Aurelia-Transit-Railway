@@ -444,7 +444,11 @@ public final class InitClient {
 			// of the train (set here, not in the chunk load handler, so MTR's handler stays as add-ons expect)
 			final long requestDelayCut = VehicleRidingMovement.isRidingAnyVehicle() ? 250 : 0;
 			if (clientPlayerEntity != null) {
-				DataRequestRadius.INSTANCE.onMove(Init.blockPosToPosition(MinecraftClient.getInstance().getGameRendererMapped().getCamera().getBlockPos()), getGameMillis());
+				final Position cameraPosition = Init.blockPosToPosition(MinecraftClient.getInstance().getGameRendererMapped().getCamera().getBlockPos());
+				DataRequestRadius.INSTANCE.onMove(cameraPosition, getGameMillis());
+				if (lastUpdatePacketMillis == 0 && DataRequestRadius.INSTANCE.isFarFromLastRequest(cameraPosition)) {
+					lastUpdatePacketMillis = getGameMillis() + 500;
+				}
 			}
 			// One request at a time: while the server is still answering the last one, wait for it instead of piling more on
 			if (clientPlayerEntity != null && lastUpdatePacketMillis > 0 && getGameMillis() > lastUpdatePacketMillis - requestDelayCut && DataRequestRadius.INSTANCE.canSend(System.currentTimeMillis())) {

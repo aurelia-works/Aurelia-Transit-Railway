@@ -31,6 +31,8 @@ public final class DataRequestRadius {
 	static final long MAX_SPEED_GAP_MILLIS = 5000;
 	/** An answer that has not come back after this long is treated as lost, and the next request may go. */
 	static final long ANSWER_TIMEOUT_MILLIS = 3000;
+	/** This far from where the last request was made, its answer no longer covers the camera's surroundings. */
+	private static final double MAX_BLOCKS_FROM_REQUEST = 32;
 	/** Ticks can come close together when the game catches up, so a step is measured over at least this long. */
 	private static final long MIN_STEP_MILLIS = 50;
 	/** A step this long (a world still loading, a hang) says nothing about speed. */
@@ -52,6 +54,14 @@ public final class DataRequestRadius {
 	/** False while the last request is still waiting for its answer. */
 	public synchronized boolean canSend(long nowMillis) {
 		return requestSentMillis < 0 || nowMillis - requestSentMillis > ANSWER_TIMEOUT_MILLIS;
+	}
+
+	/**
+	 * True when the camera has gone well away from where it last asked. New chunks start a request too, but while joining they can
+	 * all arrive before the server has put the player in place, and a player who then stands still would see no rails or trains.
+	 */
+	public synchronized boolean isFarFromLastRequest(Position cameraPosition) {
+		return lastPosition != null && distance(lastPosition, cameraPosition) > MAX_BLOCKS_FROM_REQUEST;
 	}
 
 	/** Call every client tick with the camera's position, so a teleport or a portal between two requests is seen as one. */
