@@ -30,7 +30,10 @@ public final class StationSystems {
 			StationCommand.register(dispatcher, wordPlans());
 			com.aureliatransit.architecture.earthworks.world.EarthworksCommand.register(dispatcher);
 		});
-		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> ModPackets.sendStationPace(handler.getPlayer()));
+		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+			ModPackets.sendStationPace(handler.getPlayer());
+			StationActions.reshowPreview(handler.getPlayer());
+		});
 		ServerTickEvents.END_SERVER_TICK.register(StationSessions::tick);
 		AttackBlockCallback.EVENT.register((player, world, hand, pos, direction) -> StationWrenchItem.attack(player, world, hand));
 		// Fires on the connection's network thread; the maps belong to the server thread

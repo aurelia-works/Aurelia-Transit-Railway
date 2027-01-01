@@ -28,8 +28,8 @@ import java.util.function.Consumer;
 
 /**
  * Per-player state of the station generator and the one tick that drives it: pending plans, previews, site tasks, running
- * jobs and the last build's undo log (the builds before it are on disk). Server thread only. A pending plan, its preview and a site task go when the player
- * leaves; a running job does not.
+ * jobs and the last build's undo log (the builds before it are on disk). Server thread only. A pending plan and running jobs
+ * stay when a player leaves so rejoining a running server shows the preview again; a site task and particle ticks stop.
  */
 public final class StationSessions {
 
@@ -145,13 +145,12 @@ public final class StationSessions {
 		}
 	}
 
-	/** A player left: their pending plan, preview and site task go, a running job keeps going. */
+	/** A player left: their site task and particle ticks stop, while their pending plan and running jobs stay for rejoin. */
 	public static void forgetPlayer(UUID player) {
 		cancelTask(player);
-		discard(player);
+		stopPreview(player);
 		BUILT.remove(player);
 		LAST_CANCEL.remove(player);
-		PARTICLE_PREVIEW.remove(player);
 	}
 
 	/** True (and starts the cooldown) when the player's last wrench cancel is at least {@code cooldown} ticks old. */

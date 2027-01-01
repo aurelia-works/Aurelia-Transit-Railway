@@ -12,10 +12,15 @@ import net.minecraft.network.PacketByteBuf;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
 import net.minecraft.util.math.BlockPos;
 
 import java.io.ByteArrayOutputStream;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.zip.Deflater;
 
 /**
@@ -31,40 +36,79 @@ public final class StationHologram {
 	/** Outer message types of {@link ModPackets#STATION_HOLOGRAM}. */
 	public static final int TYPE_CLEAR = 0;
 	public static final int TYPE_PLAN = 1;
+	public static final int TYPE_PLAN_PART = 2;
 	private static final int MAX_ID = 256;
-	/** Vanilla drops a custom payload over 1 MiB; the plan is compressed well below it or not sent. */
-	private static final int MAX_PAYLOAD = 1_000_000;
+	/** Vanilla drops a custom payload over 1 MiB; compressed plans larger than this are split into parts. */
+	public static final int MAX_CHUNK = 900_000;
+	/** Matches {@code StationHologramRenderer.MAX_COMPRESSED} (16 MiB). */
+	public static final int MAX_COMPRESSED = 16 << 20;
+	/** Matches {@code StationHologramRenderer.MAX_RAW} (64 MiB). */
+	public static final int MAX_RAW = 64 << 20;
+	private static final AtomicInteger TRANSFERS = new AtomicInteger();
 
 	private StationHologram() {
 	}
 
-	/** Sends {@code pending}'s blocks to {@code player}; replaces any hologram the player already had. */
-	public static void show(ServerPlayerEntity player, StationSessions.Pending pending) {
+	/** Sends {@code pending}'s blocks to {@code player}; replaces any hologram the player already had. True when sent. */
+	public static boolean show(ServerPlayerEntity player, StationSessions.Pending pending) {
 		if (player.networkHandler == null) {
-			return;
+			return false;
 		}
 		final MinecraftServer server = player.getServer();
 		final ServerWorld world = server == null ? null : server.getWorld(pending.dimension());
 		if (world == null || player.getServerWorld() != world) {
-			return;
+			return false;
 		}
-		show(player, world, pending.frame(), pending.plan().blocks());
+		return show(player, world, pending.frame(), pending.plan().blocks());
 	}
 
-	/** Sends {@code blocks}, placed in {@code frame}; replaces any hologram the player already had. */
-	public static void show(ServerPlayerEntity player, ServerWorld world, LocalFrame frame, List<PlannedBlock> blocks) {
+	/** Sends {@code blocks}, placed in {@code frame}; replaces any hologram the player already had. True when sent. */
+	public static boolean show(ServerPlayerEntity player, ServerWorld world, LocalFrame frame, List<PlannedBlock> blocks) {
 		final byte[] raw = encode(world.getRegistryKey().getValue().toString(), frame, blocks, world);
 		final byte[] compressed = deflate(raw);
-		if (compressed.length > MAX_PAYLOAD) {
+		return sendCompressed(player, blocks.size(), raw.length, compressed, MAX_CHUNK, MAX_COMPRESSED);
+	}
+
+	/** Sends compressed hologram bytes, splitting across packets when needed, or clears and tells the player if too large. */
+	public static boolean sendCompressed(ServerPlayerEntity player, int blockCount, int rawLength, byte[] compressed, int maxChunk, int maxCompressed) {
+		if (rawLength > MAX_RAW || compressed.length > maxCompressed) {
 			clear(player);
-			AureliaTransitArchitecture.LOGGER.warn("Station hologram for {} is {} compressed bytes; not sent", blocks.size(), compressed.length);
-			return;
+			AureliaTransitArchitecture.LOGGER.warn("Station hologram for {} is {} compressed bytes ({} raw); not sent", blockCount, compressed.length, rawLength);
+			player.sendMessage(Text.literal("This station plan is too large to show as a preview (" + blockCount
+					+ " blocks). You can still confirm or cancel it.").formatted(Formatting.YELLOW), false);
+			return false;
 		}
-		final PacketByteBuf out = PacketByteBufs.create();
-		out.writeByte(TYPE_PLAN);
-		out.writeVarInt(raw.length);
-		out.writeByteArray(compressed);
-		ServerPlayNetworking.send(player, ModPackets.STATION_HOLOGRAM, out);
+		for (final PacketByteBuf out : pack(rawLength, compressed, maxChunk)) {
+			ServerPlayNetworking.send(player, ModPackets.STATION_HOLOGRAM, out);
+		}
+		return true;
+	}
+
+	/** Packs compressed hologram bytes into one {@link #TYPE_PLAN} packet, or several {@link #TYPE_PLAN_PART} packets. */
+	public static List<PacketByteBuf> pack(int rawLength, byte[] compressed, int maxChunk) {
+		if (compressed.length <= maxChunk) {
+			final PacketByteBuf out = PacketByteBufs.create();
+			out.writeByte(TYPE_PLAN);
+			out.writeVarInt(rawLength);
+			out.writeByteArray(compressed);
+			return List.of(out);
+		}
+		final int transfer = TRANSFERS.incrementAndGet();
+		final int parts = (compressed.length + maxChunk - 1) / maxChunk;
+		final List<PacketByteBuf> buffers = new ArrayList<>(parts);
+		for (int part = 0; part < parts; part++) {
+			final int from = part * maxChunk;
+			final int len = Math.min(maxChunk, compressed.length - from);
+			final PacketByteBuf out = PacketByteBufs.create();
+			out.writeByte(TYPE_PLAN_PART);
+			out.writeVarInt(transfer);
+			out.writeVarInt(part);
+			out.writeVarInt(parts);
+			out.writeVarInt(rawLength);
+			out.writeByteArray(Arrays.copyOfRange(compressed, from, from + len));
+			buffers.add(out);
+		}
+		return buffers;
 	}
 
 	/** Tells {@code player} to stop drawing the hologram. */

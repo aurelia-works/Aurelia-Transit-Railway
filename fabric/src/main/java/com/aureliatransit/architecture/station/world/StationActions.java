@@ -200,17 +200,39 @@ public final class StationActions {
 		return true;
 	}
 
+	/** Shows the player's pending plan again (for example after rejoining a running server); true when a preview was started or sent. */
+	public static boolean reshowPreview(ServerPlayerEntity player) {
+		final UUID id = player.getUuid();
+		final StationSessions.Pending pending = StationSessions.pending(id);
+		if (pending == null) {
+			return false;
+		}
+		if (StationSessions.particlePreview(id)) {
+			final ServerWorld world = player.getServer() == null ? null : player.getServer().getWorld(pending.dimension());
+			if (world == null || player.getServerWorld() != world) {
+				return false;
+			}
+			StationSessions.startPreview(new StationPreview(id, pending.dimension(), pending.plan(), pending.frame(), pending.report()));
+			return true;
+		}
+		return StationHologram.show(player, pending);
+	}
+
 	public static boolean preview(ServerPlayerEntity player) {
 		final StationSessions.Pending pending = StationSessions.pending(player.getUuid());
 		if (pending == null) {
 			error(player, "No pending plan. Plan one with /ata_station plan or the station wrench.");
 			return false;
 		}
+		final ServerWorld world = player.getServer().getWorld(pending.dimension());
+		if (world == null || player.getServerWorld() != world) {
+			error(player, "The plan is in " + pending.dimension().getValue() + "; go back there to see its preview.");
+			return false;
+		}
 		if (StationSessions.particlePreview(player.getUuid())) {
 			StationSessions.startPreview(new StationPreview(player.getUuid(), pending.dimension(), pending.plan(), pending.frame(), pending.report()));
 			player.sendMessage(Text.literal("Showing the blueprint for " + StationPreview.DURATION_TICKS / 20 + " s.").formatted(Formatting.GRAY), false);
-		} else {
-			StationHologram.show(player, pending);
+		} else if (StationHologram.show(player, pending)) {
 			player.sendMessage(Text.literal("Showing the plan hologram.").formatted(Formatting.GRAY), false);
 		}
 		return true;

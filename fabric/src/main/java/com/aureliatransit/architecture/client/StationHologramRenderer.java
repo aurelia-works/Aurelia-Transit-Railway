@@ -16,6 +16,9 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
+import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
+import net.fabricmc.fabric.api.resource.ResourceReloadListenerKeys;
+import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.MapColor;
@@ -34,6 +37,9 @@ import net.minecraft.client.render.model.BakedQuad;
 import net.minecraft.client.texture.SpriteAtlasTexture;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.network.PacketByteBuf;
+import net.minecraft.resource.ResourceManager;
+import net.minecraft.resource.ResourceType;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Direction;
@@ -48,6 +54,7 @@ import org.joml.Vector4f;
 import org.mtr.aurelia.client.ServerLeft;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -74,6 +81,8 @@ public final class StationHologramRenderer {
 	private static final int PROTOCOL = 2;
 	private static final int TYPE_CLEAR = 0;
 	private static final int TYPE_PLAN = 1;
+	private static final int TYPE_PLAN_PART = 2;
+	private static final int MAX_PARTS = 64;
 	private static final int MAX_COMPRESSED = 16 << 20;
 	private static final int MAX_RAW = 64 << 20;
 	private static final int MAX_ID = 256;
@@ -95,6 +104,7 @@ public final class StationHologramRenderer {
 		return thread;
 	});
 	private static final AtomicInteger GENERATION = new AtomicInteger();
+	private static final Object PARTS_LOCK = new Object();
 
 	private static Hologram hologram;
 	private static List<Section> sections = List.of();
@@ -102,6 +112,8 @@ public final class StationHologramRenderer {
 	private static boolean rebuildQueued;
 	private static int minLayer;
 	private static int maxLayer;
+	@Nullable
+	private static PartAssembly assembly;
 
 	private StationHologramRenderer() {
 	}
@@ -114,7 +126,38 @@ public final class StationHologramRenderer {
 			}
 		});
 		ServerLeft.register(StationHologramRenderer::clear);
+		ResourceManagerHelper.get(ResourceType.CLIENT_RESOURCES).registerReloadListener(reloadListener());
 		WorldRenderEvents.AFTER_TRANSLUCENT.register(StationHologramRenderer::render);
+	}
+
+	/** Rebuilds the hologram mesh after F3+T or a resource pack change re-stitches the block atlas and re-bakes models. */
+	static SimpleSynchronousResourceReloadListener reloadListener() {
+		return new SimpleSynchronousResourceReloadListener() {
+			@Override
+			public Identifier getFabricId() {
+				return AureliaTransitArchitecture.id("station_hologram");
+			}
+
+			@Override
+			public Collection<Identifier> getFabricDependencies() {
+				return List.of(ResourceReloadListenerKeys.MODELS);
+			}
+
+			@Override
+			public void reload(ResourceManager manager) {
+				onResourcesReloaded();
+			}
+		};
+	}
+
+	static void onResourcesReloaded() {
+		if (hologram != null) {
+			requestBuild();
+		}
+	}
+
+	static int generation() {
+		return GENERATION.get();
 	}
 
 	/** Whether the outline of a planned station stands in the world. */
@@ -143,8 +186,11 @@ public final class StationHologramRenderer {
 		}
 	}
 
-	private static void clear() {
+	static void clear() {
 		GENERATION.incrementAndGet();
+		synchronized (PARTS_LOCK) {
+			assembly = null;
+		}
 		hologram = null;
 		minLayer = 0;
 		maxLayer = 0;
@@ -152,7 +198,7 @@ public final class StationHologramRenderer {
 		closeSections();
 	}
 
-	private static void apply(Update update) {
+	static void apply(Update update) {
 		GENERATION.incrementAndGet();
 		rebuildQueued = false;
 		if (update.hologram() == null) {
@@ -175,6 +221,10 @@ public final class StationHologramRenderer {
 			closeSections();
 			return;
 		}
+		final MinecraftClient client = MinecraftClient.getInstance();
+		if (client == null) {
+			return;
+		}
 		if (building) {
 			rebuildQueued = true;
 			return;
@@ -193,7 +243,7 @@ public final class StationHologramRenderer {
 				built = BuiltMesh.EMPTY;
 			}
 			final BuiltMesh result = built;
-			MinecraftClient.getInstance().execute(() -> finish(ticket, result));
+			client.execute(() -> finish(ticket, result));
 		});
 	}
 
@@ -263,30 +313,66 @@ public final class StationHologramRenderer {
 	// ---- reading the packet ------------------------------------------------------------------------------------------
 
 	@Nullable
-	private static Update read(PacketByteBuf buf) {
+	static Update read(PacketByteBuf buf) {
 		try {
 			final int type = buf.readUnsignedByte();
 			if (type == TYPE_CLEAR) {
+				synchronized (PARTS_LOCK) {
+					assembly = null;
+				}
 				return new Update(null);
 			}
-			if (type != TYPE_PLAN) {
+			if (type == TYPE_PLAN) {
+				synchronized (PARTS_LOCK) {
+					assembly = null;
+				}
+				final int rawLength = buf.readVarInt();
+				if (rawLength < 1 || rawLength > MAX_RAW) {
+					return null;
+				}
+				final byte[] compressed = buf.readByteArray(MAX_COMPRESSED);
+				return decodeCompressed(compressed, rawLength);
+			}
+			if (type != TYPE_PLAN_PART) {
 				return null;
 			}
+			final int transfer = buf.readVarInt();
+			final int part = buf.readVarInt();
+			final int parts = buf.readVarInt();
 			final int rawLength = buf.readVarInt();
-			if (rawLength < 1 || rawLength > MAX_RAW) {
+			if (parts < 1 || parts > MAX_PARTS || part < 0 || part >= parts || rawLength < 1 || rawLength > MAX_RAW) {
 				return null;
 			}
-			final byte[] compressed = buf.readByteArray(MAX_COMPRESSED);
-			final byte[] raw = inflate(compressed, rawLength);
-			if (raw == null) {
-				return null;
+			final byte[] slice = buf.readByteArray(MAX_COMPRESSED);
+			final byte[] compressed;
+			synchronized (PARTS_LOCK) {
+				if (assembly == null || assembly.transfer != transfer || assembly.parts.length != parts || assembly.rawLength != rawLength) {
+					assembly = new PartAssembly(transfer, rawLength, parts);
+				}
+				compressed = assembly.accept(part, slice);
+				if (compressed == null) {
+					if (assembly.overflowed) {
+						assembly = null;
+					}
+					return null;
+				}
+				assembly = null;
 			}
-			final Hologram read = decode(raw);
-			return read == null ? null : new Update(read);
+			return decodeCompressed(compressed, rawLength);
 		} catch (RuntimeException e) {
 			AureliaTransitArchitecture.LOGGER.warn("Ignored a malformed station hologram", e);
 			return null;
 		}
+	}
+
+	@Nullable
+	private static Update decodeCompressed(byte[] compressed, int rawLength) {
+		final byte[] raw = inflate(compressed, rawLength);
+		if (raw == null) {
+			return null;
+		}
+		final Hologram read = decode(raw);
+		return read == null ? null : new Update(read);
 	}
 
 	@Nullable
@@ -614,10 +700,50 @@ public final class StationHologramRenderer {
 
 	// ---- data --------------------------------------------------------------------------------------------------------
 
-	private record Update(@Nullable Hologram hologram) {
+	private static final class PartAssembly {
+
+		private final int transfer;
+		private final int rawLength;
+		private final byte[][] parts;
+		private int received;
+		private int totalBytes;
+		private boolean overflowed;
+
+		private PartAssembly(int transfer, int rawLength, int count) {
+			this.transfer = transfer;
+			this.rawLength = rawLength;
+			this.parts = new byte[count][];
+		}
+
+		@Nullable
+		private byte[] accept(int index, byte[] slice) {
+			if (parts[index] != null) {
+				return null;
+			}
+			if (totalBytes + slice.length > MAX_COMPRESSED) {
+				overflowed = true;
+				return null;
+			}
+			parts[index] = slice;
+			totalBytes += slice.length;
+			received++;
+			if (received < parts.length) {
+				return null;
+			}
+			final byte[] all = new byte[totalBytes];
+			int offset = 0;
+			for (final byte[] part : parts) {
+				System.arraycopy(part, 0, all, offset, part.length);
+				offset += part.length;
+			}
+			return all;
+		}
 	}
 
-	private record Hologram(String dimension, int ox, int oy, int oz, Heading forward, byte[] blocks, int minY, int maxY) {
+	record Update(@Nullable Hologram hologram) {
+	}
+
+	record Hologram(String dimension, int ox, int oy, int oz, Heading forward, byte[] blocks, int minY, int maxY) {
 	}
 
 	/** @param open the sides that show, a bit for each {@link Direction} */
