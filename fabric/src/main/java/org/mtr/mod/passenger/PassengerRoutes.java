@@ -3,8 +3,11 @@ package org.mtr.mod.passenger;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Where passengers can get to from each station, changing trains up to a few times, and which train they take first.
@@ -19,6 +22,9 @@ public final class PassengerRoutes {
 
 	/** The most changes a trip may have when changing is on. */
 	public static final int MAX_CHANGES = 2;
+	private record Step(long station, Leg first, int changes) {
+	}
+
 	private final Map<Long, Map<Long, Leg>> legsByStation;
 	/** Per platform: each station a passenger starting there can go to, and where they get off this first train. */
 	private final Map<Long, Map<Long, Long>> legsByPlatform;
@@ -44,6 +50,24 @@ public final class PassengerRoutes {
 			}
 		});
 
+		// For a transfer, only the order of the distinct reachable stations matters, not which of the
+		// interchangeable platforms reaches them. Flatten that order once instead of scanning every
+		// overlapping platform's destinations again for every starting station.
+		final Map<Long, long[]> outgoing = new HashMap<>();
+		final Set<Long> allDestinations = new HashSet<>();
+		if (maxChanges > 0) {
+			platformsAt.forEach((stationId, platforms) -> {
+				final Set<Long> unique = new LinkedHashSet<>();
+				for (final long platformId : platforms) {
+					for (final long station : directByPlatform.get(platformId)) {
+						unique.add(station);
+					}
+				}
+				allDestinations.addAll(unique);
+				outgoing.put(stationId, unique.stream().mapToLong(Long::longValue).toArray());
+			});
+		}
+		final long[] noDestinations = new long[0];
 		final Map<Long, Map<Long, Leg>> legsByStation = new HashMap<>();
 		// every platform keeps all the stations its own route reaches, as without changing
 		final Map<Long, Map<Long, Long>> legsByPlatform = new HashMap<>();
@@ -56,27 +80,28 @@ public final class PassengerRoutes {
 		platformsAt.forEach((start, startPlatforms) -> {
 			final Map<Long, Leg> legs = new HashMap<>();
 			// breadth first, so the trip with the fewest changes is found first
-			final ArrayDeque<Object[]> queue = new ArrayDeque<>();
+			final ArrayDeque<Step> queue = new ArrayDeque<>();
 			for (final long platformId : startPlatforms) {
 				for (final long stationId : directByPlatform.get(platformId)) {
 					if (stationId != start && !legs.containsKey(stationId)) {
 						final Leg leg = new Leg(platformId, stationId);
 						legs.put(stationId, leg);
-						queue.add(new Object[]{stationId, leg, 0});
+						if (maxChanges > 0) {
+							queue.add(new Step(stationId, leg, 0));
+						}
 					}
 				}
 			}
-			while (!queue.isEmpty()) {
-				final Object[] entry = queue.poll();
-				final int changes = (int) entry[2];
-				if (changes >= maxChanges) {
-					continue;
-				}
-				for (final long platformId : platformsAt.getOrDefault((Long) entry[0], List.of())) {
-					for (final long stationId : directByPlatform.get(platformId)) {
-						if (stationId != start && !legs.containsKey(stationId)) {
-							legs.put(stationId, (Leg) entry[1]);
-							queue.add(new Object[]{stationId, entry[1], changes + 1});
+			// Once every possible destination (apart from the start) has a leg, a further
+			// breadth-first expansion cannot add anything or change the tie-breaking order.
+			final int possible = allDestinations.size() - (allDestinations.contains(start) ? 1 : 0);
+			while (!queue.isEmpty() && legs.size() < possible) {
+				final Step entry = queue.poll();
+				for (final long stationId : outgoing.getOrDefault(entry.station(), noDestinations)) {
+					if (stationId != start && !legs.containsKey(stationId)) {
+						legs.put(stationId, entry.first());
+						if (entry.changes() + 1 < maxChanges) {
+							queue.add(new Step(stationId, entry.first(), entry.changes() + 1));
 						}
 					}
 				}
