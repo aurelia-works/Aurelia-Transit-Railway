@@ -10,12 +10,20 @@ import org.mtr.mod.Init;
 
 public class EntityRendering extends EntityExtension {
 
+	/**
+	 * Servers number their entities from 1 up. This one is made by the client, and a client keeps one entity per number: with the
+	 * next free number it removed the player or animal that the server had given the same one.
+	 */
+	private static final int CLIENT_ONLY_ID = -0x4D5452;
+
 	public EntityRendering(EntityType<?> type, World world) {
 		super(type, world);
+		setId(CLIENT_ONLY_ID);
 	}
 
 	public EntityRendering(World world) {
 		super(EntityTypes.RENDERING.get(), world);
+		setId(CLIENT_ONLY_ID);
 	}
 
 	@Override

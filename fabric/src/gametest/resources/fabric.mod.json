@@ -24,6 +24,7 @@
 			"org.mtr.aurelia.linebuilder.WildTreesGameTests",
 			"org.mtr.aurelia.linebuilder.WildIceGameTests",
 			"org.mtr.mod.gametest.RailNodeGameTests",
+			"org.mtr.mod.gametest.RenderingEntityGameTests",
 			"org.mtr.mod.gametest.TrackUndoGameTests",
 			"org.mtr.mod.gametest.ClientSubscriptionsGameTests",
 			"org.mtr.mod.gametest.LineStarterGameTests",
