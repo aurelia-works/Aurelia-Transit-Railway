@@ -8,8 +8,6 @@ import net.minecraft.world.Heightmap;
 import org.mtr.libraries.it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap;
 
 import javax.annotation.Nullable;
-import java.util.HashMap;
-import java.util.Map;
 
 /** The land of a world. Each column is read once, so one of these lasts for one plan. */
 final class WorldGround implements Ground {
@@ -21,7 +19,7 @@ final class WorldGround implements Ground {
 	private final ServerWorld world;
 	private final boolean load;
 	private final Long2LongOpenHashMap columns = new Long2LongOpenHashMap();
-	private final Map<BlockPos, Boolean> logCache = new HashMap<>();
+	private final SiteGuard.Seen seen = new SiteGuard.Seen();
 	@Nullable
 	private SiteGuard.Blocker firstBlocker;
 
@@ -76,7 +74,7 @@ final class WorldGround implements Ground {
 			}
 			if (SiteGuard.isFluid(state) || state.isIn(BlockTags.ICE)) {
 				wet = true;
-			} else if (SiteGuard.playerPlaced(world, pos, state, logCache)) {
+			} else if (SiteGuard.playerPlaced(world, pos, state, seen)) {
 				built = true;
 				if (firstBlocker == null) {
 					firstBlocker = new SiteGuard.Blocker(pos.toImmutable(), state);

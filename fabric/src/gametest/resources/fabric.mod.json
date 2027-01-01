@@ -17,6 +17,7 @@
 			"com.aureliatransit.architecture.gametest.LineBuilderGameTests",
 			"com.aureliatransit.architecture.gametest.LineSafetyGameTests",
 			"com.aureliatransit.architecture.gametest.LineHistoryGameTests",
+			"org.mtr.aurelia.linebuilder.WildTreesGameTests",
 			"org.mtr.mod.gametest.RailNodeGameTests",
 			"org.mtr.mod.gametest.TrackUndoGameTests",
 			"org.mtr.mod.gametest.ClientSubscriptionsGameTests",
